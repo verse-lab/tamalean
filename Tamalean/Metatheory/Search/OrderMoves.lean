@@ -286,8 +286,8 @@ theorem res_normNodeTerm_of_res {registry : GRuleRegistry Sig} [RegistryCarrier 
   rw [Resolved.of_res] at h ⊢
   have hfix := resolveN_fixed (ctxDefs_acyclic registry.theory (readCtx ctx)) p
   rw [h] at hfix
-  exact resolveN_of_fixed (subst_eq_self _ fun m hm =>
-    subst_eq_self_metaVar p hfix m (mem_metas_normNodeTerm _ hm)) _
+  exact resolveN_of_fixed (GTermPattern.subst_eq_self_of _ fun m hm =>
+    GTermPattern.metaVar_of_subst_eq_self p hfix m (mem_metas_normNodeTerm _ hm)) _
 
 /-- **The checker reads an ordering otherwise than the generator would mean it**: the leaf's
 expansion has, under the move's pattern `u`, the `KU u` at `#j`, and a node of the leaf the

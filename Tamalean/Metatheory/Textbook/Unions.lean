@@ -99,7 +99,7 @@ theorem KUBlock.fire {s : GState Sig} {st : GStep Sig} (hmem : st.lawfulRule ∈
 
 theorem KUBlock.kuFreeLabels {s s' : GState Sig} {blk : GDetailedTrace Sig}
     (h : KUBlock R s blk s') : blk.kuFreeLabels = [] :=
-  kuFreeLabels_eq_nil_of_ku h.2.2.2
+  GDetailedTrace.kuFreeLabels_eq_nil_of_ku h.2.2.2
 
 /-- A block keeps the relation of the runs. -/
 theorem Rel.block {g : GFact Sig → GFact Sig} {sA sB sB' : GState Sig} {blk : GDetailedTrace Sig}

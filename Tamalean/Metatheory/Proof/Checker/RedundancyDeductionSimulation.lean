@@ -463,7 +463,7 @@ theorem sameStep_spec (hacc : GSteps registry initialState acc t)
   refine ⟨t', ext.run.append (GSteps.single htr), ha', ?_, ?_⟩
   · rw [← List.append_assoc]
     exact normalDeduction_snoc_outside hr.notFollows_spec ext.criterion hout
-  · rw [GDetailedTrace.kuFreeLabels_append, kuFreeLabels_eq_nil_of_silent ext.silent,
+  · rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_eq_nil_of_ku ext.silent,
       List.nil_append]
 
 include hr in
@@ -641,7 +641,7 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
       rw [hcongr] at hknown
       refine ⟨t', ext.run, ha.of_known_conclusions hst ext.le fun f hf => ⟨_, hconc f hf, hknown⟩,
         ext.criterion, ?_⟩
-      rw [kuFreeLabels_eq_nil_of_silent ext.silent,
+      rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku ext.silent,
         GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
   | none =>
       have hout : OutsideTheory hr.deduction st := theorySymbol?_eq_none hsym
@@ -758,7 +758,7 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
                       exact normalDeduction_snoc_outside hr.notFollows_spec
                         ext.criterion hout'
                     · rw [GDetailedTrace.kuFreeLabels_append,
-                        kuFreeLabels_eq_nil_of_silent ext.silent, List.nil_append,
+                        GDetailedTrace.kuFreeLabels_eq_nil_of_ku ext.silent, List.nil_append,
                         GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab',
                         GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
       | none =>

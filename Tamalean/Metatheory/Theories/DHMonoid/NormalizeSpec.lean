@@ -487,18 +487,6 @@ theorem canon_mult {a b : GTerm TSig} :
     rw [heq]
     exact canon_encode S (l := c :: x :: cs) hs hl
 
-private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
-    (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
-  have := List.sizeOf_lt_of_mem h
-  simp only [GTerm.func.sizeOf_spec]
-  omega
-
-private theorem ne_func_left (f : TSig.FunSym) (t r : GTerm TSig) : t ≠ .func f [t, r] := by
-  intro h
-  have h1 := sizeOf_lt_of_mem (f := f) (a := t) (args := [t, r]) (by simp)
-  rw [← h] at h1
-  exact Nat.lt_irrefl _ h1
-
 /-- **The exponentiation invariant**: a canonical `exp` node has a canonical base that is
 neither `DH-neutral` nor an `exp` node, and a canonical exponent that is not `one`. -/
 theorem canon_exp {b e : GTerm TSig} :
@@ -513,7 +501,7 @@ theorem canon_exp {b e : GTerm TSig} :
     have he1 : e ≠ .func S.one [] := by
       intro he1
       rw [he1, expTop_one] at hfix
-      exact ne_func_left S.exp b _ hfix
+      exact GTerm.ne_func_left S.exp b _ hfix
     have hbn : b ≠ .func S.neutral [] := by
       intro hbn
       rw [hbn, expTop_neutral he1] at hfix
@@ -523,13 +511,13 @@ theorem canon_exp {b e : GTerm TSig} :
       rw [expTop_exp he1] at hfix
       split at hfix
       · -- `b' = exp(exp(b', e'), e)`: too big
-        have h1 := sizeOf_lt_of_mem (f := S.exp) (a := b') (args := [b', e']) (by simp)
-        have h2 := sizeOf_lt_of_mem (f := S.exp) (a := .func S.exp [b', e'])
+        have h1 := GTerm.sizeOf_lt_of_mem_args (f := S.exp) (a := b') (args := [b', e']) (by simp)
+        have h2 := GTerm.sizeOf_lt_of_mem_args (f := S.exp) (a := .func S.exp [b', e'])
           (args := [.func S.exp [b', e'], e]) (by simp)
         rw [← hfix] at h2
         omega
       · simp only [GTerm.func.injEq, List.cons.injEq] at hfix
-        exact ne_func_left S.exp b' e' hfix.2.1
+        exact GTerm.ne_func_left S.exp b' e' hfix.2.1
     exact ⟨hb, he, he1, hbn, hba⟩
   · rintro ⟨hb, he, he1, hbn, hba⟩
     refine ⟨?_, expTop_other he1 hbn hba⟩
@@ -620,12 +608,6 @@ section Agree
 
 variable (S : Symbols TSig)
 
-private theorem acSpec₁_equations (f : TSig.FunSym) :
-    Theories.AC.equations f =
-      Spine.swapEq f ++
-        [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
-
 /-- **The tower rule on normal forms**, the monoid instance of `expTop_tower`. -/
 theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y)
     (hZ : Canon S Z) :
@@ -645,7 +627,7 @@ theorem top_equations_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
-  rw [eqs, acSpec₁_equations, eqsWithoutAC] at hmem
+  rw [eqs, AC.equations_eq_swapEq, eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

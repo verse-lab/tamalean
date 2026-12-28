@@ -585,20 +585,6 @@ namespace FactorRestricted
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature}
 
-/-- A persistent premise of a step is in the persistent part of the state before it. -/
-private theorem persistent_premise {s s' : GState Sig} {st : GStep Sig}
-    (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.premise)
-    (hp : f.isPersistent = true) : f ∈ s.persistent := by
-  cases h with
-  | mk _ frame _ _ _ hpers =>
-      exact hpers (by rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter]
-                      exact ⟨hf, hp⟩)
-
-private theorem persistent_subset {s s' : GState Sig} {st : GStep Sig}
-    (h : GTransition registry s st s') : s.persistent ⊆ s'.persistent := by
-  cases h
-  exact fun _ hf => Finset.mem_union_left _ hf
-
 /-- The premises of a step, as instances of the rule's premises. -/
 private theorem premise_inst {s s' : GState Sig} {st : GStep Sig}
     (hst : GTransition registry s st s') {G : GFactPattern Sig}
@@ -641,10 +627,10 @@ theorem known_premise (hT : FactorCarrier registry.theory S) {sent : Bool} {s s'
   rcases FactorCarrier.mem_knownTerms hp with hk | hk | ⟨hsent', hk⟩
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
-    exact known (.inl (persistent_premise hst hmem rfl)) (factors hk rfl)
+    exact known (.inl (GTransition.persistent_premise hst hmem rfl)) (factors hk rfl)
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
-    exact known (.inr (persistent_premise hst hmem rfl)) (factors hk rfl)
+    exact known (.inr (GTransition.persistent_premise hst hmem rfl)) (factors hk rfl)
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
     exact hu.elim (hsent hsent' _ (hst.premise_mem hmem) u) (factors hk rfl u)
@@ -674,7 +660,7 @@ theorem transition (h : FactorRestricted registry S) {s s' : GState Sig} {st : G
     (hst : GTransition registry s st s') (hs : FactorsKnown S s)
     (hsent : SentKnown S (sendsKnown S registry) s) : FactorsKnown S s' := by
   have hconcl := h.conclusion hst hs hsent
-  have hsub := persistent_subset hst
+  have hsub := GTransition.persistent_subset hst
   cases hst with
   | mk st frame hmem htheory hside hpers =>
       intro f hf t ht u hu
@@ -695,7 +681,7 @@ theorem sentKnown_transition (hT : FactorCarrier registry.theory S) {s s' : GSta
     (hsent : SentKnown S (sendsKnown S registry) s) :
     SentKnown S (sendsKnown S registry) s' := by
   intro hall t ht u hu
-  have hsub := persistent_subset hst
+  have hsub := GTransition.persistent_subset hst
   have old : GFact.In t ∈ s → KnownUpToInverse S s' u :=
     fun hmem => (hsent hall t hmem u hu).mono hsub
   have new : GFact.In t ∈ st.conclusion → KnownUpToInverse S s' u := by

@@ -127,6 +127,13 @@ theorem GTransition.persistent_subset {s s' : GState Sig} {st : GStep Sig}
   cases h
   exact fun _ hf => Finset.mem_union_left _ hf
 
+/-- A persistent premise of a step is in the persistent part of the state it fires from. -/
+theorem GTransition.persistent_premise {s s' : GState Sig} {st : GStep Sig}
+    (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.premise)
+    (hp : f.isPersistent = true) : f ∈ s.persistent := by
+  cases h with
+  | mk _ frame _ _ _ hpers => exact hpers (by simp [filterPersistent, hf, hp])
+
 /-- A transition adds the persistent facts its step concludes. -/
 theorem GTransition.concluded_mem {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.conclusion)
@@ -453,6 +460,16 @@ theorem kuFreeLabels_singleton_eq_nil {st : GStep Sig} (h : ∀ a ∈ st.label, 
   have : (st.label.filter fun a => a.isKU = false) = 0 :=
     Multiset.filter_eq_nil.mpr fun a ha => by simp [h a ha]
   simp [kuFreeLabels, this]
+
+/-- Steps that log only `KU` actions add nothing to `kuFreeLabels`. -/
+theorem kuFreeLabels_eq_nil_of_ku {dt : GDetailedTrace Sig}
+    (h : ∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) : dt.kuFreeLabels = [] := by
+  induction dt with
+  | nil => rfl
+  | cons st dt ih =>
+      rw [show st :: dt = [st] ++ dt from rfl, kuFreeLabels_append,
+        kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
+        ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
 
 /-- A rewriting keeps `kuFreeLabels` when every block has the labels of its step. -/
 theorem kuFreeLabels_rewrite {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig}

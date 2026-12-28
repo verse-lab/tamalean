@@ -678,7 +678,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
   have hsolved' : ∀ c : Bool, (c && openedIn registry.theory (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
-    rw [AttackerMoves.readCtx_idem]; intro c; rw [hop]; simp
+    rw [readCtx_readCtx]; intro c; rw [hop]; simp
   -- the opening, the chase it is, and that the search accepts it
   suffices ∃ r, formulaMove? registry.theory (readCtx l.ctx) l.memo φ = some (some r) ∧
       (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧

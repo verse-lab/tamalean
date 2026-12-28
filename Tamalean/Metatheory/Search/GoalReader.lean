@@ -572,7 +572,7 @@ private theorem firstOf_cons_none {α : Type} {t : Unit → Option α} {ts : Lis
   · exact ⟨rfl, h⟩
   · cases h
 
-private theorem eq_nil_of_head?_map_eq_none {α β : Type} {g : α → β} {l : List α}
+theorem eq_nil_of_head?_map_eq_none {α β : Type} {g : α → β} {l : List α}
     (h : l.head?.map g = none) : l = [] := by
   cases l with
   | nil => rfl
@@ -670,5 +670,47 @@ theorem sortedMetas_expand (ctx : Ctx Sig) : sortedMetas ctx.expand = sortedMeta
 theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
     ctxDefs T ctx.expand = ctxDefs T ctx := by
   simp only [ctxDefs_eq_foldl, ctxEqPairs_expand, sortedMetas_expand]
+
+/-! ## Expansions and first answers -/
+
+/-- No constraint of an expansion is a node. -/
+theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
+    c.isNode = false := by
+  simp only [readCtx, Ctx.expand] at hc
+  split at hc
+  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
+    cases d with
+    | node s n => simp [Constraint.expandOne] at hd
+    | edge s k t l =>
+        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with rfl | rfl <;> rfl
+    | chain s k t l =>
+        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with rfl | rfl <;> rfl
+    | formula _ | termCondition _
+    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
+        rw [List.mem_singleton.mp hd]; rfl
+  · rename_i hn
+    cases hcn : c.isNode
+    · rfl
+    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
+
+/-- The expansion of an expansion is itself: it has no node. -/
+theorem readCtx_readCtx (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
+  Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx hc
+
+open Tamalean.Engine.Refutation.SolvedForm in
+/-- The first answer of a list of thunks is an answer of one of them. -/
+theorem firstOf_eq_some {α : Type} :
+    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
+  | [], _, h => by simp [firstOf] at h
+  | t :: ts, a, h => by
+      simp only [firstOf] at h
+      split at h
+      · rename_i b hb
+        cases h
+        exact ⟨t, List.mem_cons_self, hb⟩
+      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some h
+        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
 
 end Tamalean.Metatheory.Refutation.Search

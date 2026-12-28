@@ -565,7 +565,7 @@ private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCa
     obtain ⟨r, hr, he⟩ := hbound m (hfixedB m hm)
     rw [he] at hvm
     exact (hσ.lookup m r hr).2.1 v hvm
-  have hqres : resolveN defs n q = q := resolveN_of_fixed (subst_eq_self q (hfixR q hqB)) n
+  have hqres : resolveN defs n q = q := resolveN_of_fixed (GTermPattern.subst_eq_self_of q (hfixR q hqB)) n
   have hqv : registry.theory.normTerm (q.eval (openNames registry X)) =
       registry.theory.normTerm (pat.eval θ) := by
     rw [hval, ← hq, GTermPattern.eval_subst]
@@ -600,7 +600,7 @@ private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCa
               rwa [hts] at this
             refine ⟨hpB, fun v hv => hqx v ?_, ?_⟩
             · rw [← hinst]
-              exact mem_metas_subst_of_mem _ pat hmp (by rw [hts]; exact hv)
+              exact Spec.GTermPattern.mem_metas_subst_of_mem _ pat hmp (by rw [hts]; exact hv)
             · have h := normTerm_var_eq_of_argwisePath (T := registry.theory)
                 (ν₁ := fun v => (σ₀.toSubst v).eval (openNames registry X)) (ν₂ := θ) pat
                 (argwisePath?_of_varsArgwise hmU pat hmp hU)
@@ -628,7 +628,7 @@ private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCa
           simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hvm
           subst hvm
           exact ⟨fun _ => hm, fun h => absurd hmU h⟩
-      have hRres : resolveN defs n R = R := resolveN_of_fixed (subst_eq_self R fun v hv => by
+      have hRres : resolveN defs n R = R := resolveN_of_fixed (GTermPattern.subst_eq_self_of R fun v hv => by
         by_cases hvU : v ∈ unboundIn xs σ
         · exact hfixB v (List.mem_filter.mp hvU).1
         · obtain ⟨r, hr, hvr⟩ := (hRmeta v hv).2 hvU
@@ -769,7 +769,7 @@ private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCa
               · rw [hl] at hr; cases hr
               have hyR : y ∈ R.metas := by
                 rw [← hR]
-                exact mem_metas_subst_of_mem _ pat hy (by rw [he]; simp)
+                exact Spec.GTermPattern.mem_metas_subst_of_mem _ pat hy (by rw [he]; simp)
               have hyP := mem_metas_normPat_of_varsArgwise hK hRc.1 hRU y hyU hyR
               simp [hyU, hyP]
 

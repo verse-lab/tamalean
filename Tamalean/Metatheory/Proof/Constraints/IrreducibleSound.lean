@@ -84,18 +84,6 @@ theorem sameValue_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
 
 /-! ## Decomposition -/
 
-/-- Equal images of two lists under `g` give equal images of the pairs of their zip. -/
-theorem eq_of_mem_zip_of_map_eq {α β : Type _} (g : α → β) : ∀ {as bs : List α},
-    as.map g = bs.map g → ∀ {x y}, (x, y) ∈ as.zip bs → g x = g y
-  | [], _, _, _, _, hm => by simp at hm
-  | _ :: _, [], h, _, _, _ => by simp at h
-  | a :: as, b :: bs, h, x, y, hm => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
-      rcases hm with ⟨rfl, rfl⟩ | hm
-      · exact h.1
-      · exact eq_of_mem_zip_of_map_eq g h.2 hm
-
 theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (a b : Sig.GTermPattern) :

@@ -13,6 +13,7 @@ import Tamalean.Metatheory.Search.AttackerMoves
 import Tamalean.Metatheory.Search.FormulaMoves
 import Tamalean.Metatheory.Search.GoalReader
 import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.RealizationSound
 import Tamalean.Metatheory.Search.Invariant.Shape
 import Tamalean.Metatheory.Normalized.NodeNormalSound
 import Tamalean.Metatheory.Search.ReachedSound
@@ -145,18 +146,6 @@ theorem normPat_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern}
 
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 
-/-- Two lists of one length whose pairs a function maps alike are mapped alike. -/
-theorem map_eq_map_of_zip {α β : Type} {g : α → β} :
-    ∀ {as bs : List α}, as.length = bs.length → (∀ x ∈ as.zip bs, g x.1 = g x.2) →
-      as.map g = bs.map g
-  | [], [], _, _ => rfl
-  | [], _ :: _, hl, _ => by simp at hl
-  | _ :: _, [], hl, _ => by simp at hl
-  | a :: as, b :: bs, hl, h => by
-      simp only [List.map_cons, List.cons.injEq]
-      exact ⟨h (a, b) (by simp), map_eq_map_of_zip (by simpa using hl)
-        fun x hx => h x (by simp [hx])⟩
-
 /-- **`equated` is a congruence at every head**: two applications of one head and arity whose
 arguments are `equated` one by one are.  Where every pair is one term after the definitions, so
 are the applications; else the encodings of the applications at an offset above both normalize
@@ -171,7 +160,7 @@ theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier regis
   rw [resolveN_func_map _, resolveN_func_map _]
   by_cases hall : ∀ x ∈ as.zip bs,
       resolveN defs (defs.length + 1) x.1 = resolveN defs (defs.length + 1) x.2
-  · exact .inl (by rw [map_eq_map_of_zip hl hall])
+  · exact .inl (by rw [SolvedForm.map_eq_of_zip hl hall])
   refine .inr ?_
   generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
     (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
@@ -197,7 +186,7 @@ theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier regis
           (hoff ▸ Nat.le_max_left _ _)
       · exact hle (List.mem_map.mpr ⟨x.2, (List.of_mem_zip hx).2, rfl⟩)
           (hoff ▸ Nat.le_max_right _ _)
-  exact map_eq_map_of_zip hl key
+  exact SolvedForm.map_eq_of_zip hl key
 
 /-- **Two applications of one head that are not `equated` have a pair of arguments that is
 not.** -/
@@ -227,7 +216,7 @@ own metavariable. -/
 theorem hasDef_eq_false_of_mem_resolveN {defs : List (TermMetaId × Sig.GTermPattern)}
     (hac : DefsAcyclic defs) (p : Sig.GTermPattern) {y : TermMetaId}
     (hy : y ∈ (resolveN defs (defs.length + 1) p).metas) : hasDef defs y = false := by
-  have hσ := subst_eq_self_metaVar _ (resolveN_fixed hac p) y hy
+  have hσ := GTermPattern.metaVar_of_subst_eq_self _ (resolveN_fixed hac p) y hy
   cases hd : hasDef defs y
   · rfl
   · exact absurd (Relation.TransGen.single ⟨hd, by rw [hσ]; simp⟩) (hac y)
@@ -236,7 +225,7 @@ theorem hasDef_eq_false_of_mem_resolveN {defs : List (TermMetaId × Sig.GTermPat
 theorem resolveN_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)}
     {R : Sig.GTermPattern} (h : ∀ y ∈ R.metas, hasDef defs y = false) (n : Nat) :
     resolveN defs n R = R :=
-  resolveN_of_fixed (subst_eq_self R fun m hm => defsSubst_of_hasDef_eq_false (h m hm)) n
+  resolveN_of_fixed (GTermPattern.subst_eq_self_of R fun m hm => defsSubst_of_hasDef_eq_false (h m hm)) n
 
 variable {sorted : List TermMetaId}
 
@@ -1040,7 +1029,7 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier regis
       simp only [resolvedIn] at hcs ⊢
       rw [resolveN_func_map _] at hcs
       simp only [GTerm.func.injEq, true_and] at hcs
-      exact eq_of_map_eq_self hcs c hc
+      exact List.eq_of_map_eq_self hcs c hc
     have hpr : resolvedIn registry ctx (.func f as) = .func f as := by
       simp only [resolvedIn]
       rw [← hpf, resolveN_ctxDefs_resolveN]

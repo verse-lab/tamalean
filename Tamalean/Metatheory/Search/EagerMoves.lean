@@ -79,7 +79,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 theorem Resolved.of_res (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     (Resolved.of registry (readCtx ctx)).res = resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) := by
-  simp only [Resolved.of, SolvedForm.readCtx_idem]
+  simp only [Resolved.of, readCtx_readCtx]
 
 end Tamalean.Engine.Refutation.Search
 
@@ -99,7 +99,7 @@ theorem mem_logged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     Constraint.observed (.KU a) s ∈ readCtx ctx ∧
       ρ = (Resolved.of registry (readCtx ctx)).res a := by
   rw [Resolved.of_res]
-  simp only [Resolved.of, SolvedForm.readCtx_idem] at h
+  simp only [Resolved.of, readCtx_readCtx] at h
   obtain ⟨⟨A, s'⟩, hA, hAs⟩ := List.mem_filterMap.mp h
   cases A <;> simp only [reduceCtorEq, Option.some.injEq, Prod.mk.injEq] at hAs
   obtain ⟨rfl, rfl, rfl⟩ := hAs
@@ -117,7 +117,7 @@ theorem mem_logged_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     ((Resolved.of registry (readCtx ctx)).res a, a, s) ∈
       (Resolved.of registry (readCtx ctx)).logged := by
   rw [Resolved.of_res]
-  simp only [Resolved.of, SolvedForm.readCtx_idem]
+  simp only [Resolved.of, readCtx_readCtx]
   exact List.mem_filterMap.mpr ⟨(.KU a, s), List.mem_filterMap.mpr ⟨_, h, rfl⟩, rfl⟩
 
 end Tamalean.Metatheory.Refutation.Search
@@ -135,7 +135,7 @@ theorem Resolved.of_norm_res (registry : GRuleRegistry Sig) [RegistryCarrier reg
     (ctx : Ctx Sig) (a : Sig.GTermPattern) :
     (Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res a) =
       resolveNorm registry.theory (ctxDefs registry.theory (readCtx ctx)) a := by
-  simp only [Resolved.of, SolvedForm.readCtx_idem, resolveNorm]
+  simp only [Resolved.of, readCtx_readCtx, resolveNorm]
 
 /-- **The merges read the logged `KU` as the definitions leave them** where the context passes
 the scope's tests, over a carrier that normalizes an application of a constructor argument by
@@ -570,7 +570,7 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig} [RegistryCarrie
     (h : m ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
   unfold eagerSplitMoves at h
-  simp only [SolvedForm.readCtx_idem] at h
+  simp only [readCtx_readCtx] at h
   split at h
   · cases h
   · obtain ⟨⟨ρ, t, j⟩, hl, hm⟩ := List.mem_filterMap.mp h

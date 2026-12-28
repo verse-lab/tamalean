@@ -478,7 +478,7 @@ theorem unionDerivedStep_of_mem :
 /-- A derivation logs only `KU` actions: it adds nothing to `kuFreeLabels`. -/
 theorem kuFreeLabels_unionDeriveKU {t : Sig.GTerm} (hn : registry.theory.normTerm t = t) :
     (unionDeriveKU registry heads u req.isConstructor req.binary t).kuFreeLabels = [] :=
-  kuFreeLabels_of_isKU fun st hst => (unionDerivedStep_of_mem req t hn st hst).label_isKU
+  GDetailedTrace.kuFreeLabels_eq_nil_of_ku fun st hst => (unionDerivedStep_of_mem req t hn st hst).label_isKU
 
 /-! ### The derivation runs -/
 

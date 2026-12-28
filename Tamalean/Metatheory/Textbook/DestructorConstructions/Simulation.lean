@@ -435,7 +435,7 @@ theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw 
           simulate_destructorConstruction hr hc hL hb hfixR h₁ hlast hd hfit' hrel
         refine ⟨dt₁ ++ blk, s₁', h₁.append hsteps, hrel', ?_⟩
         rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab,
-          List.map_append, kuFreeLabels_eq_nil_of_ku hku,
+          List.map_append, GDetailedTrace.kuFreeLabels_eq_nil_of_ku hku,
           GDetailedTrace.kuFreeLabels_singleton_eq_nil (destructorConstruction_label hd)]
         rfl
 

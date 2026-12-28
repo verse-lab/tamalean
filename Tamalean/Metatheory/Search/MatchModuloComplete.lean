@@ -426,7 +426,7 @@ theorem matchModAC_complete {acs : List Sig.FunSym} {vars : List TermMetaId}
               simp only [varsCongruent, hac, ↓reduceIte, List.all_eq_true, Bool.not_eq_true'] at hc
               exact hc
             have hsub : (GTermPattern.func f ps).subst (instVars vars τ) = .func f ps :=
-              Checker.subst_eq_self _ fun m hm => by
+              GTermPattern.subst_eq_self_of _ fun m hm => by
                 have : m ∉ vars := by simpa using hnv m hm
                 simp [instVars, this]
             refine ⟨σ, ?_, ExtendsAt.refl fun w => ?_⟩

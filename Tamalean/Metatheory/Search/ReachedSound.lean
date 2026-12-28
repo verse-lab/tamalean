@@ -960,6 +960,104 @@ theorem LeafPlan.dataPasses_scope {p : LeafPlan Sig} (hd : p.dataPasses .noDestr
     p.dataPasses ShapeTest.scope = true :=
   LeafPlan.dataPasses_inf hd (LeafPlan.dataPasses_inf hw hn)
 
+/-- A move a substitution proposes supplies no data. -/
+theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : substitutionMove? registry D ctx next = some m) :
+    m.1.dataChecked = true := by
+  unfold substitutionMove? at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hx
+  unfold substitutionFor? at hx
+  dsimp only at hx
+  split at hx
+  · cases hx
+  split at hx
+  · cases hx
+    rfl
+  · cases hx
+
+/-- The solution of an equation in a group the search proposes has data that apply no destructor
+and are well formed. -/
+theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : groupSolveMove? registry ctx next = some m) : m.1.dataChecked = true := by
+  unfold groupSolveMove? at h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  split at h
+  · split at h
+    · cases h
+    · rename_i hck
+      split at h
+      · split at h
+        · cases h
+        · cases h
+          simpa using hck
+      · cases h
+  · cases h
+
+/-- **The collision moves supply no data**: none is an instance. -/
+theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
+    {next : Supply} {b tam : Bool} {r : Reduction Sig}
+    (h : r ∈ collisionMoves registry ctx next b tam) :
+    r.dataChecked = true := by
+  simp only [collisionMoves, List.mem_append] at h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
+  · obtain ⟨⟨n, members⟩, -, h⟩ := List.mem_flatMap.mp h
+    dsimp only at h
+    split at h
+    · simp only [List.mem_singleton] at h
+      subst h
+      rfl
+    · split at h
+      · simp only [List.mem_singleton] at h
+        subst h
+        rfl
+      · cases h
+  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
+    rfl
+  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
+    rfl
+  · unfold nodeEqMoves at h
+    dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨⟨s, t⟩, -, hst⟩ := List.mem_filterMap.mp h
+      unfold nodeEqMove? at hst
+      split at hst
+      · cases hst
+      · split at hst
+        · cases hst
+          rfl
+        · cases hst
+  · unfold edgeUniqueMoves at h
+    dsimp only at h
+    split at h
+    · cases h
+    · cases h
+    · obtain ⟨_, -, he⟩ := List.mem_filterMap.mp h
+      split at he
+      · split at he
+        · cases he
+        · cases he
+          rfl
+      · split at he
+        · cases he
+          rfl
+        · cases he
+  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
+    rfl
+  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
+
 /-- **The data of every move the search takes apply no destructor and have every application at
 its symbol's arity**: `acceptedMoves` keeps no other (`Reduction.dataChecked`). -/
 theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]

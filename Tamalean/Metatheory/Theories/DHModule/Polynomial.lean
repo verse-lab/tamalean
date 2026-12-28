@@ -248,12 +248,6 @@ theorem gden_norm_exp (b e : GTerm TSig) :
 
 theorem gden_norm_neutral : gden S (norm (top S) (.func S.neutral [])) = 0 := gden_neutral
 
-private theorem acSpec₁_equations (f : TSig.FunSym) :
-    Theories.AC.equations f =
-      Spine.swapEq f ++
-        [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
-
 /-- Every equation is one of the ring's, or one of AC for `gmult`, exponentiation's or the
 module's. -/
 theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ EquationalTheory.equations S) :
@@ -277,7 +271,7 @@ theorem ring_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
-  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations, ExpRing.eqsWithoutAC] at hmem
+  rw [ExpRing.eqs, AC.equations_eq_swapEq, AC.equations_eq_swapEq, ExpRing.eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
@@ -294,7 +288,7 @@ theorem module_agree :
       modRules S → ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine gden_injective (isGrp_norm S _) (isGrp_norm S _) ?_
-  rw [AC.acSpec₁_equations, acSpec₁_equations] at hmem
+  rw [AC.acSpec₁_equations, AC.equations_eq_swapEq] at hmem
   simp only [Spine.swapEq, DHRing.expRules, modRules, List.cons_append, List.nil_append,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

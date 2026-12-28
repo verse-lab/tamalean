@@ -75,7 +75,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace AttackerMoves
 
-open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap dck_of_mem_formulaMoves mem_of_mem_dedupFirstAux dck_of_substitutionMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap dck_of_mem_formulaMoves mem_of_mem_dedupFirstAux dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction other than an instance, which
@@ -632,8 +632,8 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier r
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
-      (fun _ hm => dck_of_substitutionMove? hm) (fun _ hm => dck_of_groupSolveMove? hm)
-      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
+      (fun _ hm => dataChecked_of_substitutionMove? hm) (fun _ hm => dataChecked_of_groupSolveMove? hm)
+      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dataChecked_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dck_of_mem_equationMoves hr)
@@ -870,26 +870,6 @@ theorem accept_of_progress {registry : GRuleRegistry Sig} [RegistryCarrier regis
 /-! ## The failure of the condition on attacker facts -/
 
 open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
-theorem firstOf_eq_some' {α : Type} :
-    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a →
-      ∃ t ∈ ts, t () = some a
-  | [], _, h => by simp [firstOf] at h
-  | t :: ts, a, h => by
-      simp only [firstOf] at h
-      split at h
-      · rename_i b hb
-        cases h
-        exact ⟨t, List.mem_cons_self, hb⟩
-      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some' h
-        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
-
-theorem orElse_eq_some' {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
-    (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
-  cases o with
-  | none => exact .inr h
-  | some b => exact .inl h
-
-open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A failure of the condition on attacker facts is the condition's own**: every other
 condition of the check fails with a failure of another kind. -/
 theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -900,7 +880,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [Registr
     explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
       ctx (cert.withNodes ctx) = some (.goal (.attacker f)) := by
   unfold firstFailure at h
-  obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
@@ -926,7 +906,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [Registr
   · exact htv
   · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some' htv
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
     · rw [pairingFailure_eq] at htv'
@@ -973,7 +953,7 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} [RegistryCarrie
   dsimp only at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
-  rcases orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | chain s' k' t' l' =>
@@ -1330,33 +1310,6 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
       · exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_chainMoves
           (chainStep_mem_chainMoves hopen hout (by simp [hwait]) (fun _ => hdepth))) hm
 
-/-! ## The expansion of an expansion -/
-
-theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
-    (hc : c ∈ readCtx ctx) : c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-/-- The expansion of an expansion is itself. -/
-theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_eq_false_of_mem_readCtx hc
-
 /-! ## The chase of a fact is accepted -/
 
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
@@ -1470,7 +1423,7 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCa
     supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx =
       some (.goal (.premise f)) := by
   unfold firstFailure at h
-  obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
@@ -1496,7 +1449,7 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCa
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some' htv
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
     · rw [pairingFailure_eq] at htv'
@@ -1531,11 +1484,11 @@ theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig} [RegistryC
       rw [supplyFailure_eq] at h'
       obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h'
       cases hfe
-      rcases orElse_eq_some' hf with h1 | h2
+      rcases orElse_eq_some hf with h1 | h2
       · obtain ⟨⟨F', s', pos'⟩, hx, he⟩ := Option.map_eq_some_iff.mp h1
         cases he
         exact hx
-      · rcases orElse_eq_some' h2 with h2 | h2
+      · rcases orElse_eq_some h2 with h2 | h2
         · obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h2
           cases r <;> cases hr
         · dsimp only at h2
@@ -1654,7 +1607,7 @@ theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig} [RegistryCarrier reg
   dsimp only at he
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
   cases hfe
-  rcases orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | node s' n =>

@@ -79,7 +79,7 @@ theorem normPat_args_of_gate {T : GTheory Sig} {f : Sig.FunSym} (h : argwiseGate
     {ps : List Sig.GTermPattern} (hn : normPat T (.func f ps) = .func f ps) :
     ∀ p ∈ ps, normPat T p = p := by
   rw [normPat_func_of_gate h, GTerm.func.injEq] at hn
-  exact eq_of_map_eq_self hn.2
+  exact List.eq_of_map_eq_self hn.2
 
 /-- **An atom is its own open normal form.** -/
 theorem normPat_of_atom {T : GTheory Sig} {p : Sig.GTermPattern}
@@ -304,7 +304,7 @@ theorem normPat_subst_instVars {T : GTheory Sig} {U : List TermMetaId}
       · have hm := h.2 hf
         have hs : ∀ σ : TermMetaId → Sig.GTermPattern, (∀ v, v ∉ U → σ v = .metaVar v) →
             (GTermPattern.func f ps).subst σ = .func f ps := fun σ hσ =>
-          subst_eq_self _ fun m hm' => hσ m (hm m hm')
+          GTermPattern.subst_eq_self_of _ fun m hm' => hσ m (hm m hm')
         rw [hs _ (fun v hv => by simp [instVars, hv]), hs _ (fun v hv => by simp [instVars, hv])]
         exact hP
       · have hargs := normPat_args_of_gate hf hP
@@ -475,21 +475,6 @@ theorem constructorOnly_of_isSubterm {u t : Sig.GTerm} (hsub : u.IsSubterm t)
       rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
       exact ht.2 a ha
 
-/-- **An instance of a pattern without destructors at values without destructors has none.** -/
-theorem constructorOnly_eval {θ : Sig.TermValuation} (hθ : ∀ m, (θ m).constructorOnly = true) :
-    ∀ p : Sig.GTermPattern, p.constructorOnly = true → (p.eval θ).constructorOnly = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m => intro _; exact hθ m
-  | fresh _ | const _ => intro h; exact h
-  | func f args ih =>
-      intro h
-      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [GTermPattern.eval_func, GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true]
-      refine ⟨h.1, fun a ha => ?_⟩
-      obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
-      exact ih a₀ ha₀ (h.2 a₀ ha₀)
-
 /-- **An atom of an instance is a name of the pattern or within the value of one of its
 variables.** -/
 theorem atom_subterm_eval {θ : Sig.TermValuation} {x : Sig.GTerm}
@@ -612,7 +597,7 @@ theorem exists_pattern_of_subterm_normTerm {registry : GRuleRegistry Sig} [Regis
   have hθa : ∀ m, (openNames registry X m).constructorOnly = true ∧
       (openNames registry X m).wellFormed = true := fun m => by
     rcases hθ m with ⟨c, h⟩ | ⟨k, h⟩ <;> rw [h] <;> exact ⟨rfl, rfl⟩
-  have hRco := constructorOnly_eval (fun m => (hθa m).1) R hco
+  have hRco := GTermPattern.eval_constructorOnly (fun m => (hθa m).1) R hco
   have hRwf := GTermPattern.wellFormed_eval R hwf fun m _ => (hθa m).2
   obtain ⟨hnco, hnwf⟩ := hL.constructible _ hRco hRwf
   refine exists_pattern_of_atoms hθ hRw t (constructorOnly_of_isSubterm ht hnco)

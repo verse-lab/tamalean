@@ -1549,28 +1549,6 @@ theorem lookup_map_pair (f : TermMetaId → Sig.GTermPattern) {y : TermMetaId} :
       · simp only [hz, ↓reduceIte]
         exact lookup_map_pair f L ((List.mem_cons.mp h).resolve_left (Ne.symm hz))
 
-/-- **A pattern a substitution leaves alone has each variable left alone.** -/
-theorem metaVar_of_subst_eq_self {θ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, p.subst θ = p → ∀ m ∈ p.metas, θ m = .metaVar m := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m =>
-      intro h m' hm
-      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-      subst hm
-      simpa using h
-  | fresh _ | const _ => intro _ m hm; simp at hm
-  | func f args ih =>
-      intro h m hm
-      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨a, ha, hm⟩ := hm
-      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
-      have h2 := congrArg (fun l => l[k]?) h
-      simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
-        Option.some.injEq] at h2
-      exact ih _ ha h2 m hm
-
 /-- A variable of what the definitions resolve a pattern to is the pattern's, or a definition's. -/
 theorem mem_metas_resolveN {defs : List (TermMetaId × Sig.GTermPattern)} :
     ∀ (k : Nat) (p : Sig.GTermPattern) {m : TermMetaId}, m ∈ (resolveN defs k p).metas →
@@ -2298,7 +2276,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       · exact hm m hm'
       · exact hdefsX d hd m hm'
     have hfix : defsSubst (ctxDefs registry.theory (readCtx X)) m = .metaVar m :=
-      metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
+      GTermPattern.metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
     rw [htv m hmX]
     simp only [valuation]
     rw [← ctxDefs_readCtx, resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]

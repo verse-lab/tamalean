@@ -492,7 +492,7 @@ theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig} [Regis
     traceFailure registry D ctx cert = some (.trace why) := by
   unfold firstFailure at h
   dsimp only at h
-  obtain ⟨t, ht, htv⟩ := exists_of_firstOf_eq_some h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨_, hg⟩ := equationFailure_eq_some htv
@@ -510,7 +510,7 @@ theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig} [Regis
     cases hg
   · obtain ⟨_, hg⟩ := formulaFailure_eq_some htv
     cases hg
-  · obtain ⟨u, hu, huf⟩ := exists_of_firstOf_eq_some htv
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
     rcases hu with rfl | rfl | rfl
     · obtain ⟨_, hg⟩ := pairingFailure_eq_some huf
@@ -528,12 +528,6 @@ theorem firstOf_cons_of_ne {α : Type} {t : Unit → Option α} {ts : List (Unit
   rcases firstOf_cons_eq_some_iff.mp h with h' | h'
   · exact absurd rfl (hne a h')
   · exact h'
-
-private theorem eq_nil_of_head?_map_eq_none' {α β : Type} {g : α → β} {l : List α}
-    (h : l.head?.map g = none) : l = [] := by
-  cases l with
-  | nil => rfl
-  | cons a l => cases h
 
 /-- **A context that fails the solved check at its last condition only passes every other
 one**: each earlier condition reports a failure of another kind (`traceFailure_of_firstFailure_trace`),
@@ -578,7 +572,7 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig} [Registr
     subst hba; obtain ⟨_, hg⟩ := formulaFailure_eq_some hb; cases hg
   obtain ⟨hn, -⟩ := firstOf_cons_of_ne h fun b hb hba => by
     subst hba
-    obtain ⟨u, hu, huf⟩ := exists_of_firstOf_eq_some hb
+    obtain ⟨u, hu, huf⟩ := firstOf_eq_some hb
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
     rcases hu with rfl | rfl | rfl
     · obtain ⟨_, hg⟩ := pairingFailure_eq_some huf; cases hg
@@ -590,11 +584,11 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig} [Registr
   refine ⟨he, hc, hi, hs, ha, hx, hp, hm, ho, ?_⟩
   simp only [classFailure, layoutFailure, supplyFailure, actionFailure, explainedFailure,
     formulaFailure, pairingFailure, mergeFailure, orderFailure] at hc hl hs ha hx hf hp hm ho
-  simp only [SolvedForm.openGoals, eq_nil_of_head?_map_eq_none' hc, eq_nil_of_head?_map_eq_none' hl,
-    eq_nil_of_head?_map_eq_none' hs, eq_nil_of_head?_map_eq_none' ha,
-    eq_nil_of_head?_map_eq_none' hx, eq_nil_of_head?_map_eq_none' hf,
-    eq_nil_of_head?_map_eq_none' hp, eq_nil_of_head?_map_eq_none' hm,
-    eq_nil_of_head?_map_eq_none' ho, List.append_nil]
+  simp only [SolvedForm.openGoals, eq_nil_of_head?_map_eq_none hc, eq_nil_of_head?_map_eq_none hl,
+    eq_nil_of_head?_map_eq_none hs, eq_nil_of_head?_map_eq_none ha,
+    eq_nil_of_head?_map_eq_none hx, eq_nil_of_head?_map_eq_none hf,
+    eq_nil_of_head?_map_eq_none hp, eq_nil_of_head?_map_eq_none hm,
+    eq_nil_of_head?_map_eq_none ho, List.append_nil]
 
 end Tamalean.Metatheory.Refutation.SolvedForm
 
@@ -4160,24 +4154,6 @@ theorem leafCloses_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier regi
 
 /-! ## No open leaf has a normal-form condition without a table of variants -/
 
-theorem orElse_eq_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
-    (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
-  cases o with
-  | none => exact .inr h
-  | some b => exact .inl h
-
-theorem firstOf_eq_some {α : Type} :
-    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
-  | [], _, h => by simp [firstOf] at h
-  | t :: ts, a, h => by
-      simp only [firstOf] at h
-      split at h
-      · rename_i b hb
-        cases h
-        exact ⟨t, List.mem_cons_self, hb⟩
-      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some h
-        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
-
 /-- **The values the check gives the variables of a normal-form condition on `p`**: each variable
 the value its definition resolves to, normalized, with a name of its own, a fresh name above every
 fresh name of `p` and of the resolutions, for each variable the definitions leave open
@@ -6191,7 +6167,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier 
   dsimp only at he
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
   cases hfe
-  rcases AttackerMoves.orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · -- a constraint of the context
     obtain ⟨c, hcm, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
@@ -6266,7 +6242,7 @@ theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier 
   dsimp only at he
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
   cases hfe
-  rcases AttackerMoves.orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · -- a constraint of the context
     obtain ⟨c, hcm, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
@@ -6333,7 +6309,7 @@ theorem exists_hasDef_of_resolveN_ne {defs : List (TermMetaId × Sig.GTermPatter
     {p : Sig.GTermPattern} {k : Nat} (h : resolveN defs k p ≠ p) :
     ∃ x ∈ p.metas, hasDef defs x = true := by
   refine Classical.byContradiction fun hno => h (resolveN_of_fixed ?_ k)
-  refine subst_eq_self p fun m hm => defsSubst_of_hasDef_eq_false ?_
+  refine GTermPattern.subst_eq_self_of p fun m hm => defsSubst_of_hasDef_eq_false ?_
   exact Bool.eq_false_iff.mpr fun hd => hno ⟨m, hm, hd⟩
 
 /-- A defined metavariable's definition is among the definitions. -/
@@ -6647,7 +6623,7 @@ theorem acceptedMoves_ne_nil_of_substitutionMove? {registry : GRuleRegistry Sig}
     rw [hm]
   unfold acceptedMoves rankedMoves
   rw [hs]
-  simp [FormulaMoves.dck_of_substitutionMove? hm]
+  simp [dataChecked_of_substitutionMove? hm]
 
 /-- A fresh name a node of the context takes is the term of one of its `Fr` premises. -/
 theorem mem_freshTakenList {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaId}

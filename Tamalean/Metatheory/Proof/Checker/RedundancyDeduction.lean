@@ -796,16 +796,6 @@ theorem kuFreeLabels_appendNew (acc blk : GDetailedTrace Sig) :
         rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab, List.append_nil]
       · rw [ite_eq_right hr, GDetailedTrace.kuFreeLabels_append]
 
-/-- A list of steps that log only `KU` actions adds nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_eq_nil_of_silent {dt : GDetailedTrace Sig}
-    (h : ∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) : dt.kuFreeLabels = [] := by
-  induction dt with
-  | nil => rfl
-  | cons st dt ih =>
-      rw [show st :: dt = [st] ++ dt from rfl, GDetailedTrace.kuFreeLabels_append,
-        GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
-        ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
-
 end Once
 
 /-- A persistent fact of the state a prefix of a run reaches is in the state the run reaches. -/

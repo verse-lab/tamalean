@@ -96,16 +96,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formulas of the expansion -/
 
-/-- **A formula of a context's expansion is one of the context**, or the ordering an edge or a
-chain of it adds: a node's record has no formula. -/
-theorem formula_of_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
-    (h : Constraint.formula ψ ∈ readCtx X) :
-    Constraint.formula ψ ∈ X ∨ ∃ i j, ψ = .atom true (.tLt i j) := by
-  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
-  · exact .inl h
-  · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
-    exact .inr ⟨s, t, he⟩
-
 /-- **A sort condition of a context's expansion is one of the context**: a node's record has
 none, its side conditions standing next to it. -/
 theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
@@ -118,7 +108,7 @@ theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTe
 theorem meta_mem_of_formula_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
     (hc : Constraint.formula ψ ∈ readCtx X) {m : TermMetaId}
     (hm : m ∈ (Constraint.formula ψ).termMetas) : m ∈ X.flatMap Constraint.termMetas := by
-  rcases formula_of_mem_readCtx hc with hc | ⟨i, j, rfl⟩
+  rcases Search.formula_mem_of_mem_readCtx hc with hc | ⟨i, j, rfl⟩
   · exact List.mem_flatMap.mpr ⟨_, hc, hm⟩
   · simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
       TraceFormula.termMetas] at hm
@@ -304,7 +294,7 @@ theorem SolvedBuilt.evalT_action (h : SolvedBuilt registry X cert)
       (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   have hX : Constraint.formula (.atom true (.action A t)) ∈ X := by
-    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, he⟩
     · exact hX
     · cases he
   have hB := h.holdsB_action hX (tv := (laidRealization registry X cert).tv)
@@ -321,7 +311,7 @@ theorem SolvedBuilt.evalT_equation (h : SolvedBuilt registry X cert)
     (NNFFormula.atom true (.mEq a b)).evalT registry.theory (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   have hX : Constraint.formula (.atom true (.mEq a b)) ∈ X := by
-    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, he⟩
     · exact hX
     · cases he
   have hE := h.noEquationFailure
@@ -1006,7 +996,7 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
     (NNFFormula.atom false (.mEq a b)).evalT registry.theory (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   have hX : Constraint.formula (.atom false (.mEq a b)) ∈ X := by
-    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, he⟩
     · exact hX
     · cases he
   -- the check does not equate the sides
@@ -1116,7 +1106,7 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
       (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   have hX : Constraint.formula (.atom false (.action A u)) ∈ X := by
-    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, he⟩
     · exact hX
     · cases he
   have huX : u ∈ X.flatMap Constraint.freeSlots := List.mem_flatMap.mpr ⟨_, hX, by
@@ -1218,7 +1208,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
       (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   have hX : Constraint.formula (.atom false (.action A u)) ∈ X := by
-    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, he⟩
     · exact hX
     · cases he
   have huX : u ∈ X.flatMap Constraint.freeSlots := List.mem_flatMap.mpr ⟨_, hX, by
@@ -1291,7 +1281,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
       cases hl'
       rw [hB1, List.mem_singleton] at hAl
       have hBX : Constraint.observed B t ∈ X := by
-        rcases formula_of_mem_readCtx hcB' with hBX | ⟨i, j, he⟩
+        rcases Search.formula_mem_of_mem_readCtx hcB' with hBX | ⟨i, j, he⟩
         · exact hBX
         · cases he
       refine h.evalT_ne_of_notAction hfaith hopen hX hBX hrep ?_
