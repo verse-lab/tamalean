@@ -1,24 +1,28 @@
 module
 
 public import Tamalean.Engine.Tactics.RefutationTactic
+public import Tamalean.Engine.Tactics.KernelRegistry
 public meta import Tamalean.Engine.Tactics.RefutationTactic
+public meta import Tamalean.Engine.Tactics.KernelRegistry
 
 /-!
 # From a lemma of a model to the statement the tactics prove
 
 A lemma the frontend states is a statement of its model: `model.Holds φ` for an all-traces lemma,
 `model.Sat ψ` for an exists-trace one (`Tamalean/Spec/Statements.lean`).  The tactics search and
-check over the model's textbook registry, `registry.textbook`, under its restrictions.  The
-frontend emits, next to each model, the two theorems that join the two
-(`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff` and `sat_iff`):
+check over the textbook registry of the model's numbered twin, `registry.textbook`, under its
+restrictions.  The frontend emits, next to each model, the two theorems that join the two
+(`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff_numbered` and
+`sat_iff_numbered`):
 
-    model.Holds φ ↔ ModuloTheory.HoldsUnder registry.textbook restrictions φ
+    model.Holds φ ↔ ModuloTheory.HoldsUnder registry.textbook restrictions (formula numbering φ)
 
-for a closed formula `φ`, and `ModuloTheory.Holds registry.textbook φ` for a model without
-restrictions.  `bridgeGoal` rewrites a goal that is a lemma of a model (or the negation of an
-all-traces one) with them, and `bridgeProof` a proof of one, so that the tactics then run as on
-the statement over the textbook registry.  The kernel decides that the formula is closed, once per
-goal.  A goal of any other form is left as it is.
+for a closed formula `φ`, and `ModuloTheory.Holds registry.textbook (formula numbering φ)` for a
+model without restrictions.  `bridgeGoal` rewrites a goal that is a lemma of a model (or the
+negation of an all-traces one) with them, and `bridgeProof` a proof of one, so that the tactics
+then run as on the statement over the textbook registry, its formula written with positions
+(`numberedStatement`).  The kernel decides that the formula is closed, once per goal.  A goal of
+any other form is left as it is.
 -/
 
 public meta section
@@ -88,9 +92,16 @@ def modelStatement? (t : Expr) : MetaM (Option ModelStatement) := do
 def ModelStatement.bridgeName (m : ModelStatement) : Name :=
   m.model.getPrefix ++ (if m.holds then `model_holds_iff else `model_sat_iff)
 
+/-- The statement `S` with its formula, the last argument, written as a literal where it is a
+renaming (`formula numbering φ`): the kernel evaluates it (`KernelRegistry.deepNorm`). -/
+def numberedStatement (S : Expr) : MetaM Expr := do
+  let φ := S.appArg!
+  unless φ.isAppOf `Tamalean.Metatheory.SymbolRenaming.formula do return S
+  return mkApp S.appFn! (← KernelRegistry.deepNorm φ)
+
 /-- **The bridge at the lemma's formula**: `model.Holds φ ↔ S` (or `Sat`), with the kernel's
-proof that `φ` is closed; `S` is the statement the tactics prove.  `tactic` names the caller in an
-error. -/
+proof that `φ` is closed; `S` is the statement the tactics prove, its formula a literal
+(`numberedStatement`).  `tactic` names the caller in an error. -/
 def bridgeIff (tactic : String) (m : ModelStatement) : MetaM (Expr × Expr) := do
   let thm := m.bridgeName
   unless (← getEnv).contains thm do
@@ -110,7 +121,8 @@ def bridgeIff (tactic : String) (m : ModelStatement) : MetaM (Expr × Expr) := d
   let iff := mkApp f (← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) closedTy)
   let some (_, rhs) := (← whnfR (← inferType iff)).iff?
     | throwError "{tactic}: unexpected bridge `{thm}`"
-  return (iff, rhs)
+  let rhs ← numberedStatement rhs
+  return (← mkExpectedTypeHint iff (mkApp2 (mkConst ``Iff) m.stmt rhs), rhs)
 
 /-- **Rewrite the goal `g` with its model's bridge**, where it is a lemma of a model or the
 negation of an all-traces one: the new goal is the statement over the textbook registry (its

@@ -164,8 +164,10 @@ syntax (name := tamFunTerm) "tamalean_fun% " ident num : term
 
 open Lean.Elab Lean.Elab.Term Lean.Meta in
 /-- **`tamalean_fun% f n`, the function symbol `f` of arity `n`** of the expected symbol type: its
-constructor `.f`; or, where the symbols are declarations (a model's signature), the model's
-constant `Fun.f` if it is in scope, else the declaration `⟨⟨"f", n⟩, _⟩`. -/
+constructor `.f`; or a generated model's constant of that type in scope, `Fun.f` (a position of
+its numbered twin) or `ModelFun.f` (its declaration); else, where the symbols are declarations,
+the declaration `⟨⟨"f", n⟩, _⟩`, and where they are the positions of a list of declarations, the
+declaration's first position. -/
 @[term_elab tamFunTerm] def elabTamFun : TermElab := fun stx expectedType? => do
   let `(tamalean_fun% $f:ident $n:num) := stx | throwUnsupportedSyntax
   let ty ← tryPostponeIfHasMVars expectedType? "tamalean_fun%: the symbol type is not known"
@@ -178,21 +180,31 @@ constant `Fun.f` if it is in scope, else the declaration `⟨⟨"f", n⟩, _⟩`
     catch _ => saved.restore; return none
   if let some e ← attempt (mkDotIdent f.getId) ty then return e
   if let some e ← attempt (mkIdent (`Fun ++ f.getId)) none then return e
-  do
-    let notOne := m!"`{f.getId}/{n.getNat}` is no function symbol of the signature"
+  if let some e ← attempt (mkIdent (`ModelFun ++ f.getId)) none then return e
+  let notOne := m!"`{f.getId}/{n.getNat}` is no function symbol of the signature"
+  -- `p`, decided by the kernel
+  let decided (p : Expr) : TermElabM Expr := do
+    let inst ← synthInstance (mkApp (mkConst ``Decidable) p)
+    let .ok (.const ``Bool.true _) := Kernel.whnf (← getEnv) (← getLCtx)
+        (mkApp2 (mkConst ``Decidable.decide) p inst) | throwErrorAt f notOne
+    return mkApp3 (mkConst ``of_decide_eq_true) p inst (← mkEqRefl (mkConst ``Bool.true))
+  let declOf (ty : Expr) : TermElabM Expr := do
     let ty' ← whnf ty
     unless ty'.isAppOfArity ``Subtype 2 do throwErrorAt f notOne
     let #[α, p] := ty'.getAppArgs | throwErrorAt f notOne
     unless (← whnfR α).isConstOf ``Decl do throwErrorAt f notOne
     let d := mkApp2 (mkConst ``Decl.mk) (mkStrLit (f.getId.toString (escape := false)))
       (mkNatLit n.getNat)
-    let pd := (mkApp p d).headBeta
-    let inst ← synthInstance (mkApp (mkConst ``Decidable) pd)
-    -- the membership, decided by the kernel
-    let .ok (.const ``Bool.true _) := Kernel.whnf (← getEnv) (← getLCtx)
-        (mkApp2 (mkConst ``Decidable.decide) pd inst) | throwErrorAt f notOne
     return mkApp4 (mkConst ``Subtype.mk ty'.getAppFn.constLevels!) α p d
-      (mkApp3 (mkConst ``of_decide_eq_true) pd inst (← mkEqRefl (mkConst ``Bool.true)))
+      (← decided (mkApp p d).headBeta)
+  let ty' ← whnf ty
+  if ty'.isAppOfArity ``Fin 1 && ty'.appArg!.isAppOfArity ``List.length 2 then
+    let len := ty'.appArg!
+    let d ← declOf len.appFn!.appArg!
+    let .ok (.lit (.natVal k)) := Kernel.whnf (← getEnv) (← getLCtx)
+        (← mkAppM ``List.idxOf #[d, len.appArg!]) | throwErrorAt f notOne
+    return mkApp3 (mkConst ``Fin.mk) len (mkNatLit k) (← decided (← mkAppM ``LT.lt #[mkNatLit k, len]))
+  declOf ty
 
 /-- The function symbol `f` of arity `n` (`tamalean_fun%`). -/
 def mkFun (f : Name) (n : Nat) : MacroM (TSyntax `term) :=

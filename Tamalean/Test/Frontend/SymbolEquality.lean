@@ -8,8 +8,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Frontend: the search compares the generated facts and actions by compiled code
 
-A model's function symbols are its theories' declarations, which compiled code compares by the
-specification's equality; its facts and actions are the model's own enums, with derived
+The search runs over the model's numbered twin, whose function symbols are positions that
+compiled code compares as numbers; its facts and actions are the model's own enums, with derived
 instances, which the kernel and every check read.  The search runs over a copy of the facts and
 actions whose equalities are compiled closures (`enumBoxedFA`,
 `Tamalean/Engine/Syntax/EnumDecEq.lean`).  On MinimalPSK:
@@ -53,7 +53,7 @@ def agreeOn {α : Type} (deq inst : DecidableEq α) (xs : List α) : Bool :=
 
 open Lean Meta in
 /--
-info: Tamalean.Spec.Model.sig Tamalean.Examples.Minimal.MinimalPSK.theories (Tamalean.Engine.enumBoxedFA Tamalean.Examples.Minimal.MinimalPSK.FA)
+info: Tamalean.Engine.numberedSig (Tamalean.Spec.Model.sig Tamalean.Examples.Minimal.MinimalPSK.theories (Tamalean.Engine.enumBoxedFA Tamalean.Examples.Minimal.MinimalPSK.FA)) Tamalean.Examples.Minimal.MinimalPSK.symbols
 -/
 #guard_msgs in
 run_meta do

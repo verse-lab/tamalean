@@ -1985,7 +1985,8 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           | none => m!"{rel}: " ++ msg
       -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
       -- no rule has, and the formula it is read as
-      let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String)) :=
+      let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String ×
+          String)) :=
         thy.restrictions.mapM fun r => do
           let t ← get
           let unknown := r.formula.actions.filter fun (n, _) =>
@@ -1993,7 +1994,8 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           let check ← genFml { what := "restriction", placeholder := true } {} 0 0 r.formula
           let φ := if unknown.isEmpty then r.formula
             else r.formula.dropActions (unknown.map (·.1))
-          return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
+          return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ,
+            ← asModel (genFml { what := "restriction" } {} 0 0 φ))
       -- the restrictions, emitted by `elabTheory` after the signature and before the model, which
       -- holds them: each must be guarded, as Tamarin requires
       let emitRestrictions (tables : Tables) : CommandElabM Bool := withRef cmd do
@@ -2006,8 +2008,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
             throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
               requires (`formulaToGuarded`)"
         let mut kept : Array String := #[]
-        emitCmd "namespace Restrictions"
-        for (r, _, unknown, φ, φStr) in rdefs do
+        for (r, _, unknown, φ, φStr, φModel) in rdefs do
           for (n, p) in unknown do
             logInfo m!"{at_ p}: the restriction `{r.name}` names the action `{n}`, which no rule \
               of the theory has, so that no trace has it: it is read with `F` in place of its \
@@ -2020,14 +2021,18 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
                 to the rule's actions), with `φ`"
             | none => s!"`{noCommentDelims rel}`, restriction `{r.name}`"
           emitCmd (s!"/-- {what}:\n\n{docText r.source}\n-/\n" ++
-            s!"def {ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
-          unless φ matches .tt do kept := kept.push s!"Restrictions.{ctorId r.name}"
-        emitCmd "end Restrictions"
+            s!"def ModelRestrictions.{ctorId r.name} : TraceFormula modelSig :=\n  {φModel}")
+          emitCmd (s!"/-- `ModelRestrictions.{ctorId r.name}` over the positions of the symbols. -/\n" ++
+            s!"def Restrictions.{ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
+          unless φ matches .tt do kept := kept.push (ctorId r.name)
         emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
             those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
             lemmas are stated over them. -/\n" ++
+          s!"def modelRestrictions : List (TraceFormula modelSig) :=\n  \
+            [{", ".intercalate (kept.toList.map (s!"ModelRestrictions.{·}"))}]")
+        emitCmd (s!"/-- `modelRestrictions` over the positions of the symbols. -/\n" ++
           s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
-            [{", ".intercalate kept.toList}]")
+            [{", ".intercalate (kept.toList.map (s!"Restrictions.{·}"))}]")
         return true
       let tables ← withRef .missing <|
         elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt emitRestrictions
@@ -2048,8 +2053,11 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
                 !["K", "KU", "KD"].contains n && !t.actArity.contains n then
               throwErrorAt (refAt p) s!"tamarin_theory_file: the lemma refers to the action \
                 `{n}`, which no rule of the theory has (Tamarin's wellformedness check)"
-          let φ ← genFml {} {} 0 0 (if kd then l.formula.dropActions ["KD"] else l.formula)
+          let read := if kd then l.formula.dropActions ["KD"] else l.formula
+          let φ ← genFml {} {} 0 0 read
           let check ← if kd then genFml { placeholder := true } {} 0 0 l.formula else pure φ
+          -- a statement of the model names the model's symbols
+          let φModel ← if layer?.isNone then asModel (genFml {} {} 0 0 read) else pure φ
           let (kind, allTraces) := if l.existsTrace then ("exists-trace", false)
             else ("all-traces", true)
           -- against the textbook attacker, as the model's statement, or, for a lemma on
@@ -2067,7 +2075,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
                   against the textbook attacker mentions",
                   s!"{stmt}\n    registry\n    {rs}{φ}")
             | none => ("the model's statement, against the textbook attacker",
-                s!"model.{if allTraces then "Holds" else "Sat"}\n    {φ}")
+                s!"model.{if allTraces then "Holds" else "Sat"}\n    {φModel}")
           return (l, check, φ, kd, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), \
               {what}{under}:\n\n" ++
             s!"{docText l.source}\n-/\n" ++

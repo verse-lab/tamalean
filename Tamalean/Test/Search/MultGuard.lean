@@ -165,7 +165,7 @@ theorem b_mult_one (a : S.GTerm) :
 /-- **`mult_guard` holds**: at `x = a`, `y = one` and `#j = #i`. -/
 theorem mult_guard_holds : Lemmas.mult_guard := (model_holds_iff (by decide +kernel)).mpr <| by
   intro dt _ _
-  simp only [TraceFormula.evalE]
+  simp only
   intro a _ k hB
   refine ⟨a, trivial, .func Fun.one [], trivial, k, ?_⟩
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB

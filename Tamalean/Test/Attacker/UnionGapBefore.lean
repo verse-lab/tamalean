@@ -70,8 +70,10 @@ def secretFormula : TraceFormula protocolSig :=
   .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))))
 
-/-- The reader states it as the model's statement, against the textbook attacker. -/
-example : Lemmas.secret_s = model.Holds secretFormula := rfl
+/-- The reader states it, renamed back to the model's symbols, as the model's statement, against
+the textbook attacker. -/
+example : Lemmas.secret_s =
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols) secretFormula) := rfl
 
 /-! ## The invariant -/
 

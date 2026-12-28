@@ -242,8 +242,9 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 
 open Lean Elab Term Meta in
 /-- `formula_of% l`: the formula of the lemma `l`, a theorem or a statement that unfolds to
-a lemma of a model (`model.Holds φ`, `model.Sat φ`), or to `ModuloTheory.Holds registry φ` or
-`ModuloTheory.Sat registry φ` (over `E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`). -/
+a lemma of a model (`model.Holds φ`, `model.Sat φ`; its formula numbered, by the model's
+`numbering`), or to `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ` (over
+`E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`). -/
 elab "formula_of% " l:ident : term => do
   let n ← realizeGlobalConstNoOverloadWithInfo l
   let ci ← getConstInfo n
@@ -251,10 +252,17 @@ elab "formula_of% " l:ident : term => do
   let mut e := if ci.isThm || wasOriginallyTheorem (← getEnv) n then ci.type else mkConst n (ci.levelParams.map mkLevelParam)
   for _ in [0:64] do
     if e.isAppOfArity ``Tamalean.Spec.TraceFormula.HoldsE 4 ||
-        e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 ||
-        e.isAppOfArity ``Tamalean.Spec.Model.Holds 3 ||
-        e.isAppOfArity ``Tamalean.Spec.Model.Sat 3 then
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 then
       return e.appArg!
+    if e.isAppOfArity ``Tamalean.Spec.Model.Holds 3 ||
+        e.isAppOfArity ``Tamalean.Spec.Model.Sat 3 then
+      let env ← getEnv
+      let some (.const m _) := (e.getArg! 1).find? fun
+          | .const c _ => env.contains (c.getPrefix ++ `numbering)
+          | _ => false
+        | break
+      return ← mkAppM ``Tamalean.Metatheory.SymbolRenaming.formula
+        #[mkConst (m.getPrefix ++ `numbering), e.appArg!]
     match ← unfoldDefinition? e with
     | some e' => e := e'
     | none => break

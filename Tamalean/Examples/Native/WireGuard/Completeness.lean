@@ -433,15 +433,15 @@ theorem not_realizedResidual : ¬ RealizedResidual registry D :=
 
 /-- **The formula of an exists-trace lemma of the file** (`model.Sat`, against the textbook
 attacker), read off its statement by unification. -/
-abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
+abbrev satFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Sat φ) : TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- **The formula of an all-traces lemma of the file** (`model.Holds`, against the textbook
 attacker), read off its statement by unification. -/
-abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+abbrev holdsFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Holds φ) : TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- The formula of `lemma first_message_exec: exists-trace`. -/
 abbrev firstMessageExecFormula : TraceFormula protocolSig :=
