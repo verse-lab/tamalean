@@ -98,7 +98,6 @@ public import Tamalean.Metatheory.Search.CoveredSlots
 public import Tamalean.Metatheory.Search.GuardedSeed
 public import Tamalean.Metatheory.Search.MatchModuloShapes
 public import Tamalean.Metatheory.Search.SearchConcrete
-public import Tamalean.Metatheory.Search.LineageMoves
 public import Tamalean.Metatheory.Search.Invariant.Pieces
 public import Tamalean.Metatheory.Search.Invariant.Opened
 public import Tamalean.Metatheory.Search.Invariant.Solved
