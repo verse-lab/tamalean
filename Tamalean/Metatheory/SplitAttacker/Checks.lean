@@ -38,6 +38,7 @@ open Tamalean.Engine
 
 open Tamalean.Metatheory.TextbookAttacker Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
+open Tamalean.Engine.SplitAttacker (isLayer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

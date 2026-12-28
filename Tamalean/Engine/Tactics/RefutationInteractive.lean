@@ -1190,12 +1190,12 @@ def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
     funs := symbolTableE sig inst registry carrier 0
     facts := symbolTableE sig inst registry carrier 1
     actions := symbolTableE sig inst registry carrier 2
-    rules := symbolTableE sig inst registry carrier 3
+    rules := symbolTableE sig inst (← rulesRegistryE registry) carrier 3
     peeled := ← IO.mkRef peeled }
 
 /-- A constraint the search returns, rebuilt as a literal term; the rule of a node is resolved in
-the registry's rule list. -/
-def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
+the registry's rule table (`SymCtx.rules`). -/
+def constraintE (sc : SymCtx) : Checker.ConstraintD → MetaM Expr
   | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
   | .isFresh t => do
       return mkAppN (mkConst ``Constraint.termCondition)
@@ -1204,9 +1204,8 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.termCondition)
         #[sc.sig, mkAppN (mkConst ``GTermCondition.isConst) #[sc.tsig, ← patE sc t]]
   | .node s rule inst => do
-      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, ← destructorsE registry, registry]
       let n := mkAppN (mkConst ``Tamalean.Engine.Refutation.Checker.Node.mk)
-        #[sc.sig, ← symAt sc 3 rules rule, ← patsE sc inst]
+        #[sc.sig, ← symAt sc 3 sc.rules rule, ← patsE sc inst]
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
   | .edge s k t l =>
       return mkAppN (mkConst ``Constraint.edge) #[sc.sig, timeE s, natE k, timeE t, natE l]
@@ -1224,7 +1223,7 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
 def ctxLiteral (tacticName : String) (sig registry : Expr) (ctx : List Checker.ConstraintD) :
     MetaM Expr := do
   let sc ← mkSymCtx tacticName sig registry
-  return listE (mkApp (mkConst ``Constraint) sig) (← ctx.mapM (constraintE sc registry))
+  return listE (mkApp (mkConst ``Constraint) sig) (← ctx.mapM (constraintE sc))
 
 /-! ## Closing a leaf with a plan whose leaves are explicit -/
 
@@ -1637,7 +1636,7 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
       let sc ← mkSymCtx "step" sig registry
       let cTy ← mkAppM ``Constraint #[sig]
       cs.toArray.mapM fun c => do
-        mkListLit cTy (← c.mapM fun x => (constraintE sc registry x : MetaM Expr))
+        mkListLit cTy (← c.mapM fun x => (constraintE sc x : MetaM Expr))
   let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
   let eqn ← mkEq scrut (← mkAppM ``Option.some #[litList])
   let hred ← match mode with
@@ -1716,7 +1715,7 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
       (mkConst ``False)
   let mut obs : Array LeafObligation := #[]
   for cs in data.leaves, keep in data.keep, reason in data.reasons, k in [0:data.leaves.length] do
-    let cs ← cs.mapM (constraintE sc registry)
+    let cs ← cs.mapM (constraintE sc)
     let leaf := listE cTy cs
     -- the part of the leaf its proof reads at most, and the narrower one it reads first: a mask
     -- over the part, when it keeps fewer constraints and none the part does not
@@ -1994,7 +1993,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
         pure (#[], #[])
   let mut starts : Std.HashMap (Array Nat) (Expr × Expr) := {}
   for q in cuts, (next, cs) in reached do
-    let csE ← cs.mapM fun c => constraintE sc registry c
+    let csE ← cs.mapM fun c => constraintE sc c
     starts := starts.insert q
       (mkApp2 (mkConst ``Supply.mk) (mkNatLit next.term) (mkNatLit next.slot),
         listE (mkApp (mkConst ``Constraint) sig) csE)
