@@ -971,16 +971,14 @@ theorem SourceEntry.graphSourcesWithExtendOn (registry : GRuleRegistry Sig)
   exact SourceEntry.graphSourcesExtendOn registry R h
 
 /-- **A table of entries certified over every trace is certified as graph sources over every
-trace** (`SourceEntry.graphExtendsOn_all`). -/
+trace**: `SourceEntry.graphSourcesExtendOn` at the data of no criteria. -/
 theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
-    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True := by
-  intro g hg
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn_all registry (h e he)
+    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True :=
+  SourceEntry.graphSourcesExtendOn registry RedundancyCriteria.none h
 
 /-- **A table of certified entries is certified as graph sources of their goals' kinds**
 (`SourceEntry.graphSourcesWithPremises`), over the traces the criteria keep: each entry, a premise
@@ -997,16 +995,15 @@ theorem SourceEntry.graphSourcesWithPremisesExtendOn (registry : GRuleRegistry S
   exact SourceEntry.graphExtendsOn registry R (h e he) e.premise?
 
 /-- **A table of entries certified over every trace is certified as graph sources of their goals'
-kinds over every trace** (`SourceEntry.graphExtendsOn_all`). -/
+kinds over every trace**: `SourceEntry.graphSourcesWithPremisesExtendOn` at the data of no
+criteria. -/
 theorem SourceEntry.graphSourcesWithPremisesExtendOn_all (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
-    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry fun _ => True := by
-  intro g hg
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn_all registry (h e he) e.premise?
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry fun _ => True :=
+  SourceEntry.graphSourcesWithPremisesExtendOn registry RedundancyCriteria.none h
 
 /-- **Where no entry of a table is of a premise goal, its graph sources of their goals' kinds are
 its graph sources** (`SourceEntry.graphSourcesWithPremises`, `SourceEntry.graphSources`): every
