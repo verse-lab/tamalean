@@ -113,7 +113,7 @@ into `~5` turns the normal form `mult(~0, ~1)` into an application that is not o
 marks a construction of `mult` irreducible only up to the arrangement of its factors
 (`irreducibleAC`), which reads the law up to that arrangement. -/
 example : ¬ Normalization.RenamingKeeps registry.theory.normTerm id
-    (.mult : protocolSig.FunSym) := fun h => by
+    (Fun.mult : protocolSig.FunSym) := fun h => by
   have := h (fun k => if k = 0 then .const "A'" else .fresh (k + 4))
     (fun k k' hk => by
       by_cases h1 : k = 0 <;> by_cases h2 : k' = 0 <;> simp_all)
@@ -128,14 +128,14 @@ example : ¬ Normalization.RenamingKeeps registry.theory.normTerm id
 example : registry.theory.normTerm (.func Fun.exp [gx, .func Fun.one []]) = gx := by decide +kernel
 
 example : ¬ registry.theory.NormArgwiseOnConstructors := fun h => by
-  have := h .exp rfl [gx, .func Fun.one []]
+  have := h Fun.exp rfl [gx, .func Fun.one []]
   revert this
   decide +kernel
 
 /-- The carrier is not argument-wise at Diffie–Hellman's heads, nor at the ground equation's
 (`TermFacts.argwise`). -/
-example : registry.theory.argwise .exp = false ∧ registry.theory.argwise .mult = false ∧
-    registry.theory.argwise .verify = false ∧ registry.theory.argwise .«true» = false := by
+example : registry.theory.argwise Fun.exp = false ∧ registry.theory.argwise Fun.mult = false ∧
+    registry.theory.argwise Fun.verify = false ∧ registry.theory.argwise Fun.«true» = false := by
   decide +kernel
 
 /-- The pattern `exp(exp(g, ?0), ?1)`. -/
@@ -174,7 +174,7 @@ before construction at a fresh name by a construction that may collapse to the n
 (`OpenReachable.kdFreshNamed_of_trace`), nor deconstruction before construction elsewhere
 (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), below. -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
-  have := h.constructorsNormal .exp rfl [gx, .func Fun.one []]
+  have := h.constructorsNormal Fun.exp rfl [gx, .func Fun.one []]
   revert this
   decide +kernel
 
@@ -362,8 +362,9 @@ example : NormalConditions registry.theory pairExpLeaf ∧
     occursSplitTargets registry.theory.argwise
       ((irreducibleApps (readCtx pairExpLeaf)).map (resolvedIn registry pairExpLeaf)) ⟨0⟩
       pairExp = [expArg] ∧
-    (variantsOf registry.theory .exp 2).any (fun V =>
-      V.cases.all (variantCaseNews registry.theory .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩])) = true := by
+    (variantsOf registry.theory Fun.exp 2).any (fun V =>
+      V.cases.all (variantCaseNews registry.theory Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩])) =
+        true := by
   refine ⟨fun c hc => ?_, by decide +kernel⟩
   simp only [pairExpLeaf, List.mem_singleton] at hc
   subst hc
@@ -378,7 +379,7 @@ example : acceptedMoves registry {} pairExpLeaf {} ≠ [] := by
     decide +kernel
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
   refine acceptedMoves_ne_nil_of_variantEquation (occursSplit_mem_variantEquationMoves (x := ⟨0⟩)
-    (R := pairExp) (g := .exp) (as := [.metaVar ⟨0⟩, .metaVar ⟨3⟩]) ?_ ?_ ?_ ?_ ?_ rfl ?_ ?_
+    (R := pairExp) (g := Fun.exp) (as := [.metaVar ⟨0⟩, .metaVar ⟨3⟩]) ?_ ?_ ?_ ?_ ?_ rfl ?_ ?_
     (fun _ h => by cases h) ?_) hm
   all_goals decide +kernel
 
@@ -393,7 +394,7 @@ table at arity one, so the search has no split there (`variantEquationMoves`); t
 move. -/
 example : NormalConditions registry.theory pairInvLeaf ∧
     occursClash registry (readCtx pairInvLeaf) = false ∧
-    (variantsOf registry.theory .inv 1).isNone = true ∧
+    (variantsOf registry.theory Fun.inv 1).isNone = true ∧
     (variantEquationMoves registry pairInvLeaf {}).isEmpty = true := by
   refine ⟨fun c hc => ?_, by decide +kernel⟩
   simp only [pairInvLeaf, List.mem_singleton] at hc
@@ -435,7 +436,7 @@ example : acceptedMoves registry {} markedLeaf {} ≠ [] := by
   have hacc : (searchAccept registry {} (Supply.ofCtx markedLeaf) markedLeaf
       (.irreducibleEq exp01 exp23 exp01 exp23)).isSome = true := by
     decide +kernel
-  have htab : (variantsOf registry.theory .exp 2).isSome = true := by decide +kernel
+  have htab : (variantsOf registry.theory Fun.exp 2).isSome = true := by decide +kernel
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
   refine acceptedMoves_ne_nil_of_variantEquation (irreducibleEq_mem_variantEquationMoves
     (f := Fun.exp) (is := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (js := [.metaVar ⟨2⟩, .metaVar ⟨3⟩])
@@ -455,12 +456,13 @@ Diffie–Hellman's heads either**: the heads do not clash as `sortedClash` reads
 `exp(?0, ?1)` may normalize to a pair (`?1 = one`), so the gap named it before; but the leaf marks
 it irreducible, which the closer of irreducible applications reads (`MarkedSide`,
 `irreducibleClash`). -/
-example : mayBeHeaded registry.theory [] .pair exp01 = true ∧
+example : mayBeHeaded registry.theory [] Fun.pair exp01 = true ∧
     MarkedSide registry markedPairLeaf exp01 pair23 ∧
     leafCloses registry markedPairLeaf = true := by
-  have hpair : registry.theory.argwise .pair = true := by decide +kernel
+  have hpair : registry.theory.argwise Fun.pair = true := by decide +kernel
   exact ⟨by decide +kernel, ⟨Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide +kernel,
-    by decide +kernel, by decide +kernel, .inl fun _ => by simp [mayBeHeaded, pair23, hpair]⟩,
+    by decide +kernel, by decide +kernel,
+    .inl fun _ => by simp [mayBeHeaded, pair23, hpair]; decide⟩,
     by decide +kernel⟩
 
 /-- The pattern `exp(g, ?0)`. -/
@@ -477,7 +479,7 @@ example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false �
   decide +kernel
 
 /-- The exponents' group: `mult`, `inv`, `one`. -/
-def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨.mult, some .inv, .one⟩
+def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨Fun.mult, some Fun.inv, Fun.one⟩
 
 /-- The carrier records one group, the exponents'. -/
 theorem groups_eq : registry.theory.groups = [exponents] := rfl
@@ -913,6 +915,20 @@ theorem premiseSources :
   evidence_eq ▸
     SourceEntry.graphSourcesWithPremisesExtendOn registry _ registry_premiseTable.checked
 
+/-- Every fact symbol occurs in a rule. -/
+theorem factsInTable : ∀ s : protocolSig.FactSym, s ∈ factSyms registry :=
+  fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel)
+
+/-- Every action symbol occurs in a rule. -/
+theorem actionsInTable : ∀ a : protocolSig.ActionSym, a ∈ actionSyms registry :=
+  fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)
+
+/-- No public name of a rule has a prime. -/
+theorem unprimedNames : registry.unprimedNamesB = true := by decide +kernel
+
+/-- Every `Fr` of a rule takes a name or a variable. -/
+theorem frTakesAtom : registry.frTakesAtomB = true := by decide +kernel
+
 /-- **WireGuard's model is in the model's part of the scope**, modulo the carrier's gaps: rules
 without destructors whose side conditions are on variables, and Tamarin's intruder, which every
 registry the frontend builds has (`registry_facts`, `RegistryFacts.ofSplit`); the entries of its
@@ -924,10 +940,9 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨scopeTable, tableScope, .ofTables rfl registry_premiseTableScope
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
-      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
-    names := by decide +kernel
-    frTakesAtom := by decide +kernel
+    tables := ⟨factsInTable, actionsInTable⟩
+    names := unprimedNames
+    frTakesAtom := frTakesAtom
     bound := by decide +kernel }
 
 /-- **Every leaf WireGuard's search reaches and leaves open has its normal-form conditions at heads
@@ -979,7 +994,7 @@ values take, has the argument patterns `exp(?0, ?1)` and `?2`, and matches the r
 the factors of `?3·~4`.  So the closer of irreducible applications reads a case that rewrites the
 application (`rewritingVariant`), and closes the leaf, as the proof now reads
 (`reducible_residual`). -/
-example : rewritingVariant registry.theory [] [.func Fun.exp [.const "g", .metaVar ⟨0⟩]] .exp
+example : rewritingVariant registry.theory [] [.func Fun.exp [.const "g", .metaVar ⟨0⟩]] Fun.exp
     [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .func Fun.mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
   decide +kernel
 
@@ -1277,10 +1292,9 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
     graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl
       registry_premiseTableScope (carrierCertificate gaps).invariant rulesPass
       registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
-      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
-    names := by decide +kernel
-    frTakesAtom := by decide +kernel
+    tables := ⟨factsInTable, actionsInTable⟩
+    names := unprimedNames
+    frTakesAtom := frTakesAtom
     bound := by decide +kernel }
 
 /-- **Over the data with the refined table, too, a residual case of a normal-form condition is one
