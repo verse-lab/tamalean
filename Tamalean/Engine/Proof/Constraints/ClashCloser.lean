@@ -26,8 +26,9 @@ two-valuation-sound non-coincidence test (`GTheory.clashTerm_sound` is stated on
 `normTerm (p.eval tv) ≠ normTerm (q.eval tv')`), and `Constraint.eqTerm a b` denotes
 precisely `T.TermEq (a.eval tv) (b.eval tv)`.  Instantiating the two valuations to the
 one realizing valuation matches the two statements up to `rfl`.  No new algebra is
-introduced here and none is needed: the AC carrier `GTheory.ofACSpec` installs the
-certified gated `AC.acClash` (DH is an instance), a user normalizer gets `GTermPattern.clashNormalized`, and the free
+introduced here and none is needed: the carrier of a rewrite theory, `GTheory.ofRTheory`,
+installs the certified gated `GTermPattern.clashGated` with the theory's gates (pure AC and DH are
+instances), a user normalizer gets `GTermPattern.clashNormalized`, and the free
 theory gets `GTermPattern.clash` — each already proved.
 
 The module sits *below* `RefutationChecker` so that the checker can consume it; the

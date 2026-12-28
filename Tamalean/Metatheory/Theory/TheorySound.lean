@@ -10,8 +10,8 @@ public import Tamalean.Metatheory.Theory.FreshSubstSound
 /-!
 # A protocol's equational theory: the proofs
 
-The laws of the theory carrier (`GTheory`) and the carriers built on the AC engine and on a
-normalizer (`GTheory.ofACSpec`, `ofNormalizer`), with the payoff of normalizing at fact level.  The
+The laws of the theory carrier (`GTheory`) and the carriers built on a normalizer
+(`GTheory.ofNormalizer`, `ofNormalizerWeak`), with the payoff of normalizing at fact level.  The
 code they are about is in `Theory.lean`.
 -/
 
@@ -97,35 +97,6 @@ namespace GTheory
 @[simp] theorem free_normFact (f : GFact Sig) : (free Sig).normFact f = f := rfl
 
 @[simp] theorem free_normAction (a : GAction Sig) : (free Sig).normAction a = a := rfl
-
-/-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
-which hardwires the weak closed-term-only `clashNormalized` and would discard the
-gated `acClash`.  Pure AC has no unit law, so the strong
-`normFunc_not_fresh` holds.  `constructorStructural` stays at its `false` default: the
-carrier-wide free-algebra checks must stay closed for a non-trivial theory, and `argwise`
-admits exactly the symbols outside the declared AC ones. -/
-@[expose] def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
-  normTerm := AC.acNorm A
-  normFact := GFact.mapTerms (AC.acNorm A)
-  normAction := GAction.mapTerms (AC.acNorm A)
-  normTerm_idempotent := AC.acNorm_idempotent A
-  normFreshOccurs := .of_not_fresh (AC.acNorm_not_fresh A)
-  freshSafe := true
-  freshSafe_sound := fun _ => AC.acNorm_not_fresh A
-  normFunc_congr := fun f as bs h => Normalization.norm_func_congr _ f as bs h
-  normFact_eq := fun _ => rfl
-  normAction_eq := fun _ => rfl
-  argwise := A.undeclared
-  argwise_sound := fun f hf args =>
-    AC.acNorm_func_id A f args (Or.inl (by simpa [AC.ACSpec.undeclared] using hf))
-  clashTerm := AC.acClash A
-  clashTerm_sound := AC.acClash_sound A
-  freshSubstStable := Normalization.IsNormalizingFor.freshSubstStable
-    (AC.acNorm_isNormalizingFor A) A.equations_freshFree
-  atomsFixed := ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
-  subtermNormal := AC.acNorm_subtermNormal A
-  acCanon := AC.acNorm A
-  acCanon_law := ⟨AC.acNorm_head A, AC.acNorm_idempotent A⟩
 
 /-- Build a theory from the one user-facing operation: a certified idempotent
 term normalizer.  The framework lifts it over facts and actions.  Generic

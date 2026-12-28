@@ -25,8 +25,7 @@ This module states that law as a standalone proposition about a normalizer (it i
   (`RTheory.Composable.normFreshSubterm`): the destructor layer's `alien_subterm`
   obligation says a subterm of `R.top f args` that is an atom or foreign-headed came from an
   argument, and a fresh atom is a special case of that — no new per-theory proof;
-* hence for the AC engine at any spec (`AC.acNorm_normFreshSubterm`, `GTheory.ofACSpec`,
-  `RTheory.ofAC`);
+* hence for the AC engine at any spec (`RTheory.ofAC_normFreshSubterm`);
 * through the destructor layer (`destrTop_normFreshSubterm`, `withDestructors_normFreshSubterm`),
   so every folded model — builtin plus its own destructor equations — gets it for free.
 
@@ -165,10 +164,6 @@ open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- The AC engine at **any** spec: one AC symbol, several, or none. -/
-theorem AC.acNorm_normFreshSubterm (A : AC.ACSpec TSig) : NormFreshSubterm (AC.acNorm A) :=
-  (AC.ofAC_composable A).normFreshSubterm
-
 end Tamalean.Metatheory
 
 namespace Tamalean.Engine
@@ -180,10 +175,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 theorem RTheory.ofAC_normFreshSubterm (A : AC.ACSpec TSig) :
     NormFreshSubterm (RTheory.ofAC A).rNorm :=
   (AC.ofAC_composable A).normFreshSubterm
-
-theorem GTheory.ofACSpec_normFreshSubterm (A : AC.ACSpec Sig.toGTermSignature) :
-    NormFreshSubterm (GTheory.ofACSpec A).normTerm :=
-  AC.acNorm_normFreshSubterm A
 
 theorem GTheory.ofRTheory_normFreshSubterm (R : RTheory Sig.toGTermSignature)
     (hc : R.Composable) : NormFreshSubterm (GTheory.ofRTheory R).normTerm :=

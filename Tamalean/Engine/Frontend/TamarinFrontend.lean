@@ -1355,7 +1355,7 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
 
 /-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
 `equations:` are layered on top of by `RTheory.withDestructors`.  The AC-only carriers go
-through `RTheory.ofAC`, whose normalizer is definitionally the `ofACSpec` one
+through `RTheory.ofAC`, whose normalizer is definitionally the AC normalizer
 (`GTheory.ofRTheory_ofAC_normTerm`). -/
 def builtinRTheory : Option String → String × String
   | some "diffie-hellman" =>
