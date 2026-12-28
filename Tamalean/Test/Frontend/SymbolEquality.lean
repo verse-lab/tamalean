@@ -55,7 +55,7 @@ def agreeOn {α : Type} (deq inst : DecidableEq α) (xs : List α) : Bool :=
 
 open Lean Meta in
 /--
-info: Tamalean.Engine.enumBoxed Tamalean.Examples.Minimal.MinimalPSK.protocolSig
+info: Tamalean.Engine.enumBoxed Tamalean.Examples.Minimal.MinimalPSK.protocolSig Bool.true Bool.true Bool.true
 -/
 #guard_msgs in
 run_meta do

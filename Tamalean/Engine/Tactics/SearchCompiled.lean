@@ -654,15 +654,17 @@ def enumOrEmpty (ty : Lean.Expr) : MetaM Bool := do
   | some (.inductInfo v) => return v.ctors.isEmpty && v.numParams == 0 && v.numIndices == 0
   | _ => return false
 
-/-- `c` is a signature whose symbol types are enumerations, or empty. -/
-def enumSignature (c : Name) : MetaM Bool := do
-  let some ci := (← getEnv).find? c | return false
-  unless ci.type.isConstOf ``Tamalean.Spec.GProtocolSignature do return false
+/-- For a signature `c`, which of its function, fact and action symbol types are enumerations, or
+empty; `none` if `c` is no signature or none of them is. -/
+def enumSignature (c : Name) : MetaM (Option (Bool × Bool × Bool)) := do
+  let some ci := (← getEnv).find? c | return none
+  unless ci.type.isConstOf ``Tamalean.Spec.GProtocolSignature do return none
   let act := mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.toGActionSignature) (mkConst c)
   let tsig := mkApp (mkConst ``Tamalean.Spec.GActionSignature.toGTermSignature) act
-  #[mkApp (mkConst ``Tamalean.Spec.GTermSignature.FunSym) tsig,
-    mkApp (mkConst ``Tamalean.Spec.GActionSignature.ActionSym) act,
-    mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c)].allM enumOrEmpty
+  let fn ← enumOrEmpty (mkApp (mkConst ``Tamalean.Spec.GTermSignature.FunSym) tsig)
+  let fact ← enumOrEmpty (mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c))
+  let act ← enumOrEmpty (mkApp (mkConst ``Tamalean.Spec.GActionSignature.ActionSym) act)
+  return if fn || fact || act then some (fn, fact, act) else none
 
 /-- The value of `c` if the search rebuilds it over the copy: a definition of a file that is not
 precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`).  Not a
@@ -678,16 +680,18 @@ def rebuiltValue? (holds : IO.Ref (Std.HashMap Lean.Expr Bool)) (c : Name) (ls :
   holds.set cache
   return if b then some (v.value.instantiateLevelParams v.levelParams ls) else none
 
-/-- **The search's term over the copy of its signature**: `e` with each signature whose symbol
-types are enumerations replaced by `enumBoxed` of it, and the values the model built functions of
-from it rebuilt (`rebuiltValue?`).  The kernel reads the result as `e`. -/
+/-- **The search's term over the copy of its signature**: `e` with each signature that has an
+enumeration among its symbol types replaced by `enumBoxed` of it, boxing the equality of those
+types (`enumSignature`), and the values the model built functions of from it rebuilt
+(`rebuiltValue?`).  The kernel reads the result as `e`. -/
 partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
-  let sigs ← IO.mkRef ({} : Std.HashMap Name Bool)
-  let isSig (c : Name) : MetaM Bool := do
+  let sigs ← IO.mkRef ({} : Std.HashMap Name (Option (Bool × Bool × Bool)))
+  let enumFields (c : Name) : MetaM (Option (Bool × Bool × Bool)) := do
     if let some b := (← sigs.get)[c]? then return b
     let b ← enumSignature c
     sigs.modify (·.insert c b)
     return b
+  let isSig (c : Name) : MetaM Bool := return (← enumFields c).isSome
   unless ← e.getUsedConstants.anyM isSig do return e
   let values ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
   let old ← mayHoldMemo.get
@@ -695,7 +699,9 @@ partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
   let rec go (e : Lean.Expr) : MetaM Lean.Expr :=
     Core.transform e (pre := fun
       | sub@(.const c ls) => do
-          if ← isSig c then return .done (mkApp (mkConst ``Tamalean.Engine.enumBoxed) sub)
+          if let some (fn, fact, act) ← enumFields c then
+            return .done (mkApp4 (mkConst ``Tamalean.Engine.enumBoxed) sub (toExpr fn)
+              (toExpr fact) (toExpr act))
           if let some r := (← values.get)[sub]? then return .done r
           -- a value that mentions no signature of the copy stays as it is
           let r ← match ← rebuiltValue? holds c ls with

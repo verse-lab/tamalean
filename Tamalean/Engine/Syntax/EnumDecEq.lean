@@ -32,8 +32,9 @@ value).  So the compiled search computes the Lean functions the completeness sta
 about, only faster.
 
 The second rule holds for enumerations only: on a quotient, or any type whose equality is not
-that of its representation, two distinct scalars may be equal.  So the search tactics use the copy
-of a signature whose symbol types are enumerations only.  The one other caller compares two lists
+that of its representation, two distinct scalars may be equal.  So the search tactics box the
+equality of a signature's function, fact or action symbols only where that type is an
+enumeration, and leave the others as they are (a subtype of declarations, `Fin n`).  The one other caller compares two lists
 (`Search.LeafIndex.after`), whose only scalar is the empty list, so that two distinct scalars
 never meet there.
 
@@ -80,14 +81,15 @@ For an enumeration's derived instance `d` only (see the module doc). -/
 @[reducible, implemented_by enumDecEqBoxImpl]
 def enumDecEqBox {α : Type} (d : DecidableEq α) : EqBox α := ⟨d⟩
 
-/-- **The signature `Sig`, its symbols compared by compiled closures**: each equality boxed
-(`enumDecEqBox`), so that the kernel reads it as `Sig`.  For a signature whose symbol types are
-enumerations only (see the module doc); the search tactics run the search over it
-(`SearchCompiled.boxSymbols`). -/
-def enumBoxed (Sig : Tamalean.Spec.GProtocolSignature) : Tamalean.Spec.GProtocolSignature :=
+/-- **The signature `Sig`, its symbols compared by compiled closures**: the equality of the
+function, fact and action symbols boxed (`enumDecEqBox`) where `fn`, `fact` and `act` say, so that
+the kernel reads it as `Sig`.  Each flag only where that symbol type is an enumeration (see the
+module doc); the search tactics run the search over it (`SearchCompiled.boxSymbols`). -/
+def enumBoxed (Sig : Tamalean.Spec.GProtocolSignature) (fn fact act : Bool := true) :
+    Tamalean.Spec.GProtocolSignature :=
   { Sig with
-    deqFun := (enumDecEqBox Sig.deqFun).eq
-    deqFact := (enumDecEqBox Sig.deqFact).eq
-    deqAction := (enumDecEqBox Sig.deqAction).eq }
+    deqFun := bif fn then (enumDecEqBox Sig.deqFun).eq else Sig.deqFun
+    deqFact := bif fact then (enumDecEqBox Sig.deqFact).eq else Sig.deqFact
+    deqAction := bif act then (enumDecEqBox Sig.deqAction).eq else Sig.deqAction }
 
 end Tamalean.Engine
