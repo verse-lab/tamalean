@@ -2263,10 +2263,10 @@ construction (`OpenReachable.nonRedundantB_eq_false`); with the construction's f
 (`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
 what normal deduction's requirements say, which every model of the scope has.  So the carrier
 lacks the construction's facts (`TermFacts`): normalization does not commute with every
-constructor, or the carrier is not argument-wise at every constructor.  WireGuard's carrier:
-`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and it is not argument-wise at `exp`, `mult`,
-`verify` and `true` (`Examples/Native/WireGuard/Completeness.lean`).  The case left, with that trace, is
-the one criterion whose proof reads those facts, which the trace fails:
+constructor, or the carrier is not argument-wise at every constructor.  DH's and WireGuard's
+carrier: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and it is not argument-wise at `exp`,
+`mult`, `verify` and `true` (`Examples/DH/CompletenessCarrier.lean`).  The case left, with that
+trace, is the one criterion whose proof reads those facts, which the trace fails:
 
 * **`deconstructionFirst`**: a `KU` of a fresh name after a `KD` of it, from a construction at a
   symbol where the carrier is not argument-wise (`Witness.nameCollapsePairB`), whose normal form
