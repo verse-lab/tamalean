@@ -63,7 +63,7 @@ example : protocolSig.funSymbols.map protocolSig.funName =
      "revealVerify", "getMessage", "pair", "fst", "snd"] := rfl
 
 /-- Two ground equations, in the one layer of the model's equations. -/
-example : groundRules.rules.map (·.head) = [.verify, .revealVerify] := rfl
+example : groundRules.rules.map (·.head) = [Fun.verify, Fun.revealVerify] := rfl
 example : registry.names.drop 21 = ["Register", "Send", "Receive"] := rfl
 
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/

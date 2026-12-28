@@ -228,9 +228,9 @@ example :
 reads to leave such an application unsplit: `'g'^?1` with `?1` fresh; not where the exponent may
 be `one`, nor where the base may be `DH-neutral` or an exponentiation. -/
 example :
-    (oneCase registry.theory [⟨1⟩] .exp [g, mv 1], oneCase registry.theory [] .exp [g, mv 1],
-      oneCase registry.theory [⟨1⟩] .exp [mv 0, mv 1],
-      oneCase registry.theory [⟨1⟩] .exp [expP g (mv 1), mv 2]) = (true, false, false, false) := by
+    (oneCase registry.theory [⟨1⟩] Fun.exp [g, mv 1], oneCase registry.theory [] Fun.exp [g, mv 1],
+      oneCase registry.theory [⟨1⟩] Fun.exp [mv 0, mv 1],
+      oneCase registry.theory [⟨1⟩] Fun.exp [expP g (mv 1), mv 2]) = (true, false, false, false) := by
   decide
 
 /-- Rejected: two patterns with no equation between them. -/
@@ -508,7 +508,7 @@ def fstP (x : Pat) : Pat := .func Fun.fst [x]
 /-- `fst`'s variants: its argument is a pair, and the application is the pair's first
 component; or the application is irreducible. -/
 def fstVariants : SymbolVariants protocolSig.toGTermSignature where
-  sym := .fst
+  sym := Fun.fst
   arity := 1
   cases :=
     [ { args := [pairP (mv 0) (mv 1)], result := mv 0 },
@@ -522,7 +522,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
   match args, hl with
   | [x], _ =>
   have hx := hargs x (by simp)
-  have hr : destructors.ruleFor .fst = some fstAxiom := rfl
+  have hr : destructors.ruleFor Fun.fst = some fstAxiom := rfl
   have hn : registry.theory.normTerm =
       Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
@@ -572,7 +572,7 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
   have hn : registry.theory.normTerm =
       Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
-  have hr : destructors.ruleFor .fst = some fstAxiom := rfl
+  have hr : destructors.ruleFor Fun.fst = some fstAxiom := rfl
   intro c hc hk σ _
   simp only [fstVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
@@ -754,11 +754,11 @@ def kuNode (f : protocolSig.FunSym) (args : List Pat) : Node protocolSig :=
 abbrev R := HasRedundancyCriteria.criteria (registry := registry)
 
 /-- **The evidence names `exp` and `inv`.** -/
-example : R.checkerData.constructionNormal = [.exp, .inv] := by decide
+example : R.checkerData.constructionNormal = [Fun.exp, Fun.inv] := by decide
 
 /-- A step of `ku_inv` that would conclude the irreducible exponentiation `exp(?0, ?1)`. -/
 def invConcludesExp : Ctx protocolSig :=
-  [.node ⟨0⟩ (kuNode .inv [mv 2]), .irreducible (expP (mv 0) (mv 1)),
+  [.node ⟨0⟩ (kuNode Fun.inv [mv 2]), .irreducible (expP (mv 0) (mv 1)),
     eq (expP (mv 0) (mv 1)) (invP (mv 2))]
 
 /-- **Accepted**: one case, with the node's conclusion marked irreducible. -/
@@ -782,8 +782,8 @@ theorem invConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
 
 /-- At a node of `ku_exp` too. -/
 example : checkReductionR registry R.checkerData
-    [.node ⟨0⟩ (kuNode .exp [mv 0, mv 1])] (.constructionNormal ⟨0⟩) =
-      some [[.irreducible (expP (mv 0) (mv 1)), .node ⟨0⟩ (kuNode .exp [mv 0, mv 1])]] := by
+    [.node ⟨0⟩ (kuNode Fun.exp [mv 0, mv 1])] (.constructionNormal ⟨0⟩) =
+      some [[.irreducible (expP (mv 0) (mv 1)), .node ⟨0⟩ (kuNode Fun.exp [mv 0, mv 1])]] := by
   decide
 
 /-- **Refused**: at a node whose argument patterns may have instances that are no normal forms
@@ -791,7 +791,7 @@ under normal values (`mult(?2, ?3)`, which is no normal form in the wrong order)
 without a node; and with the data of no criteria, over every trace, where a construction may
 cancel. -/
 example : checkReductionR registry R.checkerData
-    [.node ⟨0⟩ (kuNode .exp [mv 0, multP (mv 2) (mv 3)])] (.constructionNormal ⟨0⟩) = none := by
+    [.node ⟨0⟩ (kuNode Fun.exp [mv 0, multP (mv 2) (mv 3)])] (.constructionNormal ⟨0⟩) = none := by
   decide
 
 example : checkReductionR registry R.checkerData invConcludesExp (.constructionNormal ⟨1⟩) =
@@ -913,11 +913,11 @@ example : checkReduction registry
       (multP (mv 2) (mv 3))) = none := by decide
 
 /-- **The evidence names `mult`** for the condition up to the arrangement of the factors. -/
-example : R.checkerData.constructionNormalAC = [.mult] := by decide
+example : R.checkerData.constructionNormalAC = [Fun.mult] := by decide
 
 /-- A step of `ku_mult` that would conclude the irreducible exponentiation `exp(?0, ?1)`. -/
 def multConcludesExp : Ctx protocolSig :=
-  [.node ⟨0⟩ (kuNode .mult [mv 2, mv 3]), .irreducible (expP (mv 0) (mv 1)),
+  [.node ⟨0⟩ (kuNode Fun.mult [mv 2, mv 3]), .irreducible (expP (mv 0) (mv 1)),
     eq (expP (mv 0) (mv 1)) (multP (mv 2) (mv 3))]
 
 /-- **Accepted**: one case, with the node's conclusion irreducible up to the arrangement of its
@@ -941,7 +941,7 @@ theorem multConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
 /-- **Refused**: at a node of `ku_mult` whose argument is a product, which may be no normal form,
 and with the data of no criteria. -/
 example : checkReductionR registry R.checkerData
-    [.node ⟨0⟩ (kuNode .mult [multP (mv 2) (mv 3), mv 1])] (.constructionNormal ⟨0⟩) = none := by
+    [.node ⟨0⟩ (kuNode Fun.mult [multP (mv 2) (mv 3), mv 1])] (.constructionNormal ⟨0⟩) = none := by
   decide
 
 example : checkReductionR registry {} multConcludesExp (.constructionNormal ⟨0⟩) = none := by

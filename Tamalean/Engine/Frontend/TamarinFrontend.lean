@@ -1215,10 +1215,10 @@ def genClauses (field : String) (order : Array String) (valOf : String → Strin
   if order.isEmpty then s!"  {field} := fun x => nomatch x"
   else s!"  {field}" ++ String.intercalate "" (order.toList.map (fun c => s!" | .{ctorId c} => {valOf c}"))
 
-/-- The model's facts and actions (`FASig`), over the enumerations `Fact` and `Action`.  Its
-function symbols are its theories' declarations (`Model.sig theories FA`). -/
+/-- The model's facts and actions (`FASig`), over the enumerations `Fact` and `Action`, unfolding
+as `Model.sig` does.  Its function symbols are its theories' declarations. -/
 def genFA (t : Tables) : String :=
-  "def FA : Tamalean.Spec.FASig where\n" ++
+  "@[implicit_reducible] def FA : Tamalean.Spec.FASig where\n" ++
   "  FactSym := Fact\n" ++
   genClauses "factArity" t.factOrder (fun c => toString (t.factInfo.getD c (0, false)).1) ++ "\n" ++
   genClauses "persistent" t.factOrder (fun c => toString (t.factInfo.getD c (0, false)).2) ++ "\n" ++

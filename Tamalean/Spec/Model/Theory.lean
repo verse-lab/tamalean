@@ -29,15 +29,16 @@ namespace Decl
 
 /-- The term signature of the declarations `ds`: a symbol is one of them, with a proof, and
 `funSymbols` lists each symbol once. -/
-def tsig (ds : List Decl) : GTermSignature where
+@[implicit_reducible] def tsig (ds : List Decl) : GTermSignature where
   FunSym := {d : Decl // d ∈ ds}
   funArity d := d.1.arity
   funName d := d.1.name
   funSymbols := ds.attach.eraseDups
   funSymbols_complete d := List.mem_eraseDups.2 (List.mem_attach ds d)
 
-/-- The protocol signature of the declarations `ds`, with the facts and actions `FA`. -/
-def sig (ds : List Decl) (FA : FASig) : GProtocolSignature where
+/-- The protocol signature of the declarations `ds`, with the facts and actions `FA`.  It unfolds
+where implicit arguments are checked (as `Model.sig` does), so `FA`'s symbols have its types. -/
+@[implicit_reducible] def sig (ds : List Decl) (FA : FASig) : GProtocolSignature where
   toGActionSignature :=
     { toGTermSignature := tsig ds
       ActionSym := FA.ActionSym
@@ -81,7 +82,7 @@ def Model.decls (theories : List Theory) : List Decl := theories.flatMap (·.dec
 
 /-- **A model's signature**: a symbol is one of its declarations, with a proof; its name and
 arity are the declaration's.  Facts and actions (`FA`) are the model's own. -/
-def Model.sig (theories : List Theory) (FA : FASig) : GProtocolSignature :=
+@[implicit_reducible] def Model.sig (theories : List Theory) (FA : FASig) : GProtocolSignature :=
   Decl.sig (Model.decls theories) FA
 
 /-- **A theory's symbols in a model with it**: each the same declaration. -/
