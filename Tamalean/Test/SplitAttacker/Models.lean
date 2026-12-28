@@ -15,7 +15,7 @@ A model over pairing, xor and symmetric encryption, written as a `DYModel` witho
   destructor equation, in the order of the theory list;
 * its carrier: xor's table (`Theories.Xor.normalized`) at xor's symbols in the model
   (`TheoryImpl.symbolsIn`), under the layer of destructor equations, whose certificate serves the
-  model's equations (`NormalizedEquationalTheory.mem_builtin_equations`);
+  model's equations (`NormalizedEquationalTheory.equationalEq_builtin_equations`);
 * its all-traces statement of a closed formula is the statement over the textbook registry.
 
 Last, the protocol against an attacker without `pub` is a `Model`, not a `DYModel`: a model with
@@ -108,7 +108,7 @@ instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations model model_wellKinded
-      (Theories.NormalizedEquationalTheory.mem_builtin_equations model rfl)
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations model rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 

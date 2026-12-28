@@ -146,7 +146,7 @@ example :
 
 /-- The redex equals `true` modulo the full upstream theory. -/
 theorem redex_eq_true : EquationalEq rtheory.equations redex (.func Fun.«true» []) :=
-  EquationalEq.equation (Modulo.dhE_perm.subset Modulo.verifyEq_mem) (fun x => .fresh x.val)
+  (Modulo.dhE_iff _ _).mpr (EquationalEq.equation Modulo.verifyEq_mem (fun x => .fresh x.val))
 
 /-- **The carrier without the ground equation is not faithful to the full upstream theory**: it
 keeps the redex apart from `true`. -/

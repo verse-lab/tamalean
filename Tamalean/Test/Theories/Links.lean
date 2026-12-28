@@ -12,7 +12,7 @@ For Diffie–Hellman, its additive form and multiset, each next to pairing: the 
 model's one base theory, its symbols in the model are its implementation's
 (`TheoryImpl.symbolsIn`), and the normalizer at them, under pairing's destructor equations, is a
 lawful carrier of the model's equations (`SplitAttacker.isNormalizingFor_equations`, from
-`SplitAttacker.mem_baseEquations_of_impl`).
+`SplitAttacker.equationalEq_baseEquations_of_impl`).
 -/
 
 @[expose] public section
@@ -64,9 +64,7 @@ instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations model wellKinded
       (base := (Theories.DHGroup.rtheory theorySymbols).equations)
-      (fun e => by
-        rw [Theories.DHGroup.rtheory_equations, SplitAttacker.mem_baseEquations_of_impl model rfl]
-        exact .rfl)
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -105,9 +103,7 @@ instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations model wellKinded
       (base := (Theories.DHModule.rtheory theorySymbols).equations)
-      (fun e => by
-        rw [Theories.DHModule.rtheory_equations, SplitAttacker.mem_baseEquations_of_impl model rfl]
-        exact .rfl)
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -146,7 +142,7 @@ instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations model wellKinded
-      (fun e => (SplitAttacker.mem_baseEquations_of_impl model rfl e).symm)
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 

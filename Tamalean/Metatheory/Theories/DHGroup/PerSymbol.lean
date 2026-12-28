@@ -12,10 +12,13 @@ public import Tamalean.Metatheory.Theory.VariantsSound
 absorbing base `DH-neutral` (`RootForm.action`); `one` and `DH-neutral` are kept.
 
 The laws are the table's (`per_symbol_laws`): rules 1 to 3 are the action's, 8 and 9 the group's
-axioms, and the group agrees on Lankford's rules 4 to 13.  The engine's own normalizer `top S` is
-the table's on every term (`top_eq`), and its gates and AC declaration are the table's, so the
-rewrite theory (`rtheory`) takes its laws from the table, and adds the tables the search reads:
-the variants of exponentiation, the group of exponents and the tower head.
+axioms, and the group agrees on Lankford's rules 4 to 13.  The table has its laws for the
+specification's axioms too, which are its own equations (`laws_spec`), so the thirteen rules and
+the axioms prove the same equalities (`equationalEq_iff_spec`): the engine implements the
+specification's Diffie–Hellman (`impl`).  The engine's own normalizer `top S` is the table's on
+every term (`top_eq`), and its gates and AC declaration are the table's, so the rewrite theory
+(`rtheory`) takes its laws from the table, and adds the tables the search reads: the variants of
+exponentiation, the group of exponents and the tower head.
 -/
 
 @[expose] public section
@@ -131,6 +134,42 @@ theorem dhgNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations 
 
 theorem dhgNorm_idempotent (t : GTerm TSig) : dhgNorm S (dhgNorm S t) = dhgNorm S t :=
   norm_idempotent (top_cert S).toSoundNormalizer t
+
+/-! ## The specification's axioms -/
+
+open GTermPattern (x y z) in
+/-- The specification's Diffie–Hellman equations at `S` (`Spec.Theories.DHGroup.theory`): AC of
+`mult` and five axioms. -/
+def specEquations : Equations TSig :=
+  Spec.Theories.AC.equations S.mult ++
+  [ (.func S.exp [.func S.exp [x, y], z], .func S.exp [x, .func S.mult [y, z]]),
+    (.func S.exp [x, .func S.one []], x),
+    (.func S.mult [x, .func S.one []], x),
+    (.func S.mult [x, .func S.inv [x]], .func S.one []),
+    (.func S.exp [.func S.neutral [], x], .func S.neutral []) ]
+
+/-- **The table's laws for the specification's axioms**, which are the table's own equations. -/
+theorem laws_spec : Laws (perSymbol S) (specEquations S) (perSymbol S).equations := by
+  per_symbol_laws [perSymbol, specEquations]
+
+/-- **Tamarin's thirteen rules and the specification's axioms prove the same equalities**: one
+normalizer decides both. -/
+theorem equationalEq_iff_spec (s t : GTerm TSig) :
+    EquationalEq (EquationalTheory.equations S) s t ↔ EquationalEq (specEquations S) s t :=
+  have h : NormalizerCert (specEquations S) (top S) := by
+    rw [top_eq]; exact PerSymbol.cert (laws_spec S)
+  (dhgNorm_isNormalizingFor S s t).trans (isNormalizingFor h s t).symm
+
+open Spec.Theories.DHGroup in
+/-- **The specification's Diffie–Hellman**: in a model with it, its five declarations, at which
+the thirteen rules prove what its equations prove. -/
+instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ exp.sym, ρ mult.sym, ρ inv.sym, ρ one.sym, ρ neutral.sym,
+      Theory.nodup_embed FA hT (l := [exp.sym, mult.sym, inv.sym, one.sym, neutral.sym])
+        (by decide), rfl⟩
+  equations_symbolsIn _ _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
 
 /-- **The DH group as a rewrite theory modulo AC**: the table's laws, run by the engine's own
 `top S` and gates, with the variants of exponentiation (`expVariants`), the group of exponents

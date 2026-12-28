@@ -53,7 +53,7 @@ instance impl : TheoryImpl theory Symbols where
   symbolsIn FA hT :=
     let ρ := (Theory.embed FA hT).fn
     ⟨ρ msum.sym, ρ tag.sym, Theory.nodup_embed FA hT (l := [msum.sym, tag.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
