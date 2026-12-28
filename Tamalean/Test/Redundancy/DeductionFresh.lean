@@ -109,7 +109,7 @@ example (dt : GDetailedTrace S) :
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh names. -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     ReductionEvidence.kuUnique (R := criteria) = true ∧
     ReductionEvidence.kdUnique (R := criteria) = true ∧
     ReductionEvidence.kdBeforeKu (R := criteria) = true ∧
@@ -128,9 +128,9 @@ private def c : Term := .const "c"
 def g : Term := .const "g"
 private def n : Term := .fresh 0
 def x : Term := .fresh 1
-private def nc : Term := .func .pair [n, c]
-def gx : Term := nf (.func .exp [g, x])
-def ix : Term := nf (.func .inv [x])
+private def nc : Term := .func Fun.pair [n, c]
+def gx : Term := nf (.func Fun.exp [g, x])
+def ix : Term := nf (.func Fun.inv [x])
 
 /-! ### A public name in clear -/
 
@@ -181,7 +181,7 @@ takes `d_exp_0('g'^~x, inv(~x))`, which concludes `KD('g')`, coerces it and send
 def dexp : GDetailedTrace S := registry.traceOf
   [(TextbookAttacker.fr S, vals [x]), (Gen, vals [x]), (AttackerRules.irecv S, vals [gx]),
    (AttackerRules.irecv S, vals [ix]), (AttackerRules.coerce S, vals [ix]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [gx, ix]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [gx, ix]),
    (AttackerRules.coerce S, vals [g]), (AttackerRules.isend S, vals [g])]
 
 /-- It is a trace that meets the criteria without fresh names, but not this one: the
@@ -264,7 +264,7 @@ abbrev S := protocolSig
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
 abbrev kuHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+  .allT ⟨0⟩ (.imp (.action (.KU (.func Fun.h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- **`KU(h('c'))` follows `KU('c')` over the non-redundant traces of a model over
@@ -277,8 +277,8 @@ theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
 normal deduction and deconstruction before construction, but it concludes `KD(h('c'))`, which
 fresh names rule out. -/
 private def received : GDetailedTrace S := registry.traceOf
-  [(Publish, vals []), (AttackerRules.irecv S, vals [.func .h [.const "c"]]),
-   (AttackerRules.coerce S, vals [.func .h [.const "c"]])]
+  [(Publish, vals []), (AttackerRules.irecv S, vals [.func Fun.h [.const "c"]]),
+   (AttackerRules.coerce S, vals [.func Fun.h [.const "c"]])]
 
 example : (registry.replayFrom initialState received).isSome = true ∧
     normalDeduction registryNormalDeduction.tests received ∧
@@ -332,7 +332,7 @@ open DhRepeat
 /-- **It has fresh names**: `Leak` has `e` below `exp` alone, but only in `'g'^e`, which its
 conclusion repeats whole and whose value is the premise's term.  Tamarin's abstraction replaces
 both occurrences by one variable and accepts the rule too. -/
-example : registry.theory.argwiseAt .exp = false := by decide +kernel
+example : registry.theory.argwiseAt Fun.exp = false := by decide +kernel
 example : FreshNames.constructOkB registry = true := by decide +kernel
 
 example : registryDeductionFresh = registryNormalDeduction.freshOrder registryFreshConstruction :=

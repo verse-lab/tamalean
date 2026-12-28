@@ -160,14 +160,14 @@ example : criteria.patterns.map (·.name) =
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
 an equational builtin; the merges too. -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
 example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
 
 def n : Term := .fresh 0
 def k : Term := .fresh 1
-def pr : Term := .func .pair [.const "1", n]
-def c : Term := .func .exp [pr, k]
-def ik : Term := .func .inv [k]
+def pr : Term := .func Fun.pair [.const "1", n]
+def c : Term := .func Fun.exp [pr, k]
+def ik : Term := .func Fun.inv [k]
 
 /-- The attacker receives `<'1', ~n>^~k` and `~k`, coerces both, builds `inv(~k)`, and cancels:
 `ku_exp(<'1', ~n>^~k, inv(~k))` concludes `KU(<'1', ~n>)`. -/
@@ -179,8 +179,8 @@ def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [c]),
    (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [k]),
-   (AttackerRules.kuApply S .inv (by decide), vals [k]),
-   (AttackerRules.kuApply S .exp (by decide), vals [c, ik])]
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [k]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [c, ik])]
 
 def dt : GDetailedTrace S := registry.traceOf cancel
 
@@ -237,7 +237,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 building `<'1', 'a'>^~k` from `<'1', 'a'>`.  The pair is known by construction, so the
 elimination drops the cancelling step. -/
 private def rebuilt : List (GLawfulProtocolRule S × S.TermValuation) :=
-  let pa : Term := .func .pair [.const "1", .const "a"]
+  let pa : Term := .func Fun.pair [.const "1", .const "a"]
   [(TextbookAttacker.fr S, vals [n]),
    (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -245,10 +245,10 @@ private def rebuilt : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [k]),
    (AttackerRules.pub S, vals [.const "1"]),
    (AttackerRules.pub S, vals [.const "a"]),
-   (AttackerRules.kuApply S .pair (by decide), vals [.const "1", .const "a"]),
-   (AttackerRules.kuApply S .exp (by decide), vals [pa, k]),
-   (AttackerRules.kuApply S .inv (by decide), vals [k]),
-   (AttackerRules.kuApply S .exp (by decide), vals [.func .exp [pa, k], ik])]
+   (AttackerRules.kuApply S Fun.pair (by decide), vals [.const "1", .const "a"]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [pa, k]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [k]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [.func Fun.exp [pa, k], ik])]
 
 example : (registry.replay rebuilt).isSome = true := by decide +kernel
 
@@ -316,12 +316,12 @@ example : ¬ ModuloTheory.HoldsNonRedundant registry
 
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+def expP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.exp [a, b]
 
 /-- A step of `ku_exp` on `a` and `b` at `#s`, `[KU(a), KU(b)] --[KU(a^b)]-> [KU(a^b)]`, as a
 reduction that adds it records it: its node, and the `KU` it logs. -/
 def expAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
-  [.node s ⟨AttackerRules.kuApply S .exp (by decide), [a, b]⟩,
+  [.node s ⟨AttackerRules.kuApply S Fun.exp (by decide), [a, b]⟩,
     Constraint.observed (.KU (expP a b)) s]
 
 /-- **`ku_exp` concluding a fresh name**: the step `ku_exp(?1, ?2)` at `#1`, with `?1^?2 = ?0`
@@ -361,7 +361,7 @@ example : ∀ ctx ∈ [
     Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isConst (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (.const "c") :: expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (.func .pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) ::
+    Constraint.eqTerm (.func Fun.pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
@@ -377,9 +377,9 @@ example : ∀ ctx ∈ [
     expAt (mv 1) (mv 2) ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .mult [mv 3, mv 4]) ::
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func Fun.mult [mv 3, mv 4]) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .fst [mv 3]) :: expAt (mv 1) (mv 2) ⟨1⟩],
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func Fun.fst [mv 3]) :: expAt (mv 1) (mv 2) ⟨1⟩],
     checkCloserR registry D ctx = false := by decide +kernel
 
 /-- A fresh name `?0` that the attacker's knowledge logs at `#0`. -/
@@ -399,8 +399,8 @@ example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv
             { D with patterns := [] } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
-      (["ku_exp"], true, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
-      (["ku_one"], true, true), (["ku_DH_neutral"], true, true), (["ku_pair"], true, true)] := by
+      (["ku_pair"], true, true), (["ku_exp"], true, true), (["ku_mult"], false, true),
+      (["ku_inv"], false, true), (["ku_one"], true, true), (["ku_DH_neutral"], true, true)] := by
   decide +kernel
 
 end DhCase
@@ -431,12 +431,12 @@ example (dt : GDetailedTrace S) :
         GroupSplit.criterion [] dt ∧ ForbiddenDeconstruction.criterion (fun _ => false) dt :=
   Builtin.nonRedundant_iff
 
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
 
 def n : Term := .fresh 0
 def k : Term := .fresh 1
-def pr : Term := .func .pair [.const "1", n]
-def c : Term := registry.theory.normTerm (.func .xor [pr, k])
+def pr : Term := .func Fun.pair [.const "1", n]
+def c : Term := registry.theory.normTerm (.func Fun.xor [pr, k])
 
 /-- The attacker receives `<'1', ~n> ⊕ ~k` and `~k`, coerces both, and cancels:
 `ku_xor(<'1', ~n> ⊕ ~k, ~k)` concludes `KU(<'1', ~n>)`. -/
@@ -448,7 +448,7 @@ def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [c]),
    (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [k]),
-   (AttackerRules.kuApply S .xor (by decide), vals [c, k])]
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [c, k])]
 
 def dt : GDetailedTrace S := registry.traceOf cancel
 
@@ -521,11 +521,11 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
 
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
+def xorP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.xor [a, b]
 
 /-- A step of `ku_xor` on `a` and `b` at `#s`, with the `KU` it logs. -/
 def xorAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
-  [.node s ⟨AttackerRules.kuApply S .xor (by decide), [a, b]⟩,
+  [.node s ⟨AttackerRules.kuApply S Fun.xor (by decide), [a, b]⟩,
     Constraint.observed (.KU (xorP a b)) s]
 
 /-- **`ku_xor` concluding a fresh name**: the step `ku_xor(?1, ?2)` at `#1`, with `?1 ⊕ ?2 = ?0`
@@ -570,7 +570,7 @@ example : ((checkReductionR registry D
             { D with patterns := [] } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
-      (["ku_xor"], false, true), (["ku_zero"], true, true), (["ku_pair"], true, true)] := by
+      (["ku_pair"], true, true), (["ku_xor"], false, true), (["ku_zero"], true, true)] := by
   decide +kernel
 
 end XorCase
@@ -595,7 +595,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria XorSecret.r
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, irreducibleHead ×1, forbidden pattern 0 ×2, sortedClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, sortedClash ×3, irreducibleHead ×1, forbidden pattern 0 ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -606,7 +606,7 @@ theorem dh_secret : ModuloTheory.Holds DhSecret.registry
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, sortedClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, sortedClash ×2, forbidden pattern 0 ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -629,7 +629,8 @@ example : (Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstructio
   decide
 
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
-    (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) = [(.pair, 2)] := by decide
+    (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) =
+      [(Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.pair, 2)] := by decide
 
 /-! ## Axioms -/
 

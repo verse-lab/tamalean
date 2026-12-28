@@ -88,7 +88,7 @@ example (dt : GDetailedTrace S) :
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
 names. -/
-example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu (R := criteria) = true ∧
@@ -97,7 +97,7 @@ example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
 def b : Term := .fresh 1
-def ab : Term := nf (.func .xor [a, b])
+def ab : Term := nf (.func Fun.xor [a, b])
 
 /-- The attacker receives `~a`, `~b` and `~a ⊕ ~b`, and then builds `~a ⊕ ~b` from `~a` and `~b`,
 and sends it. -/
@@ -106,7 +106,7 @@ def rebuilt : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [a]), (AttackerRules.coerce S, vals [a]),
    (AttackerRules.irecv S, vals [b]), (AttackerRules.coerce S, vals [b]),
    (AttackerRules.irecv S, vals [ab]),
-   (AttackerRules.kuApply S .xor (by decide), vals [a, b]), (AttackerRules.isend S, vals [ab])]
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [a, b]), (AttackerRules.isend S, vals [ab])]
 
 /-- It is a trace that meets normal deduction and fresh names, and the criterion, but not N6:
 `KU(~a ⊕ ~b)` is built after `KD(~a ⊕ ~b)`, by `ku_xor`.  `⊕` is outside the carrier's gate, where
@@ -114,7 +114,7 @@ the checker orders the two steps and adds no `coerce`, so the criterion asks for
 criterion at the gate of every symbol, does. -/
 example : (registry.replayFrom initialState rebuilt).isSome = true ∧
     normalDeduction registryNormalDeduction.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
-    registry.theory.argwise .xor = false ∧
+    registry.theory.argwise Fun.xor = false ∧
     DeconstructionFirst transparent registry.theory.argwise rebuilt ∧
     ¬ DeconstructionFirst transparent (fun _ => true) rebuilt := by decide +kernel
 

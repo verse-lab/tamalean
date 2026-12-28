@@ -49,7 +49,8 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 /-- `verify(sign(?0, ?1), ?0, pk(?1))`: a valid signature check, `true` whatever `?0` and `?1`
 are. -/
 def checkPat : S.GTermPattern :=
-  .func .verify [.func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩, .func .pk [.metaVar ⟨1⟩]]
+  .func Fun.verify
+    [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩, .func Fun.pk [.metaVar ⟨1⟩]]
 
 /-- A logged `KU` of the check at `#0`, from a `coerce` with its `KD` in the state, where `?0` and
 `?1` are fresh names. -/
@@ -75,7 +76,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- `('g'^?0)^inv(?0)`, which is `'g'` whatever `?0` is. -/
 def towerPat : S.GTermPattern :=
-  .func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .func .inv [.metaVar ⟨0⟩]]
+  .func Fun.exp [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .func Fun.inv [.metaVar ⟨0⟩]]
 
 /-- A logged `KU` of the tower at `#0`, from a `coerce` with its `KD` in the state, where `?0` is a
 fresh name: written by hand, since the checker writes the instance `'g'`. -/
@@ -91,8 +92,8 @@ example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).
 /-- A step of `d_exp_0` on `'g'^?0` and `inv(?0)`, where `?0` is a fresh name: its instance is in
 normal form, and its conclusion is `KD(('g'^?0)^inv(?0))`, which is `'g'` whatever `?0` is. -/
 def dexpCtx : Ctx S :=
-  [.node ⟨0⟩ ⟨AttackerRules.kdTheory S .exp 0 (by decide),
-      [.func .exp [.const "g", .metaVar ⟨0⟩], .func .inv [.metaVar ⟨0⟩]]⟩,
+  [.node ⟨0⟩ ⟨AttackerRules.kdTheory S Fun.exp 0 (by decide),
+      [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .func Fun.inv [.metaVar ⟨0⟩]]⟩,
     .termCondition (.isFresh (.metaVar ⟨0⟩))]
 
 /-- The conclusion's normal form `'g'` has no fresh name: `kdFresh` closes the context. -/
@@ -126,7 +127,7 @@ example : registry.theory.constructorStructural = true ∧
 
 /-- `sdec(senc('c', ?0), ?0)`, whose normal form is `'c'` whatever `?0` is. -/
 def decPat : S.GTermPattern :=
-  .func .sdec [.func .senc [.const "c", .metaVar ⟨0⟩], .metaVar ⟨0⟩]
+  .func Fun.sdec [.func Fun.senc [.const "c", .metaVar ⟨0⟩], .metaVar ⟨0⟩]
 
 example : registry.theory.normTerm (decPat.eval fun _ => .fresh 0) = .const "c" := by decide
 

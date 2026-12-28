@@ -129,13 +129,13 @@ example : multRestrictedB theorySymbols registry = false := by decide +kernel
 /-- What a premise exposes: itself and, below `pair`, its components; of an exponentiation the
 base, not the exponent; the argument of an inverse; a product as a whole. -/
 example : exposed theorySymbols registry.theory.argwise
-    (.func .pair [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-      .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]]) =
-    [.func .pair [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-        .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]],
-      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
-      .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]],
-      .func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]] := by decide +kernel
+    (.func Fun.pair [.func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func Fun.inv [.func Fun.mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]]) =
+    [.func Fun.pair [.func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+        .func Fun.inv [.func Fun.mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]],
+      .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
+      .func Fun.inv [.func Fun.mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]],
+      .func Fun.mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]] := by decide +kernel
 
 /-- **The attacker's rules pass**, the three that conclude a product among them: `ku_mult`,
 `d_mult_0` and `d_mult_1` multiply the terms of two `KU` or `KD` premises. -/
@@ -150,11 +150,12 @@ abbrev P := protocolSig.GTermPattern
 def x : P := .metaVar ⟨0⟩
 def y : P := .metaVar ⟨1⟩
 private def z : P := .metaVar ⟨2⟩
-private def times (a b : P) : P := .func .mult [a, b]
-private def inverse (a : P) : P := .func .inv [a]
+private def times (a b : P) : P := .func Fun.mult [a, b]
+private def inverse (a : P) : P := .func Fun.inv [a]
 
 /-- What the attacker can make by multiplying the terms it knows, as written… -/
-example : multipliable theorySymbols [x, y] (times x (inverse (times y (.func .one [])))) = true ∧
+example :
+    multipliable theorySymbols [x, y] (times x (inverse (times y (.func Fun.one [])))) = true ∧
     multipliable theorySymbols [x, y] (times x z) = false ∧
     multipliable theorySymbols [times x y] (times y x) = false := by decide +kernel
 
@@ -177,7 +178,7 @@ example : rooted theorySymbols [times (times x y) z, x] (times y z) = true ∧
 The square of `x` is a ninth root of a product of the three known terms, with powers up to 7,
 which is found; and a seventeenth root of the square of `x^17`, which is not looked for. -/
 example :
-    let power : P → Nat → P := fun a n => (List.replicate n a).foldr times (.func .one [])
+    let power : P → Nat → P := fun a n => (List.replicate n a).foldr times (.func Fun.one [])
     rooted theorySymbols
       [times x (times (power y 2) (power z 3)), times (power x 2) (times (power y 3) z),
         times (power x 3) (times y (power z 2))] (times x x) = true ∧
@@ -273,7 +274,7 @@ theorem restricted : FactorRestricted registry theorySymbols :=
 
 def n : Term := .fresh 0
 def k : Term := .fresh 1
-private def nk : Term := .func .mult [n, k]
+private def nk : Term := .func Fun.mult [n, k]
 
 /-- The attacker receives `~n` and `~k` and coerces both… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -287,7 +288,7 @@ def received : List (GLawfulProtocolRule S × S.TermValuation) :=
 
 /-- …and multiplies them: `ku_mult` concludes `KU(~n*~k)`. -/
 def product : GLawfulProtocolRule S × S.TermValuation :=
-  (AttackerRules.kuApply S .mult (by decide), vals [n, k])
+  (AttackerRules.kuApply S Fun.mult (by decide), vals [n, k])
 
 def dt : GDetailedTrace S := registry.traceOf (received ++ [product])
 
@@ -341,8 +342,8 @@ example : unrestrictedRules theorySymbols registry = ["Split"] := by decide +ker
 
 def a : Term := .fresh 0
 def b : Term := .fresh 1
-private def ib : Term := .func .inv [b]
-private def aib : Term := .func .mult [a, ib]
+private def ib : Term := .func Fun.inv [b]
+private def aib : Term := .func Fun.mult [a, ib]
 
 /-- The attacker receives `~a` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -394,8 +395,8 @@ example : unrestrictedRules theorySymbols registry = ["Exponent"] := by decide +
 
 def a : Term := .fresh 0
 def b : Term := .fresh 1
-def ab : Term := .func .mult [a, b]
-def gab : Term := .func .exp [.const "g", ab]
+def ab : Term := .func Fun.mult [a, b]
+def gab : Term := .func Fun.exp [.const "g", ab]
 
 /-- The attacker receives `'g'^(~a*~b)` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -441,7 +442,7 @@ private def unproject : GLawfulProtocolRule S where
   rule :=
     { name := "Unproject"
       params := [⟨0⟩]
-      premises := [.In (.func .fst [.metaVar ⟨0⟩])]
+      premises := [.In (.func Fun.fst [.metaVar ⟨0⟩])]
       actions := []
       conclusions := [.Out (.metaVar ⟨0⟩)] }
   role := .attacker
@@ -456,8 +457,8 @@ example : unrestrictedRules theorySymbols projecting = ["Unproject"] := by decid
 def a : Term := .fresh 1
 def b : Term := .fresh 2
 def c : Term := .fresh 0
-def ab : Term := .func .mult [a, b]
-def pair : Term := .func .pair [c, ab]
+def ab : Term := .func Fun.mult [a, b]
+def pair : Term := .func Fun.pair [c, ab]
 
 /-- The attacker receives `~c` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -506,13 +507,13 @@ example : unrestrictedRules theorySymbols registry = ["Checked"] := by decide +k
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 private def sk : Term := .fresh 2
-private def signature : Term := .func .sign [.func .mult [a, b], sk]
-private def key : Term := .func .pk [sk]
-private def tt : Term := .func .true []
+private def signature : Term := .func Fun.sign [.func Fun.mult [a, b], sk]
+private def key : Term := .func Fun.pk [sk]
+private def tt : Term := .func Fun.true []
 
 /-- The attacker makes `true` and sends it… -/
 private def sent : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.kuApply S .true (by decide), vals []),
+  [(AttackerRules.kuApply S Fun.true (by decide), vals []),
    (AttackerRules.isend S, vals [tt])]
 
 /-- …and `Checked` reads it as the verification of a signature of `~a*~b`, which it sends. -/
@@ -551,7 +552,7 @@ example : unrestrictedRules theorySymbols registry = ["Names"] := by decide +ker
 
 def x : Term := .fresh 0
 def y : Term := .fresh 1
-private def xy : Term := .func .mult [x, y]
+private def xy : Term := .func Fun.mult [x, y]
 
 private def generated : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(TextbookAttacker.fr S, vals [x]),
@@ -584,7 +585,7 @@ namespace Concretes
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 
-private def cd : Term := .func .mult [.const "c", .const "d"]
+private def cd : Term := .func Fun.mult [.const "c", .const "d"]
 
 /-- `[] --> [Out('c'*'d')]`, a product of two public names that no premise gives, written as the
 frontend writes it (`GTerm.toPattern`); the rule is added by hand, as a rule of the attacker's
@@ -636,8 +637,8 @@ example : unrestrictedRules theorySymbols registry = ["Paired"] := by decide +ke
 
 def a : Term := .fresh 0
 def b : Term := .fresh 1
-def ab : Term := .func .mult [a, b]
-def pair : Term := .func .pair [a, b]
+def ab : Term := .func Fun.mult [a, b]
+def pair : Term := .func Fun.pair [a, b]
 
 /-- The attacker receives the pair `<~a, ~b>` and sends it back, without taking it apart… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -704,7 +705,7 @@ example : sendsKnown theorySymbols registry = true ∧
 
 def x : Term := .fresh 0
 def y : Term := .fresh 1
-private def xy : Term := .func .mult [x, y]
+private def xy : Term := .func Fun.mult [x, y]
 
 private def injected : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(TextbookAttacker.fr S, vals [x]),
@@ -741,15 +742,15 @@ private def g : T := .const "g"
 
 /-- The factors of a product below a free symbol and in the base of an exponentiation are
 accessible… -/
-example : AFactor theorySymbols x (.func .h [.func .exp [.func .mult [x, y], g]]) :=
+example : AFactor theorySymbols x (.func Fun.h [.func Fun.exp [.func Fun.mult [x, y], g]]) :=
   ⟨x, y, .arg (List.mem_singleton_self _) (.arg (by decide) (.refl _)), .inl (by decide)⟩
 
 /-- …below an inverse too, where the product's atoms are denominators… -/
-example : AFactor theorySymbols y (.func .inv [.func .mult [x, .func .inv [y]]]) :=
-  ⟨x, .func .inv [y], .arg (List.mem_singleton_self _) (.refl _), .inr (by decide)⟩
+example : AFactor theorySymbols y (.func Fun.inv [.func Fun.mult [x, .func Fun.inv [y]]]) :=
+  ⟨x, .func Fun.inv [y], .arg (List.mem_singleton_self _) (.refl _), .inr (by decide)⟩
 
 /-- …and those of a product in an exponent are not. -/
-example (u : T) : ¬ AFactor theorySymbols u (.func .exp [g, .func .mult [x, y]]) :=
+example (u : T) : ¬ AFactor theorySymbols u (.func Fun.exp [g, .func Fun.mult [x, y]]) :=
   fun h => not_afactor_const _ _ (afactor_exp.mp h)
 
 end Positions

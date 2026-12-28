@@ -41,7 +41,7 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.pair [a, b]
 
 /-- A step of `irecv`, `[Out(x)] --> [KD(x)]`, receiving `t`. -/
 private def recv (t : S.GTermPattern) : Node S := ⟨AttackerRules.irecv S, [t]⟩
