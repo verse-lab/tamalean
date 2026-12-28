@@ -2036,18 +2036,11 @@ what builds or checks a concrete trace reads.  Its certificate is
 `Builtin.freshOrderEvidence_sound`. -/
 @[expose, instance_reducible]
 def Builtin.freshOrderEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
+    (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    Refutation.Checker.ReductionEvidence (Builtin.freshOrderCriteria registry heads R F)
-    where
-  transparent := heads.map fun h => (h.f, h.arity)
-  kuUnique := true
-  kdUnique := true
-  kdBeforeKu := true
-  freshNames := true
-  constructionNormal := R.deduction.irreducibleAt
-  constructionNormalAC := R.deduction.irreducibleACAt
+    Refutation.Checker.ReductionEvidence (Builtin.freshOrderCriteria registry heads R F) :=
+  (Builtin.deductionOrderEvidence registry heads hm R).transfer _ true
 
 /-- **The certificate of `Builtin.freshOrderEvidence`**, as that of
 `Builtin.deductionOrderEvidence`: the criteria with fresh names keep fewer traces. -/
@@ -2057,18 +2050,8 @@ theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig) [Registr
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.freshOrderCriteria registry heads R F)
-      (Builtin.freshOrderEvidence registry heads hm R F) := by
-  have hn : ∀ dt, (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt →
-      (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt :=
-    fun _ h => ⟨h.1, h.2.1⟩
-  have h := Builtin.deductionOrderEvidence_sound registry heads hm R
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
-    (Builtin.freshOrderEvidence registry heads hm R F)
-    (fun p hp => (h.transparent_sound p hp).weaken hn)
-    (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
-    (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)
-    (fun _ hG => nomatch hG)
-    (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
-    (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
+      (Builtin.freshOrderEvidence registry heads hm R F) :=
+  (Builtin.deductionOrderEvidence_sound registry heads hm R).transfer
+    (R' := Builtin.freshOrderCriteria registry heads R F) (fun _ h => ⟨h.1, h.2.1⟩) true
 
 end Tamalean.Metatheory

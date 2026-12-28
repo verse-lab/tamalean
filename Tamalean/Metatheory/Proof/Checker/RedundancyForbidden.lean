@@ -208,19 +208,11 @@ split (`Builtin.splitEvidence`); the last criterion contributes forbidden patter
 evidence.  Its certificate is `Builtin.evidence_sound`. -/
 @[expose, instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
+    (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F)
-    where
-  transparent := heads.map fun h => (h.f, h.arity)
-  kuUnique := true
-  kdUnique := true
-  kdBeforeKu := true
-  freshNames := true
-  splitGroups := R.split.groups
-  constructionNormal := R.deduction.irreducibleAt
-  constructionNormalAC := R.deduction.irreducibleACAt
+    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F) :=
+  (Builtin.splitEvidence registry heads hm R F).transfer _
 
 /-- **The certificate of `Builtin.evidence`**, as that of `Builtin.splitEvidence`: the built-in
 criteria keep fewer traces. -/
@@ -230,18 +222,8 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.criteria registry heads R F)
-      (Builtin.evidence registry heads hm R F) := by
-  have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
-      (Builtin.splitCriteria registry heads R F).NonRedundant dt :=
-    fun _ h => h.1
-  have h := Builtin.splitEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
-    (Builtin.evidence registry heads hm R F)
-    (fun p hp => (h.transparent_sound p hp).weaken hn)
-    (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
-    (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)
-    (fun G hG => (h.splitGroups_sound G hG).weaken hn)
-    (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
-    (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
+      (Builtin.evidence registry heads hm R F) :=
+  (Builtin.splitEvidence_sound registry heads hm R F).transfer
+    (R' := Builtin.criteria registry heads R F) fun _ h => h.1
 
 end Tamalean.Metatheory

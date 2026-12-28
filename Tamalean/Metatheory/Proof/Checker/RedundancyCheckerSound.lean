@@ -69,6 +69,17 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The evidence of the reductions that need non-redundant traces -/
 
+/-- `Q` holds on every valid trace meeting `NR`: the form of what each reduction below needs. -/
+def OnKept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR Q : GDetailedTrace Sig → Prop) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → Q dt
+
+/-- What holds on the traces meeting `NR` holds on those meeting anything stronger. -/
+theorem OnKept.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR NR' Q : GDetailedTrace Sig → Prop} (h : OnKept registry NR Q)
+    (hw : ∀ dt, NR' dt → NR dt) : OnKept registry NR' Q :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
 /-- **What eager splitting of `f`-applications needs**: on every valid trace meeting `NR`, a
 logged `KU (f(a₁, …, aₙ))` with `n` arguments has each `KU aₖ` logged strictly earlier.  It
 holds when the criteria rule out that such a term was coerced from deconstruction knowledge
@@ -76,17 +87,9 @@ holds when the criteria rule out that such a term was coerced from deconstructio
 def TransparentSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (f : Sig.FunSym) (n : Nat) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (j : Nat) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (j : Nat) (hj : j < dt.length)
     (args : List Sig.GTerm), args.length = n → GAction.KU (.func f args) ∈ (dt[j]'hj).label →
       ∀ a ∈ args, ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU a ∈ (dt[k]'hk).label
-
-/-- Splitting that is sound on the traces meeting `NR` is sound on those meeting anything
-stronger. -/
-theorem TransparentSplit.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {f : Sig.FunSym} {n : Nat}
-    (h : TransparentSplit registry NR f n) (hw : ∀ dt, NR' dt → NR dt) :
-    TransparentSplit registry NR' f n :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **Elements first**: every step that logs `KU t` for a union `t` at `u` comes after steps that
 log the `KU` of each element of `t` (`unionElements`: the arguments of the flattened union).  It
@@ -107,8 +110,8 @@ structure UnionSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (u : Sig.FunSym) : Prop where
   carrier : registry.theory.UnionCarrier u
-  elementsFirst : ∀ dt, registry.ValidTrace dt → NR dt → ElementsFirst u dt
-  oneOut : ∀ dt, registry.ValidTrace dt → NR dt → ∀ st ∈ dt,
+  elementsFirst : OnKept registry NR (ElementsFirst u)
+  oneOut : OnKept registry NR fun dt => ∀ st ∈ dt,
     st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u →
       ¬ Spine.IsApp u (st.theory.normTerm (st.valuation ⟨0⟩))
 
@@ -116,8 +119,7 @@ theorem UnionSplit.weaken {registry : GRuleRegistry Sig} [RegistryCarrier regist
     {NR NR' : GDetailedTrace Sig → Prop}
     {u : Sig.FunSym} (h : UnionSplit registry NR u) (hw : ∀ dt, NR' dt → NR dt) :
     UnionSplit registry NR' u :=
-  ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn),
-    fun dt hv hn => h.oneOut dt hv (hw dt hn)⟩
+  ⟨h.carrier, h.elementsFirst.weaken hw, h.oneOut.weaken hw⟩
 
 /-- **What eager splitting of a product or an inverse in the group `G` needs**: the carrier's
 coefficient law for `G`, an inverse, and, on every valid trace meeting `NR`, the atoms of a product
@@ -127,39 +129,29 @@ structure ProductSplitSound (registry : GRuleRegistry Sig) [RegistryCarrier regi
     (G : SymbolGroup Sig.toGTermSignature) : Prop where
   law : G.CoeffLaw registry.theory.normTerm
   inv : ∃ i, G.inv = some i
-  atomsFirst : ∀ dt, registry.ValidTrace dt → NR dt → KUBefore (GroupSplit.need G) dt
+  atomsFirst : OnKept registry NR (KUBefore (GroupSplit.need G))
 
 theorem ProductSplitSound.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {NR NR' : GDetailedTrace Sig → Prop} {G : SymbolGroup Sig.toGTermSignature}
     (h : ProductSplitSound registry NR G) (hw : ∀ dt, NR' dt → NR dt) :
     ProductSplitSound registry NR' G :=
-  ⟨h.law, h.inv, fun dt hv hn => h.atomsFirst dt hv (hw dt hn)⟩
+  ⟨h.law, h.inv, h.atomsFirst.weaken hw⟩
 
 /-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
 the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
 once (Tamarin's normal-form condition N5↑). -/
 def KUUnique (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GAction.KU u ∈ (dt[i]'hi).label → GAction.KU u ∈ (dt[j]'hj).label → i = j
 
 /-- **What merging two conclusions `KD` needs**: on every valid trace meeting `NR`, two steps that
 conclude the same `KD u` are one step (Tamarin's normal-form condition N5↓). -/
 def KDUnique (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GFact.KD u ∈ (dt[j]'hj).conclusion →
       i = j
-
-theorem KUUnique.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    (h : KUUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KUUnique registry NR' :=
-  fun dt hv hn => h dt hv (hw dt hn)
-
-theorem KDUnique.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    (h : KDUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KDUnique registry NR' :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What ordering a deconstruction before a construction needs**: on every valid trace meeting
 `NR`, a step concluding `KD u` comes before a step logging `KU u`, and that step is a `coerce`
@@ -172,17 +164,11 @@ exception. -/
 def KDBeforeKU (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (heads : List (Sig.FunSym × Nat)) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GAction.KU u ∈ (dt[j]'hj).label →
       i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨
         (∃ p ∈ heads, ∃ args : List Sig.GTerm, args.length = p.2 ∧ u = .func p.1 args) ∨
         ∃ f args, u = .func f args ∧ registry.theory.argwise f = false)
-
-theorem KDBeforeKU.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    {heads : List (Sig.FunSym × Nat)} (h : KDBeforeKU registry NR heads)
-    (hw : ∀ dt, NR' dt → NR dt) : KDBeforeKU registry NR' heads :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What marking a construction node of `g` irreducible needs**: on every valid trace meeting
 `NR`, a step of `g`'s construction rule applies `g` to normal forms whose application is its own
@@ -193,17 +179,12 @@ products only up to the arrangement of their factors (`ConstructionIrreducibleAC
 def ConstructionIrreducible (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (g : Sig.FunSym) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+  OnKept registry NR fun dt => ∀ (i : Nat) (hi : i < dt.length),
     (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
       registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
         .func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))
-
-theorem ConstructionIrreducible.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {g : Sig.FunSym} (h : ConstructionIrreducible registry NR g)
-    (hw : ∀ dt, NR' dt → NR dt) : ConstructionIrreducible registry NR' g :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What marking a construction node of `g` irreducible up to the arrangement of AC factors
 needs**: on every valid trace meeting `NR`, a step of `g`'s construction rule applies `g` to
@@ -215,18 +196,12 @@ the factors. -/
 def ConstructionIrreducibleAC (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (g : Sig.FunSym) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+  OnKept registry NR fun dt => ∀ (i : Nat) (hi : i < dt.length),
     (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
       registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
         registry.theory.acCanon (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩)))
-
-theorem ConstructionIrreducibleAC.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {g : Sig.FunSym}
-    (h : ConstructionIrreducibleAC registry NR g) (hw : ∀ dt, NR' dt → NR dt) :
-    ConstructionIrreducibleAC registry NR' g :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
 `R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
@@ -308,33 +283,48 @@ instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistr
     fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg),
     fun _ hg => (nomatch hg)⟩
 
-/-- The evidence of criteria is evidence of the criteria that extend them. -/
-instance ReductionEvidence.extend {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {R : RedundancyCriteria registry}
-    [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
-    ReductionEvidence (R.extend S) where
+/-- **Evidence for other criteria**: the reductions `e` enables for `R`, for criteria `R'` that
+keep no trace `R` drops (`ReductionEvidenceSound.transfer`), with `freshNames` for `R'`. -/
+@[instance_reducible]
+def ReductionEvidence.transfer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} (e : ReductionEvidence R) (R' : RedundancyCriteria registry)
+    (freshNames : Bool := e.freshNames) : ReductionEvidence R' where
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
-  freshNames := e.freshNames
+  freshNames := freshNames
   unions := e.unions
   splitGroups := e.splitGroups
   constructionNormal := e.constructionNormal
   constructionNormalAC := e.constructionNormalAC
 
+/-- **Sound evidence stays sound on criteria that keep fewer traces.** -/
+theorem ReductionEvidenceSound.transfer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R R' : RedundancyCriteria registry} {e : ReductionEvidence R}
+    (h : @ReductionEvidenceSound Sig _ registry _ R e)
+    (hw : ∀ dt, R'.NonRedundant dt → R.NonRedundant dt) (freshNames : Bool := e.freshNames) :
+    @ReductionEvidenceSound Sig _ registry _ R' (e.transfer R' freshNames) :=
+  @ReductionEvidenceSound.mk Sig _ registry _ R' (e.transfer R' freshNames)
+    (fun p hp => (h.transparent_sound p hp).weaken hw)
+    (fun hk => (h.kuUnique_sound hk).weaken hw) (fun hk => (h.kdUnique_sound hk).weaken hw)
+    (fun hk => (h.kdBeforeKu_sound hk).weaken hw) (fun u hu => (h.unions_sound u hu).weaken hw)
+    (fun G hG => (h.splitGroups_sound G hG).weaken hw)
+    (fun g hg => (h.constructionNormal_sound g hg).weaken hw)
+    (fun g hg => (h.constructionNormalAC_sound g hg).weaken hw)
+
+/-- The evidence of criteria is evidence of the criteria that extend them. -/
+instance ReductionEvidence.extend {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry}
+    [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
+    ReductionEvidence (R.extend S) :=
+  e.transfer _
+
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
+    {R : RedundancyCriteria registry} [ReductionEvidence R] [h : ReductionEvidenceSound R]
     {S : RedundancyStep registry R.NonRedundant} :
     @ReductionEvidenceSound Sig _ registry _ (R.extend S) ReductionEvidence.extend :=
-  ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
-    fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1,
-    fun u hu => (h.unions_sound u hu).weaken fun _ h => h.1,
-    fun G hG => (h.splitGroups_sound G hG).weaken fun _ h => h.1,
-    fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1,
-    fun g hg => (h.constructionNormalAC_sound g hg).weaken fun _ h => h.1⟩
+  h.transfer (R' := R.extend S) fun _ h => h.1
 
 /-! ## What the checker reads from the criteria -/
 

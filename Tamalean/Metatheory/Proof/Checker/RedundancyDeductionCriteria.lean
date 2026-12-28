@@ -377,22 +377,28 @@ theorem Builtin.nonRedundant_iff_deduction :
 
 end Deduction
 
-/-- **A construction at a symbol of `irreducibleAt` is its own normal form** on the traces that
-meet normal deduction: the step's construction is a normal application (`NormalApplication`), and
-the theory's normal applications at that symbol are irreducible
-(`NormalDeduction.Requirements.irreducibleAt_sound`).  The certificate the checker's
-`Reduction.constructionNormal` takes (`ConstructionIrreducible`). -/
-theorem NormalDeduction.Requirements.constructionIrreducible
+/-- **A construction at `g` is `canon` of itself** on the traces that meet normal deduction, where
+the theory sends each normal application at `g` to `canon` of it (`hs`): the step's construction
+is a normal application (`NormalApplication`). -/
+private theorem NormalDeduction.Requirements.construction_canon
     (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
     (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
-    {g : Sig.FunSym} (hg : g ∈ hr.irreducibleAt) :
-    Refutation.Checker.ConstructionIrreducible registry NR g := by
+    {g : Sig.FunSym} (canon : Sig.GTerm → Sig.GTerm)
+    (hs : hr.deduction.inT g = true ∧ ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a) → hr.deduction.normalApp g args = true →
+        registry.theory.normTerm (.func g args) = canon (.func g args)) :
+    ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+      (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+        registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
+            registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
+          canon (.func g ((List.range (Sig.funArity g)).map fun k =>
+            registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) := by
   intro dt hv hn i hi hrule
   have hst : dt[i]'hi ∈ dt := List.getElem_mem hi
   have hth : (dt[i]'hi).theory = registry.theory := by
     obtain ⟨_, hs⟩ := hv.1
     exact hs.step_theory _ hst
-  obtain ⟨hinT, hlaw⟩ := hr.irreducibleAt_sound g hg
+  obtain ⟨hinT, hlaw⟩ := hs
   have hnorm := ((hND dt hv hn).1 _ hst).1 g hinT hrule
   rw [hth] at hnorm
   have h := hlaw ((constructionArgs (dt[i]'hi).valuation g).map registry.theory.normTerm)
@@ -402,31 +408,28 @@ theorem NormalDeduction.Requirements.constructionIrreducible
       exact registry.theory.normTerm_idempotent b) hnorm
   simpa [constructionArgs, List.map_map, Function.comp_def] using h
 
+/-- **A construction at a symbol of `irreducibleAt` is its own normal form** on the traces that
+meet normal deduction: the theory's normal applications at that symbol are irreducible
+(`NormalDeduction.Requirements.irreducibleAt_sound`).  The certificate the checker's
+`Reduction.constructionNormal` takes (`ConstructionIrreducible`). -/
+theorem NormalDeduction.Requirements.constructionIrreducible
+    (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
+    (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
+    {g : Sig.FunSym} (hg : g ∈ hr.irreducibleAt) :
+    Refutation.Checker.ConstructionIrreducible registry NR g :=
+  hr.construction_canon hND (fun t => t) (hr.irreducibleAt_sound g hg)
+
 /-- **A construction at a symbol of `irreducibleACAt` is its own normal form up to the
-arrangement of AC factors** on the traces that meet normal deduction: the step's construction is a
-normal application (`NormalApplication`), and the theory's normal applications at that symbol
-have their canonical arrangement for their normal form
+arrangement of AC factors** on the traces that meet normal deduction: the theory's normal
+applications at that symbol have their canonical arrangement for their normal form
 (`NormalDeduction.Requirements.irreducibleACAt_sound`).  The certificate the checker's
 `Reduction.constructionNormal` takes at such a symbol (`ConstructionIrreducibleAC`). -/
 theorem NormalDeduction.Requirements.constructionIrreducibleAC
     (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
     (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
     {g : Sig.FunSym} (hg : g ∈ hr.irreducibleACAt) :
-    Refutation.Checker.ConstructionIrreducibleAC registry NR g := by
-  intro dt hv hn i hi hrule
-  have hst : dt[i]'hi ∈ dt := List.getElem_mem hi
-  have hth : (dt[i]'hi).theory = registry.theory := by
-    obtain ⟨_, hs⟩ := hv.1
-    exact hs.step_theory _ hst
-  obtain ⟨hinT, hlaw⟩ := hr.irreducibleACAt_sound g hg
-  have hnorm := ((hND dt hv hn).1 _ hst).1 g hinT hrule
-  rw [hth] at hnorm
-  have h := hlaw ((constructionArgs (dt[i]'hi).valuation g).map registry.theory.normTerm)
-    (by simp [constructionArgs])
-    (fun a ha => by
-      obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
-      exact registry.theory.normTerm_idempotent b) hnorm
-  simpa [constructionArgs, List.map_map, Function.comp_def] using h
+    Refutation.Checker.ConstructionIrreducibleAC registry NR g :=
+  hr.construction_canon hND registry.theory.acCanon (hr.irreducibleACAt_sound g hg)
 
 /-- **The checker's evidence for the built-in criteria with normal deduction**, with
 `MergeFacts`: eager splitting of every transparent head (`Reduction.kuImplicit`), the merges
