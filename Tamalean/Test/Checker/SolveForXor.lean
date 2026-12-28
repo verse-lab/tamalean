@@ -104,7 +104,7 @@ example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
 
 /-- …and through the layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(Fun.xor, none, Fun.zero)] := by decide +kernel
+    [(Signed.Fun.xor, none, Signed.Fun.zero)] := by decide +kernel
 
 /-! The model with the ground equation has, over its own carrier, what the model without it has:
 the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
@@ -117,7 +117,7 @@ example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
     Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
       Signed.registryDeductionFresh := rfl
 
-example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Fun.zero :=
+example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Signed.Fun.zero :=
   Signed.registryNormalDeduction
 
 /-- Print a table: per entry its goal and one line per case. -/
