@@ -24,7 +24,7 @@ namespace Tamalean.Test.Theories.SumGroup
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag MSum.theory)
 open Tamalean.Engine.Theories.Group (groupSymbols)
 open GTermPattern (x)
 
@@ -119,9 +119,9 @@ def grp : GrpT.Symbols TSig where
 
 end Symbols
 
-/-- **The theory**: the sum's equations and the group's. -/
+/-- **The theory**: the sum's declarations and the group's, with their equations. -/
 def theory : Theory where
-  decls := [MSum.msum, MSum.tag, GrpT.gm, GrpT.gi, GrpT.gu]
+  decls := MSum.theory.decls ++ GrpT.theory.decls
   equations := Theories.AC.equations MSum.msum.sym ++ (Theories.AC.equations GrpT.gm.sym ++
     [(.func GrpT.gm.sym [x, .func GrpT.gu.sym []], x),
       (.func GrpT.gm.sym [x, .func GrpT.gi.sym [x]], .func GrpT.gu.sym [])])

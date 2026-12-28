@@ -26,9 +26,9 @@ namespace Tamalean.Test.Theories.SumTally
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag MSum.theory)
 open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.rules HEnc.henc
-  HEnc.hdec HEnc.pk HEnc.hadd HEnc.hunit HEnc.padd HEnc.pzero)
+  HEnc.hdec HEnc.pk HEnc.hadd HEnc.hunit HEnc.padd HEnc.pzero HEnc.theory)
 open GTermPattern (x y z)
 
 variable {TSig : GTermSignature}
@@ -79,10 +79,9 @@ def tally : HEnc.Symbols TSig where
 
 end Symbols
 
-/-- **The theory**: the sum's equations and the tally's. -/
+/-- **The theory**: the sum's declarations and the tally's, with their equations. -/
 def theory : Theory where
-  decls := [MSum.msum, MSum.tag, HEnc.henc, HEnc.hdec, HEnc.pk, HEnc.hadd, HEnc.hunit, HEnc.padd,
-    HEnc.pzero]
+  decls := MSum.theory.decls ++ HEnc.theory.decls
   equations := Theories.AC.equations MSum.msum.sym ++
     (Theories.AC.equations HEnc.padd.sym ++ Theories.AC.equations HEnc.hadd.sym ++
       [(.func HEnc.padd.sym [x, .func HEnc.pzero.sym []], x),

@@ -26,7 +26,7 @@ namespace Tamalean.Test.Theories.SumXor
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag MSum.theory)
 open Tamalean.Engine.Theories.Xor (xorEqs xorRules xorSymbols)
 open GTermPattern (x)
 
@@ -115,9 +115,9 @@ def xor : XorT.Symbols TSig where
 
 end Symbols
 
-/-- **The theory**: the sum's equations and xor's. -/
+/-- **The theory**: the sum's declarations and xor's, with their equations. -/
 def theory : Theory where
-  decls := [MSum.msum, MSum.tag, XorT.xx, XorT.zz]
+  decls := MSum.theory.decls ++ XorT.theory.decls
   equations := Theories.AC.equations MSum.msum.sym ++ (Theories.AC.equations XorT.xx.sym ++
     [(.func XorT.xx.sym [x, .func XorT.zz.sym []], x),
       (.func XorT.xx.sym [x, x], .func XorT.zz.sym [])])
