@@ -52,7 +52,7 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Checker
   Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Metatheory.Textbook.RenamingInvarianceSound
 public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 public import Tamalean.Engine.Proof.Checker.LeafView
@@ -262,11 +262,6 @@ theorem TraceFormula.sat_of_satNonRedundant (h : φ.SatNonRedundant registry R) 
   let ⟨dt, hv, _, hφ⟩ := h
   ⟨dt, hv.1, hv.2, hφ⟩
 
-/-- An attack on the non-redundant traces is an attack. -/
-theorem TraceFormula.not_holds_of_not_holdsNonRedundant (h : ¬ φ.HoldsNonRedundant registry R) :
-    ¬ φ.Holds registry :=
-  fun hh => h (TraceFormula.holdsNonRedundant_of_holds hh)
-
 end Statements
 end Tamalean.Spec
 
@@ -348,12 +343,6 @@ some trace the criteria `R` keep. -/
 theorem RedundancyCriteria.not_holds_iff (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) : ¬ φ.Holds registry ↔ ¬ φ.HoldsNonRedundant registry R :=
   not_congr (R.holds_iff hb)
-
-/-- The same for an attack stated as a witness of the negation, which is bridgeable too
-(`TraceFormula.bridgeableB_neg`). -/
-theorem RedundancyCriteria.sat_neg_iff (R : RedundancyCriteria registry)
-    (hb : φ.bridgeableB = true) : φ.neg.Sat registry ↔ φ.neg.SatNonRedundant registry R :=
-  R.sat_iff (by rwa [TraceFormula.bridgeableB_neg])
 
 /-- **The bridge for no criterion.** -/
 theorem RedundancyCriteria.holds_iff_none :

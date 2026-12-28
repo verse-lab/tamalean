@@ -44,7 +44,6 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Eng
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff)
 open Tamalean.Metatheory.DeductionOrder (Kept Grows)
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

@@ -20,7 +20,6 @@ public import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.RegistryEvidence
-public import Tamalean.Engine.Normalized.StandardRegistry
 public import Tamalean.Engine.Normalized.TraceEval
 public import Tamalean.Engine.Normalized.Witness
 public import Tamalean.Engine.Proof.Checker.Instantiate
