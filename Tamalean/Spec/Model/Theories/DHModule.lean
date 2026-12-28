@@ -4,7 +4,7 @@ public import Tamalean.Spec.Model.Theory
 public import Tamalean.Spec.Model.Theories.AC
 
 /-!
-# The Diffie–Hellman module
+# The additive Diffie–Hellman module
 
 The builtin `diffie-hellman-additive`: group elements over the commutative ring of exponents,
 without inverses of exponents.  The ring has `add`, `neg`, `DH_zero`, `mult` and `one`;

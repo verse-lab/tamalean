@@ -19,7 +19,7 @@ open GTermPattern (x y x_id y_id)
 /-- Multiset union. -/
 def mun : Decl := ⟨"mun", 2⟩
 
-/-- `[K(x ++ y)] --> [K(x)]`: the attacker takes a union apart.  By commutativity he learns `y`
+/-- `[K(x ++ y)] --> [K(x)]`: the attacker takes a union apart.  By commutativity it learns `y`
 too. -/
 def takeApart : GLawfulProtocolRule (Decl.sig [mun] FASig.none) where
   rule :=

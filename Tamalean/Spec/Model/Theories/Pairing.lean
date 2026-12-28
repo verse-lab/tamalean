@@ -26,7 +26,9 @@ def snd : Decl := ⟨"snd", 1⟩
 def theory : Theory where
   decls := [pair, fst, snd]
   equations :=
-    [ (.func fst.sym [.func pair.sym [x, y]], x),
+    [ -- fst(<x, y>) = x 
+      (.func fst.sym [.func pair.sym [x, y]], x),
+      -- snd(<x, y>) = y
       (.func snd.sym [.func pair.sym [x, y]], y) ]
 
 end Tamalean.Spec.Theories.Pairing

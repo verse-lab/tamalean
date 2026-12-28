@@ -25,8 +25,11 @@ def zero : Decl := ⟨"zero", 0⟩
 def theory : Theory where
   decls := [xor, zero]
   equations :=
+    -- (x ⊕ y) ⊕ z = (x ⊕ z) ⊕ y and x ⊕ y = y ⊕ x
     AC.equations xor.sym ++
-    [ (.func xor.sym [x, .func zero.sym []], x),
+    [ -- x ⊕ zero = x
+      (.func xor.sym [x, .func zero.sym []], x),
+      -- x ⊕ x = zero
       (.func xor.sym [x, x], .func zero.sym []) ]
 
 end Tamalean.Spec.Theories.Xor

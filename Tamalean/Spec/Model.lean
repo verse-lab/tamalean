@@ -50,8 +50,7 @@ form, xor, multiset, hashing, the encryptions, the signings, pairing), in
 
 **The attacker** is a field: a model may have any attacker.  `DYModel` fixes it to the
 Dolev–Yao attacker, which we call the textbook attacker.  The frontend generates `DYModel`s, and
-the engine proves the lemmas of these models only.  A model with another attacker (one without
-`pub`, say) is a `Model` with its own meaning.
+the engine proves the lemmas of these models only.
 
 Nothing of the engine's split attacker is defined here, and no file outside the specification
 adds a name to `Model` (`scripts/guards/SpecBoundary.lean` checks).

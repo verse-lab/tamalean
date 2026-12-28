@@ -33,8 +33,10 @@ def «true» : Decl := ⟨"true", 0⟩
 def theory : Theory where
   decls := [revealSign, revealVerify, getMessage, pk, «true»]
   equations :=
-    [ (.func revealVerify.sym [.func revealSign.sym [x, y], x, .func pk.sym [y]],
+    [ -- revealVerify(revealSign(x, y), x, pk(y)) = true
+      (.func revealVerify.sym [.func revealSign.sym [x, y], x, .func pk.sym [y]],
         .func «true».sym []),
+      -- getMessage(revealSign(x, y)) = x
       (.func getMessage.sym [.func revealSign.sym [x, y]], x) ]
 
 end Tamalean.Spec.Theories.RevealingSigning

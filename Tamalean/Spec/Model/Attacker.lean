@@ -111,7 +111,7 @@ def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig 
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
 /-- **The textbook attacker's rules** of a model with the theories `theories`: the five above,
-the rule that applies each declared symbol (once, though two theories declare it), and each
+the rule that applies each declared symbol (once, even if two theories declare it), and each
 theory's attacker rules, in the model's signature. -/
 def rules (theories : List Theory) (FA : FASig) :
     List (GLawfulProtocolRule (Model.sig theories FA)) :=
