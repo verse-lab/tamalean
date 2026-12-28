@@ -719,27 +719,6 @@ theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig} [Regis
 
 end Tamalean.Metatheory
 
-namespace Tamalean.Engine
-open Tamalean.Metatheory
-variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
-  [Destructors Sig.toGTermSignature]
-
-/-- Trace-level form. -/
-theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry]
-    (hpres : registry.theory.PreservesDestructorFree)
-    (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
-    (hgr : registry.Grounded)
-    {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) :
-    (∀ ra ∈ dt, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree) ∧
-    ∀ {i : Nat} {s : GState Sig}, GSteps registry initialState (dt.take i) s →
-      ∀ F ∈ s, ∀ t ∈ F.terms, t.DestructorFree := by
-  obtain ⟨final, hsteps⟩ := h
-  exact ⟨trace_destructorFree hpres hrefl hgr hsteps,
-    fun hprefix => reachable_destructorFree hpres hrefl hgr hprefix⟩
-
-end Tamalean.Engine
-
 namespace Tamalean.Metatheory
 open Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}

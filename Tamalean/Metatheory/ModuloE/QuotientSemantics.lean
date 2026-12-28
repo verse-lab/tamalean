@@ -94,12 +94,6 @@ variable {TSig : GTermSignature}
 /-- Terms modulo `E`: the `E`-equivalence classes. -/
 abbrev QTerm (E : Equations TSig) : Type := Quotient (termSetoid E)
 
-variable {E : Equations TSig}
-
-theorem QTerm.mk_eq_mk_iff {s t : GTerm TSig} :
-    (Quotient.mk (termSetoid E) s) = Quotient.mk (termSetoid E) t ↔ EquationalEq E s t :=
-  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
-
 end Terms
 end Tamalean.Metatheory
 
@@ -167,15 +161,6 @@ variable {Sig : GProtocolSignature}
 section Classes
 
 variable {E : Equations Sig.toGTermSignature}
-
-theorem QFact.mk_eq_mk_iff {f g : GFact Sig} :
-    (Quot.mk (GFact.EqModE E) f) = Quot.mk (GFact.EqModE E) g ↔ GFact.EqModE E f g :=
-  ⟨fun h => Quotient.exact (s := factSetoid E) h, fun h => Quot.sound h⟩
-
-theorem QAction.mk_eq_mk_iff {a b : GAction Sig} :
-    (Quot.mk (GAction.EqModE E) a) = Quot.mk (GAction.EqModE E) b ↔
-      GAction.EqModE E a b :=
-  ⟨fun h => Quotient.exact (s := actionSetoid E) h, fun h => Quot.sound h⟩
 
 @[simp] theorem QFact.isPersistent_mk (f : GFact Sig) :
     QFact.isPersistent (Quot.mk (GFact.EqModE E) f) = f.isPersistent := rfl
@@ -293,18 +278,6 @@ def TraceFormula.SatE (rules : List (GLawfulProtocolRule Sig))
     (E : Equations Sig.toGTermSignature) (φ : TraceFormula Sig) : Prop :=
   ∃ dt, QTraces rules E dt ∧ dt.FreshUniqueE E ∧
     φ.evalE E dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-
-theorem TraceFormula.holdsE_iff_forallTracesE {rules : List (GLawfulProtocolRule Sig)}
-    {E : Equations Sig.toGTermSignature} {φ : TraceFormula Sig} :
-    φ.HoldsE rules E ↔
-      forallTracesE rules E (φ.evalE E · (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :=
-  Iff.rfl
-
-theorem TraceFormula.satE_iff_existsTraceE {rules : List (GLawfulProtocolRule Sig)}
-    {E : Equations Sig.toGTermSignature} {φ : TraceFormula Sig} :
-    φ.SatE rules E ↔
-      existsTraceE rules E (φ.evalE E · (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :=
-  Iff.rfl
 
 /-- A satisfiable negation refutes an all-traces claim — the modulo-`E` twin of
 `TraceFormula.not_Holds_of_Sat_neg`. -/
