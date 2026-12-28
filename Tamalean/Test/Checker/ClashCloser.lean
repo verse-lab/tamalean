@@ -28,7 +28,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
 One binary symbol is enough to exhibit both directions on the same two constraint
 stores.  `swapCtx` reorders a union — the free theory declares it contradictory (correctly,
 for *its* notion of equality) while the one-symbol AC carrier
-`GTheory.ofACSpec (AC.acSpec₁ .mun)` (multiset union) satisfies it, and the closer follows the
+`GTheory.ofRTheory (RTheory.ofAC (AC.acSpec₁ .mun))` (multiset union) satisfies it, and the closer follows the
 registry rather than the syntax. -/
 
 inductive Fun | mun
@@ -67,7 +67,7 @@ instance : RegistryCarrier freeReg := .free freeReg
 
 def acReg : GRuleRegistry sig := { rules := [] }
 
-instance : RegistryCarrier acReg := ⟨GTheory.ofACSpec (AC.acSpec₁ .mun)⟩
+instance : RegistryCarrier acReg := ⟨GTheory.ofRTheory (RTheory.ofAC (AC.acSpec₁ .mun))⟩
 
 /-- `g ∪ ~0 = ~1`: a union and a name, contradictory under both theories. -/
 def distinctCtx : Ctx sig :=

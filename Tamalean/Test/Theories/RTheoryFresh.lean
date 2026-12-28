@@ -4,10 +4,10 @@ public import Tamalean.Metatheory.Theory.RTheoryFreshSound
 import Tamalean.Metatheory
 
 /-!
-# The strong-law rewrite carrier: tripwires
+# The strong freshness law of a rewrite carrier
 
-Definitional tripwires for `Tamalean/Metatheory/Theory/RTheoryFreshSound.lean`, and two sanity checks of
-the freshness test on a concrete signature.
+The carrier of a rewrite theory with no rules is the AC normalizer with the strong freshness law; a
+destructor layer fails the test; and two sanity checks of the test on a concrete signature.
 -/
 
 public section
@@ -24,29 +24,23 @@ open Tamalean.Engine.GTheory
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
-/-- **Tripwire**: with no rules, the strong-law rewrite carrier is the AC carrier —
-definitionally, exactly as `ofRTheory_ofAC_normTerm` is for the weak one. -/
+/-- With no rules, the carrier normalizes by the AC normalizer, definitionally… -/
 example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFresh (RTheory.ofAC A) (RTheory.ofAC_rNorm_not_fresh A)).normTerm
-      = (ofACSpec A).normTerm := rfl
+    (ofRTheory (RTheory.ofAC A)).normTerm = AC.acNorm A := rfl
 
-/-- …and the flag the whole exercise is about now agrees with the AC carrier's too. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFresh (RTheory.ofAC A) (RTheory.ofAC_rNorm_not_fresh A)).freshSafe
-      = (ofACSpec A).freshSafe := rfl
+/-- …and has the strong freshness law, by computation. -/
+example (A : AC.ACSpec Sig.toGTermSignature) : (ofRTheory (RTheory.ofAC A)).freshSafe = true := rfl
 
-/-- The degenerate instance passes the test by computation. -/
-example (A : AC.ACSpec TSig) : (RTheory.ofAC A).rules.noFreshCollapse = true := rfl
-
-/-- Tripwire for the derived version: pure AC, test discharged by `rfl`. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheoryFreshOfRules (RTheory.ofAC A) rfl).normTerm = (ofACSpec A).normTerm := rfl
-
-example (A : AC.ACSpec Sig.toGTermSignature) : (acBuiltinsOnly A).freshSafe = true := rfl
-
-/-- …and it is still the AC carrier's normalizer, definitionally. -/
-example (A : AC.ACSpec Sig.toGTermSignature) :
-    (acBuiltinsOnly A).normTerm = (ofACSpec A).normTerm := rfl
+/-- The test rejects every destructor layer with a rule whose right side is a variable, as it must:
+`fst(<~n, y>)` normalizes to `~n`. -/
+theorem destructor_noFreshCollapse_eq_false (D : DestructorRules TSig) {r : GRewriteRule TSig}
+    (hr : r ∈ D.rules) {x : TermMetaId} (hx : r.rhs = .metaVar x) :
+    D.equations.noFreshCollapse = false := by
+  by_contra hcon
+  rw [Bool.not_eq_false] at hcon
+  obtain ⟨-, hrhs⟩ := Equations.noFreshCollapse_mem hcon (D.mem_equations hr)
+  rw [hx] at hrhs
+  simp [GTermPattern.neverFresh] at hrhs
 
 end
 

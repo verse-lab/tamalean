@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Theory.RTheorySound
 import Tamalean.Metatheory
 
 /-!
@@ -70,7 +71,7 @@ instance : RegistryCarrier freeReg := .free freeReg
 
 @[expose] def acReg : GRuleRegistry sig := { rules := [] }
 
-instance : RegistryCarrier acReg := ⟨GTheory.ofACSpec (AC.acSpec₁ .mun)⟩
+instance : RegistryCarrier acReg := ⟨GTheory.ofRTheory (RTheory.ofAC (AC.acSpec₁ .mun))⟩
 
 /-- One party logs `Run((g ∪ x) ∪ y)`; the negated property says no `Run((g ∪ y) ∪ x)` ever
 happens. -/

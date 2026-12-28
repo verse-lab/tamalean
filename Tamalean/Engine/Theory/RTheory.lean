@@ -38,8 +38,8 @@ canonicalization (`GTheory.acCanon`), with its law (`ACCanonical`) from `acNorma
 engine's head law: so the normal-form condition up to the arrangement of AC factors needs nothing
 more of a theory.
 
-`RTheory.ofAC A` is the degenerate instance (no rules) and `GTheory.ofRTheory` of it
-has definitionally the same `normTerm` as `GTheory.ofACSpec A`.
+`RTheory.ofAC A` is the degenerate instance (no rules): `GTheory.ofRTheory` of it normalizes by
+the AC normalizer, definitionally, and has the strong freshness law.
 
 The proofs about these definitions are in `RTheorySound.lean`.
 -/

@@ -4,6 +4,7 @@ public import Tamalean.Engine.Theory.RTheory
 public import Tamalean.Metatheory.Theory.ACNormalizeSpec
 public import Tamalean.Metatheory.Theory.ClashGatedSound
 public import Tamalean.Metatheory.Theory.TheorySound
+public import Tamalean.Metatheory.Theory.RTheoryFreshSound
 
 /-!
 # Rewriting modulo AC: the proofs
@@ -148,9 +149,9 @@ namespace GTheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
-with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
-clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
+/-- **A rewrite theory modulo AC as a theory carrier.**  It has the strong freshness law
+(`freshSafe`) when its rules pass the test `Equations.noFreshCollapse`; a rule with a bare
+variable side (unit, nilpotence, destructors) fails it.  The clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
 shape-safe ones (`GatedShape.keepsHead`), and the arguments kept are the theory's
 (`RTheory.keepsArgs`). -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
@@ -159,7 +160,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normAction := GAction.mapTerms R.rNorm
   normTerm_idempotent := R.rNorm_idempotent
   normFreshOccurs := R.fresh_occurs
-  freshSafe := false
+  freshSafe := R.rules.noFreshCollapse
+  freshSafe_sound := R.rNorm_not_fresh_of_rules
   normFunc_congr := R.rNorm_func_congr
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
@@ -197,16 +199,16 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   unions_sound := fun _ hu => R.unionLaw hu
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
-    (ofRTheory R).freshSafe = false := rfl
+    (ofRTheory R).freshSafe = R.rules.noFreshCollapse := rfl
 
 /-- The carrier represents precisely the equation closure of the whole theory. -/
 theorem ofRTheory_termEq_iff (R : RTheory Sig.toGTermSignature) (s t : Sig.GTerm) :
     (ofRTheory R).TermEq s t ↔ EquationalEq R.equations s t :=
   (R.rNorm_isNormalizingFor s t).symm
 
-/-- **Tripwire**: with no rules, the rewrite layer is the AC carrier — definitionally. -/
+/-- With no rules, the carrier normalizes by the AC normalizer, definitionally. -/
 theorem ofRTheory_ofAC_normTerm (A : AC.ACSpec Sig.toGTermSignature) :
-    (ofRTheory (RTheory.ofAC A)).normTerm = (ofACSpec A).normTerm := rfl
+    (ofRTheory (RTheory.ofAC A)).normTerm = AC.acNorm A := rfl
 
 end GTheory
 

@@ -27,12 +27,12 @@ while `normFact_eq` / `normAction_eq` keep them honest against `normTerm`.
 so `decide`/`rfl` facts about concrete traces are unaffected.  It is the generic lemmas
 that this protects.)
 
-`GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC
-spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
-any certified user normalizer.  Concrete equational theories (DH, xor, multiset) are
-instances of these constructors and live in a separate theory library, which imports
-this one and is never imported by it; for example the multiset carrier is
-`ofACSpec (AC.acSpec₁ mun)`.
+`GTheory.free` is the default.  `GTheory.ofRTheory` installs the certified normalizer of a
+rewrite theory modulo AC; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept any certified
+user normalizer.  Concrete equational theories (DH, xor, multiset) are instances of these
+constructors and live in a separate theory library, which imports this one and is never
+imported by it; for example the multiset carrier is
+`ofRTheory (RTheory.ofAC (AC.acSpec₁ mun))`.
 
 The operational semantics wires this carrier into `GStep.premise` / `.label` /
 `.conclusion`; valid transitions require the step and registry to use the same theory.
@@ -232,7 +232,7 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
     simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
   closed-term fallback automatically; theories can install a stronger verified
-  test (as the AC carrier `ofACSpec` does). -/
+  test (as the carrier of a rewrite theory, `ofRTheory`, does). -/
   clashTerm : Sig.GTermPattern → Sig.GTermPattern → Bool :=
     GTermPattern.clashNormalized normTerm
   clashTerm_sound : ∀ {p q}, clashTerm p q = true → ∀ tv tv',
