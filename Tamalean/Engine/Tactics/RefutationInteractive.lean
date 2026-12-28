@@ -815,9 +815,12 @@ def nativeTrue (what : String) (chk : Expr) : MetaM Expr := do
 (`tamalean.check "native"`).  The kernel and the compiler walk a term recursively and stop at
 their recursion limits, so neither takes a plan nested deeper than that.  Every closed
 application nested `depth` applications deep becomes an auxiliary definition of the same value,
-compiled at once; a subterm the term shares is cut once.  The result unfolds to the term, so the check it enters is
-the same check.  Each definition is charged its own heartbeats, as a declaration of its own is,
-not the goal's declaration's (`Leaf.mkAuxTheoremOwnBudget` does so for the leaves' theorems).
+compiled at once; a subterm the term shares is cut once.  The result unfolds to the term, so the
+check it enters is the same check.  A proof is left whole: compiled code erases it, and a value
+inside it (a rule's proof of validity as the kernel unfolded it) may call what has no compiled
+code, the functional `f._f` of a structural recursion.  Each definition is charged its own
+heartbeats, as a declaration of its own is, not the goal's declaration's
+(`Leaf.mkAuxTheoremOwnBudget` does so for the leaves' theorems).
 With the term, the number of definitions. -/
 partial def cutDeep (e : Expr) (depth : Nat := 32) : MetaM (Expr × Nat) := do
   let ((e', _), (_, n)) ← (go e).run ({}, 0)
@@ -829,13 +832,22 @@ where
     if let some r := (← get).1[e]? then return r
     let r ← match e with
       | .app .. => do
+          let f := e.getAppFn
+          -- the proof arguments, read where every constant is visible: a table's definitions
+          -- are cut while they are exported
+          let proofs ← if f.isConst then withoutExporting do
+              pure ((← getFunInfoNArgs f e.getAppNumArgs).paramInfo.map (·.isProp))
+            else pure #[]
           let mut args := #[]
           let mut d := 0
-          for a in e.getAppArgs do
+          for a in e.getAppArgs, i in [0:e.getAppNumArgs] do
+            if proofs[i]?.getD false then
+              args := args.push a
+              continue
             let (a', da) ← go a
             args := args.push a'
             d := max d da
-          let e' := mkAppN e.getAppFn args
+          let e' := mkAppN f args
           if d + 1 ≥ depth && !e'.hasLooseBVars && !e'.hasFVar && !e'.hasMVar &&
               !e'.hasLevelParam then
             modify fun (c, n) => (c, n + 1)
