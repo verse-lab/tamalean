@@ -394,7 +394,7 @@ theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
           refine hle'.trans (htr'.le_of_concluded fun f hf => ?_)
           rw [(coerce_mem_conclusion hco).mp hf]
           exact ⟨rfl, hle₁.2 hKU⟩
-        · rw [kuFreeLabels_appendNew, hlab, kuFreeLabels_eq_nil_of_silent hg.silent, hlabdt,
+        · rw [kuFreeLabels_appendNew, hlab, GDetailedTrace.kuFreeLabels_eq_nil_of_ku hg.silent, hlabdt,
             GDetailedTrace.kuFreeLabels_singleton_eq_nil (coerce_label_isKU hco)]
         · rcases List.mem_append.mp ((appendNew_sublist _ _).subset ha) with ha | ha
           · exact (hfrom a ha).imp_left (List.mem_append_left _)

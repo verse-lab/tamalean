@@ -696,17 +696,6 @@ theorem filterLinear_eq_zero {fs : Multiset (GFact Sig)}
     (h : ∀ f ∈ fs, f.isPersistent = true) : filterLinear fs = 0 :=
   Multiset.filter_eq_nil.mpr fun f hf => by simp [h f hf]
 
-/-- Steps that log only `KU` add nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_eq_nil_of_ku :
-    ∀ {blk : GDetailedTrace Sig}, (∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true) →
-      blk.kuFreeLabels = []
-  | [], _ => rfl
-  | st :: blk, h => by
-      rw [show st :: blk = [st] ++ blk from rfl, GDetailedTrace.kuFreeLabels_append,
-        GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
-        kuFreeLabels_eq_nil_of_ku (fun st' hst' => h st' (List.mem_cons_of_mem _ hst')),
-        List.nil_append]
-
 /-! ## The walk down an equation -/
 
 /-- A closed walk from a term that is not the result starts at an application. -/

@@ -285,6 +285,70 @@ theorem eval_subst (σ : TermMetaId → GTermPattern TSig) :
       (p.subst σ).eval tv = p.eval (fun id => (σ id).eval tv) :=
   fun p tv => eval_eval σ tv p
 
+/-- A list a function maps to itself has each of its members fixed by it. -/
+theorem _root_.List.eq_of_map_eq_self {α : Type} {g : α → α} :
+    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
+  | [], _, c, hc => absurd hc List.not_mem_nil
+  | a :: cs, h, c, hc => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact h.1
+      · exact List.eq_of_map_eq_self h.2 c hc
+
+/-- A substitution that leaves every metavariable of a pattern alone leaves the pattern alone. -/
+theorem subst_eq_self_of {σ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => intro h; exact h id (by simp)
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and]
+      conv => rhs; rw [← List.map_id args]
+      exact List.map_congr_left fun a ha => ih a ha fun m hm =>
+        h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
+
+/-- A pattern a substitution leaves alone has each of its metavariables left alone. -/
+theorem metaVar_of_subst_eq_self {θ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, p.subst θ = p → ∀ m ∈ p.metas, θ m = .metaVar m := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro h m' hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      simpa using h
+  | fresh _ | const _ => intro _ m hm; simp at hm
+  | func f args ih =>
+      intro h m hm
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hm⟩ := hm
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
+      have h2 := congrArg (fun l => l[k]?) h
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
+        Option.some.injEq] at h2
+      exact ih _ ha h2 m hm
+
+/-- The substitute of a metavariable of a pattern is in the substituted pattern. -/
+theorem mem_metas_subst_of_mem (σ : TermMetaId → GTermPattern TSig) {m x : TermMetaId} :
+    ∀ p : GTermPattern TSig, m ∈ p.metas → x ∈ (σ m).metas → x ∈ (p.subst σ).metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro hm hx
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      exact hx
+  | fresh _ | const _ => intro hm; simp at hm
+  | func f args ih =>
+      intro hm hx
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
+      exact ⟨_, ⟨a, ha, rfl⟩, ih a ha hma hx⟩
+
 -- ----------------------------------------------------------------------------
 -- Syntactic pattern replacement (equation-directed rewriting of observations)
 -- ----------------------------------------------------------------------------
@@ -479,6 +543,30 @@ variable [Destructors TSig] in
     | cons a as iha =>
       simp only [List.map_cons, List.all_cons, constructorOnlyList,
         ih a List.mem_cons_self, iha fun b hb => ih b (List.mem_cons_of_mem _ hb)]
+
+end GTerm
+
+-- ----------------------------------------------------------------------------
+-- Sizes
+-- ----------------------------------------------------------------------------
+
+namespace GTerm
+
+variable {TSig : GTermSignature}
+
+/-- An argument is smaller than the application. -/
+theorem sizeOf_lt_of_mem_args {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
+    (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
+  have := List.sizeOf_lt_of_mem h
+  rw [GTerm.func.sizeOf_spec]
+  omega
+
+/-- No term is an application with itself as its first argument. -/
+theorem ne_func_left (f : TSig.FunSym) (t r : GTerm TSig) : t ≠ .func f [t, r] := by
+  intro h
+  have h1 := sizeOf_lt_of_mem_args (f := f) (a := t) (args := [t, r]) (by simp)
+  rw [← h] at h1
+  exact Nat.lt_irrefl _ h1
 
 end GTerm
 

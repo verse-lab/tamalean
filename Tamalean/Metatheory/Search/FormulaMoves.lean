@@ -65,23 +65,11 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formula condition of the check -/
 
-private theorem orElse_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
+theorem orElse_eq_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
     (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
   cases o with
   | none => exact .inr h
   | some b => exact .inl h
-
-private theorem firstOf_some {α : Type} :
-    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
-  | [], _, h => by simp [firstOf] at h
-  | t :: ts, a, h => by
-      simp only [firstOf] at h
-      split at h
-      · rename_i b hb
-        cases h
-        exact ⟨t, List.mem_cons_self, hb⟩
-      · obtain ⟨t', ht', h'⟩ := firstOf_some h
-        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
 
 /-- **A failure of the formula condition is the formula condition's**, on the context's
 expansion: no other condition of the check reports one. -/
@@ -92,7 +80,7 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} [RegistryCarrier 
     (h : firstFailure registry D lemmas ctx cert next = some (.goal (.formula f))) :
     formulaFailure registry lemmas (readCtx ctx) next = some (.goal (.formula f)) := by
   unfold firstFailure at h
-  obtain ⟨t, ht, htv⟩ := firstOf_some h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
@@ -118,7 +106,7 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} [RegistryCarrier 
   · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · exact htv
-  · obtain ⟨t', ht', htv'⟩ := firstOf_some htv
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
     · rw [pairingFailure_eq] at htv'
@@ -180,12 +168,12 @@ theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig} [RegistryC
   rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
-  rcases orElse_some hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | formula ψ => simp only at hcv; split at hcv <;> cases hcv
     | _ => cases hcv
-  · rcases orElse_some h2 with h2 | h3
+  · rcases orElse_eq_some h2 with h2 | h3
     · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some h2
       cases c with
       | formula ψ =>
@@ -259,70 +247,6 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] :
         · exact List.mem_cons_self
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
-/-- The substitution supplies no data of its own. -/
-theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : substitutionMove? registry D ctx next = some m) : m.1.dataChecked = true := by
-  unfold substitutionMove? at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
-  dsimp only at hx
-  unfold substitutionFor? at hx
-  dsimp only at hx
-  split at hx
-  · cases hx
-  split at hx
-  · cases hx; rfl
-  · cases hx
-
-/-- The collisions supply no data of their own. -/
-theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {next : Supply} {b tam : Bool} {r : Reduction Sig}
-    (h : r ∈ collisionMoves registry ctx next b tam) :
-    r.dataChecked = true := by
-  unfold collisionMoves at h
-  dsimp only at h
-  simp only [List.mem_append] at h
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
-    split at h
-    · rw [List.mem_singleton.mp h]; rfl
-    · split at h
-      · rw [List.mem_singleton.mp h]; rfl
-      · cases h
-  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
-    rfl
-  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
-    rfl
-  · unfold nodeEqMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        unfold nodeEqMove? at h
-        repeat' split at h
-        all_goals cases h
-        rfl) h
-  · unfold edgeUniqueMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals cases h
-        all_goals rfl) h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
-
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
 theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
@@ -393,27 +317,6 @@ theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier
 /-- A test the search passes. -/
 theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
   cases b <;> simp_all
-
-/-- The solution of an equation in a group the search takes supplies no data that apply a
-destructor or a symbol at another arity: it tests them. -/
-theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : groupSolveMove? registry ctx next = some m) :
-    m.1.dataChecked = true := by
-  unfold groupSolveMove? at h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  split at h
-  · split at h
-    · cases h
-    · rename_i hck
-      split at h
-      · split at h
-        · cases h
-        · cases h
-          exact eq_true_of_not_not hck
-      · cases h
-  · cases h
 
 /-- **An instance passes the search's tests on data where each binding does**: it applies no
 destructor and is well formed. -/
@@ -501,7 +404,7 @@ theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier r
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     r.dataChecked = true := by
   unfold saturationStep? at h
-  rcases orElse_some h with h | h
+  rcases orElse_eq_some h with h | h
   · exact dck_of_saturationMove? h
   · obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
     rfl
@@ -513,7 +416,7 @@ theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry S
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     (checkReductionFrom registry next ctx r).isSome = true := by
   unfold saturationStep? at h
-  rcases orElse_some h with h | h
+  rcases orElse_eq_some h with h | h
   · exact checkReductionFrom_isSome_of_saturationMove? h
   · obtain ⟨_, _, rfl, hc⟩ := simplifyInPlace?_spec h
     simp only [checkReductionFrom]
@@ -561,8 +464,8 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier reg
   split at hall
   · rename_i m hm
     exact absurd (of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
-      (fun _ hm => dck_of_substitutionMove? hm) (fun _ hm => dck_of_groupSolveMove? hm)
-      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
+      (fun _ hm => dataChecked_of_substitutionMove? hm) (fun _ hm => dataChecked_of_groupSolveMove? hm)
+      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dataChecked_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dck_of_mem_equationMoves hr)
@@ -619,7 +522,7 @@ theorem formulaFailure_unopened {registry : GRuleRegistry Sig} [RegistryCarrier 
   rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
-  rcases orElse_some hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | formula ψ =>
@@ -630,7 +533,7 @@ theorem formulaFailure_unopened {registry : GRuleRegistry Sig} [RegistryCarrier 
           cases hcv
           exact ⟨mem_of_mem_own hc, by simpa using hop⟩
     | _ => cases hcv
-  · rcases orElse_some h2 with h2 | h3
+  · rcases orElse_eq_some h2 with h2 | h3
     · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h2
       cases c with
       | formula ψ =>
@@ -639,30 +542,6 @@ theorem formulaFailure_unopened {registry : GRuleRegistry Sig} [RegistryCarrier 
           all_goals cases hcv
       | _ => cases hcv
     · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp h3; cases h'
-
-private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
-    c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-private theorem readCtx_readCtx' (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx' hc
 
 /-- A move `formulaMove?` proposes for a formula of the context's expansion is a formula move. -/
 theorem mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
@@ -773,7 +652,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
     intro c; rw [hop]; simp
   have hsolved' : ∀ c : Bool, (c && openedIn registry.theory (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
-    rw [readCtx_readCtx']; exact hsolved
+    rw [readCtx_readCtx]; exact hsolved
   cases φ with
   | and a b =>
       refine ⟨.decomposeFormula (.and a b), by simp [formulaMove?, hsolved'], fun _ _ => nofun, rfl,
@@ -933,9 +812,9 @@ theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} [RegistryCarrier r
   have h₁ : (readCtx X).contains (.formula φ) = true :=
     List.contains_iff_mem.mpr (Ctx.mem_expand_of_mem hφ rfl)
   have h₂ : X.contains (.formula φ) = true := List.contains_iff_mem.mpr hφ
-  have he : (readCtx X).expand = readCtx X := readCtx_readCtx' X
+  have he : (readCtx X).expand = readCtx X := readCtx_readCtx X
   unfold usefulInstance checkInstantiateReduction
-  simp only [h₁, h₂, ↓reduceIte, readCtx_readCtx', he]
+  simp only [h₁, h₂, ↓reduceIte, readCtx_readCtx, he]
   rw [show ctxDefs registry.theory (readCtx X) = ctxDefs registry.theory X from
     ctxDefs_expand _ _, show X.expand = readCtx X from rfl]
   generalize instantiateE registry (ctxDefs registry.theory X) _ (readCtx X) φ σ ρ = I
@@ -959,7 +838,7 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} [Registr
     (saturationMove? registry X memo false next false).isSome = true := by
   unfold saturationMove? at h ⊢
   dsimp only at h ⊢
-  simp only [readCtx_readCtx'] at h ⊢
+  simp only [readCtx_readCtx] at h ⊢
   split at h
   · cases h
   rename_i hany
@@ -1003,12 +882,12 @@ theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig} [RegistryCa
   rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
-  rcases orElse_some hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | formula ψ => simp only at hcv; split at hcv <;> cases hcv
     | _ => cases hcv
-  · rcases orElse_some h2 with h2 | h3
+  · rcases orElse_eq_some h2 with h2 | h3
     · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h2
       cases c with
       | formula ψ =>

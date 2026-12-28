@@ -50,21 +50,6 @@ open GTermPattern (x y z)
 
 variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
 
-private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
-    (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
-  have := List.sizeOf_lt_of_mem h
-  simp only [GTerm.func.sizeOf_spec]
-  omega
-
-private theorem sizeOf_le_of_subterm {u t : GTerm TSig} (h : u.IsSubterm t) :
-    sizeOf u ≤ sizeOf t := by
-  induction h with
-  | refl => exact Nat.le_refl _
-  | func hb _ ih =>
-      have := List.sizeOf_lt_of_mem hb
-      simp only [GTerm.func.sizeOf_spec]
-      omega
-
 private theorem filterMap_eq_map {α β : Type} {φ : α → Option β} {ψ : α → β} :
     ∀ {l : List α}, (∀ a ∈ l, φ a = some (ψ a)) → l.filterMap φ = l.map ψ
   | [], _ => rfl
@@ -310,14 +295,14 @@ theorem canon_act_iff (hfg : ∀ g, over = some g → g ≠ f) {b e : GTerm TSig
     have key : ∀ c, sizeOf c ≤ sizeOf b → tw X n f c e = .func f [b, e] →
         c = b ∧ e ≠ .func X.one [] ∧ c ≠ .func n [] ∧ ¬ Spine.IsApp f c := by
       intro c hc h
-      have hlt := sizeOf_lt_of_mem (f := f) (a := b) (args := [b, e]) (by simp)
+      have hlt := GTerm.sizeOf_lt_of_mem_args (f := f) (a := b) (args := [b, e]) (by simp)
       have he1 : e ≠ .func X.one [] := by
         rintro rfl; rw [tw_one] at h; rw [h] at hc; omega
       have hcn : c ≠ .func n [] := by
         rintro rfl; rw [tw_neutral he1] at h; simp at h
       have hca : ¬ Spine.IsApp f c := by
         rintro ⟨b', e', rfl⟩
-        have h1 := sizeOf_lt_of_mem (f := f) (a := b') (args := [b', e']) (by simp)
+        have h1 := GTerm.sizeOf_lt_of_mem_args (f := f) (a := b') (args := [b', e']) (by simp)
         rw [tw_exp he1] at h
         split at h
         · have := congrArg sizeOf h; omega
@@ -347,7 +332,7 @@ theorem canon_act_iff (hfg : ∀ g, over = some g → g ≠ f) {b e : GTerm TSig
             rw [hc, List.map_singleton] at hp
             have hcc : tw X n f c e = c' := (List.singleton_perm_singleton.mp hp.symm)
             have hmem : c ∈ xflat g n b := by rw [hc]; simp
-            have hsize := sizeOf_le_of_subterm (ACU.isSubterm_of_mem_xflat hmem)
+            have hsize := IsSubterm.sizeOf_le (ACU.isSubterm_of_mem_xflat hmem)
             have hcfix : tw X n f c e = .func f [b, e] := by rw [hcc]; exact hfix
             obtain ⟨rfl, he1, -, hca⟩ := key c hsize hcfix
             exact ⟨hb, he, hz, he1, ACU.isAtom_of_mem_xflat hmem, hca⟩

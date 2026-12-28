@@ -174,7 +174,7 @@ theorem mem_metas_res_subst {v : View Sig} {σ : TermMetaId → Sig.GTermPattern
   obtain ⟨y, hy, hzy⟩ := exists_of_mem_metas_subst _ _ hz
   refine ⟨y, hy, ?_⟩
   rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ _ hzy hmz
+  exact Spec.GTermPattern.mem_metas_subst_of_mem _ _ hzy hmz
 
 /-- A resolved fact substituted alike at the metavariables of the fact is one fact. -/
 theorem resFact_subst_congr {v : View Sig} {σ τ : TermMetaId → Sig.GTermPattern}
@@ -835,7 +835,7 @@ theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermP
       m ∈ ((q.subst σ).subst fun m => resolveN v.defs (v.defs.length + 1) (.metaVar m)).metas :=
     fun q hq => by
       rw [GTermPattern.subst_subst]
-      refine mem_metas_subst_of_mem _ _ hq ?_
+      refine Spec.GTermPattern.mem_metas_subst_of_mem _ _ hq ?_
       rw [← hres]
       exact hm
   simp only [View.resAct, resolveAct_eq_subst]
@@ -1203,15 +1203,6 @@ theorem false_of_kdPremise : ∀ (n : Nat) {p : TimeMetaId} {N : Checker.Node Si
 
 end Leaf
 
-/-- An application's arguments a map fixes are fixed by it one by one. -/
-theorem map_fixed_of_mem {α : Type} {f : α → α} : ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
-  | [], _, _, h => absurd h List.not_mem_nil
-  | b :: l, h, a, ha => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp ha with rfl | ha
-      · exact h.1
-      · exact map_fixed_of_mem h.2 a ha
-
 /-- An action the context lists as observed is one it observes. -/
 theorem observed_of_mem_observedList {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (h : (A, s) ∈ observedList ctx) : Constraint.observed A s ∈ ctx := by
@@ -1389,7 +1380,7 @@ theorem split_or_merged {r t : Sig.GTermPattern} {j : TimeMetaId}
     | nil =>
         cases r <;> simp [transparentApp, h'] at hta
     | cons _ _ => rfl
-  simp only [readCtx_idem, hne, Bool.false_eq_true, ↓reduceIte] at hsp
+  simp only [readCtx_readCtx, hne, Bool.false_eq_true, ↓reduceIte] at hsp
   have hn := List.filterMap_eq_nil_iff.mp hsp _ h
   simp only [hta, ↓reduceIte, ite_eq_right_iff, reduceCtorEq, imp_false] at hn
   rcases Bool.eq_false_or_eq_true (kuMergedAway registry D (readCtx X) t j) with hB | hB
@@ -1557,7 +1548,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                       (view registry X).res (.metaVar x) :=
                     resolveN_ctxDefs_resolveN registry.theory (readCtx X) _
                   rw [hfa, res_func, GTerm.func.injEq] at hidem
-                  have hfix := map_fixed_of_mem hidem.2
+                  have hfix := List.eq_of_map_eq_self hidem.2
                   rw [hfa] at hbm
                   obtain ⟨a, ha, hma⟩ := (carries_func_argwise hargf).mp hbm
                   have hka := hsd a ha
@@ -1583,7 +1574,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 rw [← hrep]
                 exact this
               unfold kuMergedAway at hmer
-              simp only [readCtx_idem, L.kuUnique, Bool.true_and, Bool.and_eq_true,
+              simp only [readCtx_readCtx, L.kuUnique, Bool.true_and, Bool.and_eq_true,
                 Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hmer
               obtain ⟨-, hor⟩ := hmer
               have from_older : ∀ t', t' ∈ (observedList (readCtx X)).filterMap (fun x =>

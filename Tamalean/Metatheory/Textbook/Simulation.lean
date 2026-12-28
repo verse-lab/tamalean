@@ -200,7 +200,7 @@ theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [RegistryCarrier 
     [ModuloTheory registry] [LawfulCarrier registry]
     {s s' : GState Sig} {blk : GDetailedTrace Sig} (h : Reaches registry s blk s') :
     blk.kuFreeLabels = [] :=
-  kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
+  GDetailedTrace.kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
     rw [h.2.2.2 st hst] at ha
     simp at ha
 

@@ -270,7 +270,7 @@ theorem progresses_ruleSplit {registry : GRuleRegistry Sig} [RegistryCarrier reg
     have hθ := variantSubst_hidden registry.theory k (args := as) hbare
     have hmem : (⟨k + j.val⟩ : TermMetaId) ∈ (r₀.args[i].subst
         (variantSubst registry.theory k r₀.args as)).metas :=
-      mem_metas_subst_of_mem _ _ hja (by rw [hθ]; simp)
+      Spec.GTermPattern.mem_metas_subst_of_mem _ _ hja (by rw [hθ]; simp)
     have hia : i < as.length := hlen ▸ hi
     have hne : as[i] ≠ r₀.args[i].subst (variantSubst registry.theory k r₀.args as) := by
       intro h
@@ -1239,7 +1239,7 @@ theorem progresses_variantCase {registry : GRuleRegistry Sig} [RegistryCarrier r
   have hfresh : ∀ (p : Sig.GTermPattern) (j : TermMetaId), j ∈ p.metas →
       variantArg registry.theory c.args args j = none →
         (⟨k + j.val⟩ : TermMetaId) ∈ (p.subst θ).metas :=
-    fun p j hj hn => mem_metas_subst_of_mem θ p hj (by rw [hθ, hn]; simp)
+    fun p j hj hn => Spec.GTermPattern.mem_metas_subst_of_mem θ p hj (by rw [hθ, hn]; simp)
   -- every other metavariable of an instantiated pattern is an argument's
   have hold : ∀ (p : Sig.GTermPattern) (y : TermMetaId), y ∈ (p.subst θ).metas → y.val < k →
       y ∈ args.flatMap GTerm.metas := by

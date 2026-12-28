@@ -877,7 +877,7 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier re
     (K := (· ∈ g.is)) (fun o ho => by
       obtain ⟨⟨A₀, s, e⟩, ho', rfl⟩ := List.mem_map.mp ho
       obtain ⟨A, hA⟩ := observed_of_mem_reuseObs (List.mem_filter.mp ho').1
-      rw [SolvedForm.readCtx_idem] at hA
+      rw [readCtx_readCtx] at hA
       exact .inl ⟨A, hA⟩) _ _ [] nofun nofun
     (fun q hq => by
       obtain ⟨q₀, hq₀, he, -⟩ := Guarded.mem_toMatch_guards hq

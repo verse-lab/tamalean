@@ -210,15 +210,6 @@ inductive DerivedStep : GStep Sig → Prop
   | construct (h : TransparentHead registry) (hh : h ∈ heads) (whole : List Sig.GTerm) :
       DerivedStep (constructStep registry h whole)
 
-private theorem map_eq_self_mem {α : Type} {f : α → α} :
-    ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
-  | [], _, _, ha => absurd ha List.not_mem_nil
-  | b :: l, h, a, ha => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp ha with rfl | ha
-      · exact h.1
-      · exact map_eq_self_mem h.2 a ha
-
 /-- A normalized application at an argument-wise head has normalized arguments. -/
 theorem args_normalized {f : Sig.FunSym} {args : List Sig.GTerm}
     (harg : registry.theory.argwise f = true)
@@ -226,7 +217,7 @@ theorem args_normalized {f : Sig.FunSym} {args : List Sig.GTerm}
     ∀ a ∈ args, registry.theory.normTerm a = a := by
   rw [registry.theory.argwise_sound f harg] at hn
   have hmap : args.map registry.theory.normTerm = args := by injection hn
-  exact map_eq_self_mem hmap
+  exact List.eq_of_map_eq_self hmap
 
 /-- **Every step of a derivation is of one of the three kinds.** -/
 theorem derivedStep_of_mem :

@@ -245,7 +245,7 @@ theorem matchRead_of_guardsObservedN {X : Ctx Sig} {tv : Sig.TermValuation} {iv 
       · exact hm m hm'
       · exact hdefsX d hd m hm'
     have hfix : defsSubst (ctxDefs registry.theory (readCtx X)) m = .metaVar m :=
-      metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
+      GTermPattern.metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
     rw [htv m hmX]
     simp only [valuation]
     rw [← ctxDefs_readCtx, resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]

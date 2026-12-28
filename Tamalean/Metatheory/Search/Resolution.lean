@@ -47,66 +47,6 @@ theorem exists_of_mem_metas_subst (σ : TermMetaId → Sig.GTermPattern) {x : Te
       obtain ⟨m, hm, hxm⟩ := ih a ha hx
       exact ⟨m, by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩, hxm⟩
 
-/-- The substitute of a metavariable of a pattern is in the substituted pattern. -/
-theorem mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPattern) {m x : TermMetaId} :
-    ∀ p : Sig.GTermPattern, m ∈ p.metas → x ∈ (σ m).metas → x ∈ (p.subst σ).metas := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro hm hx
-      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-      subst hm
-      exact hx
-  | fresh _ | const _ => intro hm; simp at hm
-  | func f args ih =>
-      intro hm hx
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨a, ha, hma⟩ := hm
-      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
-      exact ⟨_, ⟨a, ha, rfl⟩, ih a ha hma hx⟩
-
-/-- A substitution that leaves every metavariable of a pattern alone leaves the pattern alone. -/
-theorem subst_eq_self {σ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id => intro h; exact h id (by simp)
-  | fresh _ | const _ => intro _; rfl
-  | func f args ih =>
-      intro h
-      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and]
-      conv => rhs; rw [← List.map_id args]
-      exact List.map_congr_left fun a ha => ih a ha fun m hm =>
-        h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
-
-/-- A list a function maps to itself has each of its members fixed by it. -/
-theorem eq_of_map_eq_self {α : Type} {g : α → α} :
-    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
-  | [], _, c, hc => absurd hc List.not_mem_nil
-  | a :: cs, h, c, hc => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp hc with rfl | hc
-      · exact h.1
-      · exact eq_of_map_eq_self h.2 c hc
-
-/-- A substitution that leaves a pattern alone leaves each of its metavariables alone. -/
-theorem subst_eq_self_metaVar {σ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, p.subst σ = p → ∀ m ∈ p.metas, σ m = .metaVar m := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro h m hm
-      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-      subst hm
-      simpa only [GTermPattern.subst_metaVar] using h
-  | fresh _ | const _ => intro _ m hm; simp at hm
-  | func f args ih =>
-      intro h m hm
-      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨a, ha, hma⟩ := hm
-      exact ih a ha (eq_of_map_eq_self h a ha) m hma
-
 /-- A substitution of definitions leaves a fresh name alone. -/
 theorem resolveN_fresh (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) :
     ∀ n, resolveN defs n (.fresh k) = .fresh k
@@ -279,7 +219,7 @@ theorem substIter_fixed {defs : List (TermMetaId × Sig.GTermPattern)} (hac : De
     (p : Sig.GTermPattern) :
     (substIter (defsSubst defs) defs.length p).subst (defsSubst defs) =
       substIter (defsSubst defs) defs.length p := by
-  refine subst_eq_self _ fun m hm => ?_
+  refine GTermPattern.subst_eq_self_of _ fun m hm => ?_
   cases hd : hasDef defs m
   · exact defsSubst_of_hasDef_eq_false hd
   · obtain ⟨xs, hl, hp, -⟩ := exists_defPath defs.length p hm hd
@@ -339,7 +279,7 @@ theorem mem_metas_resolveN_of_reach {defs : List (TermMetaId × Sig.GTermPattern
         obtain ⟨ℓ, hℓ⟩ := ih
         exact ⟨ℓ + 1, by
           rw [substIter_succ']
-          exact mem_metas_subst_of_mem _ _ hℓ hwz.2⟩
+          exact Spec.GTermPattern.mem_metas_subst_of_mem _ _ hℓ hwz.2⟩
   -- an undefined metavariable stays
   have stays : ∀ k, m ∈ (substIter (defsSubst defs) k t).metas →
       ∀ k', k ≤ k' → m ∈ (substIter (defsSubst defs) k' t).metas := by
@@ -349,7 +289,7 @@ theorem mem_metas_resolveN_of_reach {defs : List (TermMetaId × Sig.GTermPattern
     | succ k' ih =>
         rcases Nat.lt_or_eq_of_le hk' with hk' | hk'
         · rw [substIter_succ']
-          refine mem_metas_subst_of_mem _ _ (ih (Nat.lt_succ_iff.mp hk')) ?_
+          refine Spec.GTermPattern.mem_metas_subst_of_mem _ _ (ih (Nat.lt_succ_iff.mp hk')) ?_
           rw [defsSubst_of_hasDef_eq_false hm]
           simp
         · rwa [← hk']

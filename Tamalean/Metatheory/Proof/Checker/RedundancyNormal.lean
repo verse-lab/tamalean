@@ -554,13 +554,6 @@ section RouteSpec
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hn : NormalConstruction.Requirements registry)
 
-/-- A persistent premise of a step is in the persistent part of the state it fires from. -/
-theorem GTransition.persistent_premise {s s' : GState Sig} {st : GStep Sig}
-    (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.premise)
-    (hp : f.isPersistent = true) : f ∈ s.persistent := by
-  cases h with
-  | mk _ frame _ _ _ hpers => exact hpers (by simp [filterPersistent, hf, hp])
-
 /-- A persistent fact after a step was there before, or the step concluded it. -/
 theorem GTransition.persistent_origin {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ s'.persistent) :
@@ -938,17 +931,6 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
   normalBlock_spec_of hs hn.payload hn.coerce_mem (fun hgT hgd _ hi => hn.kdTheory_mem hgT hgd hi)
     hn.layer hpre (fun _ _ g hgd hgT _ => (hn.roots g hgd hgT _).1) hst hle
 
-omit hn in
-/-- A list of steps that log only `KU` actions adds nothing to `kuFreeLabels`. -/
-private theorem kuFreeLabels_eq_nil_of {dt : GDetailedTrace Sig}
-    (h : ∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) : dt.kuFreeLabels = [] := by
-  induction dt with
-  | nil => rfl
-  | cons st dt ih =>
-      rw [show st :: dt = [st] ++ dt from rfl, GDetailedTrace.kuFreeLabels_append,
-        GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
-        ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
-
 /-- The block of a step has the step's `kuFreeLabels`. -/
 theorem kuFreeLabels_normalBlock (pre : GDetailedTrace Sig) (st : GStep Sig) :
     (normalBlock registry hn.inT pre st).kuFreeLabels = GDetailedTrace.kuFreeLabels [st] := by
@@ -960,7 +942,7 @@ theorem kuFreeLabels_normalBlock (pre : GDetailedTrace Sig) (st : GStep Sig) :
     rcases hcase with ⟨-, hb⟩ | ⟨D, hD, hb⟩
     · rw [hb]; rfl
     · rw [hb]
-      refine kuFreeLabels_eq_nil_of fun st' hst' a ha => ?_
+      refine GDetailedTrace.kuFreeLabels_eq_nil_of_ku fun st' hst' a ha => ?_
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hst'
       rcases hst' with hst' | rfl | rfl
       · obtain ⟨g', i', hg', σ', rfl⟩ := kdRouteRev_steps registry hn.inT _ _ _ _ hD st' hst'

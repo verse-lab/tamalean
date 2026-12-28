@@ -797,7 +797,7 @@ theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} [RegistryCarrier r
   simp only [resolvedIn] at h ⊢
   rw [resolveN_func_map _] at h
   simp only [GTerm.func.injEq, true_and] at h
-  exact eq_of_map_eq_self h a ha
+  exact List.eq_of_map_eq_self h a ha
 
 /-- **What an atom of the sides of an equation of the leaf has**, the sides passing the shape
 tests, being open normal forms, and the definitions leaving them alone: it passes the tests, is

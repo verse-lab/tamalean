@@ -60,7 +60,7 @@ theorem normNodeTerm_args_of_argwise {T : GTheory Sig} {f : Sig.FunSym}
   cases hacc : normAccepts (Search.normPat T (.func f as)) (.func f as)
   · rw [normBelow_of_not_accepts hacc] at h
     simp only [belowArgs, GTerm.func.injEq, true_and] at h
-    exact eq_of_map_eq_self h a ha
+    exact List.eq_of_map_eq_self h a ha
   · rw [normBelow_of_accepts hacc] at h
     have hgate : argwiseGate T f = true := by simp [argwiseGate, hf]
     have hpa := normPat_args_of_gate hgate h a ha
@@ -261,7 +261,7 @@ theorem decomposeTermEq_mem_equationMoves {registry : GRuleRegistry Sig} [Regist
       cases hpq
     · refine List.mem_append_left _ ?_
       unfold decomposeTermEqMoves
-      rw [SolvedForm.readCtx_readCtx]
+      rw [readCtx_readCtx]
       refine List.mem_filterMap.mpr ⟨_, hpq, ?_⟩
       simp [hlen]
 

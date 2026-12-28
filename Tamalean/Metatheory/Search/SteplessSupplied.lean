@@ -186,15 +186,6 @@ theorem foldl_oldest {α : Type}
           omega
         · exact hacc u k (by rw [hg₂]; simp [hlt])
 
-/-- Two slots the context identifies (`eqIdx`) are of one class. -/
-theorem classRep_eq_of_eqIdx {ctx : Ctx Sig} {a b : TimeMetaId}
-    (h : Constraint.eqIdx a b ∈ ctx) :
-    classRep (slotClasses ctx) a.val = classRep (slotClasses ctx) b.val := by
-  unfold Constraint.eqIdx at h
-  split at h
-  · exact classRep_eq_of_tEq h
-  · exact (classRep_eq_of_tEq h).symm
-
 /-- **Two loggings of one term after the definitions are of one class**, where the merges of
 the criteria are done (`mergePairs` is empty): each is identified with the oldest logging of
 the term (`eqIdx`). -/
@@ -261,7 +252,7 @@ theorem classRep_eq_of_logged {ctx : Ctx Sig}
         subst hi'
         split at this
         · rename_i hc
-          exact (classRep_eq_of_eqIdx (List.contains_iff_mem.mp hc)).symm
+          exact (Search.classRep_eq_of_eqIdx (List.contains_iff_mem.mp hc)).symm
         · cases this
       · rename_i hnone
         have h' : ∀ o : Option (Sig.GTermPattern × TimeMetaId), o.isSome = true → o = none →
@@ -530,7 +521,7 @@ theorem SolvedPre.stepless_action (h : SolvedPre registry X cert) {r : Nat}
             cases A with
             | KU u =>
                 refine ⟨u, s₀, rfl, ?_, hrep'⟩
-                rcases formula_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
+                rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
                 · exact hX
                 · cases hij
             | _ => simp at this
@@ -1018,7 +1009,7 @@ theorem of_mem_logged {r t : Sig.GTermPattern} {s : TimeMetaId}
                 Prod.mk.injEq] at hce
               obtain ⟨rfl, rfl⟩ := hce
               refine ⟨?_, by rw [← hres]⟩
-              rcases formula_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
+              rcases Search.formula_mem_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
               · exact hX
               · cases hij
           | _ => cases hce

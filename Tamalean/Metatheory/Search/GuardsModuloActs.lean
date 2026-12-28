@@ -510,7 +510,7 @@ private theorem mem_metas_resolveN_binder (hapart : BindersApart xs (readCtx X))
     {x : TermMetaId} (hx : x ∈ xs) (k : Nat) {p : Sig.GTermPattern} (hp : x ∈ p.metas) :
     x ∈ (resolveN (ctxDefs T (readCtx X)) k p).metas := by
   rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ p hp (by rw [resolveN_binder hapart T hx]; simp)
+  exact Spec.GTermPattern.mem_metas_subst_of_mem _ p hp (by rw [resolveN_binder hapart T hx]; simp)
 
 /-- The leaf's definitions are within the construction's base and names. -/
 private theorem defs_within (T : GTheory Sig) :
@@ -575,7 +575,7 @@ private theorem bindable_resolveN (hsh : Passes ShapeTest.scope X)
     · exact hm m hm'
     · exact hdefsX d hd m hm'
   have hfix : defsSubst (ctxDefs registry.theory (readCtx X)) m = .metaVar m :=
-    metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
+    GTermPattern.metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
   rw [htv m hmX]
   simp only [valuation]
   rw [← ctxDefs_readCtx, resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]
@@ -676,7 +676,7 @@ private theorem resolved_guard (hsh : Passes ShapeTest.scope X)
       · exact absurd hx ((toSubst_unbound hσ m).2 hmU x hxm)
     · exact absurd (List.mem_filter.mp hx).1 ((defs_apart hapart _ d hd).2 x h)
   · exact mem_metas_resolveN_binder hapart _ (List.mem_filter.mp hx).1 k
-      (mem_metas_subst_of_mem _ g h (by rw [(toSubst_unbound hσ x).1 hx]; simp))
+      (Spec.GTermPattern.mem_metas_subst_of_mem _ g h (by rw [(toSubst_unbound hσ x).1 hx]; simp))
 
 /-- **The instance of a resolved guard argument at patterns of the unbound binders' values has the
 argument's value modulo the theory**: a bound variable is bound to a pattern of its value, whose
@@ -856,7 +856,7 @@ private theorem satStep_syn (hsh : Passes ShapeTest.scope X)
       | none =>
           exfalso
           obtain ⟨g, a, hga, hmg⟩ := exists_arg_of_mem_metas hlen hmG
-          have h := mem_metas_subst_of_mem (x := m) σ'.toSubst g hmg
+          have h := Spec.GTermPattern.mem_metas_subst_of_mem (x := m) σ'.toSubst g hmg
             (by simp [Bindings.toSubst, hn])
           have hs := hspair _ hga
           dsimp only at hs

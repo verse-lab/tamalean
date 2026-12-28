@@ -586,13 +586,6 @@ theorem GSteps.rewrite_withPrefix {f : GDetailedTrace Sig → GStep Sig → GDet
       obtain ⟨t₂, g₂, r₂⟩ := hsim dt ra _ _ _ (List.prefix_refl _) hpre hlast r₁
       exact ⟨t₂, by rw [GDetailedTrace.rewrite_append_singleton]; exact g₁.append g₂, r₂⟩
 
-/-- A persistent premise of a step is in the state it fires from. -/
-theorem GTransition.persistent_of_premise {s s' : GState Sig} {st : GStep Sig}
-    (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.premise)
-    (hp : f.isPersistent = true) : f ∈ s.persistent := by
-  cases h with
-  | mk _ frame _ _ _ hpers => exact hpers (by simp [filterPersistent, hf, hp])
-
 /-- A persistent fact after a step was there before, or the step concluded it. -/
 theorem GTransition.persistent_cases {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ s'.persistent) :
@@ -634,7 +627,7 @@ theorem OneOutInv.keep {u : Sig.FunSym} {pre : GDetailedTrace Sig} {st : GStep S
   have hP : filterPersistent st.premise ⊆ t.persistent := by
     intro f hf
     simp only [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hf
-    have hfs := hst.persistent_of_premise hf.1 hf.2
+    have hfs := hst.persistent_premise hf.1 hf.2
     cases hfk : f.isKD with
     | false => exact hinv.nonKD f hfs hfk
     | true =>
@@ -700,7 +693,7 @@ theorem oneOutBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
       simp only [unionPremiseTerm, coerceTerm, hth] at he ⊢
       exact (req.carrier.mem_bag _ _ e).mpr (.inl he)
     have hwKD : GFact.KD (unionPremiseTerm u st) ∈ s.persistent :=
-      hst.persistent_of_premise (by rw [hprem]; exact Multiset.mem_singleton_self _) rfl
+      hst.persistent_premise (by rw [hprem]; exact Multiset.mem_singleton_self _) rfl
     have hlin : s'.linear = s.linear :=
       hst.linear_eq (by rw [hprem]; simp [filterLinear, Multiset.filter_singleton])
         (by rw [hconc]; simp [filterLinear, Multiset.filter_singleton])
@@ -791,7 +784,7 @@ theorem oneOutBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
         simpa [readsAsCoerce] using hrc
       -- `KD z` is a premise
       have hzKD : GFact.KD (coerceTerm st) ∈ s.persistent :=
-        hst.persistent_of_premise (coerce_mem_premise hc) rfl
+        hst.persistent_premise (coerce_mem_premise hc) rfl
       obtain ⟨-, hel⟩ := hinv.dropped _ hzKD hk0
       -- a `coerce` of a dropped union: its construction from its elements
       have hblock : oneOutBlock registry heads u req.isConstructor req.binary pre st =
@@ -859,16 +852,6 @@ theorem oneOutInsert_traces {dt : GDetailedTrace Sig} (htr : registry.DetailedTr
 end Runs
 
 /-! ### What the pass keeps -/
-
-/-- A list of steps that log only `KU` actions adds nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_of_isKU {dt : GDetailedTrace Sig}
-    (h : ∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) : dt.kuFreeLabels = [] := by
-  induction dt with
-  | nil => rfl
-  | cons st dt ih =>
-      rw [show st :: dt = [st] ++ dt from rfl, GDetailedTrace.kuFreeLabels_append,
-        GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
-        ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
 
 
 section Keeps
@@ -962,7 +945,7 @@ theorem kuFreeLabels_oneOutInsert {dt : GDetailedTrace Sig} (htr : registry.Deta
           apply hkept
           simp [oneOutBlock, hd, hc, readsAsCoerce]
     rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hsilent]
-    refine kuFreeLabels_of_isKU fun st' hst' => ?_
+    refine GDetailedTrace.kuFreeLabels_eq_nil_of_ku fun st' hst' => ?_
     rcases oneOutBlock_cases req hth hst' with ⟨rfl, -⟩ | ⟨-, e, -, rfl⟩ | ⟨-, hd | ⟨args, rfl⟩⟩
     · exact hsilent
     · rw [takeOutStep_label]; intro a ha; cases ha

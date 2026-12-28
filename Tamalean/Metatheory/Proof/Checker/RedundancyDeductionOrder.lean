@@ -1252,7 +1252,7 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
         rw [DeconstructionFirst.mem_conclusion_of_eq hcs] at hf' hKDu
         rw [hf', hKDu]
       exact .inr ⟨u, heq, .inr hKU⟩
-    · rw [kuFreeLabels_eq_nil_of_silent gr.silent,
+    · rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku gr.silent,
         GDetailedTrace.kuFreeLabels_singleton_eq_nil fun a ha' => by
           rw [GStep.label, hact] at ha'; simp at ha']
   simp only []
@@ -1333,7 +1333,7 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
           hnk
         refine ⟨t', gr.run, ha.of_conclusions hst gr.le fun f hf =>
           .inr ⟨_, hconc f hf, .inr hKU'⟩, gr.kept, ?_, fun a ha' hs => ?_⟩
-        · rw [kuFreeLabels_eq_nil_of_silent gr.silent,
+        · rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku gr.silent,
             GDetailedTrace.kuFreeLabels_singleton_eq_nil (by simp [deconstruction_label hrule])]
         · cases hsg' : cl.unfollowed
           · exact absurd hs (gr.noUnfollowed hsg' a ha')

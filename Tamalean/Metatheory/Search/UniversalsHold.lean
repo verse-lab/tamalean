@@ -62,34 +62,6 @@ open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-! ## The expansion of an expansion -/
-
-/-- No constraint of an expansion is a node. -/
-theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
-    c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-/-- The expansion of an expansion is itself: it has no node. -/
-theorem readCtx_readCtx (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx hc
-
 /-! ## A run of the guards' matcher -/
 
 /-- **A run of the guards' matcher through observations the predicate `S` lists**
@@ -713,18 +685,6 @@ theorem ctxDefs_sound_of_eqs {registry : GRuleRegistry Sig} [RegistryCarrier reg
 
 /-! ## The residual as the checker writes it -/
 
-/-- The normal form of a formula keeps its nesting. -/
-theorem NNFFormula.nesting_toNormal (T : GTheory Sig) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).nesting = φ.nesting
-  | .tt, _ | .ff, _ | .atom _ _, _ => rfl
-  | .and a b, bound | .or a b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T a,
-        nesting_toNormal T b]
-  | .allM _ x b, bound | .exM _ x b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T b]
-  | .allT _ b, bound | .exT _ b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T b]
-
 /-- The normal form of a formula that is no disjunction is none. -/
 theorem NNFFormula.toNormal_ne_or (T : GTheory Sig) {φ : NNFFormula Sig}
     (h : ∀ a b, φ ≠ .or a b) (bound : List TermMetaId) :
@@ -1245,7 +1205,7 @@ theorem guardedOf_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
     {ψ : NNFFormula Sig} (hψ : Constraint.formula ψ ∈ readCtx X) (hu : isUniversal ψ = true)
     (ha : isAdjacency ψ = false) : ∃ g, guardedOf ψ = some g := by
   have hX : Constraint.formula ψ ∈ X := by
-    rcases formula_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
+    rcases Search.formula_mem_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
     · exact hX
     · simp [isUniversal] at hu
   have hd := (guardedIn_iff.mpr hg) _ hX
