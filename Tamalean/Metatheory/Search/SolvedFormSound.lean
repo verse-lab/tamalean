@@ -489,13 +489,6 @@ theorem View.of_concluded (registry : GRuleRegistry Sig) [RegistryCarrier regist
   simp only [List.contains_iff_mem, List.mem_flatMap, List.any_eq_true]
   exact Iff.rfl
 
-/-- **A view reads a fact without destructors after the definitions as the definitions leave
-it**, over a carrier that normalizes an application of a constructor argument by argument. -/
-theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwiseOnConstructors)
-    {F : GFactPattern Sig} (hF : (v.resFact F).constructorOnly = true) :
-    v.normFact F = v.resFact F :=
-  GFactPattern.normNode_of_constructorOnly hT hF
-
 end Tamalean.Engine.Refutation.SolvedForm
 
 namespace Tamalean.Metatheory.Refutation.SolvedForm

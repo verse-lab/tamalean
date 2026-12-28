@@ -612,17 +612,6 @@ theorem exists_of_ite_map_eq_some {α β : Type} {c : Prop} [Decidable c] {o : O
     exact ⟨z, hz⟩
   · simp only [hc, ↓reduceIte, reduceCtorEq] at h
 
-theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
-    ∀ {seen : List α} {l : List (α × β)}, x ∈ dedupFirstAux seen l → x ∈ l
-  | _, [], h => by simp [dedupFirstAux] at h
-  | seen, (a, b) :: rest, h => by
-      simp only [dedupFirstAux] at h
-      split at h
-      · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-
 /-- **The collision moves supply no data**: none is an instance. -/
 theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}

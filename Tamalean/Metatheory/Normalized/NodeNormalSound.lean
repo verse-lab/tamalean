@@ -284,32 +284,6 @@ theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnC
   · rfl
   · exact normBelow_of_constructorOnly hT ht
 
-/-- A fact without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
-theorem _root_.Tamalean.Spec.GFactPattern.normNode_of_constructorOnly {T : GTheory Sig}
-    (hT : T.NormArgwiseOnConstructors) {F : GFactPattern Sig} (hF : F.constructorOnly = true) :
-    F.normNode T = F := by
-  rw [GFactPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hF
-  cases F <;> simp only [GFactPattern.termArgs, List.mem_cons, List.not_mem_nil, or_false,
-    forall_eq] at hF <;> simp only [GFactPattern.normNode]
-  all_goals first
-    | rw [normNodeTerm_of_constructorOnly hT hF]
-    | congr 1
-      exact (List.map_congr_left fun a ha => normNodeTerm_of_constructorOnly hT (hF a ha)).trans
-        (List.map_id _)
-
-/-- An action without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
-theorem _root_.Tamalean.Spec.GActionPattern.normNode_of_constructorOnly {T : GTheory Sig}
-    (hT : T.NormArgwiseOnConstructors) {A : GActionPattern Sig} (hA : A.constructorOnly = true) :
-    A.normNode T = A := by
-  rw [GActionPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hA
-  cases A <;> simp only [GActionPattern.termArgs, List.mem_cons, List.not_mem_nil, or_false,
-    forall_eq] at hA <;> simp only [GActionPattern.normNode]
-  all_goals first
-    | rw [normNodeTerm_of_constructorOnly hT hA]
-    | congr 1
-      exact (List.map_congr_left fun a ha => normNodeTerm_of_constructorOnly hT (hA a ha)).trans
-        (List.map_id _)
-
 /-- A term without destructors after the definitions is read as the definitions leave it. -/
 theorem resolveNorm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
     {defs : List (TermMetaId × Sig.GTermPattern)} {p : Sig.GTermPattern}

@@ -1,6 +1,9 @@
 module
 
-import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Metatheory.Search.SolvedFormSound
 import Tamalean.Metatheory.Search.OpeningMoves
 import Tamalean.Metatheory.Search.ProgressMoves
 public import Tamalean.Engine.Search.Driver

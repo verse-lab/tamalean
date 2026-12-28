@@ -11,7 +11,10 @@ import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Metatheory.Search.ReachedSound
 import Tamalean.Metatheory.Search.SolvedFormSound
 import Tamalean.Metatheory.Normalized.NodeNormalSound
-import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Metatheory.Search.VariableCarry
 import Tamalean.Metatheory.Search.EagerMoves
 import Tamalean.Metatheory.Search.Invariant.GuardedUniversals

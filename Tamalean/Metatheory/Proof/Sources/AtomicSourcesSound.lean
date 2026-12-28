@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.Semantics
 import Tamalean.Metatheory.Proof.Sources.TraceFacts
 public import Tamalean.Metatheory.Normalized.FreshnessSound
 import Tamalean.Metatheory.Proof.Sources.Deduction

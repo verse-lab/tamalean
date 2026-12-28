@@ -44,28 +44,6 @@ namespace Tamalean.Engine.Refutation.Checker
 open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- The constraint is a normal-form condition (`irreducible`, or `irreducibleAC` up to the
-arrangement of AC factors). -/
-def Constraint.isIrreducible : Constraint Sig → Bool
-  | .irreducible _ | .irreducibleAC _ => true
-  | _ => false
-
-/-- Substituting a definition keeps a normal-form condition one, and makes no other constraint
-one. -/
-@[simp] theorem Constraint.isIrreducible_substitute (T : GTheory Sig) (x : TermMetaId)
-    (t : Sig.GTermPattern) (c : Constraint Sig) :
-    (c.substitute T x t).isIrreducible = c.isIrreducible := by
-  cases c with
-  | irreducible p => simp only [Constraint.substitute]; split <;> rfl
-  | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
-  | _ => rfl
-
-/-- Renaming keeps a normal-form condition one, and makes no other constraint one. -/
-@[simp] theorem Constraint.isIrreducible_rename (σ : TermMetaId → Sig.GTermPattern)
-    (ρ : TimeMetaId → TimeMetaId) (c : Constraint Sig) :
-    (c.rename σ ρ).isIrreducible = c.isIrreducible := by
-  cases c <;> rfl
-
 end Tamalean.Engine.Refutation.Checker
 
 namespace Tamalean.Metatheory.Refutation.Search

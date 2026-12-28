@@ -1370,32 +1370,6 @@ section Formulas
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {X : Ctx Sig} {cert : Certificate Sig}
 
-/-- **The value of an opened metavariable has its sort**, where the leaf has the sort conditions
-the opening adds (`sortConditions`): they hold under the realization's values. -/
-theorem SolvedBuilt.sort_ok (h : SolvedBuilt registry X cert) {so : VarSort}
-    {k : TermMetaId} (hk : (sortConditions so k).all (readCtx X).contains = true) :
-    so.ok (registry.theory.normTerm ((laidRealization registry X cert).tv k)) := by
-  cases so with
-  | msg => trivial
-  | fresh =>
-      have hc : Constraint.termCondition (.isFresh (.metaVar k)) ∈ readCtx X := by
-        simpa [sortConditions] using hk
-      have := h.condB_of_mem hc
-      simp only [condB, GTermPattern.eval_metaVar] at this
-      simp only [VarSort.ok]
-      split at this
-      · rename_i n hn; rw [hn]; trivial
-      · cases this
-  | pub =>
-      have hc : Constraint.termCondition (.isConst (.metaVar k)) ∈ readCtx X := by
-        simpa [sortConditions] using hk
-      have := h.condB_of_mem hc
-      simp only [condB, GTermPattern.eval_metaVar] at this
-      simp only [VarSort.ok]
-      split at this
-      · rename_i n hn; rw [hn]; trivial
-      · cases this
-
 /-- **A statement of a context that no step lies between two slots holds** where no time point
 lies strictly between theirs (`adjEdges`, which reads it). -/
 theorem evalT_of_isAdjacency {T : GTheory Sig} {dt : GDetailedTrace Sig}
