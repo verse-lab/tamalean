@@ -125,9 +125,6 @@ public import Tamalean.Metatheory.Search.Invariant.BindersOccur
 public import Tamalean.Metatheory.Search.Invariant.GuardsArgwise
 public import Tamalean.Metatheory.Search.Invariant.TakersCover
 public import Tamalean.Metatheory.Search.Invariant.FormulasAside
-public import Tamalean.Metatheory.Search.Invariant.SplitRecords
-public import Tamalean.Metatheory.Search.Invariant.SplitRecordsKept
-public import Tamalean.Metatheory.Search.SearchMetas
 public import Tamalean.Metatheory.Search.Invariants
 public import Tamalean.Metatheory.Search.CaseParts
 public import Tamalean.Metatheory.Search.PremiseSources
@@ -232,7 +229,6 @@ public import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
 public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceNames
-public import Tamalean.Metatheory.Search.GraphSourceNamesScope
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.RestrictedSources
 public import Tamalean.Metatheory.Proof.Sources.TraceFacts

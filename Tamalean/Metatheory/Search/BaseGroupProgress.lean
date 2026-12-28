@@ -43,9 +43,8 @@ are its pairs of applications unless the leaf fails a smaller equation, no unsor
 has coefficient `±1`, and the search has no linear move.  Among these: an equation with two atoms
 the path split already (`?0·?0·?2 = ~1` with `?2` sorted fresh and the pair `?2`, `~1` in
 `Memo.atomSplit`), whose case the leaf would still have unless a substitution dropped a
-metavariable that a later move brought back, which a path invariant would have to exclude, as the
-one for the splits at ground heads does (`SearchReachable.splitsHeld_of_fresh`); and one in a
-group whose operation is not binary or whose inverse is not unary (no carrier the frontend
+metavariable that a later move brought back, which a path invariant would have to exclude; and one
+in a group whose operation is not binary or whose inverse is not unary (no carrier the frontend
 builds).  Tamarin unifies such equations
 modulo AC after its variants (`unifyLTerm`, `lib/term/src/Term/Unification.hs:142`, through Maude,
 `unifyViaMaude`, `lib/term/src/Term/Maude/Process.hs:205`), and finds their unifiers there.
