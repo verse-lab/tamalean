@@ -151,7 +151,7 @@ def framedProof : FramedProof :=
   let mut starts : Std.HashMap (List Nat) Expr := {}
   for (path, _, start, _, _, _, _) in pieces do
     let lit ← if path.isEmpty then pure ctx else
-      liftMetaM do return listE cTy (← start.mapM (constraintE sc registry))
+      liftMetaM do return listE cTy (← start.mapM (constraintE sc))
     starts := starts.insert path lit
   let litMs := (← IO.monoMsNow) - t₁
   -- a piece whose start a piece already proved has too takes that one's proof, which names the

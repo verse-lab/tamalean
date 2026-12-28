@@ -5,8 +5,8 @@ public import Tamalean.Spec.Model.Pattern
 /-!
 # Trace formulas
 
-The formulas of Tamarin's property language (`TraceFormula`), the sorts of message variables
-(`VarSort`), and the valuations the quantifiers update.
+The formulas of Tamarin's property language (`TraceFormula`), their well-formedness, the sorts of
+message variables (`VarSort`), and the valuations the quantifiers update.
 -/
 
 @[expose] public section
@@ -55,6 +55,15 @@ inductive TraceFormula (Sig : GProtocolSignature) where
   | exM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig   -- ∃ (x : sort)
   | allT : TimeMetaId → TraceFormula Sig → TraceFormula Sig            -- ∀ #i
   | exT : TimeMetaId → TraceFormula Sig → TraceFormula Sig             -- ∃ #i
+
+/-- **Every application of the formula is at its symbol's arity**: every action's, with its
+arguments well formed (`GAction.wellFormed`), and both sides of every equation (`GTerm.wellFormed`). -/
+def TraceFormula.wellFormed {Sig : GProtocolSignature} : TraceFormula Sig → Bool
+  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
+  | .action A _ => A.wellFormed
+  | .mEq a b => a.wellFormed && b.wellFormed
+  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
+  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
 
 /-- Valuation of timepoint variables to trace positions. -/
 abbrev TimeValuation := TimeMetaId → Nat

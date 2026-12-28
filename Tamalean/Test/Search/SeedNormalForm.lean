@@ -65,9 +65,9 @@ abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def oneP : Pat := .func .one []
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def oneP : Pat := .func Fun.one []
 
 /-- The seed of `key_unit`, with no lemma seeded, as the lemma writes it. -/
 abbrev keyUnitSeed : Ctx protocolSig :=

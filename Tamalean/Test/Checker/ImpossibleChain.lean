@@ -71,9 +71,9 @@ abbrev S := protocolSig
 abbrev P := S.GTermPattern
 
 def mv (n : Nat) : P := .metaVar ⟨n⟩
-def gP (a : P) : P := .func .g [a]
-def hP (a : P) : P := .func .h [a]
-def pairP (a b : P) : P := .func .pair [a, b]
+def gP (a : P) : P := .func Fun.g [a]
+def hP (a : P) : P := .func Fun.h [a]
+def pairP (a b : P) : P := .func Fun.pair [a, b]
 
 /-- **The frontend gives the model the table that opens every position**: every deconstruction
 rule concludes an open subterm of its `KD` premise. -/
@@ -149,9 +149,9 @@ abbrev P := S.GTermPattern
 
 def mv (n : Nat) : P := .metaVar ⟨n⟩
 def g : P := .const "g"
-def expP (b e : P) : P := .func .exp [b, e]
-def hP (a : P) : P := .func .h [a]
-def pairP (a b : P) : P := .func .pair [a, b]
+def expP (b e : P) : P := .func Fun.exp [b, e]
+def hP (a : P) : P := .func Fun.h [a]
+def pairP (a b : P) : P := .func Fun.pair [a, b]
 
 /-- **The frontend gives the model the DH table**: its destructions pass `chainReadersB`, and its
 deconstruction rules of the group's symbols fail `chainSubtermsB`. -/

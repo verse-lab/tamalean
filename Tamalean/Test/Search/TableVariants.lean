@@ -37,7 +37,7 @@ open Tamalean.Test.Theories
 info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
 -/
 #guard_msgs in
-tamarin_theory HEGroup with_theories [HEncGroup.normalized]
+tamarin_theory HEGroup with_theories [HEncGroup.theory]
 functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
 rule Setup: [Fr(~sk)] --[Key(~sk)]-> [!Sk(~sk), Out(hpk(~sk))]
 end
@@ -75,20 +75,20 @@ private def ends (ctx : Ctx S) : List (List String × Bool) :=
   | .ok _ => []
   | .error ls => ls.map fun l => (l.path.map (Search.reductionTag ·.move), solved l.ctx)
 
-private def enc (a b : Pat) : Pat := .func .henc [a, b]
-private def dec (a b : Pat) : Pat := .func .hdec [a, b]
+private def enc (a b : Pat) : Pat := .func Fun.henc [a, b]
+private def dec (a b : Pat) : Pat := .func Fun.hdec [a, b]
 
 /-! ## 1. The tables -/
 
 /-- `henc` and `hdec` have tables, of two and three cases. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
-    [(.henc, 2, 2), (.hdec, 2, 3)] := by decide +kernel
+    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3)] := by decide +kernel
 
 /-- `hdec`'s first case is decryption: the ciphertext is an encryption, normal (`henc` has a
 rule), under the key's public key. -/
 example : (registry.theory.variants[1]?.bind (·.cases.head?)).map
       (fun c => (c.args, c.eqs, c.normal, c.result)) =
-    some ([enc (mv 0) (.func .hpk [mv 1]), mv 1], [], [enc (mv 0) (.func .hpk [mv 1])], mv 0) := by
+    some ([enc (mv 0) (.func Fun.hpk [mv 1]), mv 1], [], [enc (mv 0) (.func Fun.hpk [mv 1])], mv 0) := by
   decide +kernel
 
 /-! ## 2. `isFresh(henc(?0, ?1))` -/

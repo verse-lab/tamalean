@@ -27,18 +27,19 @@ namespace Tamalean.Test.Redundancy.Slices
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories
-open Tamalean.Test.Theories.SumTally (normalized sumR tallyR sum_layer tally_layer sum_offLayer)
+open Tamalean.Test.Theories.SumTally (sumR tallyR sum_layer tally_layer sum_offLayer)
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_tally.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_tally.spthy"
+  with_theories [Tamalean.Test.Theories.SumTally.theory]
 
 open SumTally
 
 /-- The pair, with its two projections. -/
 def pairingHead : TransparentHead registry :=
-  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+  ⟨Fun.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
     AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
-    AttackerRules.kuApply protocolSig .pair (by decide),
+    AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 theorem commutative : CommutativeDeconstruction.Requirements registry := ⟨by decide +kernel⟩
@@ -53,8 +54,8 @@ def tallySlice : Slice registry [pairingHead] :=
   Exempt.slice (inE := (tallyR theorySymbols).theorySymbol) (by decide +kernel)
     ⟨_, _, _, registry_split⟩ commutative (tally_layer theorySymbols destructors _) [pairingHead]
 
-theorem disjoint : ∀ g, sumSlice.tests.inT g = true → tallySlice.tests.inT g = false := by
-  intro g; cases g <;> decide
+theorem disjoint : ∀ g, sumSlice.tests.inT g = true → tallySlice.tests.inT g = false :=
+  GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **The two slices together.** -/
 def slices : Slice registry [pairingHead] := sumSlice.union tallySlice disjoint
@@ -87,14 +88,14 @@ instance : Refutation.Checker.ReductionEvidenceSound
 
 /-- `d_msum_0`, and `d_hdec_0` at a fresh name and a key. -/
 def dmsum : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 def dhdec : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .hdec 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.hdec 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **The sum keeps its restriction next to the exempt tally**: no deconstruction at the sum. -/
 example : ¬ normalDeduction slices.tests [dmsum] := by
   intro h
-  have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
   exact absurd this (by decide)
 
 /-- **The tally's steps stay unrestricted**: its deconstructions are admitted. -/

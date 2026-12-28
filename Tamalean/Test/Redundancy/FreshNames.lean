@@ -369,7 +369,7 @@ example : (HasRedundancyCriteria.criteria
 /-! ## The elimination on a concrete trace -/
 
 def c : S.GTerm := .const "c"
-def hc : S.GTerm := .func .h [c]
+def hc : S.GTerm := .func Fun.h [c]
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -422,7 +422,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branches of solving `KU(h('c'))` -/
 
-def hcPat : S.GTermPattern := .func .h [c.toPattern]
+def hcPat : S.GTermPattern := .func Fun.h [c.toPattern]
 
 /-- A logged `KU(h('c'))` at `#0`. -/
 def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
@@ -445,7 +445,7 @@ example : checkReductionPruned registry goalCtx (.solveAction ⟨0⟩ (.KU hcPat
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
       pubCase,
-      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => c.toPattern),
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S Fun.h (by decide)) fun _ => c.toPattern),
         .observed (.KU hcPat) ⟨0⟩, .observed (.KU (c.toPattern)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
         goalCtx] :=
   rfl
@@ -487,7 +487,7 @@ message (`neverContainsFreshPriv`).  A public-sorted variable stands for a publi
 pattern reads `t` after the context's definitions, with the context's public-sorted
 metavariables. -/
 
-def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
+def hx : S.GTermPattern := .func Fun.h [.metaVar ⟨0⟩]
 
 /-- `KD(h(?0))` in a state, the premise of a `coerce`: `?0` may stand for a fresh name, so nothing
 closes it… -/
@@ -524,7 +524,7 @@ example : checkPlanR registry criteria.checkerData
 
 /-- …and not when they give it one with an unsorted variable, `h(?1)`, or with a fresh name. -/
 example : checkPlanR registry criteria.checkerData
-    (Constraint.eqTerm (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨1⟩]) :: kdOpenCtx)
+    (Constraint.eqTerm (.metaVar ⟨0⟩) (.func Fun.h [.metaVar ⟨1⟩]) :: kdOpenCtx)
     (.close .contra) = false := by
   decide
 
@@ -554,7 +554,7 @@ theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
 property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
 abbrev kuHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+  .allT ⟨0⟩ (.imp (.action (.KU (.func Fun.h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,

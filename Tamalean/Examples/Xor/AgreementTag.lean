@@ -372,7 +372,7 @@ theorem Hc_offLayer (kn rn : Nat) (r0 : Term) : OffLayer xorL (Hc kn rn r0) :=
     intro g bs h
     simp only [Hc, GTerm.func.injEq] at h
     obtain ⟨rfl, -⟩ := h
-    refine ⟨?_, ?_⟩ <;> intro h <;> cases h)
+    exact ⟨by decide +kernel, by decide +kernel⟩)
 
 theorem Hc_not_sub_fresh {kn rn m : Nat} {r0 : Term} :
     ¬ (Hc kn rn r0).IsSubterm (.fresh m) := by

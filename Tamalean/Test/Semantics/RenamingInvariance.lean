@@ -326,7 +326,7 @@ end Spthy
 abbrev S := protocolSig
 
 /-- The stuck term `sdec('a', 'b')`: `'a'` is no encryption under `'b'`. -/
-private def stuck : Term := .func .sdec [.const "a", .const "b"]
+private def stuck : Term := .func Fun.sdec [.const "a", .const "b"]
 /-- Its stand-in, a public constant. -/
 private def standIn : Term := .const "s0"
 

@@ -112,19 +112,19 @@ def a : Term := .const "a"
 def b : Term := .const "b"
 
 /-- The stuck term `sdec('a', 'b')`: its equation does not apply, so it is its own normal form. -/
-def stuck : Term := .func .sdec [a, b]
+def stuck : Term := .func Fun.sdec [a, b]
 
 example : registry.theory.normTerm stuck = stuck := by decide +kernel
 
 /-- The destructor constructions this model's registry with destructor constructions adds:
 decryption and the projections. -/
 example : (AttackerRules.destructorConstructions protocolSig).map (·.name) =
-    ["ku_sdec", "ku_fst", "ku_snd"] := by decide +kernel
+    ["ku_fst", "ku_snd", "ku_sdec"] := by decide +kernel
 
 /-- "Some message received is `sdec('a', 'b')`." -/
 def receivesStuck : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)
-    (.mEq (.metaVar ⟨0⟩) (.func .sdec [.const "a", .const "b"]))))
+    (.mEq (.metaVar ⟨0⟩) (.func Fun.sdec [.const "a", .const "b"]))))
 
 /-- The trace: the attacker knows `'a'` and `'b'`, builds `sdec('a', 'b')` with `ku_sdec`, a rule
 of the registry with destructor constructions only, sends it, and `Receive` logs it. -/

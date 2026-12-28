@@ -1431,17 +1431,14 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
            useInduction := attrs.useInduction }
 
 /-- The constants of the items read so far: the nullary function symbols the builtins and
-`functions:` declare, and the equational builtins' constants. -/
+`functions:` declare. -/
 def constsOf (items : Array Syntax) : List String := Id.run do
   let mut cs : List String := []
   for it in items do
     if it.getKind == ``itemBuiltin then
       for b in it[2].getSepArgs do
-        let name := builtinNameOf b
-        if let some (syms, _) := signatureBuiltin name then
-          cs := cs ++ (syms.filter (·.2 == 0)).map (·.1)
-        if let some (syms, consts) := equationalBuiltin name then
-          cs := cs ++ consts ++ (syms.filter (·.2 == 0)).map (·.1)
+        if let some (_, T) := builtinTheory? (builtinNameOf b) then
+          cs := cs ++ (T.decls.filter (·.arity == 0)).map (·.name)
     else if it.getKind == ``itemFuncs then
       for fd in it[2].getSepArgs do
         if fd[2].isNatLit? == some 0 then cs := idName fd[0] :: cs

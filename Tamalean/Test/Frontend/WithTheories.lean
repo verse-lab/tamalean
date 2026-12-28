@@ -6,9 +6,9 @@ meta import Tamalean.Examples.UserTheory.Model
 /-!
 # A theory the model supplies: `with_theories`
 
-`with_theories [T]` puts `T`, a `NormalizedEquationalTheory` instance, among the builtins of the
-model, whose file declares `T`'s symbols as free functions.  This file checks, with the
-associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
+`with_theories [T]` puts the theory `T` among the model's theories; the frontend finds its engine
+implementation and normalizer by instance.  This file checks, with the associative and commutative
+`comb` of `Tamalean/Examples/UserTheory/Model.lean`:
 
 * `restating` on a `KU` lemma of such a model: its statement over the registry, proved by a trace
   that needs `comb`'s commutativity (`comb_ku.spthy`);
@@ -16,8 +16,9 @@ associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
   textbook attacker, also over ground equations;
 * the built-in criteria, which the comb's models get, since it cancels at most to an argument
   (`Comb.nonCancelling`), also over ground equations;
-* the errors: a constant that is no such instance, or not the one Lean finds, two theories, a
-  symbol the model does not declare, the theory with an equational builtin.
+* a model that does not declare `comb` itself, and the theory named twice;
+* the errors: a constant that is no theory, a theory without an engine implementation, the theory
+  with an equational builtin.
 -/
 
 @[expose] public section
@@ -27,12 +28,12 @@ open Tamalean.Spec
 namespace Tamalean.Test.Frontend.WithTheories
 
 open Tamalean.Metatheory Tamalean.Engine
-open Tamalean.Examples.UserTheory (Comb.Symbols Comb.normalized Comb.theory)
+open Tamalean.Examples.UserTheory (Comb.normalized Comb.theory)
 
 /-! ## `restating` on a `KU` lemma -/
 
 #guard_msgs in
-tamarin_theory_file "../Spthy/spthy/comb_ku.spthy" with_theories [Comb.normalized] restating [seen]
+tamarin_theory_file "../Spthy/spthy/comb_ku.spthy" with_theories [Comb.theory] restating [seen]
 
 example : ∃ φ, CombKU.Lemmas.seen = ModuloTheory.Sat CombKU.registry φ := ⟨_, rfl⟩
 
@@ -47,15 +48,15 @@ theorem seen : CombKU.Lemmas.seen := by
 /-! ## The inline command -/
 
 #guard_msgs in
-tamarin_theory CombInline with_theories [Comb.normalized]
+tamarin_theory CombInline with_theories [Comb.theory]
 functions: comb/2
 rule A: [Fr(~x), Fr(~y)] --> [Out(comb(~x, ~y))]
 end
 
 open CombInline in
 /-- `comb` is commutative in the model's carrier. -/
-example : registry.theory.normTerm (.func .comb [.fresh 0, .fresh 1]) =
-    registry.theory.normTerm (.func .comb [.fresh 1, .fresh 0]) := by decide +kernel
+example : registry.theory.normTerm (.func Fun.comb [.fresh 0, .fresh 1]) =
+    registry.theory.normTerm (.func Fun.comb [.fresh 1, .fresh 0]) := by decide +kernel
 
 /-- The bridge from the textbook attacker: its requirements, from the theory's laws. -/
 example : TextbookRequirements CombInline.registry := inferInstance
@@ -66,7 +67,7 @@ example : TextbookRequirements CombInline.registry := inferInstance
 `NormalizedEquationalTheory.destructorNormal_addGround`. -/
 
 #guard_msgs in
-tamarin_theory CombSigned with_theories [Comb.normalized]
+tamarin_theory CombSigned with_theories [Comb.theory]
 builtins: signing
 functions: comb/2
 rule A: [Fr(~x), Fr(~y)] --> [Out(sign(comb(~x, ~y), ~x))]
@@ -76,53 +77,45 @@ example : TextbookRequirements CombSigned.registry := inferInstance
 
 example : HasRedundancyCriteria CombSigned.registry := inferInstance
 
+/-! ## The theory's own declarations
+
+The theory declares `comb`, so the model need not; a theory named twice is one theory. -/
+
+#guard_msgs in
+tamarin_theory CombUndeclared with_theories [Comb.theory, Comb.theory]
+rule A: [Fr(~x), Fr(~y)] --> [Out(comb(~x, ~y))]
+end
+
+example : CombUndeclared.theories.length = 2 := rfl
+
 /-! ## Rejections -/
 
 /--
-error: tamarin_theory: `Tamalean.Examples.UserTheory.Comb.theory` is no `Tamalean.Metatheory.Theories.NormalizedEquationalTheory` instance, which `with_theories` names
+error: tamarin_theory: `Tamalean.Examples.UserTheory.Comb.normalized` is not a theory: `with_theories` takes constants of type `Tamalean.Spec.Theory`
 -/
 #guard_msgs in
-tamarin_theory CombErrData with_theories [Comb.theory]
+tamarin_theory CombErrData with_theories [Comb.normalized]
 functions: comb/2
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
-/-- Not an instance: generated code would reach `Comb.normalized` instead. -/
-abbrev notTheInstance : Theories.NormalizedEquationalTheory Comb.Symbols := Comb.normalized
+/-- `Comb.theory` under another name, which no instance links to an implementation. -/
+def combCopy : Theory := Comb.theory
 
 /--
-error: tamarin_theory: `Tamalean.Test.Frontend.WithTheories.notTheInstance` is not the instance of `Tamalean.Metatheory.Theories.NormalizedEquationalTheory Tamalean.Examples.UserTheory.Comb.Symbols` that Lean finds: declare it with `instance`, as the one for `Tamalean.Examples.UserTheory.Comb.Symbols`
+error: tamarin_theory: `Tamalean.Test.Frontend.WithTheories.combCopy` has no engine implementation: declare an instance of `Tamalean.Engine.TheoryImpl Tamalean.Test.Frontend.WithTheories.combCopy S`, as the builtins have (`Tamalean/Engine/Theory/Builtins.lean`)
 -/
 #guard_msgs in
-tamarin_theory CombErrNotInstance with_theories [notTheInstance]
-functions: comb/2
+tamarin_theory CombErrNoImpl with_theories [combCopy]
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: a second theory the model supplies: at most one equational theory per model (combining their certificates is future work)
+error: tamarin_theory: builtin `xor` cannot be combined with the theory `Tamalean.Examples.UserTheory.Comb.theory`: at most one equational theory per model (combining their certificates is future work)
 -/
 #guard_msgs in
-tamarin_theory CombErrTwo with_theories [Comb.normalized, Comb.normalized]
-functions: comb/2
-rule A: [Fr(~x)] --> [Out(~x)]
-end
-
-/--
-error: tamarin_theory: `Tamalean.Examples.UserTheory.Comb.normalized` has the symbol `comb`, which the model does not declare (`functions: comb/…`)
--/
-#guard_msgs in
-tamarin_theory CombErrUndeclared with_theories [Comb.normalized]
-rule A: [Fr(~x)] --> [Out(~x)]
-end
-
-/--
-error: tamarin_theory: builtin `xor` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: at most one equational builtin per theory (combining their certificates is future work)
--/
-#guard_msgs in
-tamarin_theory CombErrBuiltin with_theories [Comb.normalized]
+tamarin_theory CombErrBuiltin with_theories [Comb.theory]
 builtins: xor
-functions: comb/2
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 

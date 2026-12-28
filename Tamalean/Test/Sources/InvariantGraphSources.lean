@@ -111,7 +111,7 @@ example : DefaultGraphSources.sources (registry := registry) =
 /-- …here `h` alone: its construction, and the outputs of `tag1` and `acceptreader`, which send a
 hash. -/
 example : registry_headTable.map (fun e => (e.target.head?, e.sites.map (·.1.rule.name))) =
-    [(some .h, ["ku_h", "tag1", "acceptreader"])] := by
+    [(some Fun.h, ["ku_h", "tag1", "acceptreader"])] := by
   decide
 
 /-- Its table is the analysis this file's source reads. -/

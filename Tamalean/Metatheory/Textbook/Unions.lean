@@ -57,7 +57,7 @@ namespace TextbookAttacker
 /-! ## Blocks of the attacker -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 
 section Blocks
 
@@ -634,7 +634,7 @@ include hok hU
 
 /-- **Taking a union apart is simulated by the split attacker with destructor constructions**,
 keeping the invariant. -/
-theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
+theorem simulate_takeApart {S : Tamalean.Engine.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
     (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
     (hrel : Rel (toSplit Sig) sT sF) (hinv : Inv registry sT sF) :
@@ -650,7 +650,8 @@ theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGT
   obtain ⟨-, hua, -, hd⟩ := hU.union_parts hu
   have hxn : T.normTerm x = x := T.normTerm_idempotent _
   have hKw : knowFact Sig w ∈ sT.persistent :=
-    mem_pre_of_premise ht (by simp [GStep.premise, takeApart, evalT_know, w, hSu]) rfl
+    mem_pre_of_premise ht (by simp [GStep.premise, takeApart,
+      evalT_know, w, hSu]) rfl
   rcases (hinv w hKw).2 with hKD | ⟨-, hel⟩
   · -- the union deconstruction, and `coerce`
     obtain ⟨lr, hlr, hr⟩ := hd

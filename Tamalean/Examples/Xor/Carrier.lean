@@ -98,8 +98,9 @@ theorem nrm_theory {f : Fun} (hf : xorR.isOpaque f = false) (args : List Term) :
 /-- Every non-destructor symbol is argument-wise for the combined carrier (`h`, `pair`) or a
 symbol of the xor theory (`xor`, `zero`). -/
 theorem fun_cases (f : Fun) (hf : protocolSig.isDestructor f = false) :
-    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false := by
-  cases f <;> first | exact .inl (by decide) | exact .inr (by decide) | exact absurd hf (by decide)
+    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false :=
+  GTermSignature.forall_of_funSymbols (p := fun f => protocolSig.isDestructor f = false →
+    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false) (by decide +kernel) f hf
 
 /-! ## Reachable protocol state -/
 

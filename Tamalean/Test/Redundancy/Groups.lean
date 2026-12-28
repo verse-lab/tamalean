@@ -33,25 +33,25 @@ namespace Tamalean.Test.Redundancy.Groups
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Theories.Group (groupSymbols deduction)
-open Tamalean.Test.Theories.SumGroup (GrpT.normalized GrpT.laws GrpT.perSymbol normalized laws
-  perSymbol sumR sum_layer group_layer sum_offLayer)
+open Tamalean.Test.Theories.SumGroup (GrpT.theory GrpT.laws GrpT.perSymbol laws perSymbol sumR
+  sum_layer group_layer sum_offLayer)
 
 /-! ## A group written as a table -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/group_table.spthy" with_theories [GrpT.normalized]
+tamarin_theory_file "../Spthy/spthy/group_table.spthy" with_theories [GrpT.theory]
 
 namespace GroupTable
 
 /-- The pair, with its two projections. -/
 def pairingHead : TransparentHead registry :=
-  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+  ⟨Fun.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
     AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
-    AttackerRules.kuApply protocolSig .pair (by decide),
+    AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 /-- **The group's facts**, from the table's group entry and the kernel's checks. -/
-theorem groupFacts : Group.Local registry .gm .gi .gu :=
+theorem groupFacts : Group.Local registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (GrpT.laws theorySymbols) destructors _ _
       rfl rfl rfl)
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
@@ -65,7 +65,7 @@ theorem facts : Slice.Facts registry slice.tests.inT where
   layer := by
     have he : slice.tests.inT =
         fun f => !(NormalizedEquationalTheory.rtheory theorySymbols).isOpaque f := by
-      funext f; cases f <;> rfl
+      exact funext (GTermSignature.forall_of_funSymbols (by decide +kernel))
     rw [he]
     exact RTheory.withDestructors_layerAtomsLaw _ destructors _ _
       (NormalizedEquationalTheory.layerAtomsClosed theorySymbols)
@@ -106,21 +106,21 @@ instance : Refutation.Checker.ReductionEvidenceSound
 
 /-- `d_gm_1`, `d_gm_0` at `~a · ~b` with the key `~b⁻¹`, and `d_gi_0` at `~a · ~b`. -/
 def dgm₁ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
 def dgm₀ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .gm 0 (by decide),
-    fun x => [registry.theory.normTerm (.func .gm [.fresh 0, .fresh 1]),
-      registry.theory.normTerm (.func .gi [.fresh 1])].getD x.val (.const "undef"),
+  ⟨AttackerRules.kdTheory protocolSig Fun.gm 0 (by decide),
+    fun x => [registry.theory.normTerm (.func Fun.gm [.fresh 0, .fresh 1]),
+      registry.theory.normTerm (.func Fun.gi [.fresh 1])].getD x.val (.const "undef"),
     registry.theory⟩
 def dgi : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .gi 0 (by decide),
-    fun _ => registry.theory.normTerm (.func .gm [.fresh 0, .fresh 1]), registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.gi 0 (by decide),
+    fun _ => registry.theory.normTerm (.func Fun.gm [.fresh 0, .fresh 1]), registry.theory⟩
 
 /-- **The group's restriction from the table**: no deconstruction at the product's second
 argument. -/
 example : ¬ normalDeduction slice.tests [dgm₁] := by
   intro h
-  have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+  have := (h.1 dgm₁ (by simp)).2 Fun.gm 1 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
 /-- **A key that cancels part of a received product and keeps part of it is admitted**:
@@ -140,15 +140,16 @@ end GroupTable
 /-! ## A sum next to it -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_group.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
+  with_theories [Tamalean.Test.Theories.SumGroup.theory]
 
 namespace SumGroup
 
 /-- The pair, with its two projections. -/
 def pairingHead : TransparentHead registry :=
-  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+  ⟨Fun.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
     AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
-    AttackerRules.kuApply protocolSig .pair (by decide),
+    AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 /-- **The sum's slice.** -/
@@ -157,7 +158,7 @@ def sumSlice : Slice registry [pairingHead] :=
     ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
 
 /-- **The group's facts**, from the table's group entry and the kernel's checks. -/
-theorem groupFacts : Group.Local registry .gm .gi .gu :=
+theorem groupFacts : Group.Local registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _
       rfl rfl rfl)
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
@@ -165,8 +166,8 @@ theorem groupFacts : Group.Local registry .gm .gi .gu :=
 /-- **The group's slice.** -/
 def groupSlice : Slice registry [pairingHead] := Group.slice groupFacts [pairingHead]
 
-theorem disjoint : ∀ g, sumSlice.tests.inT g = true → groupSlice.tests.inT g = false := by
-  intro g; cases g <;> decide
+theorem disjoint : ∀ g, sumSlice.tests.inT g = true → groupSlice.tests.inT g = false :=
+  GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **The two slices together**, each with its order closure. -/
 def slices : Slice registry [pairingHead] := sumSlice.union groupSlice disjoint
@@ -218,16 +219,16 @@ instance : Refutation.Checker.ReductionEvidenceSound
 
 /-- `d_msum_0` and `d_gm_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 def dgm₁ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **Each theory keeps its restriction next to the other.** -/
 example : ¬ normalDeduction slices.tests [dmsum] ∧ ¬ normalDeduction slices.tests [dgm₁] := by
   refine ⟨fun h => ?_, fun h => ?_⟩
-  · have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  · have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
     exact absurd this (by decide +kernel)
-  · have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+  · have := (h.1 dgm₁ (by simp)).2 Fun.gm 1 (by decide) (by decide) rfl
     exact absurd this (by decide +kernel)
 
 end SumGroup

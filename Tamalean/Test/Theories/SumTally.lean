@@ -26,8 +26,10 @@ namespace Tamalean.Test.Theories.SumTally
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol)
-open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.rules)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag MSum.theory)
+open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.rules HEnc.henc
+  HEnc.hdec HEnc.pk HEnc.hadd HEnc.hunit HEnc.padd HEnc.pzero HEnc.theory)
+open GTermPattern (x y z)
 
 variable {TSig : GTermSignature}
 
@@ -77,10 +79,32 @@ def tally : HEnc.Symbols TSig where
 
 end Symbols
 
-/-- **The theory**: the sum's equations and the tally's. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.msum, S.tag, S.henc, S.hdec, S.pk, S.hadd, S.hunit, S.padd, S.pzero]
+/-- **The theory**: the sum's declarations and the tally's, with their equations. -/
+def theory : Theory where
+  decls := MSum.theory.decls ++ HEnc.theory.decls
+  equations := Theories.AC.equations MSum.msum.sym ++
+    (Theories.AC.equations HEnc.padd.sym ++ Theories.AC.equations HEnc.hadd.sym ++
+      [(.func HEnc.padd.sym [x, .func HEnc.pzero.sym []], x),
+        (.func HEnc.hadd.sym [x, .func HEnc.hunit.sym []], x),
+        (.func HEnc.hadd.sym [.func HEnc.henc.sym [x, z], .func HEnc.henc.sym [y, z]],
+          .func HEnc.henc.sym [.func HEnc.padd.sym [x, y], z]),
+        (.func HEnc.hdec.sym [.func HEnc.henc.sym [x, .func HEnc.pk.sym [y]], y], x)])
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := EquationalTheory.equations S.sum ++ EquationalTheory.equations S.tally
+
+/-- In a model with the theory, its nine declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ MSum.msum.sym, ρ MSum.tag.sym, ρ HEnc.henc.sym, ρ HEnc.hdec.sym, ρ HEnc.pk.sym,
+      ρ HEnc.hadd.sym, ρ HEnc.hunit.sym, ρ HEnc.padd.sym, ρ HEnc.pzero.sym,
+      Theory.nodup_embed FA hT
+        (l := [MSum.msum.sym, MSum.tag.sym, HEnc.henc.sym, HEnc.hdec.sym, HEnc.pk.sym,
+          HEnc.hadd.sym, HEnc.hunit.sym, HEnc.padd.sym, HEnc.pzero.sym]) (by decide),
+      rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 variable (S : Symbols TSig)
 

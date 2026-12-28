@@ -57,7 +57,7 @@ def xorRequirements :
   destructors := Tamalean.Test.Frontend.Builtins.FbXor.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide)
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
@@ -69,7 +69,7 @@ def pairGapRequirements :
   destructors := Tamalean.Test.Attacker.XorPairGap.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide)
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Attacker.XorPairGap.registryNormalConstruction
@@ -82,7 +82,7 @@ def lakRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide)
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
@@ -140,7 +140,7 @@ def xorSigRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 

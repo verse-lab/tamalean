@@ -104,13 +104,13 @@ def a : Term := .fresh 0
 def b : Term := .fresh 1
 def h : Term := .fresh 2
 def g : Term := .const "g"
-def ga : Term := nf (.func .exp [g, a])
-private def ab : Term := nf (.func .mult [a, b])
-private def ib : Term := nf (.func .inv [b])
-private def hab : Term := nf (.func .exp [h, ab])
-private def ha : Term := nf (.func .exp [h, a])
-def gab : Term := nf (.func .exp [ga, b])
-def gabh : Term := nf (.func .exp [gab, h])
+def ga : Term := nf (.func Fun.exp [g, a])
+private def ab : Term := nf (.func Fun.mult [a, b])
+private def ib : Term := nf (.func Fun.inv [b])
+private def hab : Term := nf (.func Fun.exp [h, ab])
+private def ha : Term := nf (.func Fun.exp [h, a])
+def gab : Term := nf (.func Fun.exp [ga, b])
+def gabh : Term := nf (.func Fun.exp [gab, h])
 
 /-! ### The tests -/
 
@@ -122,20 +122,21 @@ example : multNormal theorySymbols a b = true ∧ multNormal theorySymbols ab h 
 /-- …so not `(~a*~b)*inv(~b)`, which cancels, nor `inv(~a)*inv(~b)`, whose normal form is
 `inv(~a*~b)`, nor a product with `one`. -/
 example : multNormal theorySymbols ab ib = false ∧
-    multNormal theorySymbols (nf (.func .inv [a])) ib = false ∧
-    multNormal theorySymbols a (.func .one []) = false := by decide +kernel
+    multNormal theorySymbols (nf (.func Fun.inv [a])) ib = false ∧
+    multNormal theorySymbols a (.func Fun.one []) = false := by decide +kernel
 
 /-- An inverse is one of a term without a denominator; an exponentiation has a base that is no
 exponentiation and an exponent that is not `one`. -/
 example : invNormal theorySymbols ab = true ∧ invNormal theorySymbols ib = false ∧
     expNormal theorySymbols h ab = true ∧ expNormal theorySymbols hab ib = false ∧
-    expNormal theorySymbols h (.func .one []) = false := by decide +kernel
+    expNormal theorySymbols h (.func Fun.one []) = false := by decide +kernel
 
 /-- The deconstructions Tamarin has a variant for: at the base of `exp`, of an exponentiation;
 at `inv`, of an inverse. -/
-example : admits theorySymbols .exp 0 ga [b] = true ∧ admits theorySymbols .exp 0 h [b] = false ∧
-    admits theorySymbols .exp 1 ga [b] = false ∧ admits theorySymbols .mult 0 a [b] = false ∧
-    admits theorySymbols .inv 0 ib [] = true ∧ admits theorySymbols .inv 0 b [] = false := by
+example : admits theorySymbols Fun.exp 0 ga [b] = true ∧
+    admits theorySymbols Fun.exp 0 h [b] = false ∧ admits theorySymbols Fun.exp 1 ga [b] = false ∧
+    admits theorySymbols Fun.mult 0 a [b] = false ∧ admits theorySymbols Fun.inv 0 ib [] = true ∧
+    admits theorySymbols Fun.inv 0 b [] = false := by
   decide +kernel
 
 /-! ### The traces -/
@@ -151,29 +152,29 @@ def received : List (GLawfulProtocolRule S × S.TermValuation) :=
 /-- **Two exponentiations whose merged exponent cancels to a name**: `d_exp_0(~h, ~a*~b)` and
 `d_exp_0(~h^(~a*~b), inv(~b))`, which conclude `~h^~a`. -/
 private def regress : GDetailedTrace S := registry.traceOf (received ++
-  [(AttackerRules.kuApply S .mult (by decide), vals [a, b]),
-   (AttackerRules.kuApply S .inv (by decide), vals [b]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [h, ab]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [hab, ib]),
+  [(AttackerRules.kuApply S Fun.mult (by decide), vals [a, b]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [b]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [h, ab]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [hab, ib]),
    (AttackerRules.coerce S, vals [ha])])
 
 /-- **Two exponentiations on a received exponentiation**: `d_exp_0('g'^~a, ~b)` and
 `d_exp_0('g'^(~a*~b), ~h)`; the result is sent to the protocol. -/
 def chain : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [h]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [ga, b]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [gab, h]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [ga, b]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [gab, h]),
    (AttackerRules.coerce S, vals [gabh]),
    (AttackerRules.isend S, vals [gabh])])
 
 /-- **The rules Tamarin does not have**: a deconstruction of a product, of a term that is no
 inverse, at the exponent, and at the second argument of `mult`. -/
 private def extra : GDetailedTrace S := registry.traceOf (received ++
-  [(AttackerRules.kdTheory S .mult 0 (by decide), vals [a, b]),
-   (AttackerRules.kdTheory S .inv 0 (by decide), vals [b]),
+  [(AttackerRules.kdTheory S Fun.mult 0 (by decide), vals [a, b]),
+   (AttackerRules.kdTheory S Fun.inv 0 (by decide), vals [b]),
    (AttackerRules.coerce S, vals [h]),
-   (AttackerRules.kdTheory S .exp 1 (by decide), vals [h, a]),
-   (AttackerRules.kdTheory S .mult 1 (by decide), vals [a, b])])
+   (AttackerRules.kdTheory S Fun.exp 1 (by decide), vals [h, a]),
+   (AttackerRules.kdTheory S Fun.mult 1 (by decide), vals [a, b])])
 
 /-- The three are traces, and none meets the criterion. -/
 example : (registry.replayFrom initialState regress).isSome = true ∧
@@ -266,7 +267,7 @@ example (dt : GDetailedTrace S) :
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
 of deconstruction before construction). -/
-example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true := by decide
 
@@ -297,8 +298,8 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
-private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+def expP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.exp [a, b]
+private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.pair [a, b]
 def g : S.GTermPattern := .const "g"
 
 /-- The model's patterns: normal construction's, normal deduction's four, pairing's, the
@@ -312,12 +313,12 @@ private def closing (ctx : Ctx S) : List String :=
   (criteria.patterns.filter (·.check (.of ctx) ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
-def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+def dAt (f : protocolSig.FunSym) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
 
 /-- A node of the construction rule of `f`, at `#s`. -/
-private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuAt (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kuApply S f hf, inst⟩]
 
@@ -326,14 +327,15 @@ private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
 /-- **A step of a rule without an admitted instance**: the rule at the exponent of `exp`
 (`d_exp_1`) and the two at `mult`, whatever their arguments.  The second argument's own pattern
 closes `d_mult_1` too. -/
-example : closing (dAt .exp 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
-    closing (dAt .mult 0 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
-    closing (dAt .mult 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] := by
+example : closing (dAt Fun.exp 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
+    closing (dAt Fun.mult 0 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
+    closing (dAt Fun.mult 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] := by
   decide +kernel
 
 /-- **Not the rules that have admitted instances**: `d_exp_0` and `d_inv_0` on arguments of
 which the context says nothing. -/
-example : closing (dAt .exp 0 [mv 0, mv 1] ⟨1⟩) = [] ∧ closing (dAt .inv 0 [mv 0] ⟨1⟩) = [] := by
+example :
+    closing (dAt Fun.exp 0 [mv 0, mv 1] ⟨1⟩) = [] ∧ closing (dAt Fun.inv 0 [mv 0] ⟨1⟩) = [] := by
   decide +kernel
 
 /-! ### `kdUnadmittedPremise` -/
@@ -341,62 +343,62 @@ example : closing (dAt .exp 0 [mv 0, mv 1] ⟨1⟩) = [] ∧ closing (dAt .inv 0
 /-- **`d_exp_0` of a term that is no exponentiation**: a pair, a fresh name, and a metavariable
 that the context's equations define as a pair. -/
 example : ∀ ctx ∈ [
-    dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
-    Constraint.eqTerm (mv 5) (pairP (mv 0) (mv 1)) :: dAt .exp 0 [mv 5, mv 2] ⟨1⟩],
+    dAt Fun.exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt Fun.exp 0 [mv 0, mv 2] ⟨1⟩,
+    Constraint.eqTerm (mv 5) (pairP (mv 0) (mv 1)) :: dAt Fun.exp 0 [mv 5, mv 2] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
 
 /-- …and a public name, the constant `'g'`, the inverse of a constant and `one`, whose `KD` in the
 state before the step fresh names forbid too (`kdFresh`). -/
 example : ∀ ctx ∈ [
-    .termCondition (.isConst (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
-    dAt .exp 0 [g, mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .inv [g], mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .one [], mv 2] ⟨1⟩],
+    .termCondition (.isConst (mv 0)) :: dAt Fun.exp 0 [mv 0, mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [g, mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [.func Fun.inv [g], mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [.func Fun.one [], mv 2] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise", "kdFresh"] := by decide +kernel
 
 /-- **Not what may be an exponentiation**: `'g'^?0`; a metavariable without a sort; a product,
 which is `'g'^~x` at `?0 = 'g'^~x`, `?1 = one`; an inverse, which is one at
 `?0 = inv('g'^~x)`; and an application of a destructor, which may normalize to anything. -/
 example : ∀ ctx ∈ [
-    dAt .exp 0 [expP g (mv 0), mv 2] ⟨1⟩,
-    dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .mult [mv 0, mv 1], mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .inv [mv 0], mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .fst [mv 0], mv 2] ⟨1⟩],
+    dAt Fun.exp 0 [expP g (mv 0), mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [mv 0, mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [.func Fun.mult [mv 0, mv 1], mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [.func Fun.inv [mv 0], mv 2] ⟨1⟩,
+    dAt Fun.exp 0 [.func Fun.fst [mv 0], mv 2] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-- **`d_inv_0` of a term that is no inverse**: a pair, a fresh name, the exponentiation
 `'g'^~?0`, and a tower of exponentiations over `'g'` or over a pair, whose normal form is the
 base or an exponentiation of it whatever the exponents are. -/
 example : ∀ ctx ∈ [
-    dAt .inv 0 [pairP (mv 0) (mv 1)] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: dAt .inv 0 [mv 0] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: dAt .inv 0 [expP g (mv 0)] ⟨1⟩,
-    dAt .inv 0 [expP (expP g (mv 0)) (mv 1)] ⟨1⟩,
-    dAt .inv 0 [expP (expP (pairP (mv 3) (mv 4)) (mv 0)) (mv 1)] ⟨1⟩],
+    dAt Fun.inv 0 [pairP (mv 0) (mv 1)] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt Fun.inv 0 [mv 0] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt Fun.inv 0 [expP g (mv 0)] ⟨1⟩,
+    dAt Fun.inv 0 [expP (expP g (mv 0)) (mv 1)] ⟨1⟩,
+    dAt Fun.inv 0 [expP (expP (pairP (mv 3) (mv 4)) (mv 0)) (mv 1)] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
 
 /-- **Not what may be an inverse**: `inv(?0)`; a metavariable without a sort; a product; an
 exponentiation of a metavariable, and a tower over `inv('g')`, which is `inv('g')` when the
 exponents cancel. -/
 example : ∀ ctx ∈ [
-    dAt .inv 0 [.func .inv [mv 0]] ⟨1⟩,
-    dAt .inv 0 [mv 0] ⟨1⟩,
-    dAt .inv 0 [.func .mult [mv 0, mv 1]] ⟨1⟩,
-    dAt .inv 0 [expP (mv 0) (mv 1)] ⟨1⟩,
-    dAt .inv 0 [expP (expP (.func .inv [g]) (mv 0)) (mv 1)] ⟨1⟩],
+    dAt Fun.inv 0 [.func Fun.inv [mv 0]] ⟨1⟩,
+    dAt Fun.inv 0 [mv 0] ⟨1⟩,
+    dAt Fun.inv 0 [.func Fun.mult [mv 0, mv 1]] ⟨1⟩,
+    dAt Fun.inv 0 [expP (mv 0) (mv 1)] ⟨1⟩,
+    dAt Fun.inv 0 [expP (expP (.func Fun.inv [g]) (mv 0)) (mv 1)] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-! ### `kdTwice` -/
 
 /-- Two deconstructions in a row on `'g'^?0`: `d_exp_0` with `?1` at `#1`, and `d` at `#2`. -/
 def after (second : Ctx S) (link : List (Constraint S)) : Ctx S :=
-  dAt .exp 0 [expP g (mv 0), mv 1] ⟨1⟩ ++ second ++ link
+  dAt Fun.exp 0 [expP g (mv 0), mv 1] ⟨1⟩ ++ second ++ link
 
 /-- `d_exp_0` at `#1` supplies the `KD` premise of `d_exp_0` at `#2`. -/
 def twiceCtx : Ctx S :=
-  after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]
+  after (dAt Fun.exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]
 
 /-- **An edge from the conclusion of `d_exp_0` into the `KD` premise of `d_exp_0`.** -/
 example : closing twiceCtx = ["kdTwice"] := by decide +kernel
@@ -405,10 +407,10 @@ example : closing twiceCtx = ["kdTwice"] := by decide +kernel
 another step concluded.  Nor an edge between `d_exp_0` and `d_inv_0`, either way: the inverse of
 `inv(~w)^(~e*~f)`'s base is taken after an exponentiation
 (`Restricted.cancelling`). -/
-example : closing (after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩)
+example : closing (after (dAt Fun.exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩)
       [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) = [] ∧
-    closing (after (dAt .inv 0 [mv 3] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]) = [] ∧
-    closing (dAt .inv 0 [mv 3] ⟨1⟩ ++ dAt .exp 0 [mv 4, mv 1] ⟨2⟩ ++ [.edge ⟨1⟩ 0 ⟨2⟩ 0]) =
+    closing (after (dAt Fun.inv 0 [mv 3] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]) = [] ∧
+    closing (dAt Fun.inv 0 [mv 3] ⟨1⟩ ++ dAt Fun.exp 0 [mv 4, mv 1] ⟨2⟩ ++ [.edge ⟨1⟩ 0 ⟨2⟩ 0]) =
       [] := by
   decide +kernel
 
@@ -419,37 +421,37 @@ example : closing (after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩
 `ku_inv` of the inverse of a fresh name, and of `one`.  The step may log the normal form of a
 normal application, `'g'^(~?0*?1)` for the first: the pattern reads the node's arguments. -/
 example : ∀ ctx ∈ [
-    .termCondition (.isFresh (mv 0)) :: kuAt .exp [expP g (mv 0), mv 1] ⟨1⟩,
-    kuAt .exp [.func .DH_neutral [], mv 1] ⟨1⟩,
-    kuAt .exp [mv 0, .func .one []] ⟨1⟩,
-    kuAt .mult [.func .one [], mv 1] ⟨1⟩,
-    kuAt .mult [mv 1, .func .one []] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: kuAt .inv [.func .inv [mv 0]] ⟨1⟩,
-    kuAt .inv [.func .one []] ⟨1⟩],
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.exp [expP g (mv 0), mv 1] ⟨1⟩,
+    kuAt Fun.exp [.func Fun.DH_neutral [], mv 1] ⟨1⟩,
+    kuAt Fun.exp [mv 0, .func Fun.one []] ⟨1⟩,
+    kuAt Fun.mult [.func Fun.one [], mv 1] ⟨1⟩,
+    kuAt Fun.mult [mv 1, .func Fun.one []] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.inv [.func Fun.inv [mv 0]] ⟨1⟩,
+    kuAt Fun.inv [.func Fun.one []] ⟨1⟩],
     closing ctx = ["kuCancels"] := by decide +kernel
 
 /-- **Not a construction that may be normal**: on metavariables without a sort; `ku_exp` whose
 base is `?0^?1` or `'g'^?1`, which is `?0` or `'g'` at `?1 = one`; `ku_inv` of `inv(?0)`, which
 is a product at `?0 = inv(~a*~b)`. -/
 example : ∀ ctx ∈ [
-    kuAt .exp [mv 0, mv 1] ⟨1⟩,
-    kuAt .exp [expP (mv 0) (mv 1), mv 2] ⟨1⟩,
-    kuAt .exp [expP g (mv 1), mv 2] ⟨1⟩,
-    kuAt .mult [mv 0, mv 1] ⟨1⟩,
-    kuAt .inv [mv 0] ⟨1⟩,
-    kuAt .inv [.func .inv [mv 0]] ⟨1⟩],
+    kuAt Fun.exp [mv 0, mv 1] ⟨1⟩,
+    kuAt Fun.exp [expP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    kuAt Fun.exp [expP g (mv 1), mv 2] ⟨1⟩,
+    kuAt Fun.mult [mv 0, mv 1] ⟨1⟩,
+    kuAt Fun.inv [mv 0] ⟨1⟩,
+    kuAt Fun.inv [.func Fun.inv [mv 0]] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-- A step of `ku_f` at `#s`, as a reduction that adds it records it: its node, and the `KU` of
 the application it logs. -/
-private def kuLog (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuLog (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   kuAt f inst s hf ++ [Constraint.observed (.KU (.func f inst)) s]
 
-private def multP (a b : S.GTermPattern) : S.GTermPattern := .func .mult [a, b]
-private def invP (a : S.GTermPattern) : S.GTermPattern := .func .inv [a]
-private def oneP : S.GTermPattern := .func .one []
-private def neutralP : S.GTermPattern := .func .DH_neutral []
+private def multP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.mult [a, b]
+private def invP (a : S.GTermPattern) : S.GTermPattern := .func Fun.inv [a]
+private def oneP : S.GTermPattern := .func Fun.one []
+private def neutralP : S.GTermPattern := .func Fun.DH_neutral []
 
 /-- **A construction that concludes no application of its symbol**: `ku_mult` whose product the
 context equates with `DH_neutral`, with the exponentiation `'g'^~?0`, or with `inv(~?0)`;
@@ -457,43 +459,43 @@ context equates with `DH_neutral`, with the exponentiation `'g'^~?0`, or with `i
 a normal inverse an inverse, a normal exponentiation an exponentiation. -/
 example : ∀ ctx ∈ [
     Constraint.eqTerm (multP (mv 1) (mv 2)) neutralP ::
-      kuLog .mult [mv 1, mv 2] ⟨1⟩,
+      kuLog Fun.mult [mv 1, mv 2] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) ::
-      Constraint.eqTerm (multP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog .mult [mv 1, mv 2] ⟨1⟩,
+      Constraint.eqTerm (multP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog Fun.mult [mv 1, mv 2] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) ::
       Constraint.eqTerm (invP (mv 0)) (multP (mv 1) (mv 2)) ::
-      kuLog .mult [mv 1, mv 2] ⟨1⟩,
-    Constraint.eqTerm (invP (mv 1)) oneP :: kuLog .inv [mv 1] ⟨1⟩,
+      kuLog Fun.mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (invP (mv 1)) oneP :: kuLog Fun.inv [mv 1] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) ::
-      Constraint.eqTerm (expP (mv 1) (mv 2)) (invP (mv 0)) :: kuLog .exp [mv 1, mv 2] ⟨1⟩],
+      Constraint.eqTerm (expP (mv 1) (mv 2)) (invP (mv 0)) :: kuLog Fun.exp [mv 1, mv 2] ⟨1⟩],
     closing ctx = ["kuCancels"] := by decide +kernel
 
 /-- A construction that concludes a pair is closed by normal construction's pattern too. -/
 example : closing (Constraint.eqTerm (multP (mv 1) (mv 2)) (pairP (mv 3) (mv 4)) ::
-    kuLog .mult [mv 1, mv 2] ⟨1⟩) = ["kuOffLayer", "kuCancels"] := by decide +kernel
+    kuLog Fun.mult [mv 1, mv 2] ⟨1⟩) = ["kuOffLayer", "kuCancels"] := by decide +kernel
 
 /-- **Not a construction that may conclude an application of its symbol**: `ku_exp` equated
 with `'g'^~?0`, `ku_mult` with a product or with a metavariable without a sort, and `ku_inv`
 with `inv(?0)`. -/
 example : ∀ ctx ∈ [
     .termCondition (.isFresh (mv 0)) ::
-      Constraint.eqTerm (expP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog .exp [mv 1, mv 2] ⟨1⟩,
+      Constraint.eqTerm (expP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog Fun.exp [mv 1, mv 2] ⟨1⟩,
     Constraint.eqTerm (multP (mv 1) (mv 2)) (multP (mv 3) (mv 4)) ::
-      kuLog .mult [mv 1, mv 2] ⟨1⟩,
-    Constraint.eqTerm (multP (mv 1) (mv 2)) (mv 0) :: kuLog .mult [mv 1, mv 2] ⟨1⟩,
-    Constraint.eqTerm (invP (mv 1)) (invP (mv 0)) :: kuLog .inv [mv 1] ⟨1⟩],
+      kuLog Fun.mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (multP (mv 1) (mv 2)) (mv 0) :: kuLog Fun.mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (invP (mv 1)) (invP (mv 0)) :: kuLog Fun.inv [mv 1] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-! ### In a plan, and on a trace -/
 
 /-- **The plan checker closes a leaf hinted to each of the four**, on the context with its
 nodes: a pattern is given the context itself. -/
-example : checkLeafPlan registry D (dAt .exp 1 [mv 0, mv 1] ⟨1⟩)
+example : checkLeafPlan registry D (dAt Fun.exp 1 [mv 0, mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 1) [0])) = some [] ∧
-    checkLeafPlan registry D (dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩)
+    checkLeafPlan registry D (dAt Fun.exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩)
       (.leaf (.closer (.pattern 2) [0])) = some [] ∧
     checkLeafPlan registry D twiceCtx (.leaf (.closer (.pattern 3) [0, 1, 2])) = some [] ∧
-    checkLeafPlan registry D (kuAt .mult [.func .one [], mv 1] ⟨1⟩)
+    checkLeafPlan registry D (kuAt Fun.mult [.func Fun.one [], mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 4) [0])) = some [] := by
   decide +kernel
 
@@ -569,15 +571,15 @@ def h : Term := .fresh 1
 private def e : Term := .fresh 2
 private def f : Term := .fresh 3
 private def c : Term := .fresh 4
-private def iw : Term := nf (.func .inv [w])
-private def B : Term := nf (.func .exp [.func .exp [iw, e], f])
-private def ie : Term := nf (.func .inv [e])
-private def if' : Term := nf (.func .inv [f])
-private def Bf : Term := nf (.func .exp [B, ie])
-private def iwc : Term := nf (.func .mult [iw, c])
-private def y : Term := nf (.func .inv [iwc])
-private def hy : Term := nf (.func .exp [h, y])
-private def hw : Term := nf (.func .exp [h, w])
+private def iw : Term := nf (.func Fun.inv [w])
+private def B : Term := nf (.func Fun.exp [.func Fun.exp [iw, e], f])
+private def ie : Term := nf (.func Fun.inv [e])
+private def if' : Term := nf (.func Fun.inv [f])
+private def Bf : Term := nf (.func Fun.exp [B, ie])
+private def iwc : Term := nf (.func Fun.mult [iw, c])
+private def y : Term := nf (.func Fun.inv [iwc])
+private def hy : Term := nf (.func Fun.exp [h, y])
+private def hw : Term := nf (.func Fun.exp [h, w])
 
 /-- The attacker obtains `inv(~w)` from the output `inv(~w)^(~e*~f)` by two constructions that
 cancel, `ku_exp(·, inv(~e))` and `ku_exp(·, inv(~f))`; builds `~w*inv(~c)` from it and a name
@@ -591,14 +593,14 @@ private def cancelling : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [e]), (AttackerRules.irecv S, vals [f]),
    (AttackerRules.coerce S, vals [B]), (AttackerRules.coerce S, vals [e]),
    (AttackerRules.coerce S, vals [f]), (AttackerRules.genFresh S, vals [c]),
-   (AttackerRules.kuApply S .inv (by decide), vals [e]),
-   (AttackerRules.kuApply S .inv (by decide), vals [f]),
-   (AttackerRules.kuApply S .exp (by decide), vals [B, ie]),
-   (AttackerRules.kuApply S .exp (by decide), vals [Bf, if']),
-   (AttackerRules.kuApply S .mult (by decide), vals [iw, c]),
-   (AttackerRules.kuApply S .inv (by decide), vals [iwc]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [h, y]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [hy, c]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [e]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [f]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [B, ie]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [Bf, if']),
+   (AttackerRules.kuApply S Fun.mult (by decide), vals [iw, c]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [iwc]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [h, y]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [hy, c]),
    (AttackerRules.coerce S, vals [hw])]
 
 example : (registry.replayFrom initialState cancelling).isSome = true ∧
@@ -621,7 +623,7 @@ example : (registry.replayFrom initialState (requirements.eliminate cancelling))
 
 /-- The two `d_exp_0` steps of the result both read the output. -/
 example : ((requirements.eliminate cancelling).filter fun st =>
-      decide (st.lawfulRule.rule = AttackerRules.kdTheoryRule S .exp 0)).map
+      decide (st.lawfulRule.rule = AttackerRules.kdTheoryRule S Fun.exp 0)).map
       (fun st => decide (GFact.KD B ∈ st.premise)) = [true, true] := by decide +kernel
 
 end Restricted
@@ -651,9 +653,9 @@ abbrev requirements : DeductionRequirements registry theorySymbols :=
 def nf (t : Term) : Term := registry.theory.normTerm t
 private def s : Term := .fresh 0
 def k : Term := .fresh 1
-private def gs : Term := .func .g [s]
-private def ct : Term := .func .enc [gs, k]
-private def ik : Term := nf (.func .inv [k])
+private def gs : Term := .func Fun.g [s]
+private def ct : Term := .func Fun.enc [gs, k]
+private def ik : Term := nf (.func Fun.inv [k])
 
 /-- A rule of the registry, by its name. -/
 private def rule (n : String) : GLawfulProtocolRule S :=
@@ -672,9 +674,9 @@ private def deep : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [gs]), (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [gs]), (AttackerRules.coerce S, vals [k]),
    (rule "ku_enc", vals [gs, k]),
-   (AttackerRules.kuApply S .inv (by decide), vals [k]),
-   (AttackerRules.kdTheory S .mult 0 (by decide), vals [k, ik]),
-   (AttackerRules.kdTheory S .exp 1 (by decide), vals [ct, .func .one []]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [k]),
+   (AttackerRules.kdTheory S Fun.mult 0 (by decide), vals [k, ik]),
+   (AttackerRules.kdTheory S Fun.exp 1 (by decide), vals [ct, .func Fun.one []]),
    (rule "kd_dec", vals [s, k]),
    (AttackerRules.coerce S, vals [s])]
 
@@ -720,10 +722,10 @@ def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 def h : Term := .fresh 2
-private def ab : Term := nf (.func .mult [a, b])
-private def ib : Term := nf (.func .inv [b])
-private def hab : Term := nf (.func .exp [h, ab])
-private def ha : Term := nf (.func .exp [h, a])
+private def ab : Term := nf (.func Fun.mult [a, b])
+private def ib : Term := nf (.func Fun.inv [b])
+private def hab : Term := nf (.func Fun.exp [h, ab])
+private def ha : Term := nf (.func Fun.exp [h, a])
 
 /-- The rule publishes a product: the model fails the multiplication restriction, so it has no
 `DeductionRequirements`, and, as the frontend says above, no criteria. -/
@@ -737,9 +739,9 @@ private def regress : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [ab]), (AttackerRules.irecv S, vals [b]),
    (AttackerRules.irecv S, vals [h]),
    (AttackerRules.coerce S, vals [ab]), (AttackerRules.coerce S, vals [b]),
-   (AttackerRules.kuApply S .inv (by decide), vals [b]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [h, ab]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [hab, ib]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [b]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [h, ab]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [hab, ib]),
    (AttackerRules.coerce S, vals [ha])]
 
 private theorem constructors : Constructors theorySymbols :=
@@ -782,15 +784,15 @@ def b : Term := .fresh 1
 def h : Term := .fresh 2
 def k : Term := .fresh 3
 private def l : Term := .fresh 4
-private def ab : Term := nf (.func .mult [a, b])
-private def kl : Term := nf (.func .mult [k, l])
-private def B : Term := nf (.func .exp [ab, kl])
-private def ik : Term := nf (.func .inv [k])
-private def il : Term := nf (.func .inv [l])
-private def ib : Term := nf (.func .inv [b])
-private def Bl : Term := nf (.func .exp [B, ik])
-private def hab : Term := nf (.func .exp [h, ab])
-private def ha : Term := nf (.func .exp [h, a])
+private def ab : Term := nf (.func Fun.mult [a, b])
+private def kl : Term := nf (.func Fun.mult [k, l])
+private def B : Term := nf (.func Fun.exp [ab, kl])
+private def ik : Term := nf (.func Fun.inv [k])
+private def il : Term := nf (.func Fun.inv [l])
+private def ib : Term := nf (.func Fun.inv [b])
+private def Bl : Term := nf (.func Fun.exp [B, ik])
+private def hab : Term := nf (.func Fun.exp [h, ab])
+private def ha : Term := nf (.func Fun.exp [h, a])
 
 example : unrestrictedRules theorySymbols registry = ["Leak"] := by decide +kernel
 
@@ -805,13 +807,13 @@ private def regress : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [l]),
    (AttackerRules.coerce S, vals [B]), (AttackerRules.coerce S, vals [b]),
    (AttackerRules.coerce S, vals [k]), (AttackerRules.coerce S, vals [l]),
-   (AttackerRules.kuApply S .inv (by decide), vals [k]),
-   (AttackerRules.kuApply S .inv (by decide), vals [l]),
-   (AttackerRules.kuApply S .inv (by decide), vals [b]),
-   (AttackerRules.kuApply S .exp (by decide), vals [B, ik]),
-   (AttackerRules.kuApply S .exp (by decide), vals [Bl, il]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [h, ab]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [hab, ib]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [k]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [l]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [b]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [B, ik]),
+   (AttackerRules.kuApply S Fun.exp (by decide), vals [Bl, il]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [h, ab]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [hab, ib]),
    (AttackerRules.coerce S, vals [ha])]
 
 private theorem constructors : Constructors theorySymbols :=

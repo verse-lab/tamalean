@@ -35,7 +35,7 @@ open Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData protocolSig := criteria.checkerData
 
-example : D.transparent = [(.pair, 2)] ∧ D.freshNames = true ∧ D.kuUnique = true ∧
+example : D.transparent = [(Fun.pair, 2)] ∧ D.freshNames = true ∧ D.kuUnique = true ∧
     D.kdUnique = true ∧ D.kdBeforeKu = true := by decide +kernel
 
 private def A : Term := .const "A"

@@ -1,9 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Theory.RTheorySound
-public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
@@ -66,19 +64,5 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
     ¬ (theory Sig syms).FreshSafe := by
   intro h
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
-
-
-/-- The DH monoid, as a `ModuloTheory`: its equations. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
-    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
-  equations := eqs syms
-
-/-- Its normalizer decides its equations. -/
-theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
-    (heq : ModuloTheory.equations registry = eqs syms)
-    (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
-  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
-    (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Metatheory.Theories.DHMonoid

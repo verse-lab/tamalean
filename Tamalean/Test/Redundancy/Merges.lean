@@ -348,7 +348,8 @@ example : ReductionEvidence.kdUnique (R := HasRedundancyCriteria.criteria
 example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) = true := by decide
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
-    (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) = [(.pair, 2)] := by decide
+    (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) =
+      [(Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.pair, 2)] := by decide
 
 /-- So does a model with a ground equation, `verify(sign(m, k), pk(k)) = true`. -/
 example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
@@ -487,7 +488,7 @@ The checker keeps the equations of a context, so a context can log `KU(?0)` at o
 The merges compare the terms after the context's definitions, as Tamarin's simplifier compares
 them after the substitution it has solved. -/
 
-private def hy : S.GTermPattern := .func .h [.metaVar ⟨1⟩]
+private def hy : S.GTermPattern := .func Fun.h [.metaVar ⟨1⟩]
 
 /-- `KU(?0)` logged at `#0` and `KU(h(?1))` at `#1`: two terms… -/
 private def kuTwoCtx : Ctx S :=
@@ -515,7 +516,7 @@ example : checkReductionR registry criteria.checkerData kuTwoCtx (.kuUnique hy �
 
 /-- Nor does the equation merge a logging with one of another term, `KU(h(?2))`. -/
 example : checkReductionR registry criteria.checkerData
-    (Constraint.observed (.KU (.func .h [.metaVar ⟨2⟩])) ⟨2⟩ :: kuDefCtx)
+    (Constraint.observed (.KU (.func Fun.h [.metaVar ⟨2⟩])) ⟨2⟩ :: kuDefCtx)
     (.kuUnique x ⟨0⟩ ⟨2⟩) = none := by
   decide
 

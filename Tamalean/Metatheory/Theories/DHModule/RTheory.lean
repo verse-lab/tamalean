@@ -41,7 +41,7 @@ normal forms once they are closed.
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 open Tamalean.Engine.Theories.Xor (xflat encode)

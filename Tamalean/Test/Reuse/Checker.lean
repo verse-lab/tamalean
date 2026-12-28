@@ -38,7 +38,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def cst (s : String) : S.GTermPattern := .const s
-private def pr (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+private def pr (a b : S.GTermPattern) : S.GTermPattern := .func Fun.pair [a, b]
 
 /-- A lemma as it is seeded: its binders moved above the test contexts' variables. -/
 private def seed (f : TraceFormula S) : NNFFormula S :=
@@ -346,10 +346,10 @@ message variable that nothing constrains (`?5`); one on a fresh value (`?3`, fre
 condition) among the action goals, before the premises; the others after the premises. -/
 example :
     let (others, fresh, rest) := kuDiscipline registry [.termCondition (.isFresh (mv 3))]
-      [.solveAction ⟨1⟩ (.KU (.func .h [mv 3])), .solveAction ⟨2⟩ (.KU (mv 5)),
+      [.solveAction ⟨1⟩ (.KU (.func Fun.h [mv 3])), .solveAction ⟨2⟩ (.KU (mv 5)),
         .solveAction ⟨3⟩ (.KU (mv 3)), .solveAction ⟨7⟩ commitObs]
     others.length = 1 ∧ fresh.map kuOriginOf = [some (mv 3)] ∧
-      rest.map kuOriginOf = [some (.func .h [mv 3])] := by
+      rest.map kuOriginOf = [some (.func Fun.h [mv 3])] := by
   decide
 
 /-! A lemma's equalities are matched after its actions, in order, as Tamarin's `impliedFormulas`
@@ -388,16 +388,16 @@ example : checkReduction registry ctxN (.instantiate (seed fN)
 the existential's body, the equality binds `z`, although it is not the first conjunct. -/
 private def fXBody : TraceFormula S :=
   .exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exT ⟨0⟩
-    (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func .h [mv 0])))))
+    (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func Fun.h [mv 0])))))
 
 private def fX : NNFFormula S := (fXBody.toNNF false).mapVars (shiftM 50) (shiftT 50)
 
 private def ctxX : Ctx S := [.formula fX, .observed (.ProtoAction .Reveal [mv 1]) ⟨2⟩]
 
-example : (guardedOf fX).map (·.eqs) = some [.mEq (mv 51) (.func .h [mv 50])] := by decide
-example : isInstance fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨2⟩)]
+example : (guardedOf fX).map (·.eqs) = some [.mEq (mv 51) (.func Fun.h [mv 50])] := by decide
+example : isInstance fX [(⟨51⟩, .func Fun.h [mv 1]), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨2⟩)]
     (saturationMove? registry ctxX {}) = true := by decide
-example : checkReduction registry ctxX (.instantiate fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)]
+example : checkReduction registry ctxX (.instantiate fX [(⟨51⟩, .func Fun.h [mv 1]), (⟨50⟩, mv 1)]
     [(⟨50⟩, ⟨2⟩)]) = some [] := by decide
 
 /-- `All x y #i. Reveal(x) @ #i ==> Ex #j. Reveal(y) @ #j`: `y` is guarded by no action and no
@@ -411,7 +411,7 @@ private def fU1 : TraceFormula S :=
 private def fU2 : TraceFormula S :=
   .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allT ⟨0⟩ (.imp
     (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩)
-      (.and (.mEq (mv 1) (.func .h [mv 2])) (.mEq (mv 2) (.func .h [mv 0]))))
+      (.and (.mEq (mv 1) (.func Fun.h [mv 2])) (.mEq (mv 2) (.func Fun.h [mv 0]))))
     (.exT ⟨1⟩ (.action (.ProtoAction .Reveal [mv 1]) ⟨1⟩))))))
 
 /-- In the other order each equality guards the next. -/

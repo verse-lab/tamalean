@@ -102,7 +102,7 @@ destructor (Tamarin's `c_fst`, `c_snd`).  The other three are not in Tamarin's m
 its fresh rule and its two network rules. -/
 example : (registry.rules.filter (·.role == .attacker)).map (·.name) =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_mun", "ku_pair", "kd_fst", "kd_snd", "d_mun"] := by decide
+     "ku_pair", "ku_mun", "kd_fst", "kd_snd", "d_mun"] := by decide
 
 /-- **The attacker's rules, rule for rule.**  Tamarin's message theory for the file
 (`tamarin-prover` 1.10.0, interactive mode) lists, modulo AC,
@@ -125,8 +125,8 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
      "gen_fresh: [Fr(?0)] --[KU(?0)]-> [KU(?0)]",
      "isend: [KU(?0)] --[K(?0)]-> [In(?0)]",
      "irecv: [Out(?0)] --[]-> [KD(?0)]",
-     "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
      "ku_pair: [KU(?0), KU(?1)] --[KU(pair(?0, ?1))]-> [KU(pair(?0, ?1))]",
+     "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
      "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]",
      "d_mun: [KD(mun(?0, ?1))] --[]-> [KD(?0)]"] := by decide +kernel
@@ -134,12 +134,12 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
 example : (registry.rules.filter (·.role == .attacker)).map
       (fun r => (r.name, r.rule.sideConditions.map toString)) =
     [("fr", ["isFresh(?0)"]), ("coerce", []), ("pub", ["isConst(?0)"]), ("gen_fresh", []),
-     ("isend", []), ("irecv", []), ("ku_mun", []), ("ku_pair", []),
+     ("isend", []), ("irecv", []), ("ku_pair", []), ("ku_mun", []),
      ("kd_fst", []), ("kd_snd", []), ("d_mun", [])] := by decide +kernel
 
 /-- Does the pattern apply the union symbol? -/
 def mentionsUnion : protocolSig.GTermPattern → Bool
-  | .func .mun _ => true
+  | .func f _ => f == Fun.mun
   | _ => false
 
 /-- The term of an attacker fact pattern. -/
@@ -206,7 +206,7 @@ abbrev N : Term → Term := registry.theory.normTerm
 private def a : Term := .fresh 1
 private def b : Term := .fresh 2
 private def c : Term := .fresh 3
-private def un (x y : Term) : Term := .func .mun [x, y]
+private def un (x y : Term) : Term := .func Fun.mun [x, y]
 
 /-- What `d_mun` reads at the valuation `x`, `y`… -/
 private def reads (x y : Term) : List (GFact protocolSig) :=
@@ -274,7 +274,7 @@ def sT : Term := .fresh 0
 def aT : Term := .const "a"
 
 /-- The output, `~s ++ 'a'`, as the registry normalizes it. -/
-def C : Term := registry.theory.normTerm (.func .mun [sT, aT])
+def C : Term := registry.theory.normTerm (.func Fun.mun [sT, aT])
 
 /-- **The attack**, the six steps of the module doc. -/
 def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
@@ -359,10 +359,10 @@ example (dt : GDetailedTrace protocolSig) :
 deconstruction concludes `KD` and logs nothing, so the steps that log `KU` are the ones they
 were, `registry_splitFacts`), and a logged union into its elements. -/
 example : Refutation.Checker.ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(Fun.pair, 2)] := by decide
 
 example : Refutation.Checker.ReductionEvidence.unions
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [Fun.mun] := by decide
 
 /-- The merges' requirement holds of the new rule: it concludes one `KD` and logs nothing. -/
 example : registry.kdDerivesB = true := by decide
@@ -519,14 +519,14 @@ namespace UnionGround
 open Tamalean.Metatheory Tamalean.Engine
 
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_mun", "ku_sign",
-     "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun", "S"] := rfl
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_pair", "ku_mun", "ku_sign",
+     "ku_verify", "ku_pk", "ku_true", "kd_fst", "kd_snd", "d_mun", "S"] := by decide +kernel
 
 example : Refutation.Checker.ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(Fun.pair, 2)] := by decide
 
 example : Refutation.Checker.ReductionEvidence.unions
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [Fun.mun] := by decide
 
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance

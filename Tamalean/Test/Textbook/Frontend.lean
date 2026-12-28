@@ -561,9 +561,9 @@ private def skB : Term := .fresh 1
 private def ridA : Term := .fresh 2
 private def x : Term := .fresh 3
 private def Y : Term := .const "y"
-private def gx : Term := .func .exp [.const "g", x]
+private def gx : Term := .func Fun.exp [.const "g", x]
 /-- The first-flight payload with a share of the attacker's choice, which he signs himself. -/
-private def forged : Term := .func .format [.const "0", B, A, gx, Y]
+private def forged : Term := .func Fun.format [.const "0", B, A, gx, Y]
 
 /-- **The attack on `types` restated over `K`**: the attacker corrupts the responder's key, signs
 a first-flight payload with a share `'y'` of his own, and sends the signed message.  The initiator
@@ -578,7 +578,7 @@ def typesAttack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("irecv", [skB]), ("coerce", [skB]),
    ("pub", [.const "0"]), ("pub", [B]), ("pub", [A]), ("pub", [Y]),
    ("ku_format", [.const "0", B, A, gx, Y]), ("ku_sign", [forged, skB]),
-   ("isend", [.func .sign [forged, skB]]),
+   ("isend", [.func Fun.sign [forged, skB]]),
    ("Alice_recvAndSend", [ridA, A, B, skA, skB, x, Y])]
 
 /-- **`dh.spthy`'s `types` restated over `K` is false**, against the textbook attacker of the model

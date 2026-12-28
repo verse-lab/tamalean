@@ -43,15 +43,15 @@ section Destructors
 
 open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
 
-private def hP (a : TermPattern) : TermPattern := .func .h [a]
+private def hP (a : TermPattern) : TermPattern := .func Fun.h [a]
 
-private def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
+private def sdecP (a k : TermPattern) : TermPattern := .func Fun.sdec [a, k]
 
-private def fstP (a : TermPattern) : TermPattern := .func .fst [a]
+private def fstP (a : TermPattern) : TermPattern := .func Fun.fst [a]
 
 /-- The symbols at which MinimalPSK's carrier normalizes argument-wise: the constructors. -/
 example :
-    protocolSig.funSymbols.filter registry.theory.argwise = [.h, .senc, .pair] := by decide
+    protocolSig.funSymbols.filter registry.theory.argwise = [Fun.pair, Fun.h, Fun.senc] := by decide
 
 /-- `?0 = senc(?0, ?1)`: no term is its own encryption. -/
 def occursCtx : Ctx protocolSig := [Constraint.eqTerm (mv 0) (sencP (mv 0) (mv 1))]
@@ -81,7 +81,7 @@ example : checkCloserT registry undoneCtx .contra = false := by decide
 
 /-- The equation does hold, at an instance: the two sides have one normal form. -/
 example :
-    registry.theory.normTerm (.func .sdec [.func .senc [.const "t", .const "k"], .const "k"])
+    registry.theory.normTerm (.func Fun.sdec [.func Fun.senc [.const "t", .const "k"], .const "k"])
       = registry.theory.normTerm (.const "t") := by decide
 
 /-- The same below the projection of a pair, and with the destructor inside the constructor:

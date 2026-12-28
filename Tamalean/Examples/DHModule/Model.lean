@@ -184,7 +184,7 @@ example : registry_exposureTable =
      ⟨.name Bob_recvAndSend, [(Bob_recvAndSend, .mvar ⟨5⟩)]⟩] := rfl
 
 /-- The protocol symbols with a source: `sign`, `pk` and `format`. -/
-example : registry_headTable.map (·.target) = [.head .sign, .head .pk, .head .format] := rfl
+example : registry_headTable.map (·.target) = [.head Fun.sign, .head Fun.pk, .head Fun.format] := rfl
 
 /-! ## The lemmas
 
@@ -212,9 +212,9 @@ Commit('I', 'R', <A, B, k>)@j"` -/
 abbrev execFormula : TraceFormula protocolSig :=
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <| .and
     (.action (.ProtoAction .Commit [.const "R", .const "I",
-      .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨0⟩)
+      .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨0⟩)
     (.action (.ProtoAction .Commit [.const "I", .const "R",
-      .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨1⟩)
+      .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨1⟩)
 
 abbrev exec : Prop := model.Sat execFormula
 

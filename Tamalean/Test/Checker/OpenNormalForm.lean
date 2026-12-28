@@ -76,9 +76,9 @@ abbrev Pat := S.GTermPattern
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def nm (k : Nat) : Pat := .fresh k
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def invP (a : Pat) : Pat := .func .inv [a]
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def invP (a : Pat) : Pat := .func Fun.inv [a]
 
 /-- The open normal form over Diffie–Hellman. -/
 def nf (t : Pat) : Pat := Search.normPat registry.theory t
@@ -95,7 +95,7 @@ def tower : Pat := expP (expP g (mv 1)) (mv 2)
 -- a name to an even atom, a metavariable to an odd one, and back
 #guard (OpenAtom.name 3).toNat == 6 && (OpenAtom.metaVar 3).toNat == 7
 #guard OpenAtom.ofNat 6 == .name 3 && OpenAtom.ofNat 7 == .metaVar 3
-#guard (multP (mv 3) (nm 1)).encode == .func .mult [.fresh 7, .fresh 2]
+#guard (multP (mv 3) (nm 1)).encode == .func Fun.mult [.fresh 7, .fresh 2]
 -- reading an encoding back gives the term
 #guard GTermPattern.decode product.encode == product
 #guard GTermPattern.decode (multP (mv 3) (nm 1)).encode == multP (mv 3) (nm 1)
@@ -144,9 +144,9 @@ abbrev PatX := SX.GTermPattern
 
 def mx (k : Nat) : PatX := .metaVar ⟨k⟩
 def nx (k : Nat) : PatX := .fresh k
-def xorP (a b : PatX) : PatX := .func .xor [a, b]
-def zeroP : PatX := .func .zero []
-def hX (a : PatX) : PatX := .func .h [a]
+def xorP (a b : PatX) : PatX := .func Fun.xor [a, b]
+def zeroP : PatX := .func Fun.zero []
+def hX (a : PatX) : PatX := .func Fun.h [a]
 
 /-- The open normal form over xor. -/
 def nfX (t : PatX) : PatX := Search.normPat registry.theory t
@@ -155,8 +155,8 @@ def nfX (t : PatX) : PatX := Search.normPat registry.theory t
 
 -- the readback is total: every normalizer's atom reads back as a name or a metavariable, whether
 -- or not it encodes an atom of the term at hand
-#guard (GTermPattern.decode (.func .xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 1) (mx 4)
-#guard (GTermPattern.decode (.func .xor [.fresh 2, .fresh 9]) : PatX) == xorP (nx 1) (mx 4)
+#guard (GTermPattern.decode (.func Fun.xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 1) (mx 4)
+#guard (GTermPattern.decode (.func Fun.xor [.fresh 2, .fresh 9]) : PatX) == xorP (nx 1) (mx 4)
 
 /-! ### 3. Normal forms -/
 
@@ -174,7 +174,7 @@ def lossy : PatX := xorP (xorP (mx 0) (nx 3)) (nx 3)
 #guard nfX lossy == mx 0
 -- below a hash the subterm has the normal form it has by itself: its encoding inside the whole
 -- term is its encoding by itself
-#guard (hX lossy).encode == .func .h [lossy.encode]
+#guard (hX lossy).encode == .func Fun.h [lossy.encode]
 #guard nfX (hX lossy) == hX (nfX lossy)
 
 /-- The kernel computes the same normal form as the evaluator. -/
@@ -206,8 +206,8 @@ section Reading
 
 open Keys Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
-def pairP (a b : Pat) : Pat := .func .pair [a, b]
-def fstP (a : Pat) : Pat := .func .fst [a]
+def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
+def fstP (a : Pat) : Pat := .func Fun.fst [a]
 
 /-- The engine's reading of a term over Diffie–Hellman. -/
 def rd (t : Pat) : Pat := normNodeTerm registry.theory t

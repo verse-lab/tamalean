@@ -318,7 +318,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The checker's evidence for them, which the model registers: eager splitting of `pair`, with
 its arity… -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
 
 /-- …and the forbidden patterns: those of normal construction and normal deduction, which a model
 without theory symbols never meets, `illegalCoerce`, fresh names' `kdFresh` (`FreshNames`), and
@@ -346,7 +346,7 @@ constructor (AC union keeps `+` at the root), so it brings no pair to the root o
 construction… -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbMset.registry)) =
-      [(.pair, 2)] := by decide
+      [(Tamalean.Test.Frontend.Builtins.FbMset.Fun.pair, 2)] := by decide
 
 /-- …whose theory passes the decidable side condition: every constructor is argument-wise or
 keeps its head (`RTheory.rootsKeptB`)… -/
@@ -356,7 +356,7 @@ example : Tamalean.Test.Frontend.Builtins.FbMset.rtheory.rootsKeptB = true := by
 `verify` normalizes to itself or to the constant `true` (`RTheory.withDestructors_keepsArgwiseRoots`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)) =
-      [(.pair, 2)] := by decide
+      [(Tamalean.Test.Frontend.GroundEquations.GrPair.Fun.pair, 2)] := by decide
 
 /-- A Diffie-Hellman model fails the side condition: under its equations a construction can
 cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`.  The same holds over xor, where
@@ -370,12 +370,12 @@ pairing among their criteria and rules out the constructions that cancel to a pa
 (`NormalConstruction`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)) =
-      [(.pair, 2)] := by
+      [(Tamalean.Test.Frontend.Builtins.FbDHG.Fun.pair, 2)] := by
   decide
 
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbXor.registry)) =
-      [(.pair, 2)] := by
+      [(Tamalean.Test.Frontend.Builtins.FbXor.Fun.pair, 2)] := by
   decide
 
 /-! ## The elimination on a concrete trace -/
@@ -460,7 +460,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branch of eager splitting -/
 
-private def pairPat : S.GTermPattern := .func .pair [one.toPattern, .metaVar ⟨0⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [one.toPattern, .metaVar ⟨0⟩]
 
 /-- A logged `KU(<'1', ?0>)` at `#0`. -/
 private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
@@ -538,7 +538,8 @@ example : (criteria.patterns.filter fun p => p.check (.of coercePairCtx) coerceP
 
 /-- With `?1 = h(?0)` it coerces no pair, and stays open. -/
 example : checkPlanR registry criteria.checkerData
-    (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
+    (Constraint.eqTerm v (.func Fun.h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) =
+      false := by
   decide
 
 /-- The node of a `coerce` of `?1` alone, without its logged `KU(?1)`, is read after the

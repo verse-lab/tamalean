@@ -56,7 +56,7 @@ meta def describeRecord (e : Expr) : MetaM MessageData := do
 /--
 info: TwoFresh.registry: 3 entries, 0 entries, 1 entries, 10 entries; 7 facts
 ---
-info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 22 entries; 16 facts
+info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 22 entries; 56 facts
 ---
 info: TwoFresh.registry.withDestructorConstructions: no record
 -/

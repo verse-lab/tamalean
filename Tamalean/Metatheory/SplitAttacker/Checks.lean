@@ -21,11 +21,12 @@ registry:
 * **the constructor-only flag**: proved in `SplitAttacker.registry` itself;
 * **the union laws**, for a model without a union builtin (`unionLaws_of_unions_nil`).
 
-**The order of the equations.**  The normalizer's rewrite theory lists the destructor equations
-before the ground ones; a model lists them as the user wrote them.  Given the per-model kind check
-(`wellKinded`), the two lists have the same members (`mem_userEquations_iff`), and a normalizer
-for one is one for the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's order,
-serves the model's equations.
+**The order of the equations.**  The normalizer's rewrite theory lists the base theories'
+equations, then the destructor equations, then the ground ones; a model lists its theories'
+equations in its own order.  Given the per-model kind check (`wellKinded`), the two lists have the
+same members (`mem_equations_iff`, `mem_layerEquations_iff`), and a normalizer for one is one for
+the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's
+order, serves the model's equations.
 -/
 
 @[expose] public section
@@ -37,6 +38,7 @@ open Tamalean.Engine
 
 open Tamalean.Metatheory.TextbookAttacker Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
+open Tamalean.Engine.SplitAttacker (isLayer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -297,38 +299,102 @@ theorem isNormalizingFor_congr {E E' : Equations Sig.toGTermSignature}
 
 /-! ## The checks of a model's split registry -/
 
+section Model
+
+variable {FA : FASig} (M : DYModel FA)
+
+/-- A member of the model's equations, as its theory's equation. -/
+theorem mem_equations_iff_exists
+    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
+      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
+    e ∈ M.equations ↔ ∃ T, ∃ hT : T ∈ M.theories, e ∈ T.equations.rename (Theory.embed FA hT).fn := by
+  change e ∈ M.theories.attach.flatMap (fun p => p.1.equations.rename (Theory.embed FA p.2).fn) ↔ _
+  simp only [List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
+
+/-- **A model's equations are its base theories' and its layers'.** -/
+theorem mem_equations_iff
+    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
+      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
+    e ∈ M.equations ↔ e ∈ baseEquations M ∨ e ∈ layerEquations M := by
+  rw [mem_equations_iff_exists]
+  simp only [baseEquations, layerEquations, List.mem_flatMap, List.mem_attach, true_and,
+    Subtype.exists]
+  constructor
+  · rintro ⟨T, hT, he⟩
+    cases hl : isLayer T
+    · exact .inl ⟨T, hT, by simpa [hl] using he⟩
+    · exact .inr ⟨T, hT, by simpa [hl] using he⟩
+  · rintro (⟨T, hT, he⟩ | ⟨T, hT, he⟩) <;> refine ⟨T, hT, ?_⟩ <;> split at he <;> simp_all
+
+/-- **With one base theory `T`, the base equations are `T`'s.** -/
+theorem mem_baseEquations_of_eq {T : Theory} (hb : baseTheories M = [T])
+    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
+      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
+    e ∈ baseEquations M ↔
+      e ∈ T.equations.rename (Theory.embed FA (mem_of_baseTheories_eq M hb)).fn := by
+  have hmem : ∀ T', T' ∈ M.theories → isLayer T' = false → T' = T := fun T' h hl => by
+    have : T' ∈ baseTheories M := List.mem_filter.2 ⟨h, by simp [hl]⟩
+    rw [hb] at this
+    exact List.mem_singleton.1 this
+  simp only [baseEquations, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
+  constructor
+  · rintro ⟨T', hT', he⟩
+    cases hl : isLayer T'
+    · obtain rfl := hmem T' hT' hl
+      simpa [hl] using he
+    · simp [hl] at he
+  · intro he
+    have hl : isLayer T = false := by
+      have : T ∈ baseTheories M := by rw [hb]; exact List.mem_singleton_self T
+      simpa using (List.mem_filter.1 this).2
+    exact ⟨T, mem_of_baseTheories_eq M hb, by simpa [hl] using he⟩
+
+/-- **With one base theory `T`, the base equations are those of its implementation**, at `T`'s
+symbols in the model. -/
+theorem mem_baseEquations_of_impl {T : Theory} {Symbols : GTermSignature → Type}
+    [EquationalTheory Symbols] [TheoryImpl T Symbols] (hb : baseTheories M = [T])
+    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
+      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
+    e ∈ baseEquations M ↔
+      e ∈ EquationalTheory.equations (TheoryImpl.symbolsIn (T := T) FA
+        (mem_of_baseTheories_eq M hb)) := by
+  rw [mem_baseEquations_of_eq M hb, TheoryImpl.equations_symbolsIn]
+
+variable [Destructors (Model.sig M.theories FA).toGTermSignature]
+
 /-- **The textbook check holds of every model's split registry**, with no hypothesis. -/
-theorem okB_registry (M : DYModel Sig) [RegistryCarrier (registry M)] [LawfulCarrier (registry M)] :
+theorem okB_registry [RegistryCarrier (registry M)] [LawfulCarrier (registry M)] :
     okB (registry M) M.equations = true :=
   okB_of_split (registry M) rfl (fun lr h => by
-      have := List.all_eq_true.mp M.protocol lr h
+      have := List.all_eq_true.mp M.protocol_wf lr h
       simpa using this)
     (fun ax hax => by
       obtain ⟨e, he, hr⟩ := List.mem_filterMap.mp hax
       rw [eqOf_destructorRule? hr]
-      exact List.mem_append_right _ he)
+      exact (mem_equations_iff M e).mpr (.inr he))
     (fun u hu => by
       obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hu
       exact ⟨T, hT, rfl⟩)
 
-/-- Without a union builtin the union laws hold. -/
-theorem unionLaws_of_unions_nil (M : DYModel Sig) [RegistryCarrier (registry M)]
-    [LawfulCarrier (registry M)] (h : unions M = []) : UnionLaws (registry M) := .inl h
+/-- Without a union the union laws hold. -/
+theorem unionLaws_of_unions_nil [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
+    (h : unions M = []) : UnionLaws (registry M) := .inl h
 
 /-- The registry's shape, proved once, given the engine's check of the model's protocol rules
 (`protocolConstructorOnly`), which a model decides. -/
-theorem protocolSplit (M : DYModel Sig) [RegistryCarrier (registry M)]
-    (hco : protocolConstructorOnly M = true) :
+theorem protocolSplit [RegistryCarrier (registry M)] (hco : protocolConstructorOnly M = true) :
     KnowledgeInvariant.ProtocolSplit (registry M) (destructorRules M) M.protocolRules
       (theorySymbols M) (unionSymbols M) :=
-  ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp M.protocol R h,
+  ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp M.protocol_wf R h,
     List.all_eq_true.mp hco R h⟩⟩
 
-/-- **The equations in the engine's order have the model's members**, given the per-model kind
-check: the normalizer's rewrite theory lists its destructor equations before its ground ones. -/
-theorem mem_userEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
-    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
-    e ∈ M.userEquations ↔ e ∈ (destructorRules M).map (eqOf ·.rule) ++ groundEquations M := by
+/-- **The layer equations in the engine's order have the model's members**, given the per-model
+kind check: the normalizer's rewrite theory lists its destructor equations before its ground
+ones. -/
+theorem mem_layerEquations_iff (h : wellKinded M = true)
+    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
+      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
+    e ∈ layerEquations M ↔ e ∈ (destructorRules M).map (eqOf ·.rule) ++ groundEquations M := by
   constructor
   · intro he
     have hk := List.all_eq_true.mp h e he
@@ -346,21 +412,21 @@ theorem mem_userEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
     · exact (List.mem_filter.mp hg).1
 
 /-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
-the frontend may emit the model's equations in the order the user wrote them, and the builtins'
-equations (`base`, the base rewrite theory's) may come in any order. -/
-theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
-    {base : Equations Sig.toGTermSignature}
-    (hbase : ∀ e, e ∈ base ↔ e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S))
-    {N : Sig.GTerm → Sig.GTerm}
+the base theories' equations (`base`, the base rewrite theory's) may come in any order. -/
+theorem isNormalizingFor_equations (h : wellKinded M = true)
+    {base : Equations (Model.sig M.theories FA).toGTermSignature}
+    (hbase : ∀ e, e ∈ base ↔ e ∈ baseEquations M)
+    {N : (Model.sig M.theories FA).GTerm → (Model.sig M.theories FA).GTerm}
     (hN : IsNormalizingFor (base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
     IsNormalizingFor M.equations N := by
   have hmem : ∀ e, e ∈ M.equations ↔ e ∈ base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) := by
     intro e
-    show e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations ↔ _
-    rw [List.mem_append, List.mem_append, mem_userEquations_iff M h e, hbase]
+    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e, hbase]
   exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
     (fun e he => (hmem e).mp he) hN
+
+end Model
 
 end Tamalean.Metatheory.SplitAttacker

@@ -32,7 +32,7 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
   one base, and a group element is one ring atom.
 -/
 
-namespace Tamalean.Spec.Theories.DHModule
+namespace Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
@@ -72,12 +72,12 @@ theorem zero_ne_one : S.zero ≠ S.one := fun e => by have h := S.distinct; rw [
 
 end Symbols
 
-end Tamalean.Spec.Theories.DHModule
+end Tamalean.Engine.Theories.DHModule
 
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)

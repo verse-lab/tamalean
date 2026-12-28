@@ -88,9 +88,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def zeroP : Pat := .func .zero []
-private def hP (a : Pat) : Pat := .func .h [a]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def zeroP : Pat := .func Fun.zero []
+private def hP (a : Pat) : Pat := .func Fun.h [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
@@ -100,11 +100,11 @@ private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 /-- The carrier records the group of xor, `⊕` with `zero` and no inverse symbol, through the
 destructor layer of implicit pairing. -/
 example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.xor, none, .zero)] := by decide +kernel
+    [(Fun.xor, none, Fun.zero)] := by decide +kernel
 
 /-- …and through the layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.xor, none, .zero)] := by decide +kernel
+    [(Signed.Fun.xor, none, Signed.Fun.zero)] := by decide +kernel
 
 /-! The model with the ground equation has, over its own carrier, what the model without it has:
 the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
@@ -117,7 +117,7 @@ example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
     Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
       Signed.registryDeductionFresh := rfl
 
-example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry .xor .zero :=
+example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Signed.Fun.zero :=
   Signed.registryNormalDeduction
 
 /-- Print a table: per entry its goal and one line per case. -/
@@ -249,8 +249,8 @@ example : checkReduction registry [eq (xorP (mv 0) (hP (mv 0))) (mv 1)]
 
 /-- **Rejected: a carrier without groups.**  `Bags`' carrier over multiset union records none. -/
 example : checkReduction Bags.registry
-    [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
-    (.solveFor (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
+    [Constraint.eqTerm (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
+    (.solveFor (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
 
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
@@ -335,7 +335,7 @@ private def asSolution :
   [isFresh (mv 1), eq (xorP (mv 0) (hP (mv 0))) (mv 1)]).isNone
 -- nor under a carrier without groups
 #guard (Search.groupSolveMove? Bags.registry
-  [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
+  [Constraint.eqTerm (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
 -- `~3 = ~1 ⊕ ~2` has no solution.  The equation defines the sorted `~3`, so the search does not
 -- solve it, and its only moves split the names of the sum sorted fresh; but the leaf test closes
@@ -422,7 +422,7 @@ example (dt : GDetailedTrace Signed.protocolSig) :
     CtxRealized Signed.registry dt
       [.termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩)),
         .termCondition (.isFresh (.metaVar ⟨2⟩)),
-        Constraint.eqTerm (.metaVar ⟨0⟩) (.func .xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
+        Constraint.eqTerm (.metaVar ⟨0⟩) (.func Signed.Fun.xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
       False := by
   rclose
 

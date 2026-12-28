@@ -152,7 +152,7 @@ open Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 def mv (n : Nat) : protocolSig.GTermPattern := .metaVar ⟨n⟩
 
 /-- The goal's pattern of the entry: `sign(?0, ?1)`. -/
-def signP : protocolSig.GTermPattern := .func .sign [mv 0, mv 1]
+def signP : protocolSig.GTermPattern := .func Fun.sign [mv 0, mv 1]
 
 /-- The entry of `KU(sign(?0, ?1))` of `dh.spthy`'s table refined by `types`
 (`Dh.registry_refinedTable`), as a graph source with an action goal. -/
@@ -172,12 +172,12 @@ def ctx : Ctx protocolSig :=
 
 /-- **Three cases at the use**, as the entry has (`Test/Sources/RefinedEntry.lean`). -/
 example : (graphActionCases? registry sources (Supply.ofCtx ctx) ctx ⟨2⟩
-    (.KU (.func .sign [mv 3, mv 4]))).map List.length = some 3 := by
+    (.KU (.func Fun.sign [mv 3, mv 4]))).map List.length = some 3 := by
   decide +kernel
 
 -- Each names below the supply only metavariables the context has free.
 example : ((graphActionCases? registry sources (Supply.ofCtx ctx) ctx ⟨2⟩
-    (.KU (.func .sign [mv 3, mv 4]))).getD []).all (fun c => c.2.all fun d =>
+    (.KU (.func Fun.sign [mv 3, mv 4]))).getD []).all (fun c => c.2.all fun d =>
       d.freeMetas.all fun y => !(decide (y.val < (Supply.ofCtx ctx).term)) ||
         ctx.any fun d' => d'.freeMetas.contains y) = true := by
   decide +kernel

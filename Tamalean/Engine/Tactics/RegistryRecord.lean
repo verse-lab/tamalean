@@ -73,6 +73,15 @@ def symbolTableE (sig inst registry carrier : Expr) (tag : Nat) : Expr :=
   | 2 => mkAppN (mkConst ``Checker.actionSyms) #[sig, inst, registry, carrier]
   | _ => mkApp3 (mkConst ``GRuleRegistry.rules) sig inst registry
 
+/-- The registry whose rule table the tactics read: `r`'s literal where `kernel_registry r` wrote one
+(`r.kernelLit`, `KernelRegistry.litName`: the same rules, evaluated to constructors), else the
+registry itself.  A rule the kernel evaluates only to its head may hold a computation that compiled
+code would run, such as a theory's renaming into the model's signature. -/
+def rulesRegistryE (registry : Expr) : CoreM Expr := do
+  if let .const r [] := registry then
+    if (← getEnv).contains (r ++ `kernelLit) then return mkConst (r ++ `kernelLit)
+  return registry
+
 /-- What the tactics need to know about one registry, evaluated once (`recordRegistry`). -/
 structure RegistryRecord where
   /-- The name of the registry, a constant. -/
@@ -155,8 +164,9 @@ def recordRegistry (registry : Name) : MetaM RegistryRecord := do
     throwError "record_registry: `{registry}` is no `GRuleRegistry`, it has type{indentExpr ty}"
   let (sig, inst) := (ty.appFn!.appArg!, ty.appArg!)
   let carrier ← carrierE regE
+  let rulesReg ← rulesRegistryE regE
   let tables ← (List.range 4).toArray.mapM fun tag =>
-    tableEntries? (symbolTableE sig inst regE carrier tag)
+    tableEntries? (symbolTableE sig inst (if tag == 3 then rulesReg else regE) carrier tag)
   -- the facts, for the model's criteria; a registry whose facts cannot be computed gets a record
   -- without them, and its leaves compute them as before
   let facts? ← try

@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.DHMonoidNormalize
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Spec.Model.Theories.DHGroup
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -67,7 +67,7 @@ Structural recursion only (`gflat`, `cancelCommon`, `insertAll`, `sortedInsert`,
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)
 
@@ -79,7 +79,7 @@ theorem eqs_eq (S : Symbols TSig) :
 
 end Tamalean.Engine.Theories.DHGroup
 
-namespace Tamalean.Spec.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
@@ -95,11 +95,11 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   distinct := S.distinct.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _))))
   arities := by have h := S.arities; simp_all
 
-end Tamalean.Spec.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)
 variable {TSig : GTermSignature}

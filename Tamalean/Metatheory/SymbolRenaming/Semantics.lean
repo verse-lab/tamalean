@@ -7,8 +7,9 @@ public import Tamalean.Metatheory.SymbolRenaming.Syntax
 
 A map of signatures with an inverse keeps what a model means: equality modulo the equations, the
 classes of facts and actions, states, steps, transitions, traces, the freshness discipline and the
-value of a formula.  So two models related by renaming (`ModelIso`) have the same lemmas, both
-all-traces (`ModelIso.holds_iff`) and exists-trace (`ModelIso.sat_iff`).  Each transfer is proved
+value of a formula.  So rules modulo equations under restrictions related by renaming (`Iso`),
+a model's among them (`holds_model`), have the same lemmas, both all-traces (`Iso.holds_iff`)
+and exists-trace (`Iso.sat_iff`).  Each transfer is proved
 in one direction for any map whose target has the renamed equations and rules; the other direction
 is the same lemma at the inverse.
 -/
@@ -27,32 +28,32 @@ section Equations
 variable {E₁ : Equations Sig₁.toGTermSignature} {E₂ : Equations Sig₂.toGTermSignature}
 
 /-- **Renaming keeps equality modulo the equations**, when the target has every renamed equation. -/
-theorem equationalEq_term (hE : ∀ e ∈ E₁, equation m e ∈ E₂) {s t : GTerm Sig₁.toGTermSignature}
-    (h : EquationalEq E₁ s t) : EquationalEq E₂ (term m.fn s) (term m.fn t) := by
+theorem equationalEq_term (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂) {s t : GTerm Sig₁.toGTermSignature}
+    (h : EquationalEq E₁ s t) : EquationalEq E₂ (GTerm.rename m.fn s) (GTerm.rename m.fn t) := by
   induction h using EquationalEq.rec
-    (motive_2 := fun as bs _ => EquationalEqList E₂ (as.map (term m.fn)) (bs.map (term m.fn))) with
+    (motive_2 := fun as bs _ => EquationalEqList E₂ (as.map (GTerm.rename m.fn)) (bs.map (GTerm.rename m.fn))) with
   | refl t => exact .refl _
   | symm _ ih => exact .symm ih
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
-  | congr _ ih => rw [term_func, term_func]; exact .congr ih
+  | congr _ ih => rw [GTerm.rename_func, GTerm.rename_func]; exact .congr ih
   | equation hmem tv =>
     rw [term_eval, term_eval]
-    exact .equation (hE _ hmem) _
+    exact .equation (hE _ (List.mem_map_of_mem hmem)) _
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-theorem equationalEqList_terms (hE : ∀ e ∈ E₁, equation m e ∈ E₂)
+theorem equationalEqList_terms (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂)
     {as bs : List (GTerm Sig₁.toGTermSignature)}
     (h : EquationalEqList E₁ as bs) :
-    EquationalEqList E₂ (as.map (term m.fn)) (bs.map (term m.fn)) := by
+    EquationalEqList E₂ (as.map (GTerm.rename m.fn)) (bs.map (GTerm.rename m.fn)) := by
   induction as generalizing bs with
   | nil => cases h; exact .nil
   | cons a as ih =>
     cases h with
     | cons hab hrest => exact .cons (equationalEq_term m hE hab) (ih hrest)
 
-theorem eqModE_fact (hE : ∀ e ∈ E₁, equation m e ∈ E₂) {F G : GFact Sig₁}
-    (h : GFact.EqModE E₁ F G) : GFact.EqModE E₂ (fact m F) (fact m G) := by
+theorem eqModE_fact (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂) {F G : GFact Sig₁}
+    (h : GFact.EqModE E₁ F G) : GFact.EqModE E₂ (GFact.rename m F) (GFact.rename m G) := by
   cases h with
   | In h => exact .In (equationalEq_term m hE h)
   | Out h => exact .Out (equationalEq_term m hE h)
@@ -62,8 +63,8 @@ theorem eqModE_fact (hE : ∀ e ∈ E₁, equation m e ∈ E₂) {F G : GFact Si
   | K h => exact .K (equationalEq_term m hE h)
   | ProtoFact f h => exact .ProtoFact _ (equationalEqList_terms m hE h)
 
-theorem eqModE_action (hE : ∀ e ∈ E₁, equation m e ∈ E₂) {A B : GAction Sig₁}
-    (h : GAction.EqModE E₁ A B) : GAction.EqModE E₂ (action m A) (action m B) := by
+theorem eqModE_action (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂) {A B : GAction Sig₁}
+    (h : GAction.EqModE E₁ A B) : GAction.EqModE E₂ (GAction.rename m A) (GAction.rename m B) := by
   cases h with
   | Fresh h => exact .Fresh (equationalEq_term m hE h)
   | K h => exact .K (equationalEq_term m hE h)
@@ -71,12 +72,12 @@ theorem eqModE_action (hE : ∀ e ∈ E₁, equation m e ∈ E₂) {A B : GActio
   | ProtoAction a h => exact .ProtoAction _ (equationalEqList_terms m hE h)
 
 /-- The class of a renamed fact. -/
-def qFact (hE : ∀ e ∈ E₁, equation m e ∈ E₂) : QFact E₁ → QFact E₂ :=
-  Quot.map (fact m) fun _ _ h => eqModE_fact m hE h
+def qFact (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂) : QFact E₁ → QFact E₂ :=
+  Quot.map (GFact.rename m) fun _ _ h => eqModE_fact m hE h
 
 /-- The class of a renamed action. -/
-def qAction (hE : ∀ e ∈ E₁, equation m e ∈ E₂) : QAction E₁ → QAction E₂ :=
-  Quot.map (action m) fun _ _ h => eqModE_action m hE h
+def qAction (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂) : QAction E₁ → QAction E₂ :=
+  Quot.map (GAction.rename m) fun _ _ h => eqModE_action m hE h
 
 end Equations
 
@@ -88,8 +89,8 @@ structure EqIso (m : SigMap Sig₁ Sig₂) (m' : SigMap Sig₂ Sig₁)
     (E₁ : Equations Sig₁.toGTermSignature) (E₂ : Equations Sig₂.toGTermSignature) : Prop where
   left : m'.LeftInv m
   right : m.LeftInv m'
-  fwd : ∀ e ∈ E₁, equation m e ∈ E₂
-  bwd : ∀ e ∈ E₂, equation m' e ∈ E₁
+  fwd : ∀ e ∈ E₁.rename m.fn, e ∈ E₂
+  bwd : ∀ e ∈ E₂.rename m'.fn, e ∈ E₁
 
 section Iso
 variable {m} {m' : SigMap Sig₂ Sig₁} {E₁ : Equations Sig₁.toGTermSignature}
@@ -97,7 +98,7 @@ variable {m} {m' : SigMap Sig₂ Sig₁} {E₁ : Equations Sig₁.toGTermSignatu
 include I
 
 theorem EqIso.equationalEq_iff {s t : GTerm Sig₁.toGTermSignature} :
-    EquationalEq E₂ (term m.fn s) (term m.fn t) ↔ EquationalEq E₁ s t := by
+    EquationalEq E₂ (GTerm.rename m.fn s) (GTerm.rename m.fn t) ↔ EquationalEq E₁ s t := by
   refine ⟨fun h => ?_, equationalEq_term m I.fwd⟩
   have := equationalEq_term m' I.bwd h
   rwa [term_leftInv I.left.fn, term_leftInv I.left.fn] at this
@@ -117,7 +118,7 @@ theorem EqIso.qAction_injective : Function.Injective (qAction m I.fwd) := by
   | mk A =>
     induction b using Quot.ind with
     | mk B =>
-      change Quot.mk _ (action m' (action m A)) = Quot.mk _ (action m' (action m B)) at h
+      change Quot.mk _ (GAction.rename m' (GAction.rename m A)) = Quot.mk _ (GAction.rename m' (GAction.rename m B)) at h
       rwa [action_leftInv m I.left, action_leftInv m I.left] at h
 
 theorem EqIso.qFact_injective : Function.Injective (qFact m I.fwd) := fun a b hab => by
@@ -129,15 +130,15 @@ end Iso
 
 section Traces
 variable {E₁ : Equations Sig₁.toGTermSignature} {E₂ : Equations Sig₂.toGTermSignature}
-  (hE : ∀ e ∈ E₁, equation m e ∈ E₂)
+  (hE : ∀ e ∈ E₁.rename m.fn, e ∈ E₂)
 
 theorem term_set (tv : Sig₁.TermValuation) (x : TermMetaId) (y : GTerm Sig₁.toGTermSignature) :
-    (fun z => term m.fn (tv.set x y z)) =
-      TermValuation.set (Sig := Sig₂) (fun z => term m.fn (tv z)) x (term m.fn y) := by
+    (fun z => GTerm.rename m.fn (tv.set x y z)) =
+      TermValuation.set (Sig := Sig₂) (fun z => GTerm.rename m.fn (tv z)) x (GTerm.rename m.fn y) := by
   funext z; simp only [TermValuation.set]; split <;> rfl
 
 theorem varSort_ok_term (s : VarSort) (y : GTerm Sig₁.toGTermSignature) :
-    s.ok (Sig := Sig₂) (term m.fn y) ↔ s.ok (Sig := Sig₁) y := by
+    s.ok (Sig := Sig₂) (GTerm.rename m.fn y) ↔ s.ok (Sig := Sig₁) y := by
   cases s
   · exact Iff.rfl
   · exact isFresh_term _ y
@@ -153,23 +154,23 @@ def state (s : QState E₁) : QState E₂ :=
 
 /-- A step with its rule and valuation renamed. -/
 def step (st : QStep Sig₁) : QStep Sig₂ :=
-  ⟨lawfulRule m st.lawfulRule, fun x => term m.fn (st.valuation x)⟩
+  ⟨GLawfulProtocolRule.rename m st.lawfulRule, fun x => GTerm.rename m.fn (st.valuation x)⟩
 
 theorem premise_step (st : QStep Sig₁) :
     (step m st).premise E₂ = (st.premise E₁).map (qFact m hE) := by
-  simp only [QStep.premise, step, lawfulRule, protocolRule, Multiset.map_coe, List.map_map,
+  simp only [QStep.premise, step, GLawfulProtocolRule.rename, GProtocolRule.rename, Multiset.map_coe, List.map_map,
     Function.comp_def, ← fact_eval]
   rfl
 
 theorem conclusion_step (st : QStep Sig₁) :
     (step m st).conclusion E₂ = (st.conclusion E₁).map (qFact m hE) := by
-  simp only [QStep.conclusion, step, lawfulRule, protocolRule, Multiset.map_coe, List.map_map,
+  simp only [QStep.conclusion, step, GLawfulProtocolRule.rename, GProtocolRule.rename, Multiset.map_coe, List.map_map,
     Function.comp_def, ← fact_eval]
   rfl
 
 theorem label_step (st : QStep Sig₁) :
     (step m st).label E₂ = (st.label E₁).map (qAction m hE) := by
-  simp only [QStep.label, step, lawfulRule, protocolRule, Multiset.map_coe, List.map_map,
+  simp only [QStep.label, step, GLawfulProtocolRule.rename, GProtocolRule.rename, Multiset.map_coe, List.map_map,
     Function.comp_def, ← action_eval]
   rfl
 
@@ -192,22 +193,22 @@ theorem sideConditionsHold_step (st : QStep Sig₁) (h : st.sideConditionsHold E
     (step m st).sideConditionsHold E₂ := by
   intro c hc
   simp only [QStep.sideConditionsHold] at h
-  show GTermCondition.evalE E₂ c (fun x => term m.fn (st.valuation x))
-  simp only [step, lawfulRule, protocolRule, List.mem_map] at hc
+  show GTermCondition.evalE E₂ c (fun x => GTerm.rename m.fn (st.valuation x))
+  simp only [step, GLawfulProtocolRule.rename, GProtocolRule.rename, List.mem_map] at hc
   obtain ⟨c₁, hc₁, rfl⟩ := hc
   have := h c₁ hc₁
   cases c₁ with
   | isFresh p =>
     obtain ⟨t, ht, hfr⟩ := this
-    refine ⟨term m.fn t, ?_, (isFresh_term _ t).2 hfr⟩
+    refine ⟨GTerm.rename m.fn t, ?_, (isFresh_term _ t).2 hfr⟩
     have := equationalEq_term m hE ht; rwa [term_eval] at this
   | isConst p =>
     obtain ⟨t, ht, hc⟩ := this
-    refine ⟨term m.fn t, ?_, (isConst_term _ t).2 hc⟩
+    refine ⟨GTerm.rename m.fn t, ?_, (isConst_term _ t).2 hc⟩
     have := equationalEq_term m hE ht; rwa [term_eval] at this
 
 variable {rules₁ : List (GLawfulProtocolRule Sig₁)} {rules₂ : List (GLawfulProtocolRule Sig₂)}
-  (hR : ∀ r ∈ rules₁, lawfulRule m r ∈ rules₂)
+  (hR : ∀ r ∈ rules₁, GLawfulProtocolRule.rename m r ∈ rules₂)
 include hE hR
 
 /-- **A transition, renamed, is a transition.** -/
@@ -270,17 +271,17 @@ theorem EqIso.freshUniqueE_iff (t : QTrace Sig₁) :
     QTrace.FreshUniqueE E₂ (t.map (step m)) ↔ t.FreshUniqueE E₁ := by
   constructor
   · intro h x i j hi hj
-    exact h (term m.fn x) i j ((I.actionAtIdx_iff t _ i).2 hi) ((I.actionAtIdx_iff t _ j).2 hj)
+    exact h (GTerm.rename m.fn x) i j ((I.actionAtIdx_iff t _ i).2 hi) ((I.actionAtIdx_iff t _ j).2 hj)
   · intro h x i j hi hj
-    have hx : x = term m.fn (term m'.fn x) := (term_leftInv I.right.fn x).symm
+    have hx : x = GTerm.rename m.fn (GTerm.rename m'.fn x) := (term_leftInv I.right.fn x).symm
     rw [hx] at hi hj
-    exact h (term m'.fn x) i j ((I.actionAtIdx_iff t (Quot.mk _ (.Fresh _)) i).1 hi)
+    exact h (GTerm.rename m'.fn x) i j ((I.actionAtIdx_iff t (Quot.mk _ (.Fresh _)) i).1 hi)
       ((I.actionAtIdx_iff t (Quot.mk _ (.Fresh _)) j).1 hj)
 
 /-- **Renaming keeps the value of a formula.** -/
 theorem EqIso.evalE_iff (t : QTrace Sig₁) (φ : TraceFormula Sig₁) :
     ∀ (tv : Sig₁.TermValuation) (iv : TimeValuation),
-      (formula m φ).evalE E₂ (t.map (step m)) (fun x => term m.fn (tv x)) iv ↔
+      (formula m φ).evalE E₂ (t.map (step m)) (fun x => GTerm.rename m.fn (tv x)) iv ↔
         φ.evalE E₁ t tv iv := by
   induction φ with
   | tt => intros; exact Iff.rfl
@@ -304,10 +305,10 @@ theorem EqIso.evalE_iff (t : QTrace Sig₁) (φ : TraceFormula Sig₁) :
     simp only [formula, TraceFormula.evalE]
     constructor
     · intro h y hy
-      have := h (term m.fn y) ((varSort_ok_term m s y).2 hy)
+      have := h (GTerm.rename m.fn y) ((varSort_ok_term m s y).2 hy)
       rwa [← term_set, ih] at this
     · intro h y hy
-      have hy' : y = term m.fn (term m'.fn y) := (term_leftInv I.right.fn y).symm
+      have hy' : y = GTerm.rename m.fn (GTerm.rename m'.fn y) := (term_leftInv I.right.fn y).symm
       rw [hy'] at hy ⊢
       rw [← term_set, ih]
       exact h _ ((varSort_ok_term m s _).1 hy)
@@ -316,49 +317,81 @@ theorem EqIso.evalE_iff (t : QTrace Sig₁) (φ : TraceFormula Sig₁) :
     simp only [formula, TraceFormula.evalE]
     constructor
     · rintro ⟨y, hy, h⟩
-      have hy' : y = term m.fn (term m'.fn y) := (term_leftInv I.right.fn y).symm
+      have hy' : y = GTerm.rename m.fn (GTerm.rename m'.fn y) := (term_leftInv I.right.fn y).symm
       rw [hy'] at hy h
       rw [← term_set, ih] at h
       exact ⟨_, (varSort_ok_term m s _).1 hy, h⟩
     · rintro ⟨y, hy, h⟩
-      exact ⟨term m.fn y, (varSort_ok_term m s y).2 hy, by rw [← term_set, ih]; exact h⟩
+      exact ⟨GTerm.rename m.fn y, (varSort_ok_term m s y).2 hy, by rw [← term_set, ih]; exact h⟩
   | allT i ψ ih => intro tv iv; simp only [formula, TraceFormula.evalE, ih]
   | exT i ψ ih => intro tv iv; simp only [formula, TraceFormula.evalE, ih]
 
 /-- Every valuation of the target is a renamed one. -/
 theorem EqIso.valuation_eq (tv : Sig₂.TermValuation) :
-    tv = fun x => term m.fn ((fun y => term m'.fn (tv y)) x) := by
+    tv = fun x => GTerm.rename m.fn ((fun y => GTerm.rename m'.fn (tv y)) x) := by
   funext x; exact (term_leftInv I.right.fn _).symm
 
 end IsoTraces
 
-/-! ## Models: both kinds of lemma -/
+/-! ## Rules modulo equations: both kinds of lemma -/
 
-/-- **Two models related by a renaming, both ways**: the equations, the rules and the
-restrictions of one are those of the other, renamed (as members). -/
-structure ModelIso (m : SigMap Sig₁ Sig₂) (m' : SigMap Sig₂ Sig₁) (M₁ : Model Sig₁)
-    (M₂ : Model Sig₂) : Prop where
-  eqs : EqIso m m' M₁.equations M₂.equations
-  rules : ∀ r, r ∈ M₂.rules ↔ ∃ r₁ ∈ M₁.rules, r = lawfulRule m r₁
-  restrictions : ∀ φ, φ ∈ M₂.restrictions ↔ ∃ φ₁ ∈ M₁.restrictions, φ = formula m φ₁
+section Systems
+variable {Sig : GProtocolSignature}
 
-section Models
-variable {m} {m' : SigMap Sig₂ Sig₁} {M₁ : Model Sig₁} {M₂ : Model Sig₂}
-  (I : ModelIso m m' M₁ M₂)
+/-- **The traces of rules modulo equations under restrictions**, as a model's
+(`Model.Traces`). -/
+def Traces (R : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
+    (Φ : List (TraceFormula Sig)) (t : QTrace Sig) : Prop :=
+  QTraces R E t ∧ t.FreshUniqueE E ∧ ∀ r ∈ Φ, ∀ tv iv, r.evalE E t tv iv
+
+/-- An all-traces lemma of rules modulo equations under restrictions (`Model.Holds`). -/
+def Holds (R : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
+    (Φ : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Prop :=
+  ∀ t, Traces R E Φ t → ∀ tv iv, φ.evalE E t tv iv
+
+/-- An exists-trace lemma of rules modulo equations under restrictions (`Model.Sat`). -/
+def Sat (R : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
+    (Φ : List (TraceFormula Sig)) (ψ : TraceFormula Sig) : Prop :=
+  ∃ t, Traces R E Φ t ∧ ∃ tv iv, ψ.evalE E t tv iv
+
+/-- A model's lemma is the lemma of its rules modulo its equations under its restrictions. -/
+theorem holds_model {FA : FASig} (M : Model FA) (φ : TraceFormula (Model.sig M.theories FA)) :
+    M.Holds φ ↔ Holds M.rules M.equations M.restrictions φ := Iff.rfl
+
+theorem sat_model {FA : FASig} (M : Model FA) (ψ : TraceFormula (Model.sig M.theories FA)) :
+    M.Sat ψ ↔ Sat M.rules M.equations M.restrictions ψ := Iff.rfl
+
+end Systems
+
+/-- **Rules modulo equations under restrictions, related by a renaming both ways**: the
+equations, the rules and the restrictions of one are those of the other, renamed (as members). -/
+structure Iso (m : SigMap Sig₁ Sig₂) (m' : SigMap Sig₂ Sig₁)
+    (R₁ : List (GLawfulProtocolRule Sig₁)) (E₁ : Equations Sig₁.toGTermSignature)
+    (Φ₁ : List (TraceFormula Sig₁)) (R₂ : List (GLawfulProtocolRule Sig₂))
+    (E₂ : Equations Sig₂.toGTermSignature) (Φ₂ : List (TraceFormula Sig₂)) : Prop where
+  eqs : EqIso m m' E₁ E₂
+  rules : ∀ r, r ∈ R₂ ↔ ∃ r₁ ∈ R₁, r = r₁.rename m
+  restrictions : ∀ φ, φ ∈ Φ₂ ↔ ∃ φ₁ ∈ Φ₁, φ = formula m φ₁
+
+section Isos
+variable {m} {m' : SigMap Sig₂ Sig₁} {R₁ : List (GLawfulProtocolRule Sig₁)}
+  {E₁ : Equations Sig₁.toGTermSignature} {Φ₁ : List (TraceFormula Sig₁)}
+  {R₂ : List (GLawfulProtocolRule Sig₂)} {E₂ : Equations Sig₂.toGTermSignature}
+  {Φ₂ : List (TraceFormula Sig₂)} (I : Iso m m' R₁ E₁ Φ₁ R₂ E₂ Φ₂)
 include I
 
-theorem ModelIso.rules_fwd : ∀ r ∈ M₁.rules, lawfulRule m r ∈ M₂.rules :=
+theorem Iso.rules_fwd : ∀ r ∈ R₁, r.rename m ∈ R₂ :=
   fun r hr => (I.rules _).2 ⟨r, hr, rfl⟩
 
-theorem ModelIso.rules_bwd : ∀ r ∈ M₂.rules, lawfulRule m' r ∈ M₁.rules := by
+theorem Iso.rules_bwd : ∀ r ∈ R₂, r.rename m' ∈ R₁ := by
   intro r hr
   obtain ⟨r₁, hr₁, rfl⟩ := (I.rules r).1 hr
   rwa [lawfulRule_leftInv m I.eqs.left]
 
-/-- **A model's traces are the other's, renamed.** -/
-theorem ModelIso.traces_iff (t : QTrace Sig₁) : M₂.Traces (t.map (step m)) ↔ M₁.Traces t := by
-  have hback : ∀ t₂ : QTrace Sig₂, QTraces M₂.rules M₂.equations t₂ →
-      QTraces M₁.rules M₁.equations (t₂.map (step m')) :=
+/-- **The traces of one are the other's, renamed.** -/
+theorem Iso.traces_iff (t : QTrace Sig₁) :
+    Traces R₂ E₂ Φ₂ (t.map (step m)) ↔ Traces R₁ E₁ Φ₁ t := by
+  have hback : ∀ t₂ : QTrace Sig₂, QTraces R₂ E₂ t₂ → QTraces R₁ E₁ (t₂.map (step m')) :=
     fun t₂ h => qTraces_rename m' I.eqs.bwd I.rules_bwd h
   have hmap : (t.map (step m)).map (step m') = t := by
     simp only [List.map_map, Function.comp_def, I.eqs.step_leftInv, List.map_id']
@@ -366,7 +399,8 @@ theorem ModelIso.traces_iff (t : QTrace Sig₁) : M₂.Traces (t.map (step m)) �
   · rintro ⟨htr, hfr, hres⟩
     refine ⟨hmap ▸ hback _ htr, (I.eqs.freshUniqueE_iff t).1 hfr, ?_⟩
     intro r hr tv iv
-    have := hres (formula m r) ((I.restrictions _).2 ⟨r, hr, rfl⟩) (fun x => term m.fn (tv x)) iv
+    have := hres (formula m r) ((I.restrictions _).2 ⟨r, hr, rfl⟩)
+      (fun x => GTerm.rename m.fn (tv x)) iv
     exact (I.eqs.evalE_iff t r tv iv).1 this
   · rintro ⟨htr, hfr, hres⟩
     refine ⟨qTraces_rename m I.eqs.fwd I.rules_fwd htr, (I.eqs.freshUniqueE_iff t).2 hfr, ?_⟩
@@ -376,11 +410,11 @@ theorem ModelIso.traces_iff (t : QTrace Sig₁) : M₂.Traces (t.map (step m)) �
     exact hres r₁ hr₁ _ iv
 
 /-- Every trace of the target is a renamed one. -/
-theorem ModelIso.trace_eq (t₂ : QTrace Sig₂) : t₂ = (t₂.map (step m')).map (step m) := by
+theorem Iso.trace_eq (t₂ : QTrace Sig₂) : t₂ = (t₂.map (step m')).map (step m) := by
   simp only [List.map_map, Function.comp_def, I.eqs.step_rightInv, List.map_id']
 
-/-- **An all-traces lemma holds of one model iff its renaming holds of the other.** -/
-theorem ModelIso.holds_iff (φ : TraceFormula Sig₁) : M₂.Holds (formula m φ) ↔ M₁.Holds φ := by
+/-- **An all-traces lemma holds of one iff its renaming holds of the other.** -/
+theorem Iso.holds_iff (φ : TraceFormula Sig₁) : Holds R₂ E₂ Φ₂ (formula m φ) ↔ Holds R₁ E₁ Φ₁ φ := by
   constructor
   · intro h t ht tv iv
     exact (I.eqs.evalE_iff t φ tv iv).1 (h _ ((I.traces_iff t).2 ht) _ iv)
@@ -389,8 +423,8 @@ theorem ModelIso.holds_iff (φ : TraceFormula Sig₁) : M₂.Holds (formula m φ
     rw [I.eqs.valuation_eq tv, I.eqs.evalE_iff]
     exact h _ ((I.traces_iff _).1 ht₂) _ iv
 
-/-- **An exists-trace lemma holds of one model iff its renaming holds of the other.** -/
-theorem ModelIso.sat_iff (ψ : TraceFormula Sig₁) : M₂.Sat (formula m ψ) ↔ M₁.Sat ψ := by
+/-- **An exists-trace lemma holds of one iff its renaming holds of the other.** -/
+theorem Iso.sat_iff (ψ : TraceFormula Sig₁) : Sat R₂ E₂ Φ₂ (formula m ψ) ↔ Sat R₁ E₁ Φ₁ ψ := by
   constructor
   · rintro ⟨t₂, ht₂, tv, iv, h⟩
     rw [I.trace_eq t₂] at ht₂ h
@@ -399,6 +433,6 @@ theorem ModelIso.sat_iff (ψ : TraceFormula Sig₁) : M₂.Sat (formula m ψ) �
   · rintro ⟨t, ht, tv, iv, h⟩
     exact ⟨t.map (step m), (I.traces_iff t).2 ht, _, iv, (I.eqs.evalE_iff t ψ tv iv).2 h⟩
 
-end Models
+end Isos
 
 end Tamalean.Metatheory.SymbolRenaming

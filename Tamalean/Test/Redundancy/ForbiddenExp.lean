@@ -76,10 +76,10 @@ def nf (t : Term) : Term := registry.theory.normTerm t
 def x : Term := .fresh 0
 def b : Term := .fresh 1
 def g : Term := .const "g"
-def gx : Term := nf (.func .exp [g, x])
-def ix : Term := nf (.func .inv [x])
-def e : Term := nf (.func .mult [b, ix])
-def gb : Term := nf (.func .exp [gx, e])
+def gx : Term := nf (.func Fun.exp [g, x])
+def ix : Term := nf (.func Fun.inv [x])
+def e : Term := nf (.func Fun.mult [b, ix])
+def gb : Term := nf (.func Fun.exp [gx, e])
 
 /-- The protocol reveals `~x` and sends `'g'^~x`; the attacker receives both, coerces `~x`,
 generates `~b`, builds `~b*inv(~x)`, takes `d_exp_0('g'^~x, ~b*inv(~x))`, which concludes
@@ -89,13 +89,13 @@ def raised : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [x]), (AttackerRules.coerce S, vals [x]),
    (AttackerRules.irecv S, vals [gx]),
    (TextbookAttacker.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
-   (AttackerRules.kuApply S .inv (by decide), vals [x]),
-   (AttackerRules.kuApply S .mult (by decide), vals [b, ix]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [gx, e]),
+   (AttackerRules.kuApply S Fun.inv (by decide), vals [x]),
+   (AttackerRules.kuApply S Fun.mult (by decide), vals [b, ix]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [gx, e]),
    (AttackerRules.coerce S, vals [gb]), (AttackerRules.isend S, vals [gb])]
 
 /-- The conclusion is `'g'^~b`. -/
-example : gb = nf (.func .exp [g, b]) := by decide +kernel
+example : gb = nf (.func Fun.exp [g, b]) := by decide +kernel
 
 /-- It is a trace that meets the criteria up to the product split, but has a forbidden
 exponentiation. -/

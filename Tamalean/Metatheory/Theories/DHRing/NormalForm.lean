@@ -31,7 +31,7 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
   polynomials have no zero divisors (`ExpRing.rmul_ne_zero`).
 -/
 
-namespace Tamalean.Spec.Theories.DHModule.DHRing
+namespace Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
@@ -74,12 +74,12 @@ theorem zero_ne_one : S.zero ≠ S.one := S.toRing.zero_ne_one
 
 end Symbols
 
-end Tamalean.Spec.Theories.DHModule.DHRing
+end Tamalean.Engine.Theories.DHRing
 
 namespace Tamalean.Metatheory.Theories.DHRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
-open Tamalean.Spec.Theories.DHModule.DHRing
+open Tamalean.Engine.Theories.DHRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul)

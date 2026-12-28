@@ -96,9 +96,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
-private def hP (a : Pat) : Pat := .func .exp [.const "g", a]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
+private def hP (a : Pat) : Pat := .func Fun.exp [.const "g", a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 
@@ -134,7 +134,7 @@ private def pairedLeaf : Ctx S :=
 `?3`: the definitions read `?0 = ?2·?3` off the pair, the older equation, and skip
 `?3 = ?0·?2⁻¹`, which would make them cyclic. -/
 private def afterSolution : Ctx S :=
-  [eq (mv 3) (multP (mv 0) (.func .inv [mv 2])), eq (mv 1) (mv 1), isFresh (mv 0),
+  [eq (mv 3) (multP (mv 0) (.func Fun.inv [mv 2])), eq (mv 1) (mv 1), isFresh (mv 0),
     eq (pairP (multP (mv 2) (mv 3)) (mv 1)) (pairP (mv 0) (mv 1)), .last ⟨0⟩]
 
 /-! ## 2. The reduction -/
@@ -154,14 +154,14 @@ example : checkReduction registry [isFresh (hP (mv 0))] (.nameTerm (.isFresh (hP
 
 /-- **A change of variables**: `?0 = ?3·?1⁻¹`, at `?3`, the next metavariable, in front of the
 context. -/
-example : (checkReduction registry twoThree (.changeVar ⟨0⟩ .mult (.func .inv [mv 1]))).map
+example : (checkReduction registry twoThree (.changeVar ⟨0⟩ Fun.mult (.func Fun.inv [mv 1]))).map
     (·.map List.length) = some [3] := by decide +kernel
 
 /-- **Rejected**: a change of variables by a symbol that is no group's operation, and one whose
 term mentions the next metavariable. -/
-example : checkReduction registry twoThree (.changeVar ⟨0⟩ .exp (mv 1)) = none := by
+example : checkReduction registry twoThree (.changeVar ⟨0⟩ Fun.exp (mv 1)) = none := by
   decide +kernel
-example : checkReduction registry twoThree (.changeVar ⟨0⟩ .mult (mv 3)) = none := by
+example : checkReduction registry twoThree (.changeVar ⟨0⟩ Fun.mult (mv 3)) = none := by
   decide +kernel
 
 /-- **A root**: `?0·?0 = ~1·~1` becomes `?0 = ?1`, its square root, since the exponents' group is
@@ -183,7 +183,7 @@ end Reductions
 
 /-- A sum under xor, and its unit. -/
 private def xsum (a b : Pads.protocolSig.GTermPattern) : Pads.protocolSig.GTermPattern :=
-  .func .xor [a, b]
+  .func Pads.Fun.xor [a, b]
 
 /-- **Under xor**, a sorted sum is named too. -/
 example : checkReduction Pads.registry

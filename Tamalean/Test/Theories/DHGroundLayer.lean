@@ -47,8 +47,8 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
 `k = ?1`. -/
 theorem verifyGroundAxiom_eq :
     verifyGroundAxiom =
-      ⟨.verify, [.func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func .pk [.metaVar ⟨1⟩]],
-        .func .«true» []⟩ := rfl
+      ⟨Fun.verify, [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
+        .func Fun.«true» []⟩ := rfl
 
 /-- The model's ground rules: just the verify equation. -/
 theorem groundRules_rules : groundRules.rules = [verifyGroundAxiom] := rfl
@@ -73,7 +73,7 @@ theorem rtheory_equations :
     rtheory.equations =
       EquationalTheory.equations Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq] :=
-  Modulo.dhE_eq
+  Modulo.rtheory_equations
 
 /-- **The certificate** of the combined constructor, for the group's equations together with the
 destructor equations and the verify equation. -/
@@ -97,53 +97,56 @@ theorem faithful :
 
 /-- The redex. -/
 def redex : protocolSig.GTerm :=
-  .func .verify [.func .sign [.fresh 0, .fresh 1], .func .pk [.fresh 1]]
+  .func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 1]]
 
 /-- The redex collapses to `true`. -/
-theorem verify_redex : rtheory.rNorm redex = .func .«true» [] := by decide
+theorem verify_redex : rtheory.rNorm redex = .func Fun.«true» [] := by decide
 
 /-- …in the model's registry too. -/
-theorem registry_verify_redex : registry.theory.normTerm redex = .func .«true» [] := by decide
+theorem registry_verify_redex : registry.theory.normTerm redex = .func Fun.«true» [] := by decide
 
 /-- A wrong key stays stuck. -/
 theorem verify_wrong_key :
-    rtheory.rNorm (.func .verify [.func .sign [.fresh 0, .fresh 1], .func .pk [.fresh 2]]) =
-      .func .verify [.func .sign [.fresh 0, .fresh 1], .func .pk [.fresh 2]] := by decide
+    rtheory.rNorm
+        (.func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 2]]) =
+      .func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 2]] := by decide
 
 /-- A signature by `~1` does not verify against the *key* `~1` itself (only against `pk(~1)`). -/
 example :
-    rtheory.rNorm (.func .verify [.func .sign [.fresh 0, .fresh 1], .fresh 1]) =
-      .func .verify [.func .sign [.fresh 0, .fresh 1], .fresh 1] := by decide
+    rtheory.rNorm (.func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .fresh 1]) =
+      .func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .fresh 1] := by decide
 
 /-- The key is matched modulo DH: `(g^~1)^~2` and `(g^~2)^~1` are the same key. -/
 example :
-    rtheory.rNorm (.func .verify [
-        .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],
-        .func .pk [.func .exp [.func .exp [.const "g", .fresh 2], .fresh 1]]]) =
-      .func .«true» [] := by decide
+    rtheory.rNorm (.func Fun.verify [
+        .func Fun.sign [.fresh 0, .func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]],
+        .func Fun.pk [.func Fun.exp [.func Fun.exp [.const "g", .fresh 2], .fresh 1]]]) =
+      .func Fun.«true» [] := by decide
 
 /-- A redex exposed only by a destructor projection also collapses. -/
 example :
-    rtheory.rNorm (.func .verify [
-        .func .extract [.func .sign [.func .sign [.fresh 0, .fresh 1], .fresh 9]],
-        .func .pk [.fresh 1]]) = .func .«true» [] := by decide
+    rtheory.rNorm (.func Fun.verify [
+        .func Fun.extract [.func Fun.sign [.func Fun.sign [.fresh 0, .fresh 1], .fresh 9]],
+        .func Fun.pk [.fresh 1]]) = .func Fun.«true» [] := by decide
 
 /-- The layers interact: `exp('g', verify-redex * inv(true)) = 'g'`. -/
 example :
-    rtheory.rNorm (.func .exp [.const "g", .func .mult [redex, .func .inv [.func .«true» []]]]) =
+    rtheory.rNorm
+        (.func Fun.exp [.const "g", .func Fun.mult [redex, .func Fun.inv [.func Fun.«true» []]]]) =
       .const "g" := by decide
 
 /-- Terms without a verify redex normalize as before: the honest shared key. -/
 example :
-    rtheory.rNorm (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]) =
-      Modulo.withoutGround.rNorm (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]) := by
+    rtheory.rNorm (.func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]) =
+      Modulo.withoutGround.rNorm
+        (.func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]) := by
   decide
 
 /-! ## Why the layer is needed -/
 
 /-- The redex equals `true` modulo the full upstream theory. -/
-theorem redex_eq_true : EquationalEq rtheory.equations redex (.func .«true» []) :=
-  EquationalEq.equation Modulo.verifyEq_mem (fun x => .fresh x.val)
+theorem redex_eq_true : EquationalEq rtheory.equations redex (.func Fun.«true» []) :=
+  EquationalEq.equation (Modulo.dhE_perm.subset Modulo.verifyEq_mem) (fun x => .fresh x.val)
 
 /-- **The carrier without the ground equation is not faithful to the full upstream theory**: it
 keeps the redex apart from `true`. -/

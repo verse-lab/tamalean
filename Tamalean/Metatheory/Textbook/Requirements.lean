@@ -48,7 +48,7 @@ namespace TextbookAttacker
 /-! ## Patterns the attacker builds -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 
 mutual
 

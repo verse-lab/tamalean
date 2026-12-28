@@ -69,7 +69,7 @@ abbrev D : CriteriaData S := criteria.checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The goals: a fresh name `~?0`, `aenc(?0, ?1)` and `pk(?0)`, those of the model's table. -/
-def goals : List S.GTermPattern := [mv 0, .func .aenc [mv 0, mv 1], .func .pk [mv 0]]
+def goals : List S.GTermPattern := [mv 0, .func Fun.aenc [mv 0, mv 1], .func Fun.pk [mv 0]]
 
 /-- Print an emitted table: per entry its goal and one line per case in the comparison form
 (`Search.caseView`), with the name Tamarin gives the case (`CaseView.tamarinName`). -/
@@ -259,7 +259,7 @@ private theorem refinedScope :
 
 /-- **NSLPK3's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **NSLPK3's table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides
 that each of its ten entries passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/

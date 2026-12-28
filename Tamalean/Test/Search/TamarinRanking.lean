@@ -926,8 +926,8 @@ open Tamalean.Test.Spthy.MinimalExample
 
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def c : S.GTermPattern := .func .senc [mv 0, mv 1]
-private def hashed : S.GTermPattern := .func .h [mv 5]
+private def c : S.GTermPattern := .func Fun.senc [mv 0, mv 1]
+private def hashed : S.GTermPattern := .func Fun.h [mv 5]
 
 /-- The `isend` at `#0` whose premise `KU(c)` is logged at `#1`, after `KU(h(?5))` logged at
 `#6`. -/
@@ -948,7 +948,7 @@ private def keys (ctx : Ctx S) : List (List Int) :=
   let cs := [Reduction.solveAction ⟨6⟩ (.KU hashed), .solvePremise ⟨1⟩ 0].zipIdx.map fun (r, i) =>
     Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r (Thunk.pure 1) i
   match D.heuristic.keys with
-  | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [.pair] } cs
+  | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [Fun.pair] } cs
   | none => []
 
 -- the `irecv` comes before the `coerce`: the chase is the `KU(c)` goal, open (the first
@@ -961,7 +961,7 @@ private def keys (ctx : Ctx S) : List (List Int) :=
   | _ => false
 -- so where `c` is a top-level part of what the `irecv` concludes, and where the two steps are not
 -- ordered: Tamarin's `extractible` asks for a step that is not after the goal
-#guard keys (coerced (.func .pair [c, .const "x"]) [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) ==
+#guard keys (coerced (.func Fun.pair [c, .const "x"]) [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) ==
   [[0, 0, 0, -13, -1, 0], [0, -2, 0, -13, -4, 0]]
 #guard keys (coerced c []) == [[0, 0, 0, -13, -1, 0], [0, -2, 0, -13, -4, 0]]
 -- where the `irecv` comes after the `coerce`, or is the last step, no step before the `coerce`
@@ -994,7 +994,7 @@ open EdgeKeys
 
 private abbrev S := protocolSig
 private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def gExp (a : S.GTermPattern) : S.GTermPattern := .func .exp [.const "g", a]
+private def gExp (a : S.GTermPattern) : S.GTermPattern := .func Fun.exp [.const "g", a]
 
 /-- `#0 < #1 ∨ #1 < #0`. -/
 private def either : NNFFormula S := .or (.atom true (.tLt ⟨0⟩ ⟨1⟩)) (.atom true (.tLt ⟨1⟩ ⟨0⟩))
@@ -1061,8 +1061,8 @@ and so does a split on the case's equation where the path has no record of the c
 
 /-- A graph source of `KU(exp(?0, ?1))` whose one case is `exp('g', ?2) = exp(?0, ?1)`. -/
 private def expSource : GraphSource S where
-  goal := [.observed (.KU (.func .exp [mv 0, mv 1])) ⟨0⟩]
-  cases := fun _ _ => some [[Constraint.eqTerm (gExp (mv 2)) (.func .exp [mv 0, mv 1])]]
+  goal := [.observed (.KU (.func Fun.exp [mv 0, mv 1])) ⟨0⟩]
+  cases := fun _ _ => some [[Constraint.eqTerm (gExp (mv 2)) (.func Fun.exp [mv 0, mv 1])]]
 
 /-- The attacker's knowledge of `'g'^?0` at `#0`. -/
 private def knows : Ctx S := [.observed (.KU (gExp (mv 0))) ⟨0⟩]
@@ -1187,9 +1187,9 @@ open Unify.EdgeKeys
 
 private abbrev S := protocolSig
 private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.exp [a, b]
 private def nested : S.GTermPattern := expP (expP (.const "g") (mv 0)) (mv 1)
-private def flat : S.GTermPattern := expP (.const "g") (.func .mult [mv 0, mv 1])
+private def flat : S.GTermPattern := expP (.const "g") (.func Fun.mult [mv 0, mv 1])
 
 #guard nested != flat && normNodeTerm registry.theory nested == normNodeTerm registry.theory flat
 
@@ -1234,7 +1234,7 @@ open Unify.EdgeKeys
 
 private abbrev S := protocolSig
 private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.exp [a, b]
 
 /-- The attacker's knowledge of `?0^?1` at `#0`, with `?1` a fresh value. -/
 private def knowsExp : Ctx S :=
@@ -1282,7 +1282,7 @@ open SignedMessages
 
 private abbrev S := protocolSig
 private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def verifyP (s m k : S.GTermPattern) : S.GTermPattern := .func .verify [s, m, k]
+private def verifyP (s m k : S.GTermPattern) : S.GTermPattern := .func Fun.verify [s, m, k]
 
 /-- `variantVar` where `?2` is a fresh value. -/
 private def unsplit (p : S.GTermPattern) : Bool :=
@@ -1290,7 +1290,7 @@ private def unsplit (p : S.GTermPattern) : Bool :=
 
 -- `verify(?0, ?1, pk(?2))` is `true()` or itself, two cases; `verify(?0, ?1, ?2)` with `?2` a
 -- fresh value is no `pk(…)`, so only the case that keeps it is left
-#guard unsplit (verifyP (mv 0) (mv 1) (.func .pk [mv 2]))
+#guard unsplit (verifyP (mv 0) (mv 1) (.func Fun.pk [mv 2]))
 #guard !unsplit (verifyP (mv 0) (mv 1) (mv 2))
 
 end GroundVariants

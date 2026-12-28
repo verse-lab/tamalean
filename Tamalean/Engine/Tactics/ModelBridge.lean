@@ -78,8 +78,10 @@ def modelStatement? (t : Expr) : MetaM (Option ModelStatement) := do
   let holds := s.isAppOfArity `Tamalean.Spec.Model.Holds 3
   unless holds || s.isAppOfArity `Tamalean.Spec.Model.Sat 3 do return none
   let M := s.getArg! 1
-  unless M.isAppOfArity `Tamalean.Spec.DYModel.toModel 2 do return none
-  let some model := (M.getArg! 1).constName? | return none
+  unless M.isAppOfArity `Tamalean.Spec.LawfulModel.toModel 2 do return none
+  let L := M.getArg! 1
+  unless L.isAppOfArity `Tamalean.Spec.DYModel.toLawfulModel 2 do return none
+  let some model := (L.getArg! 1).constName? | return none
   return some { holds, neg, stmt := s, model, formula := s.getArg! 2 }
 
 /-- The theorem the frontend emits for the model's lemmas of this kind. -/

@@ -49,7 +49,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 def mv (n : Nat) : protocolSig.GTermPattern := .metaVar ⟨n⟩
 
 /-- The goals of the model's table: `~?0`, `aenc(?0, ?1)` and `pk(?0)`. -/
-def goals : List protocolSig.GTermPattern := [mv 0, .func .aenc [mv 0, mv 1], .func .pk [mv 0]]
+def goals : List protocolSig.GTermPattern := [mv 0, .func Fun.aenc [mv 0, mv 1], .func Fun.pk [mv 0]]
 
 /-! ## `types`, under the restriction -/
 

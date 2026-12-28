@@ -45,25 +45,25 @@ private def mv (n : Nat) : P := .metaVar ⟨n⟩
 
 /-- The carrier keeps the theory's declaration: `henc`, `pk`, `hunit` and `pzero`, not `hdec`,
 `hadd` or `padd`. -/
-example : registry.theory.keepsArgs .henc = true ∧ registry.theory.keepsArgs .pk = true ∧
-    registry.theory.keepsArgs .hunit = true ∧ registry.theory.keepsArgs .pzero = true ∧
-    registry.theory.keepsArgs .hdec = false ∧ registry.theory.keepsArgs .hadd = false ∧
-    registry.theory.keepsArgs .padd = false ∧ registry.theory.argwise .henc = false ∧
-    registry.theory.argwise .pk = false := by
+example : registry.theory.keepsArgs Fun.henc = true ∧ registry.theory.keepsArgs Fun.pk = true ∧
+    registry.theory.keepsArgs Fun.hunit = true ∧ registry.theory.keepsArgs Fun.pzero = true ∧
+    registry.theory.keepsArgs Fun.hdec = false ∧ registry.theory.keepsArgs Fun.hadd = false ∧
+    registry.theory.keepsArgs Fun.padd = false ∧ registry.theory.argwise Fun.henc = false ∧
+    registry.theory.argwise Fun.pk = false := by
   decide +kernel
 
 /-- **The checker decomposes an equation of two ciphertexts**, at the declared arity only, and
 not one of two decryptions. -/
-example : sharpTermGate registry (.func .henc [mv 0, mv 1]) = true ∧
-    sharpTermGate registry (.func .henc [mv 0]) = false ∧
-    sharpTermGate registry (.func .hdec [mv 0, mv 1]) = false := by
+example : sharpTermGate registry (.func Fun.henc [mv 0, mv 1]) = true ∧
+    sharpTermGate registry (.func Fun.henc [mv 0]) = false ∧
+    sharpTermGate registry (.func Fun.hdec [mv 0, mv 1]) = false := by
   decide +kernel
 
 /-- **A chain that ends at a ciphertext**: the equation of two ciphertexts is the equations of
 their parts. -/
-example : unifyParts registry.theory (.func .henc [.func .pk [mv 0], mv 1])
-    (.func .henc [mv 2, .func .pk [mv 3]]) =
-      some [(.func .pk [mv 0], mv 2), (mv 1, .func .pk [mv 3])] := by
+example : unifyParts registry.theory (.func Fun.henc [.func Fun.pk [mv 0], mv 1])
+    (.func Fun.henc [mv 2, .func Fun.pk [mv 3]]) =
+      some [(.func Fun.pk [mv 0], mv 2), (mv 1, .func Fun.pk [mv 3])] := by
   decide +kernel
 
 /- The tally's normalizer is its example's code, which no library precompiles, so the search runs

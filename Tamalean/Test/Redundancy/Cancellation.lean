@@ -30,27 +30,27 @@ namespace Tamalean.Test.Redundancy.Cancellation
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Theories.Xor (xorSymbols)
-open Tamalean.Test.Theories.SumXor (XorT.normalized XorT.laws XorT.perSymbol normalized laws
-  perSymbol sumR sum_layer xor_layer sum_offLayer)
+open Tamalean.Test.Theories.SumXor (XorT.theory XorT.laws XorT.perSymbol laws perSymbol sumR
+  sum_layer xor_layer sum_offLayer)
 
 /-! ## xor written as a table -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/xor_table.spthy" with_theories [XorT.normalized]
+tamarin_theory_file "../Spthy/spthy/xor_table.spthy" with_theories [XorT.theory]
 
 namespace XorTable
 
 /-- The pair, with its two projections. -/
 def pairingHead : TransparentHead registry :=
-  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+  ⟨Fun.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
     AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
-    AttackerRules.kuApply protocolSig .pair (by decide),
+    AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 /-- **xor's facts**, from the table's cancelling entry and the kernel's checks. -/
-theorem xorFacts : Xor.PatternLocal registry .xx .zz (xorSymbols .xx .zz) :=
+theorem xorFacts : Xor.PatternLocal registry Fun.xx Fun.zz (xorSymbols Fun.xx Fun.zz) :=
   .ofCheck (cancelCarrier_withDestructors (XorT.laws theorySymbols) destructors _ _
-      (by simp [XorT.perSymbol, theorySymbols]) (by simp [XorT.perSymbol, theorySymbols]))
+      (.head _) (.tail _ (.head _)))
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)) (by decide) (by decide)
 
@@ -63,7 +63,7 @@ theorem facts : Slice.Facts registry slice.tests.inT where
   layer := by
     have he : slice.tests.inT =
         fun f => !(NormalizedEquationalTheory.rtheory theorySymbols).isOpaque f := by
-      funext f; cases f <;> rfl
+      exact funext (GTermSignature.forall_of_funSymbols (by decide +kernel))
     rw [he]
     exact RTheory.withDestructors_layerAtomsLaw _ destructors _ _
       (NormalizedEquationalTheory.layerAtomsClosed theorySymbols)
@@ -105,16 +105,16 @@ instance : Refutation.Checker.ReductionEvidenceSound
 /-- `d_xx_1` at a fresh name and a key, and `d_xx_0` at a received sum and a key that shares a
 summand with it and leaves one. -/
 def dxx₁ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .xx 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.xx 1 (by decide), fun _ => .fresh 0, registry.theory⟩
 def dxx₀ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .xx 0 (by decide),
-    fun x => [registry.theory.normTerm (.func .xx [.fresh 0, .fresh 1]), .fresh 1].getD x.val
+  ⟨AttackerRules.kdTheory protocolSig Fun.xx 0 (by decide),
+    fun x => [registry.theory.normTerm (.func Fun.xx [.fresh 0, .fresh 1]), .fresh 1].getD x.val
       (.const "undef"), registry.theory⟩
 
 /-- **xor's restriction from the table**: no deconstruction at the second argument of `xx`. -/
 example : ¬ normalDeduction slice.tests [dxx₁] := by
   intro h
-  have := (h.1 dxx₁ (by simp)).2 .xx 1 (by decide) (by decide) rfl
+  have := (h.1 dxx₁ (by simp)).2 Fun.xx 1 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
 /-- **Tamarin's xor deconstruction is admitted**: `(~a ⊕ ~b) ⊕ ~b`. -/
@@ -129,15 +129,16 @@ end XorTable
 /-! ## A sum next to it -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_xor.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
+  with_theories [Tamalean.Test.Theories.SumXor.theory]
 
 namespace SumXor
 
 /-- The pair, with its two projections. -/
 def pairingHead : TransparentHead registry :=
-  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+  ⟨Fun.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
     AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
-    AttackerRules.kuApply protocolSig .pair (by decide),
+    AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 /-- **The sum's slice.** -/
@@ -147,25 +148,20 @@ def sumSlice : Slice registry [pairingHead] :=
 
 /-- The model's theory symbols. -/
 abbrev inJ : protocolSig.FunSym → Bool :=
-  TheoryDeduction.unionInT (sumR theorySymbols).theorySymbol (xorSymbols .xx .zz)
+  TheoryDeduction.unionInT (sumR theorySymbols).theorySymbol (xorSymbols Fun.xx Fun.zz)
 
 /-- **xor's facts**, from the table's cancelling entry and the kernel's checks. -/
-theorem xorFacts : Xor.PatternLocal registry .xx .zz inJ :=
+theorem xorFacts : Xor.PatternLocal registry Fun.xx Fun.zz inJ :=
   .ofCheck (cancelCarrier_withDestructors (laws theorySymbols) destructors _ _
-      (by simp [perSymbol, Tamalean.Test.Theories.PerSymbolUnion.union,
-        Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
-        theorySymbols])
-      (by simp [perSymbol, Tamalean.Test.Theories.PerSymbolUnion.union,
-        Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
-        theorySymbols]))
+      (List.mem_append_right _ (.head _)) (List.mem_append_right _ (.tail _ (.head _))))
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)) (by decide) (by decide)
 
 /-- **xor's slice.** -/
 def xorSlice : Slice registry [pairingHead] := Xor.slice xorFacts [pairingHead]
 
-theorem disjoint : ∀ g, sumSlice.tests.inT g = true → xorSlice.tests.inT g = false := by
-  intro g; cases g <;> decide
+theorem disjoint : ∀ g, sumSlice.tests.inT g = true → xorSlice.tests.inT g = false :=
+  GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **The two slices together**, each with its order closure. -/
 def slices : Slice registry [pairingHead] := sumSlice.union xorSlice disjoint
@@ -217,17 +213,17 @@ instance : Refutation.Checker.ReductionEvidenceSound
 
 /-- `d_msum_0` at a fresh name, and `d_xx_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 def dxx₁ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .xx 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.xx 1 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **Each theory keeps its restriction next to the other**: no deconstruction at the sum, none at
 the second argument of `xx`. -/
 example : ¬ normalDeduction slices.tests [dmsum] ∧ ¬ normalDeduction slices.tests [dxx₁] := by
   refine ⟨fun h => ?_, fun h => ?_⟩
-  · have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  · have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
     exact absurd this (by decide +kernel)
-  · have := (h.1 dxx₁ (by simp)).2 .xx 1 (by decide) (by decide) rfl
+  · have := (h.1 dxx₁ (by simp)).2 Fun.xx 1 (by decide) (by decide) rfl
     exact absurd this (by decide +kernel)
 
 end SumXor

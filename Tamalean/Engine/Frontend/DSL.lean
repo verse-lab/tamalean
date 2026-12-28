@@ -74,8 +74,9 @@ dot notation, resolved against the protocol's symbol types):
   does not declare it.  The built-in `GAction.Fresh` that `fr` logs (a deliberate
   difference from Tamarin, `TextbookAttacker.fr`) has no spelling here: a statement about it
   is written in Lean with the constructors;
-* `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
-  `f(…)` elaborates to the function symbol constructor literally named `f`;
+* `⟨a, b⟩` elaborates to the function symbol `pair`, and a general application `f(…)` to the
+  symbol `f` of the signature (`tamalean_fun%`): the constructor `.f` of its symbol type, or, in a
+  model's signature, whose symbols are its theories' declarations, the declaration `f/n`;
 * every action and every function application must have as many arguments as the signature's
   `actionArity`/`funArity` says, which the elaborator checks (see "Arities" below): an action
   atom with another number of arguments would match no action of a trace, and make the lemma
@@ -158,6 +159,44 @@ syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
 def mkDotIdent (n : Name) : TSyntax `term :=
   ⟨mkNode ``Lean.Parser.Term.dotIdent #[mkAtom ".", mkIdent n]⟩
+
+syntax (name := tamFunTerm) "tamalean_fun% " ident num : term
+
+open Lean.Elab Lean.Elab.Term Lean.Meta in
+/-- **`tamalean_fun% f n`, the function symbol `f` of arity `n`** of the expected symbol type: its
+constructor `.f`; or, where the symbols are declarations (a model's signature), the model's
+constant `Fun.f` if it is in scope, else the declaration `⟨⟨"f", n⟩, _⟩`. -/
+@[term_elab tamFunTerm] def elabTamFun : TermElab := fun stx expectedType? => do
+  let `(tamalean_fun% $f:ident $n:num) := stx | throwUnsupportedSyntax
+  let ty ← tryPostponeIfHasMVars expectedType? "tamalean_fun%: the symbol type is not known"
+  let attempt (t : Term) (expected? : Option Expr) : TermElabM (Option Expr) := do
+    let saved ← saveState
+    try
+      let e ← withoutErrToSorry <| elabTerm t expected?
+      if ← isDefEq (← inferType e) ty then return some e
+      saved.restore; return none
+    catch _ => saved.restore; return none
+  if let some e ← attempt (mkDotIdent f.getId) ty then return e
+  if let some e ← attempt (mkIdent (`Fun ++ f.getId)) none then return e
+  do
+    let notOne := m!"`{f.getId}/{n.getNat}` is no function symbol of the signature"
+    let ty' ← whnf ty
+    unless ty'.isAppOfArity ``Subtype 2 do throwErrorAt f notOne
+    let #[α, p] := ty'.getAppArgs | throwErrorAt f notOne
+    unless (← whnfR α).isConstOf ``Decl do throwErrorAt f notOne
+    let d := mkApp2 (mkConst ``Decl.mk) (mkStrLit (f.getId.toString (escape := false)))
+      (mkNatLit n.getNat)
+    let pd := (mkApp p d).headBeta
+    let inst ← synthInstance (mkApp (mkConst ``Decidable) pd)
+    -- the membership, decided by the kernel
+    let .ok (.const ``Bool.true _) := Kernel.whnf (← getEnv) (← getLCtx)
+        (mkApp2 (mkConst ``Decidable.decide) pd inst) | throwErrorAt f notOne
+    return mkApp4 (mkConst ``Subtype.mk ty'.getAppFn.constLevels!) α p d
+      (mkApp3 (mkConst ``of_decide_eq_true) pd inst (← mkEqRefl (mkConst ``Bool.true)))
+
+/-- The function symbol `f` of arity `n` (`tamalean_fun%`). -/
+def mkFun (f : Name) (n : Nat) : MacroM (TSyntax `term) :=
+  `(tamalean_fun% $(mkIdent f) $(Syntax.mkNumLit (toString n)))
 
 /-! ## Guardedness -/
 
@@ -331,11 +370,11 @@ partial def elabTamTermPat (vars : List (Name × Nat)) (stx : Syntax) :
     | none => Macro.throwErrorAt stx s!"unknown variable '{x.getId}' (bind it in the All prefix)"
   | `(tamTerm| $s:str) => `(GTermPattern.const $s)
   | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => do
-    `(GTermPattern.func $(mkDotIdent `pair)
+    `(GTermPattern.func $(← mkFun `pair 2)
         [$(← elabTamTermPat vars a), $(← elabTamTermPat vars b)])
   | `(tamTerm| $f:ident($args:tamTerm,*)) => do
     let es ← args.getElems.mapM (elabTamTermPat vars)
-    `(GTermPattern.func $(mkDotIdent f.getId) [$es,*])
+    `(GTermPattern.func $(← mkFun f.getId es.size) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported term syntax"
 
 /-- Elaborate a surface action into a `GActionPattern`. -/
@@ -535,8 +574,20 @@ def checkArities (sig : Expr) (apps : Array TamApp) : TermElabM Unit := do
         some <$> (withoutErrToSorry <| withSynthesize <|
           elabTermEnsuringType (mkDotIdent app.sym) symTy)
       catch _ => saved.restore; pure none
-    let some sym := sym? | continue
-    let arity ← instantiateMVars (mkApp arityOf sym)
+    -- a symbol that is no constructor: the arity of the signature's symbol of that name
+    let arity? ← match sym? with
+      | some sym => pure (some (← instantiateMVars (mkApp arityOf sym)))
+      | none =>
+        if app.action then pure none else
+        let sigS ← exprToSyntax sigT
+        let name := Syntax.mkStrLit (app.sym.toString (escape := false))
+        let e ← elabTerm (← `(((GTermSignature.funSymbols $sigS).find?
+          (fun s => GTermSignature.funName $sigS s == $name)).map (GTermSignature.funArity $sigS)))
+          none
+        match Kernel.whnf (← getEnv) (← getLCtx) (← instantiateMVars e) with
+        | .ok v => pure (if v.isAppOfArity ``Option.some 2 then some v.appArg! else none)
+        | .error _ => pure none
+    let some arity := arity? | continue
     let n? ← match Kernel.whnf (← getEnv) (← getLCtx) arity with
       | .ok (.lit (.natVal n)) => pure (some n)
       | .ok v => (evalNat v).run

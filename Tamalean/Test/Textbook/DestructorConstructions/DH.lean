@@ -53,7 +53,7 @@ def dhgRequirements :
   destructors := Tamalean.Test.Frontend.Builtins.FbDHG.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide)
     (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbDHG.registryNormalConstruction
@@ -64,7 +64,7 @@ def grdhRequirements :
   destructors := Tamalean.Test.Frontend.GroundEquations.GrDH.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
     (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction
@@ -76,7 +76,7 @@ def dhRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
     (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 

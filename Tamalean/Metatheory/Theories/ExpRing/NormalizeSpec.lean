@@ -27,7 +27,7 @@ five symbols alone.  The three conditions:
 namespace Tamalean.Metatheory.Theories.ExpRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}

@@ -27,7 +27,7 @@ distinctness of the eight symbols alone.  The three conditions:
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}

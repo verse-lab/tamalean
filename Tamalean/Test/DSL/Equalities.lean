@@ -247,7 +247,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 example : (tamarinFormula All x y #i. Reveal(x) @ #i & y = h(x) ==> not (x = y) :
       TraceFormula S) =
     .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
-      (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func .h [mv 0])))
+      (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func Fun.h [mv 0])))
       (.neg (.mEq (mv 0) (mv 1)))))) := rfl
 
 /-- Timepoint equality and ordering, and negation, in an antecedent. -/
@@ -258,7 +258,7 @@ example : (tamarinFormula All x #i #j.
       (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩)
         (.and (.action (.ProtoAction .Honest [mv 0]) ⟨1⟩)
           (.and (.neg (.tEq ⟨0⟩ ⟨1⟩)) (.tLt ⟨1⟩ ⟨0⟩))))
-      (.neg (.mEq (mv 0) (.func .h [mv 0])))))) := rfl
+      (.neg (.mEq (mv 0) (.func Fun.h [mv 0])))))) := rfl
 
 /-- The formula atom means equality modulo the theory … -/
 example (dt : GDetailedTrace S) (tv : S.TermValuation) (iv : TimeValuation)
@@ -268,9 +268,9 @@ example (dt : GDetailedTrace S) (tv : S.TermValuation) (iv : TimeValuation)
 
 /-- … under MinimalPSK's equations: `fst(<a, b>) = a`, and `h(a) = a` does not hold. -/
 example :
-    registry.theory.TermEq (.func .fst [.func .pair [.const "a", .const "b"]]) (.const "a") := by
+    registry.theory.TermEq (.func Fun.fst [.func Fun.pair [.const "a", .const "b"]]) (.const "a") := by
   decide
-example : ¬ registry.theory.TermEq (.func .h [.const "a"]) (.const "a") := by decide
+example : ¬ registry.theory.TermEq (.func Fun.h [.const "a"]) (.const "a") := by decide
 
 -- An antecedent must guard every variable and timepoint of the prefix, as in Tamarin: here `y`
 -- occurs in no action, and the equality that mentions it has no guarded side.

@@ -50,7 +50,7 @@ example {TSig : GTermSignature} (xr zr : TSig.FunSym) (D : DestructorRules TSig)
   withDestructors_opaque_occurs _ _ _ _
 
 /-- Tamarin's full DH theory plus the model's destructors. -/
-example {TSig : GTermSignature} (S : Tamalean.Spec.Theories.DHGroup.Symbols TSig)
+example {TSig : GTermSignature} (S : Tamalean.Engine.Theories.DHGroup.Symbols TSig)
     (D : DestructorRules TSig)
     (hd : D.DisjointFrom (Tamalean.Metatheory.Theories.DHGroup.rtheory S)) :
     NormOpaqueOccurs
@@ -62,7 +62,7 @@ example {TSig : GTermSignature} (S : Tamalean.Spec.Theories.DHGroup.Symbols TSig
   withDestructors_opaque_occurs _ _ _ _
 
 /-- The module over the exponent ring plus the model's destructors. -/
-example {TSig : GTermSignature} (S : Tamalean.Spec.Theories.DHModule.Symbols TSig)
+example {TSig : GTermSignature} (S : Tamalean.Engine.Theories.DHModule.Symbols TSig)
     (D : DestructorRules TSig)
     (hd : D.DisjointFrom (Tamalean.Metatheory.Theories.DHModule.rtheory S)) :
     NormOpaqueOccurs

@@ -67,17 +67,17 @@ abbrev Term := S.GTerm
 /-- The formula of `C_before` and `C_after`. -/
 def cFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- The formula of `B_before` and `B_after`. -/
 def bFormula : TraceFormula S :=
   .exT ⟨0⟩ (.and
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩)))))
 
 /-- The formula of `A`. -/
@@ -94,7 +94,7 @@ example : Lemmas.B_after = Lemmas.B_before := rfl
 
 /-! ## The trace -/
 
-def un (x y : Term) : Term := .func .mun [x, y]
+def un (x y : Term) : Term := .func Fun.mun [x, y]
 
 /-- **The attacker builds `'x' ++ 'y' ++ 'z'` as `'x' ++ ('y' ++ 'z')`**, and never
 `'x' ++ 'y'`. -/

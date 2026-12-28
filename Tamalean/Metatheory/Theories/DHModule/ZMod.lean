@@ -68,7 +68,7 @@ Importing this module puts Mathlib's `MvPolynomial` notation in scope, so the ro
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat)
 open Tamalean.Metatheory.Theories.ExpRing (den)

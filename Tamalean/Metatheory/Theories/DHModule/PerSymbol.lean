@@ -33,7 +33,7 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Metatheory.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted

@@ -1,15 +1,13 @@
 module
 
+public import Tamalean.Spec.Model.Theory
 public import Tamalean.Spec.Model.Theories.AC
-public import Tamalean.Spec.Model.Builtin
-public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 
 /-!
-# The equations of multisets
+# Multisets
 
-The symbol of the theory, multiset union (`Theories.Multiset.Symbols`), and its equations
-(`Theories.Multiset.theory`): union is associative and commutative, and nothing else.
-Taking a union apart is stated as an attacker rule (`takeApart`).
+The builtin `multiset`: the union `mun`, associative and commutative and nothing else, and the
+attacker rule that takes a union apart (`takeApart`), which no equation can state.
 -/
 
 @[expose] public section
@@ -18,37 +16,25 @@ namespace Tamalean.Spec.Theories.Multiset
 
 open GTermPattern (x y x_id y_id)
 
-/-- The symbol of the multiset theory, the union `mun`, and its arity (`by rfl` at a concrete
-signature).  Called `Symbols` as every theory's (`DHGroup.Symbols`), though this theory has one.
-The attacker takes a union apart (`takeApart`, the builtin's attacker rule). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- the union -/
-  mun : TSig.FunSym
-  /-- the arity of `mun` -/
-  arities : [mun].map TSig.funArity = [2]
+/-- Multiset union. -/
+def mun : Decl := ⟨"mun", 2⟩
 
-/-- `[K(x ++ y)] --> [K(x)]`: the rule that takes a multiset union apart.
-Commutativity ensures that the attacker also learns `y`. Since this operation
-can only be expressed as a rule and not as an equation, the multiset builtin
-brings this rule as its own attacker rule (`theory`). -/
-def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
-    GLawfulProtocolRule Sig where
+/-- `[K(x ++ y)] --> [K(x)]`: the attacker takes a union apart.  By commutativity it learns `y`
+too. -/
+def takeApart : GLawfulProtocolRule (Decl.sig [mun] FASig.none) where
   rule :=
-    { name := s!"take_apart_{Sig.funName S.mun}"
+    { name := "take_apart_mun"
       params := [x_id, y_id]
-      premises := [.K (.func S.mun [x, y])]
+      premises := [.K (.func mun.sym [x, y])]
       actions := []
       conclusions := [.K x] }
   role := .attacker
-  valid := takeApart_valid Sig S.mun (by simpa using S.arities)
 
-/-- **The multiset builtin**: its symbol, its equations, and the rule that takes a union apart,
-whose symbol is a union symbol. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.mun]
-  -- (x ++ y) ++ z = (x ++ z) ++ y and x ++ y = y ++ x (`AC.equations`)
-  equations S := AC.equations S.mun
-  attackerRules S := [takeApart _ S]
-  unionSymbols S := [S.mun]
+/-- **The builtin `multiset`**: (x ++ y) ++ z = (x ++ z) ++ y and x ++ y = y ++ x
+(`AC.equations`), and `takeApart`. -/
+def theory : Theory where
+  decls := [mun]
+  equations := AC.equations mun.sym
+  attackerRules := [takeApart]
 
 end Tamalean.Spec.Theories.Multiset

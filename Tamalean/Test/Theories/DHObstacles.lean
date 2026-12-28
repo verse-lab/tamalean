@@ -96,11 +96,11 @@ abbrev T := protocolSig.GTerm
 def g : T := .const "g"
 def a : T := .fresh 0
 def b : T := .fresh 1
-def ex (s t : T) : T := .func .exp [s, t]
+def ex (s t : T) : T := .func Fun.exp [s, t]
 
 /-- `Alice_recvAndSend`'s key as a pattern: `key = Y^x`, with `Y` and `x` both
 variables.  This is the shape, verbatim from the model. -/
-def keyPat : protocolSig.GTermPattern := .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def keyPat : protocolSig.GTermPattern := .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- The initiator read: `Y := g^~1`, `x := ~0`. -/
 def vAlice : protocolSig.TermValuation := fun id => if id.val = 0 then ex g b else a
@@ -120,7 +120,8 @@ theorem eval_determines_fails :
       (∀ id ∈ p.metas, registry.theory.normTerm (v₂ id) = v₂ id) ∧
       registry.theory.normTerm (p.eval v₁) = registry.theory.normTerm (p.eval v₂) ∧
       ∃ id ∈ p.metas, v₁ id ≠ v₂ id :=
-  ⟨keyPat, vAlice, vSwapped, by decide, by decide, by decide, by decide⟩
+  ⟨keyPat, vAlice, vSwapped, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel⟩
 
 /-- **Argument-wise decomposition is unsound at `exp`.**  `f(as) = f(bs) → as = bs` is
 what `RefutationChecker.checkDecomposeTermEqReduction` does; equal towers need not have
@@ -128,9 +129,9 @@ equal parts. -/
 theorem decompose_unsound :
     registry.theory.normTerm (ex (ex g a) b) = registry.theory.normTerm (ex (ex g b) a) ∧
       registry.theory.normTerm (ex g a) ≠ registry.theory.normTerm (ex g b) :=
-  ⟨by decide, by decide⟩
+  ⟨by decide +kernel, by decide +kernel⟩
 
 /-- The decomposition's gate is closed at the key's shape. -/
-example : Refutation.Checker.sharpTermGate registry keyPat = false := by decide
+example : Refutation.Checker.sharpTermGate registry keyPat = false := by decide +kernel
 
 end Tamalean.Test.Theories.DHObstacles

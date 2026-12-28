@@ -60,15 +60,15 @@ example : rtheory.equations = (RTheory.ofAC (AC.ACSpec.empty _)).equations ++
   erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations,
     List.append_assoc]
 /-- The redex collapses in the model. -/
-example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
-    .func .«true» [] := by decide
+example : registry.theory.normTerm (redex (Sig := protocolSig) Fun.verify Fun.sign Fun.pk) =
+    .func Fun.«true» [] := by decide
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
 or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
@@ -93,19 +93,19 @@ example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom, extractAxiom] := rfl
 example : protocolSig.isDestructor Fun.extract = true := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
-example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
-    .func .«true» [] := by decide
+example : registry.theory.normTerm (redex (Sig := protocolSig) Fun.verify Fun.sign Fun.pk) =
+    .func Fun.«true» [] := by decide
 /-- A redex exposed by the destructor collapses too. -/
-example : registry.theory.normTerm (.func .verify
-    [.func .extract [.func .sign [.func .sign [.fresh 0, .fresh 1], .fresh 2]],
-     .func .pk [.fresh 1]]) = .func .«true» [] := by decide
+example : registry.theory.normTerm (.func Fun.verify
+    [.func Fun.extract [.func Fun.sign [.func Fun.sign [.fresh 0, .fresh 1], .fresh 2]],
+     .func Fun.pk [.fresh 1]]) = .func Fun.«true» [] := by decide
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
 or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
@@ -137,17 +137,17 @@ namespace GrDH
 example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom, extractAxiom] := rfl
 /-- The key is matched modulo DH. -/
-example : registry.theory.normTerm (.func .verify [
-    .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],
-    .func .pk [.func .exp [.func .exp [.const "g", .fresh 2], .fresh 1]]]) =
-      .func .«true» [] := by decide
+example : registry.theory.normTerm (.func Fun.verify [
+    .func Fun.sign [.fresh 0, .func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]],
+    .func Fun.pk [.func Fun.exp [.func Fun.exp [.const "g", .fresh 2], .fresh 1]]]) =
+      .func Fun.«true» [] := by decide
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
 or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws

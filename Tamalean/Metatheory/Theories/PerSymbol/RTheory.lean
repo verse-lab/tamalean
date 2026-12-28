@@ -202,7 +202,7 @@ theorem ring_eqs_sub {f a n z o : TSig.FunSym} (hf : P.lookup f = some (.ring a 
   rcases he with (he | he) | he
   · exact acSpec₁_sub h ha rfl he
   · exact acSpec₁_sub h hf rfl he
-  · simp only [Spec.Theories.DHModule.ExpRing.eqsWithoutAC, List.mem_cons, List.not_mem_nil,
+  · simp only [Engine.Theories.ExpRing.eqsWithoutAC, List.mem_cons, List.not_mem_nil,
       or_false] at he
     rcases he with rfl | rfl | rfl | rfl
     · exact hG _ (by simp [SymbolNorm.groupEquations, SymbolNorm.unitEquation, GTermPattern.x])

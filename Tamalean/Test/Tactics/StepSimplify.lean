@@ -74,11 +74,13 @@ theorem tally_integrity : Tally.Lemmas.tally_integrity := by
 /--
 error: origin Cast: 2 candidates — name one by its time point:
   `origin Cast #1` — GAction.ProtoAction Tally.Action.Cast
-  [GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 4 },
-    GTerm.func Tally.Fun.aenc [GTerm.metaVar { val := 4 }, GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }]]] @ #1
+  [GTerm.func ⟨{ name := "pk", arity := 1 }, ⋯⟩ [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 4 },
+    GTerm.func ⟨{ name := "aenc", arity := 2 }, ⋯⟩
+      [GTerm.metaVar { val := 4 }, GTerm.func ⟨{ name := "pk", arity := 1 }, ⋯⟩ [GTerm.metaVar { val := 6 }]]] @ #1
   `origin Cast #2` — GAction.ProtoAction Tally.Action.Cast
-  [GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 5 },
-    GTerm.func Tally.Fun.aenc [GTerm.metaVar { val := 8 }, GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }]]] @ #2
+  [GTerm.func ⟨{ name := "pk", arity := 1 }, ⋯⟩ [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 5 },
+    GTerm.func ⟨{ name := "aenc", arity := 2 }, ⋯⟩
+      [GTerm.metaVar { val := 8 }, GTerm.func ⟨{ name := "pk", arity := 1 }, ⋯⟩ [GTerm.metaVar { val := 6 }]]] @ #2
 -/
 #guard_msgs in
 example : Tally.Lemmas.tally_integrity := by
