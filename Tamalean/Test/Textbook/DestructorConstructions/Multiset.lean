@@ -48,11 +48,11 @@ def msRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
     (RTheory.ofAC_unionAt_of_not_opaque _)
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel))
       (RTheory.ofAC_unionAt_of_not_opaque _))
 
 /-- The key is secret against the split attacker with destructor constructions, through the bridge,
@@ -81,11 +81,11 @@ example : DestructorConstructions.Requirements Tamalean.Test.Sources.GroundUnion
   destructors := Tamalean.Test.Sources.GroundUnion.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
     (RTheory.ofAC_unionAt_of_not_opaque _)
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel))
       (RTheory.ofAC_unionAt_of_not_opaque _))
 
 end Multiset

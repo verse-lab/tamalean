@@ -67,6 +67,8 @@ one criteria. -/
 structure Cache where
   /-- `T.argwise f`, per symbol. -/
   argwise : IO.Ref (Std.HashMap Expr Bool)
+  /-- Each symbol of a plan in normal form, one term per declaration (`Builder.symbol`). -/
+  symbols : IO.Ref (Std.HashMap Expr Expr)
   /-- The name of each rule, as a string literal (`none`: it does not evaluate to one). -/
   ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
   /-- The facts every leaf gets (`registryFacts`, `theoryFacts`), once computed: name,
@@ -84,7 +86,7 @@ structure Cache where
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
-  return { argwise := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
+  return { argwise := ← IO.mkRef {}, symbols := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
            facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], groupAttrs := ← IO.mkRef #[],
            groupFacts := ← IO.mkRef none, records := ← IO.mkRef {} }
 
@@ -272,6 +274,14 @@ private def Builder.isArgwise (b : Builder) (f : Expr) : MetaM Bool := do
   b.cache.argwise.modify (·.insert f v)
   return v
 
+/-- The symbol `f` in normal form: a plan writes a theory's symbol by its declaration's constant
+and the model's by a literal declaration, which `grind` would not identify. -/
+private def Builder.symbol (b : Builder) (f : Expr) : MetaM Expr := do
+  if let some v := (← b.cache.symbols.get)[f]? then return v
+  let v ← kernelNormalize f
+  b.cache.symbols.modify (·.insert f v)
+  return v
+
 private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
   mkApp4 (mkConst ``GTheory.normTerm) b.sig b.inst b.theory t
 
@@ -294,6 +304,7 @@ private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := d
   | GTerm.fresh tsig _ n => pure (mkApp3 (mkConst ``GTerm.fresh) tsig groundE n)
   | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
   | GTerm.func tsig _ f args =>
+      let f ← b.symbol f
       let app := mkApp4 (mkConst ``GTerm.func) tsig groundE f (← bTerms b env tsig args)
       if ← b.isArgwise f then pure app else pure (b.normTerm app)
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
@@ -314,7 +325,7 @@ private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
   | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
   | GTerm.func tsig _ f args =>
       let as ← (← peelList args).mapM (bEval b)
-      pure (mkApp4 (mkConst ``GTerm.func) tsig groundE f
+      pure (mkApp4 (mkConst ``GTerm.func) tsig groundE (← b.symbol f)
         (← mkListLit (mkApp2 (mkConst ``GTerm) tsig groundE) as.toList))
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
 

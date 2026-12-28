@@ -68,14 +68,14 @@ example : registry.names.drop 21 = ["Register", "Send", "Receive"] := rfl
 
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/
 example : SendRule.conclusions =
-    [.Out (.func .pair [
-      .func .aenc [.func .senc [.func .pair [.const "msg", .metaVar ⟨4⟩],
-        .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]],
-      .func .pair [
-        .func .sign [.func .h [.func .aenc [.func .senc [.func .pair
-          [.const "msg", .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]]],
+    [.Out (.func Fun.pair [
+      .func Fun.aenc [.func Fun.senc [.func Fun.pair [.const "msg", .metaVar ⟨4⟩],
+        .metaVar ⟨5⟩], .func Fun.pk [.metaVar ⟨3⟩]],
+      .func Fun.pair [
+        .func Fun.sign [.func Fun.h [.func Fun.aenc [.func Fun.senc [.func Fun.pair
+          [.const "msg", .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func Fun.pk [.metaVar ⟨3⟩]]],
           .metaVar ⟨1⟩],
-        .func .revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
+        .func Fun.revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
 
 example : Lemmas.received_was_sent =
     model.Holds (tamarinFormula
@@ -121,15 +121,15 @@ example : Lemmas.equality =
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Tag [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
-          (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨2⟩])))))))) := rfl
+          (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func Fun.h [.metaVar ⟨2⟩])))))))) := rfl
 
 /-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
 knowledge action.  A lemma on `KU` is stated on the layer the command names: here the model's
 non-redundant traces (`restating_non_redundant [iff]`; `Tamalean/Test/Frontend/Restating.lean`).
 -/
 example : Lemmas.iff =
-    let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
-    let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
+    let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func Fun.h [.metaVar ⟨0⟩])) ⟨1⟩)
+    let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func Fun.h [.metaVar ⟨0⟩])) ⟨1⟩)
     ModuloTheory.HoldsNonRedundant registry
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0) (.and (.imp ku k) (.imp k ku))))) := rfl
 
@@ -173,8 +173,8 @@ tamarin_theory_file "spthy/braces_app.spthy"
 
 /-- `f{t1, t2, t3}u` is `f(<t1, t2, t3>, u)`, in a premise as anywhere. -/
 example : SpthyBraces.ReceiveRule.premises =
-    [.In (.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-     .In (.func .sign [.func .pair [.const "tag", .func .pair [.metaVar ⟨0⟩,
+    [.In (.func Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+     .In (.func Fun.sign [.func Fun.pair [.const "tag", .func Fun.pair [.metaVar ⟨0⟩,
        .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
 
 /-- The brace spelling and the application spelling read to the same rules … -/

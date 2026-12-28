@@ -68,10 +68,10 @@ def requirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_ofRTheoryCS _ _ _
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel)))
 
 /-- **Nonce secrecy holds against the split attacker with destructor constructions**, from the lemma
 against the registry's attacker, which the lemma as `CertifiedProofs` states it, against the
@@ -141,10 +141,10 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_ofRTheoryCS _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_ofRTheoryCS _ _ _
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel)))
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the split attacker with destructor constructions. -/
 theorem spthy_nonce_secrecy_full :

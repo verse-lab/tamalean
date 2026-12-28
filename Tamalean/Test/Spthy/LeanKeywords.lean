@@ -37,7 +37,7 @@ open Tamalean.Metatheory Tamalean.Engine
 example : [«repeat», «fun», «at»].map (·.rule.name) = ["repeat", "fun", "at"] := rfl
 
 /-- The function `end` and the fact `Type` are constructors. -/
-example : protocolSig.funName .«end» = "end" := rfl
+example : protocolSig.funName Fun.«end» = "end" := rfl
 
 example : Fact := .«Type»
 

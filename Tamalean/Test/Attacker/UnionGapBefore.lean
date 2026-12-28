@@ -82,19 +82,19 @@ abbrev N : Term → Term := registry₀.theory.normTerm
 /-- The name `~n` is reached from a term by the pair projections. -/
 inductive Reach (n : Nat) : Term → Prop
   | here : Reach n (.fresh n)
-  | fst {a b : Term} : Reach n a → Reach n (.func .pair [a, b])
-  | snd {a b : Term} : Reach n b → Reach n (.func .pair [a, b])
+  | fst {a b : Term} : Reach n a → Reach n (.func Fun.pair [a, b])
+  | snd {a b : Term} : Reach n b → Reach n (.func Fun.pair [a, b])
 
 /-- **A union's normal form is a union**: no name, and no pair. -/
-theorem not_reach_union (n : Nat) (as : List Term) : ¬ Reach n (N (.func .mun as)) := by
-  have h : Spine.topShape (N (.func .mun as)) = some (Fun.mun, as.length) :=
+theorem not_reach_union (n : Nat) (as : List Term) : ¬ Reach n (N (.func Fun.mun as)) := by
+  have h : Spine.topShape (N (.func Fun.mun as)) = some (Fun.mun, as.length) :=
     rtheory.gated.shape Fun.mun (by decide) as
   intro hr
-  generalize N (.func .mun as) = t at h hr
+  generalize N (.func Fun.mun as) = t at h hr
   cases hr <;> simp [Spine.topShape] at h
 
 /-- Normalization is argument-wise at `pair`. -/
-theorem norm_pair (as : List Term) : N (.func .pair as) = .func .pair (as.map N) :=
+theorem norm_pair (as : List Term) : N (.func Fun.pair as) = .func Fun.pair (as.map N) :=
   registry₀.theory.argwise_sound Fun.pair rfl as
 
 /-- A constructed term the projections reach `~n` from has an argument they reach it from: the
@@ -166,13 +166,13 @@ theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
     simp only [axioms, List.mem_cons, List.not_mem_nil, or_false] at hax
     rcases hax with rfl | rfl
     · have hc : KDAt registry₀ dt q
-          (N (.func .pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
-        hcar (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
+          (N (.func Fun.pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
+        hcar (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
       rw [norm_pair] at hc
       exact below q hqp _ (.fst hT) (.inr hc)
     · have hc : KDAt registry₀ dt q
-          (N (.func .pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
-        hcar (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
+          (N (.func Fun.pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
+        hcar (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
       rw [norm_pair] at hc
       exact below q hqp _ (.snd hT) (.inr hc)
 

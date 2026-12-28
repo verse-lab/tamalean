@@ -94,7 +94,7 @@ example : registry.theory.variants.map (fun V => (V.sym, V.cases.length, V.equat
 
 /-- `verify(?0, ?1, pk(?2))`. -/
 def verifyP : protocolSig.GTermPattern :=
-  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func .pk [.metaVar ⟨2⟩]]
+  .func Fun.verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func Fun.pk [.metaVar ⟨2⟩]]
 
 /-- A `verify` application sorted fresh: no variant gives a name. -/
 def sortedVerify : Ctx protocolSig := [.termCondition (.isFresh verifyP)]
@@ -111,7 +111,7 @@ example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt sortedVerify
 /-- An irreducible `verify` application equated with `true()`: the head of the constant's normal
 form is another (`irreducibleHead`). -/
 example : irreducibleHead registry
-    [.irreducible verifyP, Constraint.eqTerm verifyP (.func .«true» [])] = true := by decide
+    [.irreducible verifyP, Constraint.eqTerm verifyP (.func Fun.«true» [])] = true := by decide
 
 end ByHand
 
@@ -189,9 +189,9 @@ open SigVerify Search Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refu
 
 /-- `verify(?0, ?1, ?2)`, `sign(?0, ?1)` and `pk(?0)`. -/
 def verifyBare : protocolSig.GTermPattern :=
-  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]
-def signBare : protocolSig.GTermPattern := .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
-def pkBare : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
+  .func Fun.verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]
+def signBare : protocolSig.GTermPattern := .func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def pkBare : protocolSig.GTermPattern := .func Fun.pk [.metaVar ⟨0⟩]
 
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 

@@ -37,9 +37,9 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fact`/`Action` enums and their `FA`, the
 model's theories (`theories`: pairing, the supplied theories, the builtins, and the model's own
 `functions:` and `equations:` as `Theories.ConstructorSystem.theory`), its signature
-(`protocolSig := Model.sig theories FA`) with a constant `Fun.«f»` per symbol, one
-`GProtocolRule`/`GLawfulProtocolRule` per rule, the model (`def model : DYModel FA`: its theories,
-its rules and its restrictions), and the registry the checker and the search run on, the model's split attacker,
+(`protocolSig := Model.sig theories FA`), its symbols' type `Fun` with a constant `Fun.«f»` per
+symbol, one `GProtocolRule`/`GLawfulProtocolRule` per rule, the model (`def model : DYModel FA`:
+its theories, its rules and its restrictions), and the registry the checker and the search run on, the model's split attacker,
 `abbrev registry := SplitAttacker.registry model` (`defaultAttackerRules … ++ protocolRules`),
 with its equations (`ModuloTheory`, the model's),
 its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`LawfulCarrier`),
@@ -2421,7 +2421,7 @@ completeness proofs read in place of the carrier (`CarrierFacts`), for the regis
 rewrite theory of `theory` with the layer of equations `layer`:
 
 * `{registry}_tableLaws` (`TableLaws`): the carrier's tables of variants say what an application
-  is, as they are consequences of the equations the registry is about
+  is, as they are consequences of the equations of the carrier's rewrite theory
   (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`): Diffie–Hellman's
   table of exponentiation (`DHGroup.rtheory_variants_soundModulo`), the tables of the ground
   equations' heads, and no other; their patterns pass the shape tests, which the kernel decides;
@@ -2469,7 +2469,7 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_tableLaws : Tamalean.Metatheory.Refutation.Search.TableLaws {registry} :=
 " ++
-    s!"  .of_soundModulo _ (Tamalean.Engine.LawfulCarrier.normalizing (registry := {registry}))
+    s!"  .of_soundModulo _ (Tamalean.Engine.RTheory.rNorm_isNormalizingFor rtheory)
 " ++
     s!"    (Tamalean.Engine.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
 " ++
@@ -3363,7 +3363,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let gen : GenM (Array (String × String × String) × Array (String × String) ×
       Array (String × String) × Array String) := do
     -- **The theory list**: pairing, which every model has, as in Tamarin; the theories the model
-    -- supplies; its builtins, each once; then its own `functions:` and `equations:`.  A theory's
+    -- supplies and its builtins, each once; then its own `functions:` and `equations:`.  A theory's
     -- declarations are the model's, its layer's equations are read as the model's own are, and
     -- there is at most one base theory.
     let addTheory (label : String) (c : Name) (info : TheoryInfo) (ref : Syntax)
@@ -3387,6 +3387,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
       modify fun t => { t with theoryList := t.theoryList.push c.toString }
     addTheory "pairing" pairingTheory.1 (.ofLines (theorySummary pairingTheory.2)) .missing ""
     for T in theories, (c, info, S?) in supplied do
+      if (← get).theoryList.contains c.toString then continue
       addTheory s!"the theory the model supplies, `{c}`" c info T suppliedTheory S?
     for it in items do
       if it.getKind == ``itemBuiltin then
@@ -3472,14 +3473,14 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitCmd s!"inductive Action {sanitizeCtors tables.actOrder} deriving DecidableEq"
   emitCmd (genFA tables)
   -- **The theories and the signature**: a function symbol is a declaration of the model's
-  -- theories, with a proof (`Model.sig`); `Fun.«f»` names the symbol `f`.
+  -- theories, with a proof (`Model.sig`); `Fun` is their type and `Fun.«f»` the symbol `f`.
   emitCmd ("def theories : List Tamalean.Spec.Theory :=\n  [" ++
     ",\n    ".intercalate tables.theoryList.toList ++ "]")
   emitCmd "abbrev protocolSig : GProtocolSignature := Tamalean.Spec.Model.sig theories FA"
+  emitCmd "abbrev Fun : Type := protocolSig.FunSym"
   emitCmd "namespace Fun"
   for f in tables.funOrder do
-    emitCmd s!"def {ctorId f} : protocolSig.FunSym := ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, \
-      by decide⟩"
+    emitCmd s!"abbrev {ctorId f} : Fun := ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, by decide⟩"
   emitCmd "end Fun"
   for (_, ruleDef, lawfulDef) in ruleDefs do emitCmd ruleDef; emitCmd lawfulDef
   -- **The destructors, from the theory.**  The model's destructor equations and their layer
@@ -3508,10 +3509,10 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- registry's facts (`emitRegistryFacts`), and `theorySymbols` names the base theory's symbols
   -- as its engine implementation does (`TheoryImpl.symbolsIn`).
   unless tables.deconstructed.isEmpty do
-    emitCmd ("def builtinSymbols : List protocolSig.FunSym := [" ++
+    emitCmd ("def builtinSymbols : List Fun := [" ++
       String.intercalate ", " (tables.deconstructed.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
   unless tables.unions.isEmpty do
-    emitCmd ("def unionSymbols : List protocolSig.FunSym := [" ++
+    emitCmd ("def unionSymbols : List Fun := [" ++
       String.intercalate ", " (tables.unions.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
   if let some c := tables.baseConst then
     emitCmd s!"def theorySymbols := Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) \

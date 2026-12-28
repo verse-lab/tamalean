@@ -34,11 +34,11 @@ open Tamalean.Metatheory Tamalean.Engine
 
 /-- The rule, with its name, and the function symbol, with its name. -/
 example : «5G_Digits».«5G_Start».rule.name = "5G_Start" := rfl
-example : «5G_Digits».protocolSig.funName .«5G_kdf» = "5G_kdf" := rfl
+example : «5G_Digits».protocolSig.funName «5G_Digits».Fun.«5G_kdf» = "5G_kdf" := rfl
 
 /-- The `let` binding and the variables: `5G_AV` is `5G_kdf(~5G_GUTI, $5G)`. -/
 example : «5G_Digits».«5G_StartRule».conclusions =
-    [.Out (.func .«5G_kdf» [.metaVar ⟨0⟩, .metaVar ⟨1⟩])] := rfl
+    [.Out (.func «5G_Digits».Fun.«5G_kdf» [.metaVar ⟨0⟩, .metaVar ⟨1⟩])] := rfl
 
 /-- **`started`**, an exists-trace lemma, by a trace of one step. -/
 theorem started : «5G_Digits».Lemmas.started := by

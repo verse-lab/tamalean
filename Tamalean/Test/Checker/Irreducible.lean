@@ -51,11 +51,11 @@ abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def oneP : Pat := .func .one []
-def neutralP : Pat := .func .DH_neutral []
-def pairP (a b : Pat) : Pat := .func .pair [a, b]
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def oneP : Pat := .func Fun.one []
+def neutralP : Pat := .func Fun.DH_neutral []
+def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 
 /-- `?k` is a fresh name. -/
 def isFresh (k : Nat) : Constraint protocolSig := .termCondition (.isFresh (mv k))
@@ -73,7 +73,7 @@ def tv : protocolSig.TermValuation := fun m =>
   match m.val with
   | 0 => .fresh 0
   | 1 => .fresh 1
-  | 2 => .func .exp [.fresh 0, .func .one []]
+  | 2 => .func Fun.exp [.fresh 0, .func Fun.one []]
   | _ => .const "c"
 
 def iv : TimeValuation := fun _ => 0
@@ -503,7 +503,7 @@ steps solve its destructor equations.) -/
 section OtherSymbol
 
 /-- `fst(x)`. -/
-def fstP (x : Pat) : Pat := .func .fst [x]
+def fstP (x : Pat) : Pat := .func Fun.fst [x]
 
 /-- `fst`'s variants: its argument is a pair, and the application is the pair's first
 component; or the application is irreducible. -/
@@ -526,7 +526,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
   have hn : registry.theory.normTerm =
       Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
-  have happ : registry.theory.normTerm (.func .fst [x]) =
+  have happ : registry.theory.normTerm (.func Fun.fst [x]) =
       destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors .fst [x] := by
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
@@ -550,12 +550,12 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
       refine ⟨_, List.mem_cons_self .., σ.toVal, fun m hm' => hcomp m (by
         simpa [Variant.metas, Variant.patterns, pairP, mv, or_comm] using hm'), ?_⟩
       refine ⟨by simp [hs, hx], by simp, by simp, ?_⟩
-      show registry.theory.normTerm (.func .fst [x]) = registry.theory.normTerm (σ.toVal ⟨0⟩)
+      show registry.theory.normTerm (.func Fun.fst [x]) = registry.theory.normTerm (σ.toVal ⟨0⟩)
       rw [happ, destrTop_of_match _ destructors hr hm, hcomp _ (.inl rfl)]
       rfl
   | none =>
       -- the application is irreducible
-      have hirr : registry.theory.normTerm (.func .fst [x]) = .func .fst [x] := by
+      have hirr : registry.theory.normTerm (.func Fun.fst [x]) = .func Fun.fst [x] := by
         rw [happ, destrTop_of_nomatch _ destructors hr hm]
         exact Tamalean.Metatheory.Theories.DHGroup.top_id theorySymbols Fun.fst [x] (by simp)
           (by simp [theorySymbols])
@@ -583,10 +583,10 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
     generalize hb : registry.theory.normTerm (σ ⟨1⟩) = b
     have hna : registry.theory.normTerm a = a := ha ▸ registry.theory.normTerm_idempotent _
     have hnb : registry.theory.normTerm b = b := hb ▸ registry.theory.normTerm_idempotent _
-    have hx : registry.theory.normTerm (.func .pair [a, b]) = .func .pair [a, b] := by
+    have hx : registry.theory.normTerm (.func Fun.pair [a, b]) = .func Fun.pair [a, b] := by
       rw [registry.theory.argwise_sound Fun.pair (by decide)]
       simp [hna, hnb]
-    have hm : dmatchList fstAxiom.args [.func .pair [a, b]] [] =
+    have hm : dmatchList fstAxiom.args [.func Fun.pair [a, b]] [] =
         some [(⟨1⟩, b), (⟨0⟩, a)] := rfl
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
@@ -656,7 +656,7 @@ context what only a normal form or a variant decides. -/
 section Heads
 
 /-- `inv(x)`. -/
-def invP (x : Pat) : Pat := .func .inv [x]
+def invP (x : Pat) : Pat := .func Fun.inv [x]
 
 /-- **Accepted**: an irreducible exponentiation against a public name, a fresh name and a pair
 (`vsName`, `vsFresh`, `vsPair` above). -/

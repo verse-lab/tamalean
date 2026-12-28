@@ -56,11 +56,11 @@ abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def oneP : Pat := .func .one []
-def neutralP : Pat := .func .DH_neutral []
-def pairP (a b : Pat) : Pat := .func .pair [a, b]
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def oneP : Pat := .func Fun.one []
+def neutralP : Pat := .func Fun.DH_neutral []
+def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 
 /-- `?k` is a fresh name. -/
 def isFresh (k : Nat) : Constraint protocolSig := .termCondition (.isFresh (mv k))

@@ -73,13 +73,13 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def hP (a : Pat) : Pat := .func .h [a]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
-private def oneP : Pat := .func .one []
-private def neutralP : Pat := .func .DH_neutral []
+private def hP (a : Pat) : Pat := .func Fun.h [a]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
+private def oneP : Pat := .func Fun.one []
+private def neutralP : Pat := .func Fun.DH_neutral []
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
@@ -209,8 +209,8 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 
 /-- **Under xor**, `?0 ⊕ ?1 = <?0, ?1>`: the pair is counted once on the right, modulo 2, and
 `?0` and `?1`, inside it, count it `0` times. -/

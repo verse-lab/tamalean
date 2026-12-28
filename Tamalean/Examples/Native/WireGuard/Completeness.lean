@@ -84,7 +84,7 @@ Each fact holds on a structural carrier, which the proofs of the gaps read there
 /-- The term `g`. -/
 def g : protocolSig.GTerm := .const "g"
 /-- The term `exp(g, ~0)`. -/
-def gx : protocolSig.GTerm := .func .exp [g, .fresh 0]
+def gx : protocolSig.GTerm := .func Fun.exp [g, .fresh 0]
 
 /-- The carrier is not structural (`GTheory.constructorStructural`, so the scope asks that every
 `Fr` takes a name or a variable, `GRuleRegistry.frTakesAtomB`), and has tables of variants and a
@@ -100,10 +100,10 @@ names in the order of the variables, the construction a public name to one the l
 (`SolvedForm.openNames`), and the order of a product's factors puts every fresh name before every
 public name (`TermOrder.cmp`).  So `mult(~0, ~1)` is a normal form, and its renaming
 `mult('A'', ~5)` is not. -/
-example : registry.theory.normTerm (.func .mult [.fresh 0, .fresh 1]) =
-      .func .mult [.fresh 0, .fresh 1] ∧
-    registry.theory.normTerm (.func .mult [.const "A'", .fresh 5]) =
-      .func .mult [.fresh 5, .const "A'"] := by
+example : registry.theory.normTerm (.func Fun.mult [.fresh 0, .fresh 1]) =
+      .func Fun.mult [.fresh 0, .fresh 1] ∧
+    registry.theory.normTerm (.func Fun.mult [.const "A'", .fresh 5]) =
+      .func Fun.mult [.fresh 5, .const "A'"] := by
   decide +kernel
 
 /-- So the carrier does not keep a normal application of `mult` under renaming
@@ -125,10 +125,10 @@ example : ¬ Normalization.RenamingKeeps registry.theory.normTerm id
 
 /-- Normalization does not commute with `exp` (`TermFacts.constructorsNormal`):
 `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, not to `exp` of its arguments' normal forms. -/
-example : registry.theory.normTerm (.func .exp [gx, .func .one []]) = gx := by decide +kernel
+example : registry.theory.normTerm (.func Fun.exp [gx, .func Fun.one []]) = gx := by decide +kernel
 
 example : ¬ registry.theory.NormArgwiseOnConstructors := fun h => by
-  have := h .exp rfl [gx, .func .one []]
+  have := h .exp rfl [gx, .func Fun.one []]
   revert this
   decide +kernel
 
@@ -140,10 +140,10 @@ example : registry.theory.argwise .exp = false ∧ registry.theory.argwise .mult
 
 /-- The pattern `exp(exp(g, ?0), ?1)`. -/
 def pa : protocolSig.GTermPattern :=
-  .func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩]
+  .func Fun.exp [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩]
 /-- The pattern `exp(exp(g, ?1), ?0)`. -/
 def pb : protocolSig.GTermPattern :=
-  .func .exp [.func .exp [.const "g", .metaVar ⟨1⟩], .metaVar ⟨0⟩]
+  .func Fun.exp [.func Fun.exp [.const "g", .metaVar ⟨1⟩], .metaVar ⟨0⟩]
 /-- The valuation `?i ↦ ~i`. -/
 def θ : protocolSig.TermValuation := fun m => .fresh m.1
 
@@ -174,7 +174,7 @@ before construction at a fresh name by a construction that may collapse to the n
 (`OpenReachable.kdFreshNamed_of_trace`), nor deconstruction before construction elsewhere
 (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), below. -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
-  have := h.constructorsNormal .exp rfl [gx, .func .one []]
+  have := h.constructorsNormal .exp rfl [gx, .func Fun.one []]
   revert this
   decide +kernel
 
@@ -198,8 +198,8 @@ pattern reads a variable premise in normal form after the definitions, and a lea
 has its application premises in normal form and as the definitions resolve them
 (`SolvedForm.SolvedLaid.not_collapsed`). -/
 example : registry.theory.normTerm
-      (.func .exp [.func .pair [.const "a", .const "b"], .func .one []]) =
-    .func .pair [.const "a", .const "b"] := by
+      (.func Fun.exp [.func Fun.pair [.const "a", .const "b"], .func Fun.one []]) =
+    .func Fun.pair [.const "a", .const "b"] := by
   decide +kernel
 
 /-- The node of a `coerce` whose premise is `?k`. -/
@@ -209,9 +209,9 @@ def coerceAt (k : Nat) : Checker.Node protocolSig :=
 /-- A `coerce` of `?2`, with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))`. -/
 def coercePairCtx : Ctx protocolSig :=
   [.node ⟨0⟩ (coerceAt 2),
-    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
-    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-      .func .inv [.metaVar ⟨4⟩]])]
+    .eqTerm (.metaVar ⟨2⟩) (.func Fun.exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
+    .eqTerm (.metaVar ⟨3⟩) (.func Fun.exp [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func Fun.inv [.metaVar ⟨4⟩]])]
 
 /-- **The forbidden pattern of pairing reads a variable premise with its value's head**: at
 `coerce(?2)` with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))`, the premise resolves to
@@ -228,11 +228,11 @@ checker writes every equation in normal form (`Constraint.toNormal`), which make
 `?2 = one`; the search substitutes it, and the node, written in normal form too, reads `<?0, ?1>`,
 which the forbidden pattern of pairing reads. -/
 example : (Constraint.eqTerm (.metaVar ⟨2⟩)
-      (.func .mult [.metaVar ⟨3⟩, .func .inv [.metaVar ⟨3⟩]]) :
+      (.func Fun.mult [.metaVar ⟨3⟩, .func Fun.inv [.metaVar ⟨3⟩]]) :
         Constraint protocolSig).toNormal registry.theory =
-      (Constraint.eqTerm (.metaVar ⟨2⟩) (.func .one []) : Constraint protocolSig) ∧
-    normNodeTerm registry.theory (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-      .func .one []]) = .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] := by
+      (Constraint.eqTerm (.metaVar ⟨2⟩) (.func Fun.one []) : Constraint protocolSig) ∧
+    normNodeTerm registry.theory (.func Fun.exp [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func Fun.one []]) = .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] := by
   decide +kernel
 
 /-- The node of an `irecv` whose message is `?k`. -/
@@ -242,8 +242,8 @@ def irecvAt (k : Nat) : Checker.Node protocolSig :=
 /-- Two `irecv` nodes, of `?2` and of `?0`, with `?2 = exp(?3, ?4)` and `?3 = exp(?0, inv(?4))`. -/
 def kdMergeCtx : Ctx protocolSig :=
   [.node ⟨0⟩ (irecvAt 2), .node ⟨1⟩ (irecvAt 0),
-    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
-    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.metaVar ⟨0⟩, .func .inv [.metaVar ⟨4⟩]])]
+    .eqTerm (.metaVar ⟨2⟩) (.func Fun.exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
+    .eqTerm (.metaVar ⟨3⟩) (.func Fun.exp [.metaVar ⟨0⟩, .func Fun.inv [.metaVar ⟨4⟩]])]
 
 /-- **The `KD` merge over WireGuard's carrier is no residual case**
 (`OpenReachable.kdMerged_of_trace`), though normalization does not commute with `exp`: the merges
@@ -264,8 +264,8 @@ example : (Resolved.of registry (readCtx kdMergeCtx)).res (.metaVar ⟨2⟩) ≠
 /-- A `coerce` of `?2`, with `?2 = exp(?3, inv(?4))` and `?3 = exp('g', ?4)`. -/
 def freshNamesCtx : Ctx protocolSig :=
   [.node ⟨0⟩ (coerceAt 2),
-    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .func .inv [.metaVar ⟨4⟩]]),
-    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.const "g", .metaVar ⟨4⟩])]
+    .eqTerm (.metaVar ⟨2⟩) (.func Fun.exp [.metaVar ⟨3⟩, .func Fun.inv [.metaVar ⟨4⟩]]),
+    .eqTerm (.metaVar ⟨3⟩) (.func Fun.exp [.const "g", .metaVar ⟨4⟩])]
 
 /-- **Fresh names over WireGuard's carrier are no residual case**
 (`OpenReachable.kdFreshNamed_of_trace`), though normalization does not commute with `exp`: the
@@ -276,7 +276,7 @@ which has no fresh name where the value has none, and whose variables the leaf t
 `?4`, to which the construction gives a fresh name, but the pattern reads its normal form `'g'`,
 so it closes the leaf (`kdFreshShape`, `resolveNorm`). -/
 example : (Resolved.of registry (readCtx freshNamesCtx)).res (.metaVar ⟨2⟩) =
-      .func .exp [.func .exp [.const "g", .metaVar ⟨4⟩], .func .inv [.metaVar ⟨4⟩]] ∧
+      .func Fun.exp [.func Fun.exp [.const "g", .metaVar ⟨4⟩], .func Fun.inv [.metaVar ⟨4⟩]] ∧
     ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape (.of freshNamesCtx)
       freshNamesCtx = true := by
   decide +kernel
@@ -313,12 +313,12 @@ theorem groundHeads : GroundHeads registry.theory groundRules
   have hB : (fun f => !(Theories.DHGroup.rtheory theorySymbols :
       RTheory protocolSig.toGTermSignature).isOpaque f) =
       fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
-    funext fun f => by cases f <;> decide +kernel
+    funext (GTermSignature.forall_of_funSymbols (by decide +kernel))
   exact hB ▸ registry_groundHeads
 
 /-- The pattern `verify(?1, ?2, <?0, ?3>, ?4)`. -/
 def verifyPair : protocolSig.GTermPattern :=
-  .func .verify [.metaVar ⟨1⟩, .metaVar ⟨2⟩, .func .pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩],
+  .func Fun.verify [.metaVar ⟨1⟩, .metaVar ⟨2⟩, .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩],
     .metaVar ⟨4⟩]
 
 /-- The context `irreducible R`, `?0 = R`. -/
@@ -340,11 +340,11 @@ example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) verifyPair = fal
 
 /-- The pattern `exp(?0, ?3)`. -/
 def expArg : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩]
+  .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩]
 
 /-- The pattern `<?1, exp(?0, ?3)>`. -/
 def pairExp : protocolSig.GTermPattern :=
-  .func .pair [.metaVar ⟨1⟩, expArg]
+  .func Fun.pair [.metaVar ⟨1⟩, expArg]
 
 /-- The context `?0 = <?1, exp(?0, ?3)>`. -/
 def pairExpLeaf : Ctx protocolSig :=
@@ -384,7 +384,7 @@ example : acceptedMoves registry {} pairExpLeaf {} ≠ [] := by
 
 /-- The context `?0 = <?1, inv(?0)>`. -/
 def pairInvLeaf : Ctx protocolSig :=
-  [.eqTerm (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .func .inv [.metaVar ⟨0⟩]])]
+  [.eqTerm (.metaVar ⟨0⟩) (.func Fun.pair [.metaVar ⟨1⟩, .func Fun.inv [.metaVar ⟨0⟩]])]
 
 /-- **What is left of `GroundResidual.occursUnmarked`: a head without a table on the way.**  In
 `?0 = <?1, inv(?0)>`, whose normal-form conditions are as the search writes them (it has none),
@@ -402,11 +402,11 @@ example : NormalConditions registry.theory pairInvLeaf ∧
 
 /-- The pattern `exp(?0, ?1)`. -/
 def exp01 : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+  .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- The pattern `exp(?2, ?3)`. -/
 def exp23 : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
+  .func Fun.exp [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
 
 /-- The context with `exp(?0, ?1)` and `exp(?2, ?3)` irreducible and `exp(?0, ?1) = exp(?2, ?3)`:
 the case of the two splits of the equation by the variants of its sides that keeps both
@@ -444,7 +444,7 @@ example : acceptedMoves registry {} markedLeaf {} ≠ [] := by
 
 /-- The pattern `<?2, ?3>`. -/
 def pair23 : protocolSig.GTermPattern :=
-  .func .pair [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
+  .func Fun.pair [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
 
 /-- The context with `exp(?0, ?1)` irreducible and `exp(?0, ?1) = <?2, ?3>`. -/
 def markedPairLeaf : Ctx protocolSig :=
@@ -465,7 +465,7 @@ example : mayBeHeaded registry.theory [] .pair exp01 = true ∧
 
 /-- The pattern `exp(g, ?0)`. -/
 def expG0 : protocolSig.GTermPattern :=
-  .func .exp [.const "g", .metaVar ⟨0⟩]
+  .func Fun.exp [.const "g", .metaVar ⟨0⟩]
 
 /-- **A metavariable inside an exponentiation the leaf marks irreducible is no residual case at
 Diffie–Hellman's heads** (`BaseEquation.occurs`): in `?0 = exp(g, ?0)` with the application
@@ -484,7 +484,7 @@ theorem groups_eq : registry.theory.groups = [exponents] := rfl
 
 /-- The pattern `?0·~1`. -/
 def mult0f1 : protocolSig.GTermPattern :=
-  .func .mult [.metaVar ⟨0⟩, .fresh 1]
+  .func Fun.mult [.metaVar ⟨0⟩, .fresh 1]
 
 /-- The context with `?0·~1 = ~2`. -/
 def solveLeaf : Ctx protocolSig :=
@@ -520,11 +520,11 @@ example : acceptedMoves registry {} solveLeaf {} ≠ [] := by
 
 /-- The pattern `?0·?0`. -/
 def mult00 : protocolSig.GTermPattern :=
-  .func .mult [.metaVar ⟨0⟩, .metaVar ⟨0⟩]
+  .func Fun.mult [.metaVar ⟨0⟩, .metaVar ⟨0⟩]
 
 /-- The pattern `~1·~1`. -/
 def multf1f1 : protocolSig.GTermPattern :=
-  .func .mult [.fresh 1, .fresh 1]
+  .func Fun.mult [.fresh 1, .fresh 1]
 
 /-- The context with `?0·?0 = ~1·~1`. -/
 def rootLeaf : Ctx protocolSig :=
@@ -592,7 +592,7 @@ example : acceptedMoves registry {} selfLeaf {} ≠ [] := by
 
 /-- The pattern `inv(?0)`. -/
 def inv0 : protocolSig.GTermPattern :=
-  .func .inv [.metaVar ⟨0⟩]
+  .func Fun.inv [.metaVar ⟨0⟩]
 
 /-- The context with `?0 = inv(?0)`. -/
 def invLeaf : Ctx protocolSig :=
@@ -654,7 +654,7 @@ example : equated registry (ctxDefs registry.theory (readCtx countLeaf))
 
 /-- The pattern `?0·?0·?2`. -/
 def mult002 : protocolSig.GTermPattern :=
-  .func .mult [mult00, .metaVar ⟨2⟩]
+  .func Fun.mult [mult00, .metaVar ⟨2⟩]
 
 /-- The context with `?0·?0·?2 = ~1` and `?2` sorted fresh. -/
 def splitLeaf : Ctx protocolSig :=
@@ -693,14 +693,14 @@ example : acceptedMoves registry {} splitLeaf {} ≠ [] := by
   decide +kernel
 
 /-- The pattern `h(?0)`. -/
-def hash0 : protocolSig.GTermPattern := .func .h [.metaVar ⟨0⟩]
+def hash0 : protocolSig.GTermPattern := .func Fun.h [.metaVar ⟨0⟩]
 
 /-- The pattern `h(?1)`. -/
-def hash1 : protocolSig.GTermPattern := .func .h [.metaVar ⟨1⟩]
+def hash1 : protocolSig.GTermPattern := .func Fun.h [.metaVar ⟨1⟩]
 
 /-- The pattern `h(?0)·?2·?2`. -/
 def multHash022 : protocolSig.GTermPattern :=
-  .func .mult [.func .mult [hash0, .metaVar ⟨2⟩], .metaVar ⟨2⟩]
+  .func Fun.mult [.func Fun.mult [hash0, .metaVar ⟨2⟩], .metaVar ⟨2⟩]
 
 /-- The context with `h(?0)·?2·?2 = h(?1)`. -/
 def appLeaf : Ctx protocolSig :=
@@ -761,9 +761,8 @@ example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.ar
     (splitVariantsOf registry.theory f (protocolSig.funArity f)).isSome = true ∨
       registry.theory.groups.any (·.headed (.func f [])) = true ∨
       (variantsOf registry.theory f (protocolSig.funArity f)).any (fun V =>
-        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true := by
-  intro f
-  cases f <;> decide +kernel
+        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true :=
+  GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **No sort condition of a WireGuard leaf is a residual case for the arities of its group**
 (`GroupUnsolved.arity`): the exponents' group has a binary operation and a unary inverse. -/
@@ -781,9 +780,9 @@ example : registry.theory.groups.map registry.theory.torsionFree = [true] := by
 /-- Why the base's heads are excluded from the clash of the ground equation's constant
 (`GroundHeads.rhsClash`): `true = exp(?0, ?1)` holds at `?0 = true`, `?1 = one`, so the carrier
 does not clash the two, and the equation is the base's to answer. -/
-example : registry.theory.normTerm (.func .exp [.func .«true» [], .func .one []]) =
-      .func .«true» [] ∧
-    registry.theory.clashTerm (.func .«true» []) (.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) =
+example : registry.theory.normTerm (.func Fun.exp [.func Fun.«true» [], .func Fun.one []]) =
+      .func Fun.«true» [] ∧
+    registry.theory.clashTerm (.func Fun.«true» []) (.func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) =
       false := by
   decide +kernel
 
@@ -818,7 +817,7 @@ example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerDat
 /-- The steps `irecv` with `KD(exp(~0, ~1))`, then `ku_exp` with `KU(exp(~0, ~1))`. -/
 abbrev kdThenKuExp : List (Witness.StepView protocolSig) :=
   Witness.views registry (Witness.ofNamed registry
-    [("irecv", [.func .exp [.fresh 0, .fresh 1]]), ("ku_exp", [.fresh 0, .fresh 1])])
+    [("irecv", [.func Fun.exp [.fresh 0, .fresh 1]]), ("ku_exp", [.fresh 0, .fresh 1])])
 
 /-- **A construction of an application of `exp` after its deconstruction passes deconstruction
 before construction** (`Witness.deconstructionFirstPairB`): the criterion asks for a `coerce` after
@@ -837,7 +836,7 @@ example :
 /-- The steps `irecv` with `KD(h(~0, ~1))`, then `ku_h` with `KU(h(~0, ~1))`. -/
 abbrev kdThenKuH : List (Witness.StepView protocolSig) :=
   Witness.views registry (Witness.ofNamed registry
-    [("irecv", [.func .h [.fresh 0, .fresh 1]]), ("ku_h", [.fresh 0, .fresh 1])])
+    [("irecv", [.func Fun.h [.fresh 0, .fresh 1]]), ("ku_h", [.fresh 0, .fresh 1])])
 
 /-- The steps `irecv` with `KD(~0)`, then `gen_fresh` with `KU(~0)`. -/
 abbrev kdThenKuName : List (Witness.StepView protocolSig) :=
@@ -847,7 +846,7 @@ abbrev kdThenKuName : List (Witness.StepView protocolSig) :=
 `exp(exp(~0, ~1), inv(~1))` normalizes to `KU(~0)`. -/
 abbrev kdThenKuCollapse : List (Witness.StepView protocolSig) :=
   Witness.views registry (Witness.ofNamed registry
-    [("irecv", [.fresh 0]), ("ku_exp", [.func .exp [.fresh 0, .fresh 1], .func .inv [.fresh 1]])])
+    [("irecv", [.fresh 0]), ("ku_exp", [.func Fun.exp [.fresh 0, .fresh 1], .func Fun.inv [.fresh 1]])])
 
 /-- **A trace that fails deconstruction before construction only at an application is no residual
 case** (`TraceResidual.deconstructionFirst`): the construction of `h(~0, ~1)` by `ku_h` after its
@@ -925,7 +924,8 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨scopeTable, tableScope, .ofTables rfl registry_premiseTableScope
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -966,10 +966,10 @@ theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
 metavariables read as names after the condition's, but the check reads `?3` as a name above every
 name of the condition, and a product orders its factors by their names, so `?3·~4` read so is no
 normal form. -/
-example : normPat registry.theory (.func .mult [.metaVar ⟨3⟩, .fresh 4]) =
-      .func .mult [.metaVar ⟨3⟩, .fresh 4] ∧
-    registry.theory.normTerm (.func .mult [.fresh 8, .fresh 4]) =
-      .func .mult [.fresh 4, .fresh 8] := by
+example : normPat registry.theory (.func Fun.mult [.metaVar ⟨3⟩, .fresh 4]) =
+      .func Fun.mult [.metaVar ⟨3⟩, .fresh 4] ∧
+    registry.theory.normTerm (.func Fun.mult [.fresh 8, .fresh 4]) =
+      .func Fun.mult [.fresh 4, .fresh 8] := by
   decide +kernel
 
 /-- Why that is no residual case: at `irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`,
@@ -979,17 +979,17 @@ values take, has the argument patterns `exp(?0, ?1)` and `?2`, and matches the r
 the factors of `?3·~4`.  So the closer of irreducible applications reads a case that rewrites the
 application (`rewritingVariant`), and closes the leaf, as the proof now reads
 (`reducible_residual`). -/
-example : rewritingVariant registry.theory [] [.func .exp [.const "g", .metaVar ⟨0⟩]] .exp
-    [.func .exp [.const "g", .metaVar ⟨0⟩], .func .mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
+example : rewritingVariant registry.theory [] [.func Fun.exp [.const "g", .metaVar ⟨0⟩]] .exp
+    [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .func Fun.mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
   decide +kernel
 
 /-- The argument patterns of the cases of WireGuard's tables, those of `exp` and of `verify`: they
 are metavariables, `one`, `DH-neutral`, `exp(?0, ?1)` and `aead(?0, ?1, ?3, ?2)`, and apply
 neither `mult` nor `inv`. -/
 example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).eraseDups =
-    [.metaVar ⟨0⟩, .func .one [], .func .DH_neutral [], .metaVar ⟨1⟩,
-      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
-      .func .aead [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨3⟩, .metaVar ⟨2⟩], .metaVar ⟨3⟩] := by
+    [.metaVar ⟨0⟩, .func Fun.one [], .func Fun.DH_neutral [], .metaVar ⟨1⟩,
+      .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
+      .func Fun.aead [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨3⟩, .metaVar ⟨2⟩], .metaVar ⟨3⟩] := by
   decide +kernel
 
 /-- **Every argument pattern of the cases of WireGuard's tables is at heads where the carrier keeps
@@ -1047,7 +1047,7 @@ substitutes its definition into `?2`'s equation, which the checker writes in nor
 `?2 = ?5`, so a leaf without a move has no such pair of definitions
 (`sortedResidual_or_substituted`). -/
 example : (Constraint.eqTerm (.metaVar ⟨2⟩)
-      (.func .exp [.func .exp [.metaVar ⟨5⟩, .func .inv [.metaVar ⟨4⟩]], .metaVar ⟨4⟩]) :
+      (.func Fun.exp [.func Fun.exp [.metaVar ⟨5⟩, .func Fun.inv [.metaVar ⟨4⟩]], .metaVar ⟨4⟩]) :
         Constraint protocolSig).toNormal registry.theory =
       (Constraint.eqTerm (.metaVar ⟨2⟩) (.metaVar ⟨5⟩) : Constraint protocolSig) := by
   decide +kernel
@@ -1277,7 +1277,8 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
     graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl
       registry_premiseTableScope (carrierCertificate gaps).invariant rulesPass
       registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }

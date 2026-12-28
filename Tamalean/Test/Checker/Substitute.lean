@@ -75,9 +75,9 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 private def msg (t : Pat) : GFactPattern S := .ProtoFact .Msg [t]
 private def got (t : Pat) : GActionPattern S := .ProtoAction .Got [t]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b

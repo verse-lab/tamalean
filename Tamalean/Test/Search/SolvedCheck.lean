@@ -168,10 +168,10 @@ them as one (`equated`, which `nodeEq` tests: the carrier compares open terms), 
 check and the construction, which lays out one step for each class of slots: the class has one
 step, not two. -/
 private def moduloTheory : Ctx S :=
-  [.node ⟨0⟩ ⟨registerPsk, [mv 0, .func .fst [pairP (mv 1) (mv 4)], mv 2]⟩,
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, .func Fun.fst [pairP (mv 1) (mv 4)], mv 2]⟩,
    .node ⟨1⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, eqI 1 0]
 
-#guard equated registry [] 1 (.func .fst [pairP (mv 1) (mv 4)]) (mv 1)
+#guard equated registry [] 1 (.func Fun.fst [pairP (mv 1) (mv 4)]) (mv 1)
 #guard !(failure moduloTheory matches some (.graph (.twoInstances ..)))
 #guard (laidOrder moduloTheory).length == 1
 #guard (laidTrace registry moduloTheory (({} : Certificate S).withNodes moduloTheory)).length == 1

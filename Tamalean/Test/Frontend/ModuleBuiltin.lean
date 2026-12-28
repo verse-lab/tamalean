@@ -70,16 +70,17 @@ namespace FbMod
 
 /-! ## The signature, the carrier and the attacker -/
 
-/-- The module's eight symbols come first, in the order of its `Symbols`. -/
-example : protocolSig.funSymbols.take 8 =
-    [.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult] := rfl
+/-- The module's eight symbols come right after pairing's, in the order of its declarations. -/
+example : (protocolSig.funSymbols.drop 3).take 8 =
+    [Fun.add, Fun.neg, Fun.DH_zero, Fun.mult, Fun.one, Fun.exp, Fun.DH_neutral, Fun.gmult] := by
+  decide +kernel
 
-example : theorySymbols =
-    ⟨.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult, by decide, by decide⟩ := rfl
+example : theorySymbols = ⟨Fun.add, Fun.neg, Fun.DH_zero, Fun.mult, Fun.one, Fun.exp,
+    Fun.DH_neutral, Fun.gmult, by decide +kernel, by decide +kernel⟩ := rfl
 
 /-- The module's additive zero is written `DH_zero`, which names its symbol too, and `zero` names
 none of the model's symbols: the module's zero does not clash with xor's `zero`. -/
-example : protocolSig.funName .DH_zero = "DH_zero" ∧
+example : protocolSig.funName Fun.DH_zero = "DH_zero" ∧
     (protocolSig.funSymbols.map protocolSig.funName).contains "zero" = false := by decide
 
 /-- The carrier: the module with the destructor equations on top. -/
@@ -88,10 +89,10 @@ example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : rtheory.equations =
     (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++ destructors.equations := rfl
 
-example : axioms.map (·.rule) = [sdecAxiom, fstAxiom, sndAxiom] := rfl
+example : axioms.map (·.rule) = [fstAxiom, sndAxiom, sdecAxiom] := rfl
 
-/-- The statements' equations are the carrier's. -/
-example : ModuloTheory.equations registry = rtheory.equations := rfl
+/-- The statements' equations are the model's. -/
+example : ModuloTheory.equations registry = model.equations := rfl
 
 /-- The attacker deconstructs every symbol of the module at every position, as for
 `diffie-hellman` (Tamarin's `d_exp` and its counterparts); the 0-ary ones have none. -/
@@ -132,9 +133,9 @@ example : registry.theory.variants = [] := by decide +kernel
 
 /-- `-x * y` is `(-x) * y`, and `·` and `*` bind at one level, left-associative. -/
 example : PrecRule.conclusions =
-    [.Out (.func .mult [.func .neg [.metaVar ⟨0⟩], .metaVar ⟨1⟩]),
-     .Out (.func .mult [.func .gmult [.func .exp [.const "g", .metaVar ⟨0⟩],
-        .func .exp [.const "h", .metaVar ⟨1⟩]], .metaVar ⟨0⟩])] := by decide
+    [.Out (.func Fun.mult [.func Fun.neg [.metaVar ⟨0⟩], .metaVar ⟨1⟩]),
+     .Out (.func Fun.mult [.func Fun.gmult [.func Fun.exp [.const "g", .metaVar ⟨0⟩],
+        .func Fun.exp [.const "h", .metaVar ⟨1⟩]], .metaVar ⟨0⟩])] := by decide
 
 /-- The product of two shares is the power of the sum: `'g'^x · 'g'^y`, `'g'^add(y, x)` and
 `gmult('g'^y, 'g'^x)` are one term. -/
@@ -148,13 +149,13 @@ example : nfOuts registry.theory KeyRule ≠ nfOuts registry.theory SumRule := b
 
 /-- `add(x, -x)`, `add(x, neg(x))` and `DH_zero` are one term, and so are `-(-x)` and `x`. -/
 example : nfOuts registry.theory NegRule =
-    [.func .DH_zero [], .func .DH_zero [], .func .DH_zero [], .fresh 0, .fresh 0] := by
+    [.func Fun.DH_zero [], .func Fun.DH_zero [], .func Fun.DH_zero [], .fresh 0, .fresh 0] := by
   decide +kernel
 
 /-- `1` and `one` are the unit of `*`, and `'g'^DH_zero` is `DH_neutral`. -/
 example : nfOuts registry.theory UnitRule =
-    [.func .exp [.const "g", .fresh 0], .func .exp [.const "g", .fresh 0],
-      .func .exp [.const "g", .fresh 0], .func .DH_neutral [], .func .DH_neutral []] := by
+    [.func Fun.exp [.const "g", .fresh 0], .func Fun.exp [.const "g", .fresh 0],
+      .func Fun.exp [.const "g", .fresh 0], .func Fun.DH_neutral [], .func Fun.DH_neutral []] := by
   decide +kernel
 
 /-- The exponent distributes over the product: `('g' · 'h')^x = 'g'^x · 'h'^x`. -/
@@ -168,21 +169,21 @@ def shareProduct : protocolSig.GTerm := (nfOuts registry.theory SumRule).headD (
 def dhKey : protocolSig.GTerm := (nfOuts registry.theory KeyRule).headD (.const "")
 
 /-- **A ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`.** -/
-example : registry.theory.normTerm (.func .sdec [cipher, shareProduct]) = .fresh 2 := by
+example : registry.theory.normTerm (.func Fun.sdec [cipher, shareProduct]) = .fresh 2 := by
   decide +kernel
 
 /-- …and not with the Diffie–Hellman key `'g'^(x * y)`: the application stays. -/
-example : registry.theory.normTerm (.func .sdec [cipher, dhKey]) ≠ .fresh 2 := by decide +kernel
+example : registry.theory.normTerm (.func Fun.sdec [cipher, dhKey]) ≠ .fresh 2 := by decide +kernel
 
 /-! ## A lemma: the attacker decrypts with the product of the shares -/
 
 def x : protocolSig.GTerm := .fresh 0
 def y : protocolSig.GTerm := .fresh 1
 def m : protocolSig.GTerm := .fresh 2
-def gx : protocolSig.GTerm := .func .exp [.const "g", x]
-def gy : protocolSig.GTerm := .func .exp [.const "g", y]
-def key : protocolSig.GTerm := .func .exp [.const "g", .func .add [x, y]]
-def c : protocolSig.GTerm := .func .senc [m, key]
+def gx : protocolSig.GTerm := .func Fun.exp [.const "g", x]
+def gy : protocolSig.GTerm := .func Fun.exp [.const "g", y]
+def key : protocolSig.GTerm := .func Fun.exp [.const "g", .func Fun.add [x, y]]
+def c : protocolSig.GTerm := .func Fun.senc [m, key]
 
 /-- The attacker receives the ciphertext and the shares, multiplies the shares (`ku_gmult`), which
 gives the key `'g'^add(~x, ~y)` modulo the module, decrypts (`kd_sdec`) and sends the message. -/
@@ -276,7 +277,7 @@ rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
 /--
-error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-additive`, and the model's equations are layered on the module, over symbols outside it
+error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-additive`, and the model's equations are layered on it, over symbols outside it
 -/
 #guard_msgs in
 tamarin_theory FbErrEq
@@ -287,7 +288,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `diffie-hellman`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `builtins: diffie-hellman`: at most one equational theory per model (combining their certificates is future work)
 -/
 #guard_msgs in
 tamarin_theory FbErrTwo
@@ -296,7 +297,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `multiset`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `builtins: multiset`: at most one equational theory per model (combining their certificates is future work)
 -/
 #guard_msgs in
 tamarin_theory FbErrMset

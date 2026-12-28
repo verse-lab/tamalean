@@ -399,7 +399,7 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-- The frontend decided the fact for the registry, and its evidence records it, as a literal. -/
 example : RegistryEvidence.kdFromOutputs (registry := registry) = true := rfl
@@ -528,7 +528,7 @@ example : checkReductionR registry D definedChainCtx (.chainStep ⟨0⟩ 0 ⟨1�
 only `kd_sdec` is a case. -/
 example : (checkReductionR registry D
     [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP (mv 0) (mv 1)]⟩,
-     .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func .pair [mv 2, mv 3]]⟩]
+     .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func Fun.pair [mv 2, mv 3]]⟩]
     (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.map (·.take 2)) =
     some [[.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩]] := by
   decide +kernel
@@ -578,7 +578,7 @@ example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (sencP (mv 0) (mv 1))
 example : unifyParts registry.theory (sencP (mv 3) (mv 1)) (sencP (mv 0) (mv 1)) =
     some [(mv 3, mv 0)] := by decide +kernel
 -- a ciphertext and a pair: told apart
-example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func .pair [mv 2, mv 3]) = none := by
+example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func Fun.pair [mv 2, mv 3]) = none := by
   decide +kernel
 
 /-! ## The criteria on a chain's steps
@@ -950,8 +950,8 @@ example : toString kdAdec.rule = "kd_adec: [KD(aenc(?0, pk(?1))), KU(?1)] --[]->
 private def ltk : Term := .fresh 0
 private def n : Term := .fresh 1
 private def a : Term := .const "A"
-private def pkA : Term := .func .pk [ltk]
-private def c : Term := .func .aenc [n, pkA]
+private def pkA : Term := .func Fun.pk [ltk]
+private def c : Term := .func Fun.aenc [n, pkA]
 
 /-- **The attack on `secret_no_escape`**, which Tamarin finds: `A`'s key is registered and
 revealed, a secret is sent to `A`, and the attacker receives the key and the ciphertext,
@@ -1159,7 +1159,7 @@ namespace ChainOrigin
 
 abbrev S := protocolSig
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def hP (t : S.GTermPattern) : S.GTermPattern := .func .h [t]
+def hP (t : S.GTermPattern) : S.GTermPattern := .func Fun.h [t]
 
 /-- **The plan**, with Tamarin's cases.  `Recv` received `h(?0)`, which the attacker sent, with
 `KU(h(?0))` logged at `#3` before (its node's premise exploited); his `KU(h(?0))` comes from a

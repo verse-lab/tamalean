@@ -98,9 +98,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def hP (a : Pat) : Pat := .func .h [a]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
+private def hP (a : Pat) : Pat := .func Fun.h [a]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
@@ -145,9 +145,9 @@ example : checkReduction registry hashes.dropLast
 
 /-- **Rejected: a carrier without groups.**  `Plain`'s free theory records none. -/
 example : checkReduction Plain.registry
-    [Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])]
-    (.splitGroupAtoms (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])
-      (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])) = none := by decide +kernel
+    [Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])]
+    (.splitGroupAtoms (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])
+      (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])) = none := by decide +kernel
 
 /-! ## 2. The search -/
 
@@ -171,7 +171,7 @@ private def pairsOf (ctx : Ctx S) (memo : Search.Memo S := {}) : List (Pat × Pa
   [(hP (mv 0), hP (mv 3))]
 -- none under a carrier without groups
 #guard (Search.groupAtomMoves Plain.registry
-  [Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])] {}).isEmpty
+  [Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])] {}).isEmpty
 
 -- where nothing else is accepted, it is the move, with its two cases; it costs fuel
 #guard match (Search.acceptedMoves registry {} hashes {}).head? with
@@ -246,8 +246,8 @@ example {dt : GDetailedTrace S}
   [isFresh (mv 1), eq (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 1))) (hP (mv 0))]
 -- none under a carrier without groups
 #guard !atomConflict Plain.registry
-  [.formula (.atom false (.mEq (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩]))),
-    Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])]
+  [.formula (.atom false (.mEq (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩]))),
+    Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])]
 
 /-! ## 4. The search to its end -/
 
@@ -270,7 +270,7 @@ info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "deco
 
 /-! ## 5. Two irreducible exponentiations -/
 
-private def expP (a b : Pat) : Pat := .func .exp [a, b]
+private def expP (a b : Pat) : Pat := .func Fun.exp [a, b]
 private def irr (t : Pat) : Constraint S := .irreducible t
 
 /-- `exp(?2, ?1·?3)`, which `exp(?2, ?5)` with `?5 = ?1·?3` denotes, and `exp(?2, ?3)`. -/
@@ -354,8 +354,8 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
@@ -399,7 +399,7 @@ example {dt : GDetailedTrace S} (h : CtxRealized registry dt shared) : False :=
 /-- **A term that may be anything, by parity**: `?0 ⊕ ?0 ⊕ ~1 = zero` counts `~1` once, and `?0`
 twice, which is `0` modulo 2. -/
 example : atomConflict registry
-    [isFresh (mv 1), eq (xorP (xorP (mv 0) (mv 0)) (mv 1)) (.func .zero [])] = true := by
+    [isFresh (mv 1), eq (xorP (xorP (mv 0) (mv 0)) (mv 1)) (.func Fun.zero [])] = true := by
   decide +kernel
 
 -- left: `?0 ⊕ ~1 = ~2`, which `?0 = ~1 ⊕ ~2` meets

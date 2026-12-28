@@ -83,11 +83,11 @@ theorem exec_unfolded :
         dt.actionAtIdx Modulo.dhE
           (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
             (.ProtoAction .Commit
-              [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
+              [.const "R", .const "I", .func Fun.pair [a, .func Fun.pair [b, k]]])) i ∧
         dt.actionAtIdx Modulo.dhE
           (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
             (.ProtoAction .Commit
-              [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
+              [.const "I", .const "R", .func Fun.pair [a, .func Fun.pair [b, k]]])) j := by
   obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ :=
     (model_sat_iff (by decide +kernel)).mp exec
   exact ⟨dt, htr, hfu, i, j, a, b, k, hi, hj⟩

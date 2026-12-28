@@ -183,10 +183,10 @@ abbrev execFormula : TraceFormula protocolSig :=
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <|
     .and
       (.action (.ProtoAction .Commit
-        [.const "R", .const "I", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
+        [.const "R", .const "I", .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨0⟩)
       (.action (.ProtoAction .Commit
-        [.const "I", .const "R", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
+        [.const "I", .const "R", .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨1⟩)
 
 example : Lemmas.exec = model.Sat execFormula := rfl

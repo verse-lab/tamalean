@@ -253,7 +253,7 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
 without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -285,7 +285,8 @@ private theorem modelScope : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s; decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -486,7 +487,7 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
 without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -518,7 +519,8 @@ private theorem modelScope : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
