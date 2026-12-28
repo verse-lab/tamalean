@@ -51,16 +51,8 @@ as `Below`, already lifted to the current position.  `knowledge_induction_steps`
 induction for a goal that names steps: its construction case also gets the step's rule and
 instance, and its receipt case the step of `irecv`.
 
-Two consequences of the trace discipline that almost every instance needs are proved here
-too, generically: a reachable `KU t` was *logged* as a `KU t` action at an earlier step
-(`ku_logged`) — every rule that concludes `KU` labels its step with it, as in Tamarin — and a
-reachable `In t` was preceded by a reachable `KU t` (`in_ku`), because `isend` is the only
-producer of `In`.
-
-Finally `withDestructors_alien_subterm` is the carrier fact an instance uses at a
-construction step whose head belongs to the equational theory: for a base theory combined
-with destructor rules, an alien-headed subterm of the normal form sits inside the normal
-form of some argument.
+A consequence of the trace discipline is proved here too, generically: a reachable `In t` was
+preceded by a reachable `KU t` (`in_ku`), because `isend` is the only producer of `In`.
 
 Nothing in this file mentions a protocol or a particular theory.
 
@@ -422,24 +414,6 @@ section Consequences
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
-
-/-- **Every reachable `KU` fact was logged.**  The rules concluding `KU` — `coerce`, `pub`,
-`gen_fresh` and every construction rule — label their step with `KU` of the conclusion, as
-Tamarin's do, so a `KU t` available after `q` steps was a `KU t` action at an earlier step. -/
-theorem ku_logged (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDetailedTrace Sig}
-    {q : Nat} {t : Sig.GTerm} (h : KUAt registry dt q t) :
-    ∃ j, ∃ hj : j < dt.length, j < q ∧ GAction.KU t ∈ (dt[j]'hj).label := by
-  obtain ⟨s, hpre, hKU⟩ := h
-  obtain ⟨j, hj, hjq, hconcl, hrule, _⟩ := fact_origin hpre hKU
-  refine ⟨j, hj, hjq, ?_⟩
-  rcases ku_producer hs hrule hconcl with h | h | h | ⟨f, _, h⟩
-  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
-      hconcl
-  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
-      hconcl
-  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
-      hconcl
-  · exact ku_label_of_conclusion (by rw [h]; rfl) (by rw [h]; rfl) hconcl
 
 /-- **Network input is attacker knowledge.**  `isend` is the only producer of `In t`, and it
 consumes `KU t`; so a reachable `In t` after `r` steps had a reachable `KU t` strictly
@@ -825,30 +799,5 @@ theorem isSubterm_func_cases {TSig : GTermSignature} {u : GTerm TSig} {f : TSig.
   | func ha h => exact .inr ⟨_, ha, h⟩
 
 /-! ## The carrier fact for theory heads -/
-
-/-- **Alien subterms of a theory-headed normal form, over `builtin ⊎ destructors`.**  At a
-symbol `f` of the base theory `R`, a subterm of the combined normal form of `f(args)` whose
-head is foreign to `R` (or which is an atom) occurs inside the normal form of some argument.
-This is `RTheory.Composable.alien_subterm` pushed through the destructor layer, which never
-fires at a theory symbol. -/
-theorem withDestructors_alien_subterm {TSig : GTermSignature} (R : RTheory TSig)
-    (D : DestructorRules TSig) (hc : R.Composable) (hd : D.DisjointFrom R)
-    {f : TSig.FunSym} (hf : R.isOpaque f = false) (args : List (GTerm TSig)) {u : GTerm TSig}
-    (hu : u.IsSubterm ((RTheory.withDestructors R D hc hd).rNorm (.func f args)))
-    (hhead : ∀ g bs, u = .func g bs → R.isOpaque g = true) :
-    ∃ a ∈ args, u.IsSubterm ((RTheory.withDestructors R D hc hd).rNorm a) := by
-  have hnone : D.ruleFor f = none := by
-    cases h : D.ruleFor f with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr, hhd⟩ := D.ruleFor_some h
-        have := hd.head_opaque r hr
-        rw [hhd, hf] at this
-        exact absurd this (by simp)
-  rw [withDestructors_rNorm R D hc hd, Normalization.norm_func,
-    destrTop_of_none R D hnone] at hu
-  obtain ⟨c, hc', hsub⟩ := hc.alien_subterm f hf _ u hu hhead
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hc'
-  exact ⟨a, ha, hsub⟩
 
 end Tamalean.Metatheory.KnowledgeInvariant

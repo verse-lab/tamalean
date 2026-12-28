@@ -1604,7 +1604,7 @@ the criteria keep, with their data `D`, accepts it, the test by which the search
 `dropStep`, and its steps' data apply no destructor); where it proposes none, a plan that marks a
 construction node irreducible (`constructionNormalCandidates`).  So the minimisation needs no
 proof, and stays untrusted: a minimised chain the test refuses gives way to the chain as built,
-and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
+and the plan is one the test accepts by construction (`closingSuffix_kept`).  `D` also says
 whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`), and its
 heuristic which lineages the collisions take (`Heuristic.tamarinLineage`). -/
 @[expose] def tryCloseSuffixMin (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -1614,19 +1614,6 @@ heuristic which lineages the collisions take (`Heuristic.tamarinLineage`). -/
   | some p => some p
   | none => (constructionNormalCandidates registry D next ctx).find?
       (planKept registry D next ctx)
-
-/-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
-criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
-theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry D next ctx = some p) :
-    planKept registry D next ctx p = true := by
-  unfold tryCloseSuffixMin at h
-  split at h
-  · rename_i q hq
-    cases h
-    exact List.find?_some hq
-  · exact List.find?_some h
 
 /-- **The plans of the contradiction to injective fact instances** at `ctx`, whose supply is
 `next`: each reduction `injectiveEdges` and `injectiveMonos` propose, with each case the checker
@@ -2321,17 +2308,6 @@ def rawMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 theorem caseFuel_le (budget : Option Nat) (fuel : Nat) : caseFuel budget fuel ≤ fuel := by
   unfold caseFuel
   split <;> omega
-
-/-- **A case is smaller than its step's list of cases** in the measure that makes the search a
-total function: its fuel is smaller, or its fuel is equal and the last two components are
-smaller. -/
-theorem caseFuel_lex (budget : Option Nat) (fuel x n : Nat) :
-    Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
-      (caseFuel budget fuel, x, 0, 0) (fuel, x, 1, n) := by
-  rcases Nat.lt_or_ge (caseFuel budget fuel) fuel with h | h
-  · exact Prod.Lex.left _ _ h
-  · rw [show caseFuel budget fuel = fuel from Nat.le_antisymm (caseFuel_le budget fuel) h]
-    exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
 
 /-- **What the search does at a leaf**, the context `ctx` with its supply `next` and its path's
 bookkeeping `memo`: it closes it at once, by a plan; it has no move there; or it takes a move,

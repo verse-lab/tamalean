@@ -525,14 +525,6 @@ def dropPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     | _ => true
   (if atoms.length < ctx.length then on atoms else none).orElse fun _ => on ctx
 
-/-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
-plan the bounded search finds for it with `fuel`, given its explicit leaves (`dropPlan?`); or a
-case. -/
-def dropOrKeep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (fuel : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
-
 /-- **The normal form of a case** at `ctx`, whose supply is `next`, on a path whose bookkeeping is
 `memo`: the first move on an equation the variants of a symbol solve (`variantEquationMoves`)
 that the checker accepts and that adds a constraint (`progresses`), or closes every case, with its

@@ -437,17 +437,6 @@ theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
       CtxRealized registry dt ctx → False :=
   checkLeafPlanFrom_soundOn registry R S hsources hv hn hn
 
-/-- Companion of `checkLeafPlanFrom_sound`: `checkLeafPlanListFrom_soundOn` at the traces the
-criteria keep. -/
-theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) :
-    ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
-      checkLeafPlanListFrom registry (R.checkerData.withGraphSources S) cases
-        plans = some leaves →
-      (∀ l ∈ leaves, CtxRealized registry dt l → False) →
-      (∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2) → False :=
-  checkLeafPlanListFrom_soundOn registry R S hsources hv hn hn
-
 /-- **The checker of plans with explicit, hinted leaves is sound with graph sources** over
 non-redundant traces, for sources certified over the traces the criteria keep:
 `checkLeafPlan_sound_graphOn` at those traces. -/

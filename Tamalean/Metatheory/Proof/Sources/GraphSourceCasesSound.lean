@@ -285,17 +285,6 @@ theorem kuStep_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       simp [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms] at hev
 
-/-- **A logged `KU` is attacker knowledge right after its step**, on a valid trace of a registry
-that concludes every `KU` it logs (`RegistryEvidence.kuConcluded`). -/
-theorem kuLogged_known {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [E : RegistryEvidence registry]
-    (hkc : E.kuConcluded = true) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {v : Sig.GTerm} {i : Nat} (h : dt.actionAtIdx (GAction.KU v) i) :
-    ∃ s, GSteps registry initialState (dt.take (i + 1)) s ∧ GFact.KU v ∈ s := by
-  obtain ⟨hi, hrule, -, hT, p, hp, hv⟩ := kuStep_origin htr h
-  have hc := E.kuConcluded_sound hkc _ hrule p hp
-  exact avail_after htr hi (GStep.mem_conclusion.mpr ⟨.KU p, hc, by rw [hT, evalT_KU, hv]⟩)
-
 /-! ## The step at the goal -/
 
 /-- **The instance of a step at the goal agrees with the step**: where the pattern `p` of the
