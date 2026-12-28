@@ -37,11 +37,13 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fact`/`Action` enums and their `FA`, the
 model's theories (`theories`: pairing, the supplied theories, the builtins, and the model's own
 `functions:` and `equations:` as `Theories.ConstructorSystem.theory`), its signature
-(`protocolSig := Model.sig theories FA`), its symbols' type `Fun` with a constant `Fun.«f»` per
-symbol, one `GProtocolRule`/`GLawfulProtocolRule` per rule, the model (`def model : DYModel FA`:
-its theories, its rules and its restrictions), and the registry the checker and the search run on, the model's split attacker,
-`abbrev registry := SplitAttacker.registry ι model.protocolRules` at the model's interpretation
-`ι` of its theories (`defaultAttackerRules … ++ protocolRules`),
+(`modelSig := Model.sig theories FA`, a constant `ModelFun.«f»` per symbol), its numbered twin
+(`protocolSig`, over the positions of the model's symbols, a constant `Fun.«f»` per symbol), one
+`GProtocolRule`/`GLawfulProtocolRule` per rule over each, the model (`def model : DYModel FA`:
+its theories, its rules and its restrictions), and the registry the checker and the search run on,
+the twin's split attacker, `abbrev registry := SplitAttacker.registry interpretation
+protocolRules` at the model's interpretation of its theories renamed to positions
+(`defaultAttackerRules … ++ protocolRules`),
 with its equations (`ModuloTheory`, the model's),
 its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`LawfulCarrier`),
 the facts about its rules that the proofs read, proved once from its shape
@@ -62,9 +64,10 @@ reason as a `TextbookDiagnostic` instance.  Then the model's bridges (`emitModel
 the facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
 once per model and not once per goal.  The model's lemmas are its statements, against the textbook
 attacker, written in Lean or read by the `.spthy` reader (`model.Holds φ`, `model.Sat φ`).  The
-tactics take them to the textbook registry through the model's bridges (`ModuloTheory.Holds
-registry.textbook φ`), and from there to the registry's attacker through the bridge from the
-textbook attacker, with these requirements.
+tactics take them to the twin's textbook registry through the model's bridges, numbered
+(`ModuloTheory.HoldsUnder registry.textbook restrictions (formula numbering φ)`), and from there
+to the registry's attacker through the bridge from the textbook attacker, with these
+requirements.
 
 Surface conventions:
 * public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes; as in
