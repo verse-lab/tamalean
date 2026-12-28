@@ -62,8 +62,7 @@ def pieceLeaves? (ctx : Ctx Sig) (ps : List (FramePiece Sig)) (p : FramePiece Si
 
 /-- **A piece the guard accepts**: its supply bounds its start, each piece cut out of it is deeper
 than it, and the framed checker accepts its sub-plan with its frame from its supply and its start,
-with the starts of the pieces cut out of it as the leaves.  The one evaluation of the framed
-checker on the piece, which the compiled code made before (`framePiecesData`), is this one. -/
+with the starts of the pieces cut out of it as the leaves. -/
 def pieceAccepted (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : LeafPlan Sig)
     (ps : List (FramePiece Sig)) (p : FramePiece Sig) : Bool :=

@@ -14,7 +14,7 @@ The framed check of `tamalean.check "kernel"` under `tamalean.settle "slice"`, t
 (`framedProofRef`, `RefutationInteractive.lean`): a file that imports this module has it.
 
 `framedProof` rebuilds the plan as a literal term, as the standard check does, and asks compiled
-code for the plan's pieces with their frames (`Search.framePiecesData`): for each piece its
+code for the plan's pieces with their frames (`Search.sliceSettled`): for each piece its
 supply, the context it starts from (the constraints of the context the plan reaches there that the
 plan below reads), its frame, and the pieces cut out of it.  Each piece is an auxiliary theorem,
 which the kernel checks when it is added: the supply bounds the start, and `checkFramedFrom`

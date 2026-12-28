@@ -15,7 +15,7 @@ Every reduction is sound in the extending form (`CaseExtends`), so it is sound o
 realized context, and the constraints it did not read still hold (`FramedSound.lean`): the kernel
 never verifies that a frame is complete.  A wrong frame makes the check fail, and nothing else.
 
-Untrusted compiled code computes the frame (`Search.frameOf`, `Framing.lean`).
+Untrusted compiled code computes the frame (`Search.framePieces`, `FramePieces.lean`).
 -/
 
 @[expose] public section

@@ -99,7 +99,6 @@ public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.CertifyStages
 public import Tamalean.Engine.Search.SettleWith
-public import Tamalean.Engine.Search.FrameSlice
 public import Tamalean.Engine.Search.LeafHintsFast
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Search.Seed

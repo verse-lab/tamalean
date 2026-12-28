@@ -486,48 +486,6 @@ theorem sliceSettled_eq_guarded (registry : GRuleRegistry Sig) [RegistryCarrier 
     sliceSettled registry D =
       guardedSettling (sliceFramer 4 sliceSettledBound registry D) registry D := rfl
 
-/-- **The read trace's framing of a plan, guarded, is accepted** (`slicePiecesDataIn`): the sliced
-plan it gives, encoded, with pieces the kernel accepts. -/
-theorem slicePiecesDataIn_accepted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry] {D : CriteriaData Sig} {bound drop : Nat} {ctx : Ctx Sig}
-    {plan : SliceIn Sig} {lpD : LeafPlanD} {out : List FramePieceD} {stats : Array FrameStat}
-    {line : String} {nodes : Nat} {acc : SliceAcc}
-    (h : slicePiecesDataIn registry D bound drop ctx plan =
-      some (lpD, out, stats, line, nodes, acc)) :
-    ∃ (sliced : LeafPlan Sig) (ps : List (FramePiece Sig)),
-      encodeLeafPlan registry sliced = some lpD ∧ ps.mapM (encodePiece registry) = some out ∧
-        PiecesAccepted registry D ctx sliced ps := by
-  unfold slicePiecesDataIn at h
-  simp only [Option.bind_eq_bind] at h
-  cases hc : sliceCandidateIn registry D bound drop ctx plan with
-  | none => simp [hc] at h
-  | some r =>
-      obtain ⟨sliced, pieces, stats', line', acc'⟩ := r
-      simp only [hc, Option.bind_some] at h
-      split at h
-      · rename_i d hd' ha
-        simp only [Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl, -⟩ := h
-        obtain ⟨plan', ps, henc, -, -, hmap, hacc⟩ := framedAnswer_accepted ha
-        exact ⟨plan', ps, henc, hmap, hacc⟩
-      · cases h
-
-/-- **The read trace's framing of a hinted plan, guarded, is accepted** (`slicePiecesData`; no
-tactic runs it: the framed check takes its pieces from the settling). -/
-theorem slicePiecesData_accepted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry] {D : CriteriaData Sig} {bound drop : Nat} {ctx : Ctx Sig}
-    {plan : LeafPlan Sig} {lpD : LeafPlanD} {out : List FramePieceD} {stats : Array FrameStat}
-    {line : String} {nodes : Nat}
-    (h : slicePiecesData registry D bound drop ctx plan = some (lpD, out, stats, line, nodes)) :
-    ∃ (sliced : LeafPlan Sig) (ps : List (FramePiece Sig)),
-      encodeLeafPlan registry sliced = some lpD ∧ ps.mapM (encodePiece registry) = some out ∧
-        PiecesAccepted registry D ctx sliced ps := by
-  unfold slicePiecesData at h
-  obtain ⟨⟨lpD', out', stats', line', nodes', acc⟩, hin, he⟩ := Option.map_eq_some_iff.mp h
-  simp only [Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, -⟩ := he
-  exact slicePiecesDataIn_accepted hin
-
 /-- **What `certify` gets under `tamalean.settle "slice"` is `certifyData`'s answer, or a framed
 plan that is accepted** (`certifyGuarded_cases` for `sliceSettled`). -/
 theorem certifySliced_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]

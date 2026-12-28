@@ -5,8 +5,8 @@ public import Tamalean.Engine.Search.Framing
 /-!
 # The frame of a plan, in pieces, each started from the constraints it reads
 
-`frameOf` (`Framing.lean`) walks a plan once and writes its frame as it goes.  Here the walk is in
-two passes, so that a piece of the plan can start from a **slice** of its context:
+The walk over the plan is in two passes, so that a piece of the plan can start from a **slice**
+of its context:
 
 * `chooseFrom` walks the plan on the real contexts alone and records, at each reduction, the
   constraints it reads, where each constraint of each case comes from (the context, or what the
@@ -223,29 +223,5 @@ asked (for comparisons with the plain checker). -/
 abbrev FramePieceD :=
   List Nat × (Nat × Nat) × List Checker.ConstraintD × Frame × List (List Nat) × Nat ×
     List Checker.ConstraintD
-
-/-- `framePieces`, checked by compiled code (`checkFramedFrom` on each piece gives the starts of
-the pieces cut out of it) and encoded.  `none` where there are no pieces, a check fails, or a
-context does not encode.  The tactic compiles a term that applies it, once per goal: not
-specialized to the model there (`sliceSettled`). -/
-@[nospecialize, noinline]
-def framePiecesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (bound : Nat) (withReal : Bool)
-    (ctx : Ctx Sig) (plan : LeafPlan Sig) :
-    Option (List FramePieceD × Array FrameStat) := do
-  let (pieces, stats) ← framePieces registry D bound (Supply.ofCtx ctx) ctx plan
-  let subPlan := fun (path : List Nat) => path.foldlM (fun (p : LeafPlan Sig) i =>
-    match p with
-    | .reduce _ cases => cases[i]?
-    | .leaf _ => none) plan
-  let out ← pieces.mapM fun p => do
-    let sub ← subPlan p.path
-    let leaves ← checkFramedFrom registry D p.next p.start p.frame sub
-    let starts ← p.subs.mapM fun q => (pieces.find? (·.path == q)).map (·.start)
-    unless leaves == starts do none
-    let start ← Checker.encodeCtx registry p.start
-    let real ← if withReal then Checker.encodeCtx registry p.real else some []
-    some (p.path, (p.next.term, p.next.slot), start, p.frame, p.subs, p.nodes, real)
-  some (out, stats)
 
 end Tamalean.Engine.Refutation.Search
