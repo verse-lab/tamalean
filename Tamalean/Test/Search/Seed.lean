@@ -279,7 +279,8 @@ error: the seed of the lemma is the reflected seed:
                 (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 1 }])
                   { val := 1 }))).or
           (NNFFormula.atom false
-            (FormulaAtom.mEq (GTerm.func SeedShapes.Fun.pair [GTerm.metaVar { val := 0 }, GTerm.const "c"])
+            (FormulaAtom.mEq
+              (GTerm.func ⟨{ name := "pair", arity := 2 }, ⋯⟩ [GTerm.metaVar { val := 0 }, GTerm.const "c"])
               (GTerm.metaVar { val := 1 })))))]
 -/
 #guard_msgs in

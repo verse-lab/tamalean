@@ -84,7 +84,7 @@ private def nothing : Unified S := ([], [])
 example : S.funSymbols.filter free.splitsAt = S.funSymbols := by decide +kernel
 example : S.funSymbols.filter nowhere.splitsAt = [] := by decide +kernel
 /-- Under a theory with destructor equations: at the constructors. -/
-example : S.funSymbols.filter psk.splitsAt = [Fun.h, Fun.senc, Fun.pair] := by decide +kernel
+example : S.funSymbols.filter psk.splitsAt = [Fun.pair, Fun.h, Fun.senc] := by decide +kernel
 
 section DiffieHellman
 open Tamalean.Examples.DH

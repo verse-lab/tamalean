@@ -289,7 +289,7 @@ example : mayBeHeaded registry.theory [] Fun.pair exp01 = true ∧
     leafCloses registry markedPairLeaf = true := by
   have hpair : registry.theory.argwise Fun.pair = true := by decide +kernel
   exact ⟨by decide +kernel, ⟨Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide +kernel,
-    by decide +kernel, by decide +kernel, .inl fun _ => by simp [mayBeHeaded, pair23, hpair, Fun.pair, Fun.exp]⟩,
+    by decide +kernel, by decide +kernel, .inl fun _ => by simp [mayBeHeaded, pair23, hpair]; decide⟩,
     by decide +kernel⟩
 
 /-- The pattern `exp('g', ?0)`. -/
