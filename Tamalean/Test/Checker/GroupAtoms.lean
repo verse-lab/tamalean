@@ -33,8 +33,10 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
    by the kernel: `h(?0) = h(?3)·~1·~2⁻¹` with the hashes and the names apart, a fresh name and a
    public one, one atom apart from all others, and `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2` with the pairs
    apart; with a term that may be anything, where its count does not divide the atom's
-   (`?0·?0 = ~1`, `?0 ⊕ ?0 ⊕ ~1 = zero`), and a term sorted as a name whose counts have a common
-   divisor (`?0·?0` for `~1`); and what it leaves: no atom known apart from the others, a term
+   (`?0·?0 = ~1`, `?0 ⊕ ?0 ⊕ ~1 = zero`), a term sorted as a name whose counts have a common
+   divisor (`?0·?0` for `~1`), and one with an atom that is no such name and that no other atom
+   counts (`~0 ⊕ ~1 ⊕ $2` sorted public, `<~0, ~1> ⊕ <?2, ~1>` sorted fresh with the pairs apart by
+   an argument); and what it leaves: no atom known apart from the others, a term
    that may be anything whose count divides the atom's, a true equation, a count xor takes
    modulo 2;
 4. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
@@ -407,6 +409,40 @@ example : atomConflict registry
 -- a term sorted as a name: `?0 ⊕ ?0` is `zero`, `?0 ⊕ ?1` may be a name
 #guard atomConflict registry [isFresh (mv 1), eq (xorP (mv 0) (mv 0)) (mv 1)]
 #guard !atomConflict registry [isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (mv 2)]
+
+private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
+
+/-- **A sum sorted public whose atoms are apart**: `~0 ⊕ ~1 ⊕ $2`, where `~0 ≠ ~1`.  Its atom `~0`
+is no public name, and no other atom counts it, so the public name counts it once. -/
+private def publicSum : Ctx S :=
+  [neq (mv 0) (mv 1), isFresh (mv 0), isFresh (mv 1), isConst (mv 2),
+    isConst (xorP (xorP (mv 0) (mv 1)) (mv 2))]
+
+example : atomConflict registry publicSum = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt publicSum) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: the fresh names not known apart, where `~0 = ~1` makes the sum `$2`
+#guard !atomConflict registry publicSum.tail
+-- left: a term that may be anything, which may cancel `~0`
+#guard !atomConflict registry
+  [neq (mv 0) (mv 1), isFresh (mv 0), isFresh (mv 1), isConst (xorP (xorP (mv 0) (mv 1)) (mv 3))]
+
+/-- **A sum sorted fresh whose pairs are apart by an argument**: `<~0, ~1> ⊕ <?2, ~1>`, where
+`?2 ≠ ~0`.  The pair `<~0, ~1>` is no name, and the other pair, apart from it by its first
+argument, does not count it. -/
+private def pairSum : Ctx S :=
+  [neq (mv 2) (mv 0), isFresh (mv 0), isFresh (mv 1),
+    isFresh (xorP (pairP (mv 0) (mv 1)) (pairP (mv 2) (mv 1)))]
+
+example : atomConflict registry pairSum = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt pairSum) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: the first arguments not known apart
+#guard !atomConflict registry pairSum.tail
 
 /-- The open leaves of the search from a context, as for `DH.openLeaves`. -/
 private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=

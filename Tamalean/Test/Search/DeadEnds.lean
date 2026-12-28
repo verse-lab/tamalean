@@ -308,7 +308,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(~?0)
     actions:  K(~?0)
 constraints: (#61, 0) ~~> (#53, 0); (#54, 0) ~~> (#53, 0); ~?15 ≠ ~?27; (#50, 0) ~~> (#42, 0); (#43, 0) ~~> (#42, 0); (#39, 0) ~~> (#31, 0); (#9, 0) ~~> (#31, 0); ~?7 ≠ ~?15; (#28, 0) ~~> (#19, 0); (#21, 0) ~~> (#19, 0); (#20, 0) ~~> (#8, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
-30 other open leaves, in the search's order:
+28 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#57, 0) ~~> (#56, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#57, 0) ~~> (#56, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out #57` — case-split the sources of Out(?33)
@@ -321,7 +321,7 @@ constraints: (#61, 0) ~~> (#53, 0); (#54, 0) ~~> (#53, 0); ~?15 ≠ ~?27; (#50, 
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #54` — the step that emitted KU(xor(xor(xor(xor(xor(~?15, ~?27), pair(?10, ?11)), pair(~?13, ~?14)), pair(~?25, ~?26)), pair(?32, ?33)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #59` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?15, ~?27), ?30), ?32), pair(?10, ?11)), pair(~?13, ~?14)), pair(~?25, ~?26)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #53` — the step that emitted KU(xor(xor(~?27, pair(~?25, ~?26)), pair(?30, ?31)))
-  … and 18 more
+  … and 16 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
@@ -625,39 +625,38 @@ the leaf records the opening of `∃#1. K(~?0) @ #1`, which the step tactics do 
 (`Tamalean/Test/Tactics/StepsSolved.lean`). -/
 
 /--
-info: refute: 32 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
+info: refute: 31 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
   1. out of fuel: this path used up its fuel; the search's next move there: `origin KU #30` — the step that emitted KU(xor(xor(xor(xor(~?0, ~?7), ~?11), pair(~?5, ~?6)), pair(~?9, ~?10)))
   2. out of fuel: this path used up its fuel; the search's next move there: `chase Out #32` — case-split the sources of Out(?16)
-  3. out of fuel: this path used up its fuel; the search's next move there: `chase Out #32` — case-split the sources of Out(?17)
-  4. out of fuel: this path used up its fuel; the search's next move there: `chase Out #33` — case-split the sources of Out(?17)
-  5. out of fuel: this path used up its fuel; the search's next move there: `chase KD #34` — case-split the sources of KD(xor(xor(xor(~?11, ?16), pair(~?9, ~?10)), pair(?14, ?15)))
-  6. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, $?17), pair(~?9, ~?10)), pair(?14, ?15)))
-  7. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, ~?17), pair(~?9, ~?10)), pair(?14, ?15)))
-  8. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15)), pair(?17, ?18)))
-  9. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?17, ?18) = xor(xor(xor(~?11, ?16), pair(~?9, ~?10)), pair(?14, ?15)) for ?18: ?18 = xor(xor(xor(xor(~?11, ?16), ?17), pair(~?9, ~?10)), pair(?14, ?15))
-  10. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve zero() = xor(xor(xor(~?11, ?16), pair(~?9, ~?10)), pair(?14, ?15)) for ?16: ?16 = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15))
-  11. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(~?9, ~?10) and pair(?14, ?15), atoms of zero() = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15)): equal or apart
-  12. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?14, ?15) = xor(xor(~?11, ?13), pair(~?9, ~?10)) for ?13: ?13 = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15))
+  3. out of fuel: this path used up its fuel; the search's next move there: case split on ~?9 = ~?10
+  4. out of fuel: this path used up its fuel; the search's next move there: `chase KD #34` — case-split the sources of KD(xor(xor(xor(~?11, ?16), pair(~?9, ~?10)), pair(?14, ?15)))
+  5. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, $?17), pair(~?9, ~?10)), pair(?14, ?15)))
+  6. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, ~?17), pair(~?9, ~?10)), pair(?14, ?15)))
+  7. out of fuel: this path used up its fuel; the search's next move there: `origin KU #32` — the step that emitted KU(xor(xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15)), pair(?17, ?18)))
+  8. out of fuel: this path used up its fuel; the search's next move there: `origin KU #37` — the step that emitted KU(xor(xor(xor(xor(~?11, ?16), ?17), pair(~?9, ~?10)), pair(?14, ?15)))
+  9. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve zero() = xor(xor(xor(~?11, ?16), pair(~?9, ~?10)), pair(?14, ?15)) for ?16: ?16 = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15))
+  10. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(~?9, ~?10) and pair(?14, ?15), atoms of zero() = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15)): equal or apart
+  11. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?14, ?15) = xor(xor(~?11, ?13), pair(~?9, ~?10)) for ?13: ?13 = xor(xor(~?11, pair(~?9, ~?10)), pair(?14, ?15))
+  12. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#31, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
   13. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#31, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
-  14. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#31, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
-  15. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#27, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
-  16. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#20, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
-  17. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: case split on ~?0 = ~?5
-  18. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: name xor(xor(~?0, ~?7), pair(~?5, ~?6)) by a new variable, for isFresh(xor(xor(~?0, ~?7), pair(~?5, ~?6)))
-  19. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(?8, ?9) and pair(~?5, ~?6), atoms of pair(?8, ?9) = xor(xor(~?0, ~?7), pair(~?5, ~?6)): equal or apart
-  20. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?8, ?9) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?9: ?9 = xor(xor(xor(~?0, ~?7), ?8), pair(~?5, ~?6))
-  21. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split zero() = xor(xor(~?0, ~?7), pair(~?5, ~?6)) on the ways to identify its nonces
+  14. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#27, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
+  15. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#20, 0) ~~> (#19, 0) ends there, or takes a deconstruction step
+  16. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: case split on ~?0 = ~?5
+  17. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: name xor(xor(~?0, ~?7), pair(~?5, ~?6)) by a new variable, for isFresh(xor(xor(~?0, ~?7), pair(~?5, ~?6)))
+  18. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(?8, ?9) and pair(~?5, ~?6), atoms of pair(?8, ?9) = xor(xor(~?0, ~?7), pair(~?5, ~?6)): equal or apart
+  19. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?8, ?9) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?9: ?9 = xor(xor(xor(~?0, ~?7), ?8), pair(~?5, ~?6))
+  20. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split zero() = xor(xor(~?0, ~?7), pair(~?5, ~?6)) on the ways to identify its nonces
+  21. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?10, ?11) = xor(xor(~?7, ?9), pair(~?5, ~?6)) for ?9: ?9 = xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))
   22. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?10, ?11) = xor(xor(~?7, ?9), pair(~?5, ~?6)) for ?9: ?9 = xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))
-  23. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?10, ?11) = xor(xor(~?7, ?9), pair(~?5, ~?6)) for ?9: ?9 = xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))
+  23. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#20, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
   24. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#20, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
-  25. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#20, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
-  26. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#16, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
-  27. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#9, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
-  28. no source for the attacker fact KU(~?0) at #2
-  29. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the steps that take Fr(~?0) coincide, and so do those that generate it
-  30. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
-  31. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?4, ?5) = xor(?4, ?5) for ?5: ?5 = xor(xor(?4, ?5), ?4)
-  32. no source for the attacker fact KU(zero()) at #2
+  25. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#16, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
+  26. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#9, 0) ~~> (#8, 0) ends there, or takes a deconstruction step
+  27. no source for the attacker fact KU(~?0) at #2
+  28. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the steps that take Fr(~?0) coincide, and so do those that generate it
+  29. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+  30. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?4, ?5) = xor(?4, ?5) for ?5: ?5 = xor(xor(?4, ?5), ?4)
+  31. no source for the attacker fact KU(zero()) at #2
 ---
 error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: `origin KU #30` — the step that emitted KU(xor(xor(xor(xor(~?0, ~?7), ~?11), pair(~?5, ~?6)), pair(~?9, ~?10)))
 -/
