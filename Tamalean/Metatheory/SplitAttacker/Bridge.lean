@@ -14,9 +14,8 @@ A lemma of a model (`model.Holds φ`, `model.Sat ψ`) is the statement the engin
 about: the same proposition over the textbook registry of the model's split registry
 (`GRuleRegistry.textbook`), under the model's restrictions.  The two sides have the same traces
 because the split registry's protocol rules are the model's (`protocolRules_registry`), and the
-textbook registry adds the textbook attacker for the model's unions, which is the model's attacker
-(`DYModel.isDY`) when the theories' attacker rules are the rules that take the unions apart
-(`SplitAttacker.TakesUnionsApart`, `rfl` at a model of the library's builtins).
+textbook registry adds the textbook attacker's own rules and the theories' attacker rules, which
+together are the model's attacker (`DYModel.isDY`).
 
 A lemma of a model holds under every valuation of its free variables; the engine's statements
 evaluate the formula, and the restrictions, at one valuation (`TraceFormula.dummyTV`).  The two
@@ -155,26 +154,22 @@ theorem protocolRules_registry :
     List.filter_eq_self.mpr fun lr hlr => List.all_eq_true.mp M.protocol_wf lr hlr
   rw [h1, h2, List.nil_append]
 
-/-- **The textbook registry of the split registry has the model's rules**, when the theories'
-attacker rules take the unions apart. -/
-theorem textbook_rules (hU : TakesUnionsApart M) : (registry M).textbook.rules = M.rules := by
+/-- **The textbook registry of the split registry has the model's rules.** -/
+theorem textbook_rules : (registry M).textbook.rules = M.rules := by
   rw [GRuleRegistry.textbook_rules, protocolRules_registry]
-  show TextbookAttacker.rulesWith _ (unions M) ++ M.protocolRules =
+  show TextbookAttacker.baseRules _ ++ theoryRules M ++ M.protocolRules =
     M.attacker ++ M.protocolRules
-  rw [M.isDY, TextbookAttacker.rulesWith, TextbookAttacker.baseRules, TextbookAttacker.rules]
-  rw [show (M.theories.attach.flatMap fun ⟨T, hT⟩ =>
-      T.attackerRules.map (GLawfulProtocolRule.rename (Theory.embed FA hT))) = _ from hU]
+  rw [M.isDY, TextbookAttacker.baseRules, TextbookAttacker.rules, theoryRules]
 
 /-- **The bridge for all-traces lemmas**: a lemma of the model is the statement over the textbook
 registry of its split registry, under the model's restrictions, for a closed formula under closed
-restrictions, when the theories' attacker rules take the unions apart. -/
-theorem holds_iff (hU : TakesUnionsApart M)
-    (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true) {φ : TraceFormula (Model.sig M.theories FA)}
-    (hφ : (φ.toNNF true).closed = true) :
+restrictions. -/
+theorem holds_iff (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true)
+    {φ : TraceFormula (Model.sig M.theories FA)} (hφ : (φ.toNNF true).closed = true) :
     M.Holds φ ↔
       ModuloTheory.HoldsUnder (registry M).textbook M.restrictions φ := by
   unfold Model.Holds Model.Traces ModuloTheory.HoldsUnder ModuloTheory.AdmittedTraces
-  rw [textbook_rules M hU]
+  rw [textbook_rules M]
   refine forall_congr' fun t => ?_
   have hr : (∀ r ∈ M.restrictions, ∀ tv iv, r.evalE M.equations t tv iv) ↔
       ∀ r ∈ M.restrictions,
@@ -186,13 +181,12 @@ theorem holds_iff (hU : TakesUnionsApart M)
   exact imp_congr (and_congr Iff.rfl (and_congr Iff.rfl hr)) hf
 
 /-- **The bridge for exists-trace lemmas**, under the same conditions. -/
-theorem sat_iff (hU : TakesUnionsApart M)
-    (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true) {ψ : TraceFormula (Model.sig M.theories FA)}
-    (hψ : (ψ.toNNF true).closed = true) :
+theorem sat_iff (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true)
+    {ψ : TraceFormula (Model.sig M.theories FA)} (hψ : (ψ.toNNF true).closed = true) :
     M.Sat ψ ↔
       ModuloTheory.SatUnder (registry M).textbook M.restrictions ψ := by
   unfold Model.Sat Model.Traces ModuloTheory.SatUnder ModuloTheory.AdmittedTraces
-  rw [textbook_rules M hU]
+  rw [textbook_rules M]
   refine exists_congr fun t => ?_
   have hr : (∀ r ∈ M.restrictions, ∀ tv iv, r.evalE M.equations t tv iv) ↔
       ∀ r ∈ M.restrictions,
@@ -205,10 +199,10 @@ theorem sat_iff (hU : TakesUnionsApart M)
 
 /-- Without restrictions, a lemma of the model is `ModuloTheory.Holds` of the textbook
 registry. -/
-theorem holds_iff_of_nil (hU : TakesUnionsApart M)
-    (h : M.restrictions = []) {φ : TraceFormula (Model.sig M.theories FA)} (hφ : (φ.toNNF true).closed = true) :
+theorem holds_iff_of_nil (h : M.restrictions = []) {φ : TraceFormula (Model.sig M.theories FA)}
+    (hφ : (φ.toNNF true).closed = true) :
     M.Holds φ ↔ ModuloTheory.Holds (registry M).textbook φ := by
-  rw [holds_iff M hU (by simp [h]) hφ, h]
+  rw [holds_iff M (by simp [h]) hφ, h]
   unfold ModuloTheory.HoldsUnder ModuloTheory.AdmittedTraces ModuloTheory.Holds
     TraceFormula.HoldsE
   simp only [List.not_mem_nil, false_imp_iff, imp_true_iff, and_true]
@@ -216,10 +210,10 @@ theorem holds_iff_of_nil (hU : TakesUnionsApart M)
 
 /-- Without restrictions, an exists-trace lemma of the model is `ModuloTheory.Sat` of the textbook
 registry. -/
-theorem sat_iff_of_nil (hU : TakesUnionsApart M)
-    (h : M.restrictions = []) {ψ : TraceFormula (Model.sig M.theories FA)} (hψ : (ψ.toNNF true).closed = true) :
+theorem sat_iff_of_nil (h : M.restrictions = []) {ψ : TraceFormula (Model.sig M.theories FA)}
+    (hψ : (ψ.toNNF true).closed = true) :
     M.Sat ψ ↔ ModuloTheory.Sat (registry M).textbook ψ := by
-  rw [sat_iff M hU (by simp [h]) hψ, h]
+  rw [sat_iff M (by simp [h]) hψ, h]
   unfold ModuloTheory.SatUnder ModuloTheory.AdmittedTraces ModuloTheory.Sat TraceFormula.SatE
   simp only [List.not_mem_nil, false_imp_iff, imp_true_iff, and_true]
   exact ⟨fun ⟨dt, ⟨hq, hf⟩, he⟩ => ⟨dt, hq, hf, he⟩, fun ⟨dt, hq, hf, he⟩ => ⟨dt, ⟨hq, hf⟩, he⟩⟩

@@ -81,12 +81,6 @@ theorem eqOf_destructorRule? {e : GTermPattern TSig × GTermPattern TSig}
 
 end
 
-/-- The union symbol `u` as the symbols of the multiset theory, when it has the arity of a
-union. -/
-def multisetSymbols? {TSig : GTermSignature} (u : TSig.FunSym) :
-    Option (Engine.Theories.Multiset.Symbols TSig) :=
-  if h : [u].map TSig.funArity = [2] then some ⟨u, h⟩ else none
-
 /-! ## Per model -/
 
 variable {FA : FASig} (M : DYModel FA)
@@ -101,14 +95,15 @@ theorem mem_of_baseTheories_eq {T : Theory} (h : baseTheories M = [T]) : T ∈ M
 def theorySymbols : List (Model.sig M.theories FA).FunSym :=
   M.theories.attach.flatMap fun ⟨T, hT⟩ => (deconstructed T).map (Theory.embed FA hT).fn
 
-/-- **The unions the attacker takes apart**: the theories' union symbols, as the symbols of
-the multiset theory (`ModuloTheory.unions`). -/
-def unions : List (Engine.Theories.Multiset.Symbols (Model.sig M.theories FA).toGTermSignature) :=
-  (M.theories.attach.flatMap fun ⟨T, hT⟩ =>
-    (unionSymbolsOf T).map (Theory.embed FA hT).fn).filterMap multisetSymbols?
+/-- **The theories' attacker rules**, in the model's signature: the textbook attacker's rules
+besides its own (`TextbookAttacker.rules`). -/
+def theoryRules : List (GLawfulProtocolRule (Model.sig M.theories FA)) :=
+  M.theories.attach.flatMap fun ⟨T, hT⟩ =>
+    T.attackerRules.map (GLawfulProtocolRule.rename (Theory.embed FA hT))
 
-/-- The union symbols: the unions'. -/
-def unionSymbols : List (Model.sig M.theories FA).FunSym := (unions M).map (·.mun)
+/-- **The union symbols**: those the theories' attacker rules take apart (`takeApartSymbol?`). -/
+def unionSymbols : List (Model.sig M.theories FA).FunSym :=
+  (theoryRules M).filterMap takeApartSymbol?
 
 /-- The equations of the base theories, in the model's order. -/
 def baseEquations : Equations (Model.sig M.theories FA).toGTermSignature :=
@@ -153,20 +148,10 @@ def registry : GRuleRegistry (Model.sig M.theories FA) where
   constructorOnly := protocolConstructorOnly M
   constructorOnly_sound := GRuleRegistry.rules_constructorOnly_of_default_protocol
 
-/-- The registry's equations are the model's, and its unions the theories'. -/
+/-- The registry's equations and theories' attacker rules are the model's. -/
 instance : ModuloTheory (registry M) where
   equations := M.equations
-  unions := unions M
-
-/-- **All theories' attacker rules together are one `takeApart` rule per multiset union**: then
-the textbook attacker of the model (`TextbookAttacker.rules`) is the engine's textbook attacker
-for the unions (`TextbookAttacker.rulesWith`).  Without the multiset theory both sides are
-empty; with it both are `[takeApart mun]`.  Only a theory that brings another attacker rule
-breaks it.  It holds by `rfl` at a concrete model. -/
-def TakesUnionsApart : Prop :=
-  (M.theories.attach.flatMap fun ⟨T, hT⟩ =>
-      T.attackerRules.map (GLawfulProtocolRule.rename (Theory.embed FA hT))) =
-    (unions M).map (Engine.Theories.Multiset.takeApart _)
+  attackerRules := theoryRules M
 
 end SplitAttacker
 

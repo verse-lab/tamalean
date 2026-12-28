@@ -10,7 +10,7 @@ theory whose equations all have the shape `f(args) = x`, with `x` a variable, or
 with `c` a nullary symbol, is a *layer* (`isLayer`): its equations lie on top of the others.
 Every other theory is a *base* theory.  Its symbols get the theory deconstructions
 (`deconstructed`), except its union symbols: those its attacker rules take apart, read off the
-rules' shape `[K(f(x, y))] --> [K(_)]` (`takeApartSymbol?`).  The split attacker
+rules' shape `[K(f(x, y))] --> [K(x)]` (`takeApartSymbol?`).  The split attacker
 (`Tamalean/Metatheory/SplitAttacker/Model.lean`) and the frontend read these.
 -/
 
@@ -36,11 +36,13 @@ ground one. -/
 def isLayer (T : Theory) : Bool :=
   T.equations.all fun e => isDestructorShape e || isGround e
 
-/-- The symbol a rule takes apart, when the rule has the shape `[K(f(x, y))] --> [K(_)]`. -/
+/-- **The union a rule takes apart**: `f`, when the rule is `[K(f(x, y))] --> [K(x)]`, with `x` and
+`y` distinct variables and no side condition (Tamarin's `d_union`, over `K`). -/
 def takeApartSymbol? {Sig : GProtocolSignature} (lr : GLawfulProtocolRule Sig) :
     Option Sig.FunSym :=
   match lr.rule.premises, lr.rule.actions, lr.rule.conclusions with
-  | [.K (.func f [_, _])], [], [.K _] => some f
+  | [.K (.func f [.metaVar x, .metaVar y])], [], [.K (.metaVar z)] =>
+      if z = x ∧ x ≠ y ∧ lr.rule.sideConditions.isEmpty then some f else none
   | _, _, _ => none
 
 /-- The union symbols of a theory: those its attacker rules take apart. -/

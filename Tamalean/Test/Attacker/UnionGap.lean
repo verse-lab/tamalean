@@ -85,14 +85,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-- The builtin's one symbol reaches the attacker as a union symbol, and as no theory symbol:
 the registry has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`). -/
-example : unionSymbols = [Fun.mun] := rfl
+example : SplitAttacker.unionSymbols model = [Fun.mun] := rfl
 
-/-- The multiset theory names the same symbol (`theorySymbols`), and the model's equations list it
-as their union symbol, from which the textbook attacker takes the rule that takes a union apart. -/
-example : ModuloTheory.unions registry = [theorySymbols] ∧ theorySymbols.mun = Fun.mun :=
-  ⟨rfl, rfl⟩
+/-- The multiset theory names the same symbol (`theorySymbols`), and its rule takes it apart: the
+textbook attacker's union symbol. -/
+example : ModuloTheory.unionSymbols registry = [Fun.mun] ∧ theorySymbols.mun = Fun.mun :=
+  ⟨by decide +kernel, rfl⟩
 example : registry.rules =
-    defaultAttackerRules protocolSig axioms [] unionSymbols ++ [R] := rfl
+    defaultAttackerRules protocolSig axioms [] [Fun.mun] ++ [R] := rfl
 
 /-- The attacker's rules, against the message theory Tamarin shows for the file.  Its
 construction rules `c_pair`, `coerce`, `pub`, `fresh` and `c_union` are `ku_pair`, `coerce`,
@@ -374,7 +374,7 @@ example : registry.Grounded :=
   GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide) (by decide)
 example : registry.frFromFreshB = true := by decide
 example : registry.freshPayloadCheck = true := by decide
-example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :=
+example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] [Fun.mun] :=
   ⟨rfl, by decide⟩
 
 /-! ## The exposure analysis
@@ -404,7 +404,7 @@ example : Exposure.ExposureLaw registry.theory unionOpen :=
   Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
     destructors _ _
 
-example : Exposure.UnionExposure registry.theory unionOpen unionSymbols :=
+example : Exposure.UnionExposure registry.theory unionOpen [Fun.mun] :=
   Tamalean.Metatheory.Theories.Multiset.unionExposure registryUnionElements.carrier destructors
 
 /-- `x ++ y`, the pattern of the premise of `d_mun`. -/
@@ -412,7 +412,7 @@ private def unionPattern : protocolSig.GTermPattern :=
   .func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- With the union symbol, both parts of `x ++ y` pass their exposure up to it… -/
-example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols unionPattern =
+example : Exposure.strictSites registry.theory.argwise unionOpen [Fun.mun] unionPattern =
     [⟨0⟩, ⟨1⟩] := by decide
 
 /-- …without it, neither does, as far as the analysis knows… -/
@@ -420,12 +420,12 @@ example : Exposure.strictSites registry.theory.argwise unionOpen [] unionPattern
   decide
 
 /-- …and an application of the union symbol to another number of arguments is no union. -/
-example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols
+example : Exposure.strictSites registry.theory.argwise unionOpen [Fun.mun]
     (.func Fun.mun [.metaVar ⟨0⟩]) = [] := by decide
 
 /-- **With the union symbol the check passes on every rule**, and the analysis names `R`'s
 output as the place where `~s` reaches the attacker… -/
-example : (Exposure.exposureTable registry.theory.argwise unionOpen unionSymbols
+example : (Exposure.exposureTable registry.theory.argwise unionOpen [Fun.mun]
       registry.rules).map (fun e => (e.target.isName R, e.sites.map (·.1.name))) =
     [(true, ["R"])] := by
   decide

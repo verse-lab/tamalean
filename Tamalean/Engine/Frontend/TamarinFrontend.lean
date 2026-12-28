@@ -212,10 +212,9 @@ subterm builtins' and the model's own) lie on it (`RTheory.withDestructors`); th
 normalizes rule projections and query boundaries without protocol-specific calls to the
 normalizer.  The split attacker gives the base theory's symbols Tamarin's theory-deconstruction
 rules (`AttackerRules.kdTheoryRule`) and its union symbols the union deconstruction `d_union`
-(`AttackerRules.kdUnionRule`); the frontend emits them as `builtinSymbols` and `unionSymbols`
-(`SplitAttacker.deconstructed`, `SplitAttacker.unionSymbolsOf`), and `theorySymbols` names the
-base theory's symbols as its engine implementation takes them (`TheoryImpl.symbolsIn`).  The
-frontend only generates
+(`AttackerRules.kdUnionRule`); the frontend emits the former as `builtinSymbols`
+(`SplitAttacker.deconstructed`), and `theorySymbols` names the base theory's symbols as its engine
+implementation takes them (`TheoryImpl.symbolsIn`).  The frontend only generates
 that text, so core does not import the theory library: a module using an equational builtin must
 itself import the theory module (`Tamalean.Metatheory.Theories.DHGroup`, `.DH`, `.Xor`,
 `.Multiset` or `.DHModule`).
@@ -494,14 +493,13 @@ inductive VSort where | msg | fresh | pub
   deriving DecidableEq, Inhabited
 
 /-- **What the frontend reads off a theory** (`theorySummary`): its declarations, whether it is a
-layer, its equations in the surface syntax, the symbols that get the theory deconstructions, its
-union symbols and the names of its attacker rules. -/
+layer, its equations in the surface syntax, the symbols that get the theory deconstructions and the
+names of its attacker rules. -/
 structure TheoryInfo where
   decls : Array (String × Nat) := #[]
   layer : Bool := false
   equations : Array String := #[]
   deconstructed : Array String := #[]
-  unions : Array String := #[]
   rules : Array String := #[]
   deriving Inhabited
 
@@ -520,7 +518,6 @@ def TheoryInfo.ofLines (ls : List String) : TheoryInfo := Id.run do
     | "layer" => t := { t with layer := true }
     | "eq" => t := { t with equations := t.equations.push rest }
     | "deconstructed" => t := { t with deconstructed := t.deconstructed.push rest }
-    | "union" => t := { t with unions := t.unions.push rest }
     | "rule" => t := { t with rules := t.rules.push rest }
     | _ => pure ()
   return t
@@ -557,9 +554,8 @@ structure Tables where
   baseConst : Option String := none
   /-- the base theory's declarations' names -/
   baseDecls : Array String := #[]
-  /-- the base theory's symbols that get the theory deconstructions, and its union symbols -/
+  /-- the base theory's symbols that get the theory deconstructions -/
   deconstructed : Array String := #[]
-  unions : Array String := #[]
   /-- the layers' equations, in the order of the theory list (`eqStx` nodes) -/
   builtinEqs : Array Syntax := #[]
   /-- the model's own declarations (`functions:`), each once, in order -/
@@ -1293,11 +1289,6 @@ def builtinTheory? (name : String) : Option (Name × Tamalean.Spec.Theory) :=
 /-- The builtin names this frontend accepts, for error messages. -/
 def supportedBuiltins : String := ", ".intercalate (builtinTheories.map (·.1))
 
-/-- The model's union symbols, as the generated code names them: `unionSymbols` under a base
-theory that has some, the empty list otherwise. -/
-def unionSymbolsName (tables : Tables) : String :=
-  if tables.unions.isEmpty then "[]" else "unionSymbols"
-
 /-- The model's theory-deconstruction symbols, as the generated code names them:
 `builtinSymbols` under a base theory that has some, the empty list otherwise. -/
 def theorySymbolsName (tables : Tables) : String :=
@@ -1450,13 +1441,10 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
 (`model.Holds φ`, `model.Sat ψ`) to the statement the tactics prove, over the textbook registry of
 its split registry (`registry.textbook`), under the model's restrictions (`HoldsUnder`,
 `SatUnder`) where the theory has any, for a closed formula.  They are
-`SplitAttacker.holds_iff` and `sat_iff` (or their forms without restrictions) at the model:
-its builtins' attacker rules take its unions apart (`model_takesUnionsApart`, by `rfl`) and its
+`SplitAttacker.holds_iff` and `sat_iff` (or their forms without restrictions) at the model: its
 restrictions are closed (by the kernel).  The tactics rewrite a lemma of the model with them first
 (`ModelBridge.lean`). -/
 def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
-  emitCmd ("theorem model_takesUnionsApart : " ++
-    "Tamalean.Metatheory.SplitAttacker.TakesUnionsApart model := rfl")
   let (holds, sat, bridge, hyp) := if restricted then
       ("Tamalean.Engine.ModuloTheory.HoldsUnder (Tamalean.Engine.GRuleRegistry.textbook registry) \
           restrictions",
@@ -1470,7 +1458,7 @@ def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
     emitCmd (s!"theorem {name} \{φ : Tamalean.Spec.TraceFormula protocolSig}\n" ++
       "    (hφ : (φ.toNNF true).closed = true) :\n" ++
       s!"    model.{lhs} φ ↔ {stmt} φ :=\n" ++
-      s!"  Tamalean.Metatheory.SplitAttacker.{thm}{bridge} model model_takesUnionsApart {hyp} hφ")
+      s!"  Tamalean.Metatheory.SplitAttacker.{thm}{bridge} model {hyp} hφ")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations.  Over
@@ -2158,11 +2146,12 @@ registry, with no decision of its own:
 
 The merges' facts, the pairing head's requirements on the attacker's rules and the criteria's
 requirements read the split too (`emitRedundancyCriteria`). -/
-def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := do
+def emitRegistryFacts (registry ps thys : String) : CommandElabM Unit := do
   let split := s!"{registry}_split"
   emitCmd (s!"theorem {split} :\n" ++
     s!"    Tamalean.Engine.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
-    s!"      {unions} :=\n  Tamalean.Metatheory.SplitAttacker.protocolSplit model (by decide +kernel)")
+    "      (Tamalean.Metatheory.SplitAttacker.unionSymbols model) :=\n" ++
+    "  Tamalean.Metatheory.SplitAttacker.protocolSplit model (by decide +kernel)")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Metatheory.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
   let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
@@ -3261,9 +3250,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "Tamalean.Metatheory.SplitAttacker.registry model")
   emitModelTheory "GTheory.ofRTheory rtheory" tables.theory tables.baseConst
   let thys := theorySymbolsName tables
-  let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
-  emitRegistryFacts "registry" ruleNames thys unions
+  emitRegistryFacts "registry" ruleNames thys
   -- the theory's facts for the leaf tactics
   emitLeafTheory tables.theory "registry" (ground := true)
   -- the laws of the carrier that the completeness proofs read
@@ -3289,10 +3277,10 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     | none => pure []
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
     (exposure := exposure)
-  if let (some proofs, some (_, carrier)) :=
+  if let (some proofs, some (head, carrier)) :=
       (exposureProofs tables.theory (layerRules true),
         unionProofs tables.theory "rtheory" (ground := true)) then
-    emitExposureSources "registry" unions proofs carrier (layer := layerRules true)
+    emitExposureSources "registry" s!"[{head}]" proofs carrier (layer := layerRules true)
   -- The requirements of the bridge from the textbook attacker, over the carrier with the ground
   -- equations.
   emitTextbook "registry" tables.theory (ground := true)
@@ -3403,7 +3391,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
           theory := some base, baseConst := some c.toString
           supplied := S?.map fun S => { theory := c, symbols := S, info }
           baseDecls := info.decls.map (·.1)
-          deconstructed := info.deconstructed, unions := info.unions }
+          deconstructed := info.deconstructed }
       modify fun t => { t with theoryList := t.theoryList.push c.toString }
     addTheory "pairing" pairingTheory.1 (.ofLines (theorySummary pairingTheory.2)) .missing ""
     for T in theories, (c, info, S?) in supplied do
@@ -3525,15 +3513,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Tamarin's `d_exp`/`d_xor`).  A union symbol (`multiset`'s) gets the union deconstruction
   -- `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`: Tamarin's `d_union`) and no
   -- theory-deconstruction rule, as in Tamarin.  The registry computes them from the model's
-  -- theories (`SplitAttacker.theorySymbols`, `unionSymbols`); these lists name them for the
-  -- registry's facts (`emitRegistryFacts`), and `theorySymbols` names the base theory's symbols
-  -- as its engine implementation takes them (`emitTheorySymbols`).
+  -- theories (`SplitAttacker.theorySymbols`, `unionSymbols`); `builtinSymbols` names the former
+  -- for the registry's facts (`emitRegistryFacts`), and `theorySymbols` names the base theory's
+  -- symbols as its engine implementation takes them (`emitTheorySymbols`).
   unless tables.deconstructed.isEmpty do
     emitCmd ("def builtinSymbols : List Fun := [" ++
       String.intercalate ", " (tables.deconstructed.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
-  unless tables.unions.isEmpty do
-    emitCmd ("def unionSymbols : List Fun := [" ++
-      String.intercalate ", " (tables.unions.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
   if let some c := tables.baseConst then emitTheorySymbols c
   -- **The model's equational theory.**  The base theory below, the layers' equations (implicit
   -- pairing's, the builtins' and the model's own) on top (`RTheory.withDestructors`): `E` is the
@@ -3566,7 +3551,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
   emitModelTheory carrier tables.theory tables.baseConst
   -- The facts about its rules that the proofs read, proved once from its shape.
-  emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
+  emitRegistryFacts "registry" ruleNames (theorySymbolsName tables)
   -- The theory's facts for the leaf tactics.
   emitLeafTheory tables.theory "registry"
   -- The laws of its carrier that the completeness proofs read.
@@ -3585,9 +3570,9 @@ def elabTheory (nm : Name) (items : Array Syntax)
     | none => pure []
   emitSourceTables "registry" (underCriteria := criteria)
     (deduction := (normalProofs tables.theory).isSome) (exposure := exposure)
-  if let (some proofs, some (_, carrier)) :=
+  if let (some proofs, some (head, carrier)) :=
       (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
-    emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
+    emitExposureSources "registry" s!"[{head}]" proofs carrier
   -- The requirements of the bridge from its textbook attacker, for the tactics.
   emitTextbook "registry" tables.theory (ground := false)
   -- The model's bridges, from its lemmas to the statements the tactics prove.

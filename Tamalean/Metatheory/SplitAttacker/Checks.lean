@@ -19,7 +19,7 @@ registry:
 * **the protocol split** (`KnowledgeInvariant.ProtocolSplit`): the registry is the default attacker
   followed by the model's protocol rules (`protocolSplit`);
 * **the constructor-only flag**: proved in `SplitAttacker.registry` itself;
-* **the union laws**, for a model without a union builtin (`unionLaws_of_unions_nil`).
+* **the union laws**, for a model without a union builtin (`unionLaws_of_theoryRules_nil`).
 
 **The order of the equations.**  The normalizer's rewrite theory lists the base theories'
 equations, then the destructor equations, then the ground ones; a model lists its theories'
@@ -223,13 +223,13 @@ theorem derivedB_kdTheory {E : Equations Sig.toGTermSignature} {lr : GLawfulProt
 
 /-- The rule-by-rule check passes on a rule that is derived. -/
 theorem ruleOkB_of_derived {E : Equations Sig.toGTermSignature}
-    {us : List (Theories.Multiset.Symbols Sig.toGTermSignature)} {lr : GLawfulProtocolRule Sig}
+    {us : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
     (h : derivedB E lr = true) : ruleOkB E us lr = true := by
   simp [ruleOkB, h]
 
 /-- **The textbook check holds of every split registry**: the default attacker for some axioms,
 theory symbols and union symbols, then rules of protocol role, against equations that contain
-the axioms' equations, with every union symbol a union of the equations. -/
+the axioms' equations, with every union symbol one the theories' attacker rules take apart. -/
 theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
     {E : Equations Sig.toGTermSignature}
@@ -238,7 +238,7 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys us ++ ps)
     (hrole : ∀ lr ∈ ps, lr.role = .protocol)
     (hE : ∀ ax ∈ axioms, eqOf ax.rule ∈ E)
-    (hu : ∀ u ∈ us, ∃ S ∈ ModuloTheory.unions registry, S.mun = u) :
+    (hu : ∀ u ∈ us, u ∈ ModuloTheory.unionSymbols registry) :
     okB registry E = true := by
   have hmem : ∀ lr ∈ defaultAttackerRules Sig axioms thys us, lr ∈ registry.rules :=
     fun lr h => hrules ▸ List.mem_append_left _ h
@@ -281,11 +281,9 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       · obtain ⟨f, -, -, i, -, hr, -⟩ := AttackerRules.mem_kdTheoryRules Sig hlr
         exact ruleOkB_of_derived (derivedB_kdTheory hr)
       · obtain ⟨f, hf, -, -, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hlr
-        obtain ⟨S, hS, rfl⟩ := hu f hf
-        have h1 : unionOf? lr = some S.mun := unionOf?_of_rule hr
-        have h2 : unionRuleB (ModuloTheory.unions registry) lr = true := by
-          simp only [unionRuleB, h1, List.any_eq_true, decide_eq_true_eq]
-          exact ⟨S, hS, rfl⟩
+        have h2 : unionRuleB (ModuloTheory.unionSymbols registry) lr = true := by
+          simp only [unionRuleB, unionOf?_of_rule hr, List.contains_iff_mem]
+          exact hu f hf
         simp [ruleOkB, h2]
     · simp [ruleOkB, hrole lr hlr]
 
@@ -372,13 +370,11 @@ theorem okB_registry [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
       obtain ⟨e, he, hr⟩ := List.mem_filterMap.mp hax
       rw [eqOf_destructorRule? hr]
       exact (mem_equations_iff M e).mpr (.inr he))
-    (fun u hu => by
-      obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hu
-      exact ⟨T, hT, rfl⟩)
+    (fun _ hu => hu)
 
-/-- Without a union the union laws hold. -/
-theorem unionLaws_of_unions_nil [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
-    (h : unions M = []) : UnionLaws (registry M) := .inl h
+/-- Without a theory's attacker rule the union laws hold. -/
+theorem unionLaws_of_theoryRules_nil [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
+    (h : theoryRules M = []) : UnionLaws (registry M) := .inl h
 
 /-- The registry's shape, proved once, given the engine's check of the model's protocol rules
 (`protocolConstructorOnly`), which a model decides. -/
