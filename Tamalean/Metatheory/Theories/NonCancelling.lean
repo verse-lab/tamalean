@@ -22,14 +22,14 @@ from its arguments, or knew.  Normal deduction over such a theory (`deduction`) 
   `d_g_i` at a theory symbol, and with it the chains `KD(x)` → `KD(g(x, y))` → … they build;
 * **every symbol follows every other**.
 
-The two closures the criteria take from a theory are proved outright (`closure`, `orderClosure`):
-the closure of normal deduction is the construction from the arguments when the application is
-normal, and otherwise its normal form is a known argument; the closure of deconstruction before
-construction is never asked for, since no deconstruction is admitted.  Both are local
-(`localClosure`, `localOrderClosure`): they hold for any tests that agree with the theory's at its
-symbols, so the theory's slice (`slice`) composes with another theory's (`Slice.union`).  The
-criteria (`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given
-the carrier's construction laws.
+The two closures the criteria take from a theory are proved outright (`localClosure`,
+`localOrderClosure`): the closure of normal deduction is the construction from the arguments when
+the application is normal, and otherwise its normal form is a known argument; the closure of
+deconstruction before construction is never asked for, since no deconstruction is admitted.  Both
+hold for any tests that agree with the theory's at its symbols, so the theory's slice (`slice`)
+composes with another theory's (`Slice.union`).  A model over the theory alone gets the criteria
+from the slice (`Requirements.criteria`), sound with no hypothesis (`Requirements.holds_iff`),
+given the carrier's construction laws.
 -/
 
 @[expose] public section
@@ -138,13 +138,6 @@ def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈
             exact hon)
         exact ⟨t₂, by rw [dite_eq_left hgd]; exact h₁.trans h₂, .inl hres⟩
 
-/-- **The closure of normal deduction.** -/
-def closure (hn : NormalConstruction.Requirements registry)
-    (hoff : registry.theory.OffLayerArgument hn.inT) :
-    TheoryClosure registry (deduction registry.theory hn.inT) :=
-  (localClosure hn.inT hn.coerce_mem hn.split (fun _ h => hn.not_destructor h) hoff).toClosure
-    fun g hgd hgT args => (hn.roots g hgd hgT args).1
-
 /-- **The closure of deconstruction before construction, locally**: never asked for, since no
 deconstruction at the theory's symbols is admitted. -/
 def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
@@ -158,16 +151,6 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg] at h
     exact absurd h Bool.false_ne_true
-
-/-- **The closure of deconstruction before construction.** -/
-def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
-    (heads : List (TransparentHead registry)) :
-    DeductionOrder.OrderClosure registry (deduction T inT) heads where
-  block _ _ _ := []
-  unfollowed := false
-  spec := by
-    intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
-    exact absurd (hadm g i hg hi hrule) Bool.false_ne_true
 
 /-- **The theory's slice**, for a model over several theories: its symbols `inT` are
 constructors, decided with normal construction's check of them (`okB`), and the carrier's law
@@ -211,54 +194,34 @@ namespace Requirements
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (C : Requirements registry) (heads : List (TransparentHead registry))
 
-/-- The tests over the registry's carrier. -/
-abbrev tests : TheoryDeduction Sig := deduction registry.theory C.normal.inT
+/-- **The theory's slice.** -/
+def slice : Slice registry heads :=
+  NonCancelling.slice C.normal.inT C.normal.ok C.normal.split C.offLayer heads
 
-/-- **Normal deduction's requirements.** -/
-def requirements : NormalDeduction.Requirements registry where
-  deduction := C.tests
-  split := C.normal.split
-  ok := C.normal.ok
-  layer := C.normal.layer
-  roots := C.normal.roots
-  readers := C.readers
-  notFollows := rfl
-  onLayer _ _ _ _ _ h := h
-  closure := closure C.normal C.offLayer
-  commutative _ _ _ _ _ := rfl
-  patterns := patterns registry C.normal.inT
+theorem facts : Slice.Facts registry (C.slice heads).tests.inT :=
+  ⟨C.normal.split, C.normal.ok, C.normal.layer, C.normal.roots, C.readers, C.commutative⟩
 
-/-- **Deconstruction before construction's requirements.** -/
-def order : DeductionOrder.Requirements registry heads where
-  deduction := C.requirements
-  commutative := C.commutative
-  commutativeTheory := C.commutativeTheory
-  closure := orderClosure registry.theory C.normal.inT heads
-
-/-- **Fresh names' requirements**, with the carrier's construction laws: an application that is
-its own normal form is on the layer. -/
-def fresh (laws : registry.theory.ConstructionLaws) :
-    DeductionOrder.FreshRequirements registry C.tests where
-  construction := .ofCheck C.construction laws
-  canonical g _ hg h := by
-    change onLayer _ _ = true
-    rw [h]
-    exact hg
+/-- The order closure. -/
+def order : LocalOrderClosure registry (C.slice heads).tests heads :=
+  localOrderClosure registry.theory C.normal.inT heads
 
 /-- **The built-in criteria over the theory.** -/
 def criteria (laws : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
-  Builtin.criteria registry heads (C.order heads) (C.fresh laws)
+  (C.slice heads).criteria (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws)
 
 /-- The checker's evidence for them. -/
 @[instance_reducible]
 def evidence (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
     Refutation.Checker.ReductionEvidence (C.criteria heads laws) :=
-  Builtin.evidence registry heads hm (C.order heads) (C.fresh laws)
+  (C.slice heads).evidence (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws) hm
 
 theorem evidence_sound (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
     @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (C.criteria heads laws) (C.evidence heads hm laws) :=
-  Builtin.evidence_sound registry heads hm (C.order heads) (C.fresh laws)
+  (C.slice heads).evidence_sound (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws) hm
 
 /-- **The criteria are a sound optimization**: a bridgeable formula holds on every trace exactly
 when it holds on the traces the criteria keep. -/
