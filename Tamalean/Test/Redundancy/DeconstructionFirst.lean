@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Test.Redundancy.Merges
 public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.Merges
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Metatheory
@@ -717,33 +718,9 @@ example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.
 
 /-! ## Axioms -/
 
-open Lean Meta in
-/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
-private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
-  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
-    let some info := (← getEnv).find? n | return acc
-    let some v := info.value? (allowOpaque := true) | return acc
-    let mut acc := acc
-    for c in v.getUsedConstants do
-      unless acc.contains c do
-        acc := acc.insert c
-        if thm.isPrefixOf c then acc ← go c acc
-    return acc
-  go thm {}
-
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
-  let consts ← proofConstants ``Build.ku_before_echo
   -- the frontend registers the model's source table as its graph sources
-  unless (withFramed ``checkLeafPlan_sound_graph).any consts.contains do
-    throwError "the proof of ku_before_echo does not mention checkLeafPlan_sound_graph"
+  expectSoundForm ``Build.ku_before_echo false true
 
 -- Lean's axioms only.
 run_meta do

@@ -189,7 +189,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
   first, where one applies (`checkReductionFromG`), before the rules'.  The criteria's own data
   has none (`RedundancyCriteria.checkerData`); a model's source table reaches the checker here
   (`SourceEntry.graphSources`).  A plan checked with some is proved by
-  `checkLeafPlan_sound_graph`, which takes their certificates. -/
+  `checkTree_sound`, which takes their certificates. -/
   graphSources : List (GraphSource Sig) := []
   /-- The order in which the search takes its moves (`Refutation.Heuristic`), the search's own by
   default.  No checker reads it, and the completeness statements hold whatever it is

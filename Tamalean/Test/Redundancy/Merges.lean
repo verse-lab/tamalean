@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Test.Redundancy.Pairing
 public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Metatheory
@@ -675,19 +676,10 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
   let consts ← proofConstants ``ku_once
-  unless (withFramed ``checkLeafPlan_sound ++ withFramed ``checkLeafPlan_sound_graph).any
-      consts.contains do
-    throwError "the proof of ku_once does not mention checkLeafPlan_sound"
+  unless ← takesSound ``ku_once false do
+    throwError "the proof of ku_once does not take the plan checker over non-redundant traces"
   unless consts.contains ``Reduction.kuUnique do
     throwError "the proof of ku_once does not mention Reduction.kuUnique"
 

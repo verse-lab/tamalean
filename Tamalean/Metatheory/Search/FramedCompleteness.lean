@@ -21,7 +21,7 @@ those statements carry over, the plan case widened by the framed plans:
   plan the search found, which `leafPlanData_accepted` is about.
 * **A plan, with pieces or not, refutes the seed** (`certifyGuarded_plan_refutes`, as
   `certifyData_plan_refutes`): the framed one by the pieces' composition
-  (`PiecesAccepted.not_realized_graph`).
+  (`PiecesAccepted.not_realized`).
 * **`certify` is never stuck, and proves a lemma of the scope** (`certifyGuarded_never_stuck`,
   `certifyGuarded_proves`, as `certifyData_never_stuck` and `certify_proves`): a plan (of the
   search's own settling, or framed and accepted), a trace, or a failure for want of fuel.
@@ -115,7 +115,7 @@ end Guarded
 where the data the search runs with are those of criteria `R` with graph sources `G` certified as
 the checkers' soundness theorems ask, no valid trace that `R` keeps realizes the seed.  A plan
 without pieces is `certifyData`'s (`certifyData_plan_refutes`); a plan with pieces is accepted,
-and its pieces compose (`PiecesAccepted.not_realized_graph`). -/
+and its pieces compose (`PiecesAccepted.not_realized`). -/
 theorem certifyGuarded_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {Rq : DeductionOrder.Requirements registry heads}
@@ -138,7 +138,7 @@ theorem certifyGuarded_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarr
       ((certifyData_of_plan (lemmas := seeded) (raise := raise) (want := want)
         (probablyFalse := probablyFalse) hp hd')) hv hn
   · subst hD
-    exact hacc.not_realized_graph R G hsources hv hn
+    exact hacc.not_realized R G hsources hv hn hn
 
 /-- **`certify` with the guarded settling is never stuck**, as `certifyData_never_stuck`: on a
 model and a seed of the scope, with any fuel, what the stages with the guarded settling give
@@ -227,7 +227,7 @@ theorem certifyGuarded_proves {registry : GRuleRegistry Sig} [RegistryCarrier re
   · obtain ⟨plan, ps, -, hleaves, -, -, hps⟩ := hacc
     refine .inl ⟨d, some h', hc, hleaves, fun dt hv hn => Classical.byContradiction fun hne => ?_⟩
     subst hD
-    exact hps.not_realized_graph R G hsources hv hn
+    exact hps.not_realized R G hsources hv hn hn
       (realized_certifySeed hL hv ((Tamalean.Metatheory.Refutation.Seed.seedOf_spec S.closed hv.1).mp hne))
 
 end Tamalean.Metatheory.Refutation.Search

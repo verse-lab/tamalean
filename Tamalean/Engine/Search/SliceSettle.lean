@@ -22,7 +22,7 @@ out as it goes up: the frame of the plan below is read against the step's contex
 So one walk of the found plan settles it and frames it: `slicePieces` gives the sliced plan with
 the pieces `framePieces` would give for it.  The plain checker need not accept the sliced plan
 (a substitution left out leaves the context spelled with `?x` where the plan below is spelled with
-`t`, but nothing below reads those constraints); `checkFramedFrom`, which the kernel runs, does,
+`t`, but nothing below reads those constraints); `checkTreeFrom`, which the kernel runs, does,
 and compiled code runs it on every piece before the tactic builds a term (`slicePiecesDataIn`).
 -/
 
@@ -639,10 +639,11 @@ partial def withoutKeep : LeafPlan Sig → LeafPlan Sig
 /-- **How far the frame's reads walk**: at each node, the position of the last constraint it
 names (`Ctx.pick` walks the context to it), summed. -/
 partial def frameDepth : Frame → Nat
-  | .lean => 0
+  | .lean | .hint => 0
   | .close gaps _ => walk gaps
   | .trim gaps f => walk gaps + frameDepth f
   | .bump _ _ f => frameDepth f
+  | .whole fs => fs.foldl (· + frameDepth ·) 0
   | .reduce gaps _ _ fs => walk gaps + fs.foldl (· + frameDepth ·) 0
 where
   walk (gaps : List Nat) : Nat := gaps.foldl (· + ·) 0 + gaps.length

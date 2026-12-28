@@ -109,10 +109,10 @@ example : slotEqClash sameClassCtx = true := by decide
 negated atom with the atoms of the context as they stand. -/
 example : checkCloserT freeReg sameClassCtx .contra = true := by decide
 
-example : checkCloser sameClassCtx .contra = false := by decide
+example : checkCloserF true sameClassCtx .contra = false := by decide
 
 /-- Nor does it see one equality in the other orientation. -/
-example : checkCloser [ne 2 0, eq 0 2] .contra = false := by decide
+example : checkCloserF true [ne 2 0, eq 0 2] .contra = false := by decide
 
 example : slotEqClash [ne 2 0, eq 0 2] = true := by decide
 

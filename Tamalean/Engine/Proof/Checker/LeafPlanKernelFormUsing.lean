@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-public import Tamalean.Engine.Proof.Checker.Framed
 public import Tamalean.Engine.Proof.Checker.KernelTwins
 public import Tamalean.Engine.Proof.Checker.KernelLists
 public import Tamalean.Engine.Proof.Checker.KernelEq
@@ -11,7 +10,7 @@ meta import Tamalean.Engine.Tactics.KernelFormUsing
 /-!
 # The kernel form of the plan checker, with twins
 
-The copies of `checkLeafPlanFrom`, `checkLeafPlan`, `checkFramedFrom` (`Framed.lean`) and of
+The copies of `checkLeafPlanFrom`, `checkLeafPlan`, `checkTreeFrom` (`Framed.lean`) and of
 every definition they reach, partially evaluated and calling the twins written for the kernel
 (`kernel_form … using`, `Tactics/KernelFormUsing.lean`): the loops of the core library by the
 recursor (`KernelLists.lean`), substitution, variables and equality of patterns and of
@@ -25,7 +24,7 @@ theorems.
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Engine.Refutation.Checker Tamalean
 
-kernel_form checkLeafPlanFrom checkLeafPlan checkFramedFrom using
+kernel_form checkLeafPlanFrom checkLeafPlan checkTreeFrom using
   K.append_eq K.map_eq K.elem_eq K.contains_eq K.any_eq K.all_eq K.filter_eq K.filterMap_eq
   K.foldr_eq K.flatten_eq K.flatMap_eq K.find?_eq K.length_eq K.get?_eq K.cond_eq K.ite_eq
   K.optGetD_eq K.natMax_eq GTerm.evalK_eqc GTerm.evalListK_eqc GTerm.metasK_eqc GTerm.metasListK_eqc

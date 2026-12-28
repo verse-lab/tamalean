@@ -17,12 +17,11 @@ The framed check of `tamalean.check "kernel"` under `tamalean.settle "slice"`, t
 code for the plan's pieces with their frames (`Search.sliceSettled`): for each piece its
 supply, the context it starts from (the constraints of the context the plan reaches there that the
 plan below reads), its frame, and the pieces cut out of it.  Each piece is an auxiliary theorem,
-which the kernel checks when it is added: the supply bounds the start, and `checkFramedFrom`
+which the kernel checks when it is added: the supply bounds the start, and `checkTreeFrom`
 accepts the sub-plan there with the frame, with the starts of the pieces cut out of it as its
-leaves.  The kernel evaluates the kernel form of `checkFramedFrom` (`evalEqProof`; not with
+leaves.  The kernel evaluates the kernel form of `checkTreeFrom` (`evalEqProof`; not with
 `tamalean.kernelPrecompute false`), as the standard check does.  The goal is closed through
-`checkFramedPiece_sound` and its forms (`FramedSound.lean`), which the file imports with the proof
-library.
+`checkTree_sound` (`treeSoundProof`), which the file imports with the proof library.
 
 The pieces are of at most `tamalean.kernelPieceNodes` nodes, as the standard check's.  Where
 compiled code gives no pieces the tactic checks the plan by `checkLeafPlan`: the pieces come with
@@ -49,21 +48,21 @@ private def subPlanE? (plan : Expr) (path : List Nat) : Option Expr :=
     if p.isAppOfArity ``LeafPlan.reduce 3 then (listElems p.appArg!)[i]? else none) plan
 
 /-- **A piece's auxiliary theorem, with a frame**: the supply `next` bounds the context `ctx`, and
-`checkFramedFrom` accepts `plan` with `frame` from them, with the leaves `leaves`, both by
+`checkTreeFrom` accepts `plan` with `frame` from them, with the leaves `leaves`, both by
 evaluation, which the kernel performs when the theorem is added, in a declaration of its own. -/
 private def framedPieceTheorem (sig registry : Expr) (A : CheckerArgs)
     (next ctx frame plan leaves : Expr) : MetaM Expr := do
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let dI ← destructorsE registry
   let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
-  let lhs := mkAppN (mkConst ``checkFramedFrom)
+  let lhs := mkAppN (mkConst ``checkTreeFrom)
     #[sig, dI, registry, A.C, A.E, A.D, next, ctx, frame, plan]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leaves
   let checks ← mkEq lhs rhs
   let inst ← synthInstance (mkApp (mkConst ``Decidable) bounds)
   let hbounds := mkApp3 (mkConst ``of_decide_eq_true) bounds inst (← mkEqRefl (mkConst ``true))
-  let hchecks ← evalEqProof ``checkFramedFrom
+  let hchecks ← evalEqProof ``checkTreeFrom
     #[sig, dI, registry, A.C, A.E, A.D, next, ctx, frame, plan] rhs
   let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds hchecks
   Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_framed_piece)
@@ -74,7 +73,7 @@ private def framedPieceProp (sig registry : Expr) (A : CheckerArgs)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let dI ← destructorsE registry
   let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
-  let lhs := mkAppN (mkConst ``checkFramedFrom)
+  let lhs := mkAppN (mkConst ``checkTreeFrom)
     #[sig, dI, registry, A.C, A.E, A.D, next, ctx, frame, plan]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leaves
@@ -115,7 +114,7 @@ private def nativePieceProofs (ps : Array (Expr × Expr)) : MetaM (Array Expr ×
   for lo in [0:ps.size:nativePiecesAtOnce] do
     let chunk := ps.extract lo (lo + nativePiecesAtOnce)
     let (conj, inst) := andTree chunk 0 chunk.size
-    let h ← nativeTrue "the plan's pieces (`checkFramedFrom`)"
+    let h ← nativeTrue "the plan's pieces (`checkTreeFrom`)"
       (mkApp2 (mkConst ``Decidable.decide) conj inst)
     let hAll ← Leaf.mkAuxTheoremOwnBudget conj
       (mkApp3 (mkConst ``of_decide_eq_true) conj inst h) (kind? := `_framed_native)
@@ -126,11 +125,10 @@ private def nativePieceProofs (ps : Array (Expr × Expr)) : MetaM (Array Expr ×
 pieces' checks made by compiled code (`nativePieceProofs`), the plans, the contexts and the frames
 cut into definitions of bounded depth (`cutDeepAll`). -/
 def framedProof : FramedProof :=
-  fun sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn? native => do
-  -- the proof names the soundness of the framed checker: without it, the standard check
-  unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound do
+  fun sc sig registry dt ctx hv criteria? A data handed? graph? hnr? native => do
+  -- the proof names the checker's soundness: without it, the standard check
+  unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkTree_sound do
     return none
-  let dI ← destructorsE registry
   let planE ← leafPlanE sc data.plan
   let t₀ ← IO.monoMsNow
   -- the pieces the settling computed with this goal's plan, guarded (`Search.sliceSettled`,
@@ -155,7 +153,7 @@ def framedProof : FramedProof :=
     starts := starts.insert path lit
   let litMs := (← IO.monoMsNow) - t₁
   -- a piece whose start a piece already proved has too takes that one's proof, which names the
-  -- start alone, not the supply (`checkFramedPiece_sound`): symmetric branches, with other
+  -- start alone, not the supply (`checkTree_sound`): symmetric branches, with other
   -- supplies, are checked once, and the pieces below the piece that takes it not at all.  The
   -- pieces are walked depth first from the root, each proved after the pieces cut out of it, and
   -- a piece takes only the proof of a piece already proved: never one above it, nor one that
@@ -243,26 +241,8 @@ def framedProof : FramedProof :=
     checkMs := checkMs + ((← IO.monoMsNow) - t)
     pieceMs := pieceMs.push ((← IO.monoMsNow) - t)
     let hleaves ← mkMemForall registry dt sig leaves (subs.toArray.map (closed[·]!))
-    let piece := #[frameE, sub, next, start, leavesE, thm, hleaves]
-    closed := closed.insert path <| match graph?, criteria?, evs? with
-      | some (S, hS), some (R, hn), some evs =>
-          match graphOn? with
-          | some (NR, hnr) =>
-            mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound_graphOn)
-              (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr] ++
-                piece)
-          | none =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound_graph)
-            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
-      | some (S, hS), _, _ =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound_all_graph)
-            (#[sig, dI, registry, A.C, A.E, S, hS, dt, hv] ++ piece)
-      | none, some (R, hn), some evs =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound)
-            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
-      | none, _, _ =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound_all)
-            (#[sig, dI, registry, A.C, A.E, dt, hv] ++ piece)
+    closed := closed.insert path (← treeSoundProof sig registry dt hv A criteria? graph? hnr?
+      frameE sub next start leavesE thm hleaves)
   if pieces.length > 1 && tamalean.certifyStats.get (← getOptions) then
     let root := (pieces.find? fun (path, _) => path.isEmpty).map (·.2.2.2.2.2.1) |>.getD 0
     let others := pieces.filterMap fun (path, _, _, _, _, nodes, _) =>

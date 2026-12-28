@@ -147,8 +147,9 @@ example : checkPlan registry twoRules (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) []) = t
 /-- What it gives, through the plan checker: no valid trace realizes that context. -/
 example (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ¬ CtxRealized registry dt twoRules :=
-  checkLeafPlan_sound_all registry ⟨htr, hfu⟩ (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) [])
-    twoRules [] (by decide +kernel) (by simp)
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True)
+    ⟨htr, hfu⟩ trivial trivial (.whole []) (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) []) _ twoRules []
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by simp)
 
 /-- Two sends at one time point by two initiators: the case's equation `A = B` is refuted by the
 closer. -/

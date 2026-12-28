@@ -410,7 +410,7 @@ In the default mode, the kernel checks a plan of more than `tamalean.kernelPiece
 
 How the kernel's proof is built is `tamalean.settle`'s. With `"slice"`, the default, compiled code
 drops the steps nothing below reads and names, for each reduction, the constraints it reads (its
-frame), and the kernel runs each reduction on those alone (`checkFramedFrom`). The frames are not
+frame), and the kernel runs each reduction on those alone (`checkTreeFrom`). The frames are not
 trusted: a wrong one only makes the check fail, and a guard falls back to the standard check
 before that can happen. With `"trial"` the search settles the plan itself and the kernel runs each
 reduction on the whole context (`checkLeafPlan`). Both give a proof the kernel checks, with the

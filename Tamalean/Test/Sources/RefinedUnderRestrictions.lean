@@ -25,7 +25,7 @@ restrictions, `types` over the model's non-redundant traces (`restating_non_redu
 * **`certify` reads it** on a lemma whose restrictions contain the table's (the kernel decides
   `TraceFormula.restrictionsIn`): it enters such a goal with the restrictions on its trace
   (`Seed.holdsNonRedundant_restricted_of_seedOf`), and each leaf checks its plan with the
-  table's sources from them (`checkLeafPlan_sound_graphOn`).  `certifyStats` says so.  A lemma
+  table's sources from them (`checkTree_sound`).  `certifyStats` says so.  A lemma
   over every trace, or under restrictions that leave out the table's, reads the model's
   unrefined sources, as before.
 * **`nonce_secrecy`**, under `NoInject`, is proved with the refined table.

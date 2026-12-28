@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Test.Redundancy.FreshNames
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.FreshNames
 import all Tamalean.Metatheory
 import all Tamalean.Metatheory.EngineNames
@@ -271,9 +272,9 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
 * it is not certified over every trace (`hcByConstruction_not_sound`): on the trace where the
   attacker receives `h('c')` and coerces it, the `coerce` logs `KU(h('c'))`.  With the source,
   the plan checker over every trace accepts a refutation of a context that this trace realizes,
-  whose one leaf Lean's context closes, and only the hypothesis of
-  `checkLeafPlan_sound_all_graph` stands between the check and a false theorem;
-  `checkLeafPlan_sound_graph` applies, with the certificate above;
+  whose one leaf Lean's context closes, and only the hypothesis of `checkTree_sound` over every
+  trace stands between the check and a false theorem; over the criteria's traces it applies,
+  with the certificate above;
 * in a `using` clause, in front of the model's graph sources and source tables, `certify` and the
   step tactics prove the lemma by it;
 * `certify_all_traces` refuses it in a `using` clause, by name; the lemma is false over every
@@ -448,9 +449,9 @@ theorem hcByConstruction_extendsOn : hcByConstruction.ExtendsOn registry criteri
 A plan check reads the graph sources as data, and no certificate: with `hcByConstruction` the plan
 checker over every trace accepts a refutation of a context that a valid trace realizes, and Lean's
 context closes its one leaf.  What keeps a false theorem out is the hypothesis of the checker's
-soundness theorem: `checkLeafPlan_sound_all_graph` takes the certificate over every trace, which
-this source does not have, and `checkLeafPlan_sound_graph` the certificate over the traces the
-criteria keep, which it has. -/
+soundness theorem: `checkTree_sound` over every trace takes the certificate over every trace,
+which this source does not have, and over the traces the criteria keep the certificate over
+those, which it has. -/
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -513,21 +514,22 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
     exact hno k hk hlab
 
 /-- **`hcByConstruction` is not certified over every trace**: with that certificate,
-`checkLeafPlan_sound_all_graph` would refute the context the trace above realizes. -/
+`checkTree_sound` would refute the context the trace above realizes. -/
 theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun _ => True :=
-  fun h => checkLeafPlan_sound_all_graph registry
-    [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid refutation
-    refutedCtx [refutedLeaf] refutation_checks
+  fun h => checkTree_sound registry RedundancyCriteria.none
+    [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid trivial
+    trivial (.ofPlan refutation) refutation _ refutedCtx [refutedLeaf]
+    ⟨Supply.ofCtx_bounds _, refutation_checks⟩
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
     refutedCtx_realized
 
 /-- Over the traces the criteria keep, the same plan refutes the context, by
-`checkLeafPlan_sound_graph` with the source's certificate over them. -/
+`checkTree_sound` with the source's certificate over them. -/
 theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt refutedCtx :=
-  checkLeafPlan_sound_graph registry criteria [hcByConstruction]
-    (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn) hv hn
-    refutation refutedCtx [refutedLeaf] (by decide)
+  checkTree_sound registry criteria [hcByConstruction]
+    (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn) hv hn hn
+    (.ofPlan refutation) refutation _ refutedCtx [refutedLeaf] ⟨Supply.ofCtx_bounds _, by decide⟩
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
 
 /-! ## In a `using` clause, it is used over non-redundant traces
@@ -570,8 +572,8 @@ theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
 Over every trace the lemma is false: the attacker receives `h('c')`, coerces it and sends it.
 `certify_all_traces` proves a lemma over every trace, so it refuses the source in a `using`
 clause, before any search: with it the search would close the lemma.
-What stops a proof that slipped through is the statement of `checkLeafPlan_sound_all_graph`,
-which takes `∀ g ∈ S, g.ExtendsOn registry fun _ => True`. -/
+What stops a proof that slipped through is the statement of `checkTree_sound`, which over every
+trace takes `∀ g ∈ S, g.ExtendsOn registry fun _ => True`. -/
 
 /-- **Over every trace the lemma is false**: the kernel checks the trace. -/
 theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
@@ -718,14 +720,6 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 -- The checker over non-redundant traces with graph sources, with the certificate over the
 -- criteria's traces for the source of the `using` clause, part by part of an appended list;
 -- never the checker over every trace.
@@ -734,11 +728,9 @@ run_meta do
     let consts ← proofConstants thm
     unless consts.contains ``CertifiedGraphSourcesOn.extendsOnOn do
       throwError "the proof of {thm} does not mention CertifiedGraphSourcesOn.extendsOnOn"
-    unless (withFramed ``checkLeafPlan_sound_graph).any consts.contains ||
-        consts.contains ``checkReductionG_step do
+    unless (← soundForms thm).contains (false, true) || consts.contains ``checkReductionG_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
-    if (withFramed ``checkLeafPlan_sound_all_graph ++ withFramed ``checkLeafPlan_sound_all).any
-        consts.contains then
+    if ← takesSound thm true then
       throwError "the proof of {thm} goes through the checker over every trace"
 
 run_meta do
@@ -753,9 +745,8 @@ run_meta do
       ``refutedCtx_not_realized,
       ``Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn,
       ``Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_append,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionG_step,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all_graph] do
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound,
+      ``Tamalean.Metatheory.Refutation.Checker.checkReductionG_step] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
@@ -786,11 +777,9 @@ info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_not_sound' de
 #print axioms hcByConstruction_not_sound
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTree_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph
+#print axioms Tamalean.Metatheory.Refutation.Checker.checkTree_sound
 
 end Tamalean.Test.Sources.SourcesUnderCriteria

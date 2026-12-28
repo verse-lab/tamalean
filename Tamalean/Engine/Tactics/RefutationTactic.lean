@@ -719,7 +719,7 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
 
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open_partial`,
 `refute_enter` and the step tactics) refute a goal on the traces the model's
-redundancy criteria `R` keep, with `checkLeafPlan` (`checkLeafPlan_sound`, and
+redundancy criteria `R` keep, with `checkLeafPlan` (`checkTree_sound`, and
 `checkReductionR_step` for a step) and the hypothesis `hnonredundant : R.NonRedundant dt` in scope
 (`enterPropertyGoal`):
 
@@ -744,7 +744,7 @@ tactics, `certify_leaf` and `refute` work there with the data of no criteria, an
 as `certify_all_traces` does.
 
 `certify_all_traces` refutes a goal on every valid trace, with `checkLeafPlan` and the data
-of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace only
+of no criteria (`checkTree_sound`), and takes a lemma over every trace only
 (`enterSeed` with `overEveryTrace`).
 
 A lemma stated against the **textbook attacker** (`ModuloTheory.Holds registry.textbook φ`, or
@@ -1740,8 +1740,7 @@ def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
 /-- **Enter a goal and its seed**: the goal left is `CtxRealized registry dt seed → False`, with the
 trace's hypotheses in scope; over non-redundant traces (`enterPropertyGoal`, with `hnonredundant`),
 or over every trace (`overEveryTrace`, for `certify_all_traces`).  Nothing
-is checked: the seed is the goal, which a plan closes (`checkLeafPlan_sound`, or
-`checkLeafPlan_sound_all` over every trace).
+is checked: the seed is the goal, which a plan closes (`checkTree_sound`).
 
 The seed is the seed of the lemma, `Seed.seedOf φ`, as the kernel evaluates it, and the entry is
 the theorem that a trace realizes it where it violates the lemma (`Seed.holdsNonRedundant_of_seedOf`,

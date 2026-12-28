@@ -8,10 +8,10 @@ public import Tamalean.Engine.Search.SettleWith
 
 Under `tamalean.settle "slice"` the kernel checks a plan in **pieces**, each with a frame: for a
 piece at a position of the plan, an auxiliary theorem
-`Supply.Bounds next start ∧ checkFramedFrom registry D next start frame sub = some leaves`, where
+`Supply.Bounds next start ∧ checkTreeFrom registry D next start frame sub = some leaves`, where
 `sub` is the plan's sub-plan at that position, `start` the context the piece starts from (the
 goal's context at the root), and `leaves` the starts of the pieces cut out of it, in order, each
-closed by its own piece's theorem (`checkFramedPiece_sound` and its forms, `FramedSound.lean`).
+closed by its own piece's theorem (`checkTree_sound`).
 The frames, the starts and the cuts come from untrusted compiled code (`Framing.lean`,
 `FramePieces.lean`, `SliceSettle.lean`), of which nothing is proved.
 
@@ -70,7 +70,7 @@ def pieceAccepted (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     p.subs.all (fun q => p.path.length < q.length) &&
     match pieceLeaves? ctx ps p, leafPlanAt plan p.path with
     | some leaves, some sub =>
-        decide (checkFramedFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves)
+        decide (checkTreeFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves)
     | _, _ => false
 
 /-- **The guard of a framed answer**: `none` where it passes, and else why not.  It passes where

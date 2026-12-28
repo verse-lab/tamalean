@@ -1278,8 +1278,8 @@ theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} [RegistryC
     (next : Supply) :
     checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
   cases h with
-  | lean => simp [checkLeafPlanFrom]
-  | closer n keep => simp [checkLeafPlanFrom, leafHint_closer_check hh]
+  | lean => simp [checkLeafPlanFrom_lean]
+  | closer n keep => simp [checkLeafPlanFrom_closer, leafHint_closer_check hh]
 
 end Tamalean.Metatheory.Refutation.Search
 
@@ -1341,7 +1341,7 @@ theorem checkLeafPlanListFrom_pruned {registry : GRuleRegistry Sig} [RegistryCar
           obtain ⟨rfl, rfl⟩ := h
           obtain ⟨obs, hchk, hobs⟩ := ih _ subs acc'' hr
           refine ⟨(if hh' = .lean then [br.2] else []) ++ obs,
-            by simp [checkLeafPlanListFrom, checkLeafPlanFrom_leaf_of_hint hh, hchk], ?_⟩
+            by simp [checkLeafPlanListFrom_cons, checkLeafPlanFrom_leaf_of_hint hh, hchk], ?_⟩
           rw [hobs, LeafAcc.leanLeaves_add]
           cases hh' <;> simp
 
@@ -1371,7 +1371,7 @@ theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCar
         cases hh <;> simp
       · split at h
         · cases h
-          exact ⟨[ctx], by simp [checkLeafPlanFrom], by simp [LeafAcc.leanLeaves_add]⟩
+          exact ⟨[ctx], by simp [checkLeafPlanFrom_lean], by simp [LeafAcc.leanLeaves_add]⟩
         · cases h
   | .reduce r cases, acc, next, ctx, lp, acc', h => by
       simp only [leafPlanOf] at h
@@ -1390,7 +1390,7 @@ theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCar
               obtain ⟨rfl, rfl⟩ := h
               obtain ⟨obs, hchk, hobs⟩ :=
                 checkLeafPlanListFrom_leafPlanOfList openLeaves cs cases acc subs acc'' hl
-              exact ⟨obs, by simp [checkLeafPlanFrom, hcs, hchk, hg],
+              exact ⟨obs, by simp [checkLeafPlanFrom_reduce, hcs, hchk, hg],
                 by rw [LeafAcc.leanLeaves_tally]; exact hobs⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `checkLeafPlanFrom_leafPlanOf`: the cases, each from its supply, the pruned ones
@@ -1406,7 +1406,7 @@ theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
   | [], [], acc, lps, acc', h => by
       simp only [leafPlanOfList, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      exact ⟨[], by simp [checkLeafPlanListFrom], by simp⟩
+      exact ⟨[], by simp [checkLeafPlanListFrom_nil], by simp⟩
   | [], _ :: _, _, _, _, h => by simp [leafPlanOfList] at h
   | br :: brs, [], acc, lps, acc', h => by
       by_cases hp : prunedCase registry br.2 = true
@@ -1435,7 +1435,7 @@ theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
                   checkLeafPlanFrom_leafPlanOf openLeaves p acc br.1 br.2 sub acc₁ hsub
                 obtain ⟨obs₂, hchk₂, hobs₂⟩ :=
                   checkLeafPlanListFrom_leafPlanOfList openLeaves brs ps acc₁ subs acc₂ hr
-                exact ⟨obs₁ ++ obs₂, by simp [checkLeafPlanListFrom, hchk₁, hchk₂],
+                exact ⟨obs₁ ++ obs₂, by simp [checkLeafPlanListFrom_cons, hchk₁, hchk₂],
                   by rw [hobs₂, hobs₁, List.append_assoc]⟩
 termination_by cs ps => (sizeOf ps, cs.length)
 end

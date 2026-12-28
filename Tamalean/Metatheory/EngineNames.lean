@@ -19,7 +19,6 @@ public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
-public import Tamalean.Metatheory.Proof.Checker.FramedSound
 public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
@@ -75,7 +74,6 @@ meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
-meta import Tamalean.Metatheory.Proof.Checker.FramedSound
 meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
@@ -199,7 +197,7 @@ The tactics, the visualizer and the frontend build proofs and statements with co
 proof library, which their code does not import: the soundness theorems of the checkers, the
 semantics the statements are written in, the certificates of sources and lemmas.  They name these
 constants by unchecked name literals
-(`` `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound ``, and `mkCIdent` in a syntax
+(`` `Tamalean.Metatheory.Refutation.Checker.checkTree_sound ``, and `mkCIdent` in a syntax
 quotation), which are resolved in the user's file, where both libraries are loaded.  A literal
 is not checked when its module is compiled, so this module checks them when the library is
 built:
@@ -307,14 +305,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, .theorem),
     (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
     (`Tamalean.Metatheory.Refutation.Checker.canonTEqAll_evalT, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all_graph, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graph, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graphOn, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graphOn, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkTree_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.extendsOn_nil, .theorem),
     (`Tamalean.Metatheory.Refutation.Checker.DefaultGraphSourcesUnderRestrictions, .inductive),
     (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOnUnder, .theorem),
     (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithExtendOnUnder, .theorem),

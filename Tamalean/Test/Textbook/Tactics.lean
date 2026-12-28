@@ -11,6 +11,7 @@ public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH
@@ -83,24 +84,22 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 open Lean Meta in
-/-- The proof of `thm` mentions every constant of `must` (or its form with graph sources) and
-none of `mustNot`. -/
-private meta def mentions (thm : Name) (must mustNot : List Name) : MetaM Unit := do
+/-- The proof of `thm` mentions every constant of `must` and none of `mustNot`, and takes the plan
+checker's soundness over every trace (`all := some true`) or over non-redundant traces
+(`some false`) and not the other way. -/
+private meta def mentions (thm : Name) (must mustNot : List Name) (all : Option Bool := none) :
+    MetaM Unit := do
   let consts ← proofConstants thm
-  let has := fun c => (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains
   for c in must do
-    unless has c do throwError "the proof of {thm} does not mention {c}"
+    unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
   for c in mustNot do
-    if has c then throwError "the proof of {thm} mentions {c}"
+    if consts.contains c then throwError "the proof of {thm} mentions {c}"
+  if let some a := all then
+    unless ← takesSound thm a do
+      throwError "the proof of {thm} does not take the plan checker's soundness (all: {a})"
+    if ← takesSound thm (!a) then
+      throwError "the proof of {thm} takes the plan checker's soundness (all: {!a})"
 
 /-! ## The instances the frontend declares -/
 
@@ -231,13 +230,12 @@ open Lean Meta in
 run_meta do
   for thm in [``nonce_secrecy_textbook, ``injective_agreement_A_textbook,
       ``register_fresh_unique_steps] do
-    mentions thm [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound]
-      [``checkLeafPlan_sound_all, ``ModuloTheory.holds_withDestructorConstructions_iff]
+    mentions thm [``TextbookAttacker.holds_iff]
+      [``ModuloTheory.holds_withDestructorConstructions_iff] (all := some false)
   mentions ``running_implies_fresh_textbook_normalized
-    [``TextbookAttacker.holdsNormalized_iff, ``checkLeafPlan_sound] []
+    [``TextbookAttacker.holdsNormalized_iff] [] (all := some false)
   mentions ``running_implies_fresh_all_traces
-    [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound_all]
-    [``checkLeafPlan_sound, ``RedundancyCriteria.NonRedundant]
+    [``TextbookAttacker.holds_iff] [``RedundancyCriteria.NonRedundant] (all := some true)
   mentions ``executable_textbook [``TextbookAttacker.sat_of_moduloSat] []
   mentions ``executable_textbook_normalized [``TextbookAttacker.satNormalized_of_sat] []
 
@@ -422,7 +420,7 @@ run_meta do
   for thm in [``sig_key_unique_textbook, ``ms_key_secret_textbook, ``lak_helpingSecrecy_textbook,
       ``xs_signed_after_key_textbook, ``dh_ni_agreement_init_textbook,
       ``spthy_nonce_secrecy_textbook] do
-    mentions thm [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] []
+    mentions thm [``TextbookAttacker.holds_iff] [] (all := some false)
 
 end Models
 

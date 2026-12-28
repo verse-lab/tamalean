@@ -1364,13 +1364,13 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrie
       p.dataPasses ShapeTest.scope = true → next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
       Reached registry D ctx₀ ctx → ∀ c ∈ leaves, Reached registry D ctx₀ c
   | .leaf .lean, _, _, _, _, _, h, hctx => by
-      simp only [checkLeafPlanFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanFrom_lean, Option.some.injEq] at h
       subst h
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
   | .leaf (.closer _ _), _, _, _, _, _, h, _ => by
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_closer] at h
       split at h
       · cases h
         intro _ hc
@@ -1378,7 +1378,7 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrie
       · cases h
   | .reduce r ps, next, ctx, _, hd, hnext, h, hctx => by
       simp only [LeafPlan.dataPasses, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_reduce] at h
       split at h
       · cases h
       · rename_i cs hcs
@@ -1395,15 +1395,15 @@ theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryCa
       (∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) →
       ∀ c ∈ leaves, Reached registry D ctx₀ c
   | [], [], _, _, h, _ => by
-      simp only [checkLeafPlanListFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanListFrom_nil, Option.some.injEq] at h
       subst h
       intro _ hc
       cases hc
-  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom_nil_cons] at h
+  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom_cons_nil] at h
   | c :: cs, p :: ps, _, hd, h, hcs => by
       simp only [LeafPlan.dataPassesList, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanListFrom] at h
+      simp only [checkLeafPlanListFrom_cons] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
         cases h

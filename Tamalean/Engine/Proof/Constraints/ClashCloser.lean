@@ -7,7 +7,7 @@ public import Tamalean.Engine.Normalized.ConstraintLanguage
 /-!
 # Closing a branch on a contradictory *equation*, modulo the theory
 
-`checkCloser`'s seven disjuncts all read **logical** shape: complementary signed atoms,
+`checkCloserF`'s seven disjuncts all read **logical** shape: complementary signed atoms,
 an observed action against a universal negative, two rules at one slot, a fresh term
 against a function application.  None of them reads a retained `Constraint.eqTerm`.
 

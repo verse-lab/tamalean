@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Search.CertifyData
-public import Tamalean.Metatheory.Proof.Checker.FramedSound
+public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
 public import Tamalean.Engine.Search.FramedGuard
 public import Tamalean.Engine.Search.SliceSettle
 
@@ -9,11 +9,11 @@ public import Tamalean.Engine.Search.SliceSettle
 # The framed answer is accepted
 
 Under `tamalean.settle "slice"` the tactic hands the kernel, for each piece of a plan, the
-equation `Supply.Bounds next start ∧ checkFramedFrom registry D next start frame sub = some leaves`
+equation `Supply.Bounds next start ∧ checkTreeFrom registry D next start frame sub = some leaves`
 (`framedPieceTheorem`, `Tactics/FramedCheck.lean`): `sub` the plan's sub-plan at the piece's
 position, `start` the goal's context at the root and the piece's own start elsewhere, `leaves` the
 starts of the pieces cut out of it, each closed by its own piece's theorem through
-`checkFramedPiece_sound` and its forms.  The frames come from untrusted compiled code, of which
+`checkTree_sound`.  The frames come from untrusted compiled code, of which
 nothing is proved; the tactic takes them through a guard (`FramedGuard.lean`), which evaluates
 those equations once, in compiled code, and returns the framed answer only where they hold.
 
@@ -23,8 +23,8 @@ This module proves what that gives, about the guard alone:
   passes, a piece is at the root, no two pieces are at one position, and every piece's equation
   holds, each piece cut out of a piece being deeper than it.  So the pieces compose
   (`PiecesAccepted.refutes`): from the soundness of one piece, by induction from the deepest, the
-  goal's context is refuted; for the plan checker's own soundness theorems
-  `PiecesAccepted.not_realized_graphOn` and its forms.
+  goal's context is refuted; for the plan checker's own soundness theorem
+  `PiecesAccepted.not_realized`.
 * **The framed answer is accepted** (`framedAnswer_accepted`, `FramedAccepted`): the answer the
   guard lets through encodes a plan and pieces with those properties, and hands no leaf to Lean's
   context.  So is the tactic's own framing of a settled plan (`framePiecesGuarded_accepted`).
@@ -38,9 +38,9 @@ This module proves what that gives, about the guard alone:
 What is claimed is that the answer is accepted, not that the framed answer is the one taken: where
 the guard fails the answer is the search's own settling's, with nothing lost but speed.  As on the
 old path, the rebuilding of the data as the terms the kernel checks is the tactic's, and the
-kernel's resources are outside the statements.  The kernel form of `checkFramedFrom`
+kernel's resources are outside the statements.  The kernel form of `checkTreeFrom`
 (`tamalean.kernelPrecompute`) is equal to it by a proved equation, and a registry written as a
-literal is equal to the registry by `rfl` (`checkFramedFrom_along`), so the equations transfer to
+literal is equal to the registry by `rfl` (`checkTreeFrom_along`), so the equations transfer to
 what the kernel evaluates.
 -/
 
@@ -69,7 +69,7 @@ structure PiecesAccepted (registry : GRuleRegistry Sig) [RegistryCarrier registr
   nodup : (ps.map (·.path)).Nodup
   piece : ∀ p ∈ ps, p.next.Bounds (p.startIn ctx) ∧ (∀ q ∈ p.subs, p.path.length < q.length) ∧
     ∃ leaves sub, pieceLeaves? ctx ps p = some leaves ∧ leafPlanAt plan p.path = some sub ∧
-      checkFramedFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves
+      checkTreeFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves
 
 section Guard
 
@@ -81,7 +81,7 @@ theorem pieceAccepted_eq_true {p : FramePiece Sig} :
     pieceAccepted registry D ctx plan ps p = true ↔
       p.next.Bounds (p.startIn ctx) ∧ (∀ q ∈ p.subs, p.path.length < q.length) ∧
       ∃ leaves sub, pieceLeaves? ctx ps p = some leaves ∧ leafPlanAt plan p.path = some sub ∧
-        checkFramedFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves := by
+        checkTreeFrom registry D p.next (p.startIn ctx) p.frame sub = some leaves := by
   unfold pieceAccepted
   cases hl : pieceLeaves? ctx ps p with
   | none => simp
@@ -170,8 +170,8 @@ theorem mem_of_mapM_eq_some {α β : Type _} {f : α → Option β} :
                 exact ⟨x', List.mem_cons_of_mem _ hx', hf⟩
 
 /-- **The pieces compose**: where every piece's equation holds, a property of contexts that the
-soundness of one piece carries from its leaves to its start (`checkFramedPiece_sound` and its
-forms, for "no valuation realizes the context") holds of the goal's context.  By induction from
+soundness of one piece carries from its leaves to its start (`checkTree_sound`, for "no
+valuation realizes the context") holds of the goal's context.  By induction from
 the deepest piece: the leaves of a piece are the starts of the pieces cut out of it, which are
 deeper. -/
 theorem PiecesAccepted.refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -179,7 +179,7 @@ theorem PiecesAccepted.refutes {registry : GRuleRegistry Sig} [RegistryCarrier r
     {ps : List (FramePiece Sig)} {P : Ctx Sig → Prop}
     (hsound : ∀ (f : Frame) (sub : LeafPlan Sig) (next : Supply) (c : Ctx Sig)
       (leaves : List (Ctx Sig)),
-      next.Bounds c ∧ checkFramedFrom registry D next c f sub = some leaves →
+      next.Bounds c ∧ checkTreeFrom registry D next c f sub = some leaves →
       (∀ l ∈ leaves, P l) → P c)
     (h : PiecesAccepted registry D ctx plan ps) : P ctx := by
   let M := (ps.map (·.path.length)).sum
@@ -216,60 +216,11 @@ theorem PiecesAccepted.refutes {registry : GRuleRegistry Sig} [RegistryCarrier r
   rw [hrp] at this
   exact this
 
-mutual
-/-- **The framed checker reads neither the search's heuristic nor its induction hypotheses.** -/
-theorem checkFramedFrom_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry] {D : CriteriaData Sig} {h : Heuristic Sig}
-    {H : List (NNFFormula Sig)} :
-    ∀ (f : Frame) (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig),
-      checkFramedFrom registry ((D.withHeuristic h).withHypotheses H) next ctx f plan =
-        checkFramedFrom registry D next ctx f plan
-  | .lean, _, _, _ => rfl
-  | .close gaps perm, plan, _, ctx => by
-      cases plan with
-      | reduce r ps => rfl
-      | leaf h =>
-          cases h with
-          | lean => rfl
-          | closer c keep => simp only [checkFramedFrom, NamedCloser.check_withSearch]
-  | .trim gaps f, plan, next, ctx => by
-      simp only [checkFramedFrom]
-      exact checkFramedFrom_withSearch f plan next _
-  | .bump term slot f, plan, next, ctx => by
-      simp only [checkFramedFrom]
-      exact checkFramedFrom_withSearch f plan _ ctx
-  | .reduce gaps perm whole fs, plan, next, ctx => by
-      cases plan with
-      | leaf h => rfl
-      | reduce r ps =>
-          simp only [checkFramedFrom, checkReductionFromG_withSearch]
-          cases checkReductionFromG registry D next (ctx.reads gaps perm) r with
-          | none => rfl
-          | some cs => exact checkFramedListFrom_withSearch fs cs ps ctx _ whole
-/-- Companion of `checkFramedFrom_withSearch`. -/
-theorem checkFramedListFrom_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry] {D : CriteriaData Sig} {h : Heuristic Sig}
-    {H : List (NNFFormula Sig)} :
-    ∀ (fs : List Frame) (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig))
-      (ctx : Ctx Sig) (n : Nat) (whole : Bool),
-      checkFramedListFrom registry ((D.withHeuristic h).withHypotheses H) ctx n whole cases fs
-          plans =
-        checkFramedListFrom registry D ctx n whole cases fs plans
-  | [], [], [], _, _, _ => rfl
-  | f :: fs, c :: cs, p :: ps, ctx, n, whole => by
-      simp only [checkFramedListFrom, checkFramedFrom_withSearch f p c.1,
-        checkFramedListFrom_withSearch fs cs ps ctx n whole]
-  | [], _ :: _, _, _, _, _ => rfl
-  | [], [], _ :: _, _, _, _ => rfl
-  | _ :: _, [], _, _, _, _ => rfl
-  | _ :: _, _ :: _, [], _, _, _ => rfl
-end
-
 /-- **The pieces the guard lets through refute the goal's context**, with graph sources certified
 over the traces `NR` keeps, on a valid trace the criteria keep that `NR` keeps, the search's
 heuristic and induction hypotheses in the data or not: `PiecesAccepted.refutes` with
-`checkFramedPiece_sound_graphOn`. -/
-theorem PiecesAccepted.not_realized_graphOn {registry : GRuleRegistry Sig}
+`checkTree_sound`. -/
+theorem PiecesAccepted.not_realized {registry : GRuleRegistry Sig}
     [RegistryCarrier registry] [RegistryEvidence registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     (S : List (GraphSource Sig)) {NR : GDetailedTrace Sig → Prop}
@@ -283,23 +234,8 @@ theorem PiecesAccepted.not_realized_graphOn {registry : GRuleRegistry Sig}
     (hnr : NR dt) : ¬ CtxRealized registry dt ctx :=
   h.refutes (P := fun c => CtxRealized registry dt c → False)
     fun f sub next c leaves hchk hleaves =>
-      checkFramedPiece_sound_graphOn registry R S hsources hv hn hnr f sub next c leaves
-        ⟨hchk.1, by rw [← checkFramedFrom_withSearch]; exact hchk.2⟩ hleaves
-
-/-- **The pieces the guard lets through refute the goal's context**, with graph sources certified
-over the traces the criteria keep (`checkFramedPiece_sound_graph`). -/
-theorem PiecesAccepted.not_realized_graph {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry] [RegistryEvidence registry]
-    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
-    (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
-    {heuristic : Heuristic Sig} {hypotheses : List (NNFFormula Sig)}
-    {ctx : Ctx Sig} {plan : LeafPlan Sig} {ps : List (FramePiece Sig)}
-    (h : PiecesAccepted registry
-      (((R.checkerData.withGraphSources S).withHeuristic heuristic).withHypotheses hypotheses)
-      ctx plan ps)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
-    ¬ CtxRealized registry dt ctx :=
-  h.not_realized_graphOn R S hsources hv hn hn
+      checkTree_sound registry R S hsources hv hn hnr f sub next c leaves
+        ⟨hchk.1, by rw [← checkTreeFrom_withSearch]; exact hchk.2⟩ hleaves
 
 /-! ## The framed answer is accepted -/
 

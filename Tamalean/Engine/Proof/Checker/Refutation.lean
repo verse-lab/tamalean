@@ -54,7 +54,7 @@ transitive analysis as a graph source (`GraphSource`), whose cases the checker r
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
 There is exactly **one** `Closer` constructor: `contra`. The syntactic checker
-(`checkCloser`) recognizes complementary signed NNF atoms, an observed action against
+(`checkCloserF`) recognizes complementary signed NNF atoms, an observed action against
 a universal negative action, incompatible rule identities at equal slots, and a fresh
 term equated with a function application.  The closer the plan checker runs,
 `checkCloserT`, adds tests that need the registry's equational theory: an equation

@@ -11,6 +11,7 @@ public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Checker.Chains
 public import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Examples.DH
@@ -340,14 +341,6 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 /-! ## The statements -/
 
 section Statements
@@ -385,10 +378,10 @@ run_meta do
   for thm in [``register_fresh_unique, ``Tamalean.Test.Spthy.SpthyReader.precedence,
       ``Tamalean.Examples.Minimal.CertifiedProofs.nonce_secrecy] do
     let consts ← proofConstants thm
-    for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
-      -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains do
-        throwError "the proof of {thm} does not mention {c}"
+    unless consts.contains ``TextbookAttacker.holds_iff do
+      throwError "the proof of {thm} does not mention TextbookAttacker.holds_iff"
+    unless ← takesSound thm false do
+      throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
 end Bridged
 
@@ -447,10 +440,10 @@ run_meta do
   for thm in [``secrecy_K_ordered, ``secrecy_K_ordered_honest, ``secrecy_K_eq,
       ``Tamalean.Test.Reuse.Lemmas.secrecy_K] do
     let consts ← proofConstants thm
-    for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
-      -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains do
-        throwError "the proof of {thm} does not mention {c}"
+    unless consts.contains ``TextbookAttacker.holds_iff do
+      throwError "the proof of {thm} does not mention TextbookAttacker.holds_iff"
+    unless ← takesSound thm false do
+      throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
 /-- **`first_payload_pair` restated over `K` is false**: the attacker pairs `'1'` with a public
 name and sends the pair, and never sends the name alone.  The lemma on `KU` says that he knows

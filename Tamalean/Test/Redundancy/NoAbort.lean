@@ -4,6 +4,7 @@ public import Tamalean.Metatheory.NonRedundant.TraceSurgery
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Metatheory.NonRedundant.TraceSurgery
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
 meta import Tamalean.Engine.Tactics.RefutationInteractive
@@ -476,8 +477,9 @@ example : checkLeafPlan registry criteria.checkerData abortCtx (.leaf (.closer (
 /-- So no trace without aborts realizes the context. -/
 theorem abortCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt abortCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 9) [0])) abortCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 9) [0])) _ abortCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## Which proofs go through the bridge -/
 
@@ -495,27 +497,21 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
   let consts ← proofConstants ``finish_implies_start
   for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
-      ``criteria, ``checkLeafPlan_sound_graph] do
-    unless (withFramed c).any consts.contains do
+      ``criteria] do
+    unless consts.contains c do
       throwError "the proof of finish_implies_start does not mention {c}"
+  expectSoundForm ``finish_implies_start false true
   let consts ← proofConstants ``finish_implies_start_certify
   for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
-      ``declared, ``checkLeafPlan_sound_graph] do
-    unless (withFramed c).any consts.contains do
+      ``declared] do
+    unless consts.contains c do
       throwError "the proof of finish_implies_start_certify does not mention {c}"
+  expectSoundForm ``finish_implies_start_certify false true
 
 -- Lean's axioms only.
 run_meta do

@@ -285,9 +285,9 @@ every trace, or the non-redundant traces of the model's criteria `R` (`R.NonRedu
 over every trace gives one for any `NR` (`CertifiedGraphSources.extendsOnOn`).
 
 - `certify` and the plan and step tactics work over non-redundant traces and accept either kind
-  (`checkLeafPlan_sound_graph` takes `CertifiedGraphSourcesOn R.NonRedundant`).
+  (`checkTree_sound` takes `CertifiedGraphSourcesOn R.NonRedundant`).
 - `certify_all_traces` proves a lemma over every trace and accepts only certificates over every
-  trace (`checkLeafPlan_sound_all_graph` takes `CertifiedGraphSources`). It refuses sources
+  trace (`checkTree_sound` takes `CertifiedGraphSources`). It refuses sources
   certified only under the criteria, by name, before the search: the plan check reads sources as
   data, so such a source could refute a context that a redundant trace realizes
   (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`). So do the step tactics, `certify_leaf` and
@@ -789,7 +789,7 @@ tactics that close a leaf by a search plan (`certify_all_traces`, `check`, `chas
 the source-table command; the step tactics close the same way each case the syntactic closer judges
 closed (`NamedCloser.closes`).
 
-**The plans the kernel checks** (`LeafPlan`, `checkLeafPlan`, sound by `checkLeafPlan_sound`) have
+**The plans the kernel checks** (`LeafPlan`, `checkLeafPlan`, sound by `checkTree_sound`) have
 an explicit leaf for every case of every reduction: no closer prunes a case in the kernel. Each leaf
 names Lean's context or one closer (`NamedCloser`) with the positions of the constraints it needs,
 and the kernel evaluates only that closer on those constraints. The search picks the closer
@@ -798,7 +798,7 @@ of §4 and per forbidden pattern (§8), each sound by its test's theorem (`Named
 
 **Large plans in pieces.** The kernel's memory grows with the plan it checks in one declaration. A
 plan of more than `tamalean.kernelPieceNodes` nodes (default 200; `0`: whole) is checked in pieces,
-each a kernel-checked auxiliary theorem with its own `maxHeartbeats` (`checkLeafPlanPiece_sound`),
+each a kernel-checked auxiliary theorem with its own `maxHeartbeats` (`checkTree_sound`),
 unless the search cannot compute a piece's context (trace class `tamalean.kernelPieces`). Source
 tables are never cut.
 
@@ -1121,7 +1121,7 @@ None of these is a soundness gap: an accepted plan is lifted to a kernel-checked
 `tamalean.check` sets who checks the search's answer: `"kernel"` (default), `"native"` (compiled
 code, as `native_decide`, trusting the Lean compiler) or `"none"` (the goal is closed with `sorry`).
 Under `"kernel"`, `tamalean.settle` sets how the proof is built: `"slice"` (default) with frames
-(`checkFramedFrom`), `"trial"` without (`checkLeafPlan`); the guarantee is the same.
+(`checkTreeFrom`), `"trial"` without (`checkLeafPlan`); the guarantee is the same.
 The modes measure each part of the work, with `tamalean.timePhases`. CI rejects `"native"` outside
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
 proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's
@@ -1166,7 +1166,7 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
   by `enterSeed`). A trace realizes the seed exactly when it violates the closed lemma
   (`Seed.seedOf_spec`). The reused lemmas must hold on every valid trace (`LemmasHold`).
 - `certify_proves`: with criteria `R` and graph sources the plan checker's soundness theorem
-  takes (`checkLeafPlan_sound_graph`; the model's source table and no other table), `certify`
+  takes (`checkTree_sound`; the model's source table and no other table), `certify`
   proves the lemma over the traces `R` keeps, reports an attack the kernel accepts, or runs out of
   fuel. Neither the checker nor the scope reads the move order or the induction hypotheses.
 - `certify_proves_lemma`: on the data `certify` builds for a model (`builtinData`: the built-in
@@ -1805,7 +1805,7 @@ name the reason, and offer two ways forward:
   the criteria of the `HasRedundancyCriteria` instance in scope; a lemma over every trace never
   does;
 - prove it over every trace with `certify_all_traces`: the same search with no criteria (no eager
-  splits, merges, ordering or forbidden patterns), checked by `checkLeafPlan_sound_all`. It only
+  splits, merges, ordering or forbidden patterns), checked by `checkTree_sound`. It only
   proves; at a leaf with no move its report points back to `certify`, and to
   `refute_enter all_traces` to go on by hand.
 

@@ -381,9 +381,10 @@ private def deniedPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
-  checkLeafPlan_sound_all registry hv deniedPlan denied
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan deniedPlan) deniedPlan _ denied
     [.formula (.atom false (.action (got (expP g (mv 1))) ⟨0⟩)) :: substituted]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl

@@ -312,11 +312,6 @@ private theorem checkRuleMismatchAtEqualSlots_sound
 
 /-! ## The closer -/
 
-/-- At `fs = true` the gated closer is the ungated one, for every `cs`. -/
-theorem checkCloserF_true (ctx : Ctx Sig) (c : Closer) :
-    checkCloserF true ctx c = checkCloser ctx c := by
-  cases c; rfl
-
 /-- **The syntactic closer is sound**: a context it judges closed has no realization, when each
 flag supplies its law. -/
 theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -403,15 +398,5 @@ theorem checkCloserF_sourceView_sound (registry : GRuleRegistry Sig) [RegistryCa
   let ⟨tv, iv, π, hπ, henv⟩ := hreal
   checkCloserF_contra_sound registry ctx.sourceView hchk
     ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩
-
-/-- **The ungated closer is sound under a carrier with the freshness law.**  Without it, it is
-not: an application may normalize to a fresh name. -/
-theorem checkCloser_contra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
-    (hfs : registry.theory.FreshSafe)
-    (hchk : checkCloser ctx .contra = true)
-    (hreal : CtxRealized registry dt ctx) : False :=
-  checkCloserF_contra_sound' registry ctx true false (fun _ => hfs) (by simp)
-    (by rw [checkCloserF_true]; exact hchk) hreal
 
 end Tamalean.Metatheory.Refutation.Checker

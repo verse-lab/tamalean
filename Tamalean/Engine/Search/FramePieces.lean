@@ -21,7 +21,7 @@ of its context:
   the kernel compares with a literal, holds only those.
 
 `framePieces` gives the pieces: for each, its supply, its start, its frame, and the pieces cut
-out of it in the plan's order, whose starts are the leaves `checkFramedFrom` returns.
+out of it in the plan's order, whose starts are the leaves `checkTreeFrom` returns.
 -/
 
 @[expose] public section
@@ -129,7 +129,7 @@ end
 
 /-- **A piece of a plan with its frame**: the position of its sub-plan, its supply, the context
 it starts from, its frame, the positions of the pieces cut out of it, in the plan's order (their
-starts are the leaves `checkFramedFrom` returns), its nodes, and the real context at its
+starts are the leaves `checkTreeFrom` returns), its nodes, and the real context at its
 position. -/
 structure FramePiece (Sig : GProtocolSignature) where
   path : List Nat

@@ -122,9 +122,8 @@ context are closed there (`closeWithLeafPlan`).
   same whatever the number of threads.
 
 All soundness rests on verified lemmas: `checkReductionR_step` for one reduction (`rstep_raw`),
-`checkLeafPlan_sound` for a plan or a step, `checkLeafPlan_sound_all` over every trace, and
-`checkLeafPlanPiece_sound` for a piece of a large plan the kernel checks in a declaration of its
-own (`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
+`checkTree_sound` for a plan or a step, over every trace or not, and for a piece of a large plan
+the kernel checks in a declaration of its own (`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
 a theorem the kernel checks.
@@ -150,7 +149,7 @@ the time of each part).
 * `"kernel"` (the default): the kernel checks the plan, in pieces where it is large
   (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.  How it checks the plan is
   `tamalean.settle`'s: under `"slice"` (the default) the plan is settled by its read trace, and
-  the kernel runs each reduction on the constraints a frame names (`checkFramedFrom`,
+  the kernel runs each reduction on the constraints a frame names (`checkTreeFrom`,
   `FramedCheck.lean`), which compiled code computes and the kernel never trusts: a wrong frame
   only makes the check fail.  Each piece is an auxiliary theorem.  Under `"trial"` (the search's
   own settling, `CriteriaData.settle`) or `"off"` the plan comes without frames, and the kernel
@@ -161,7 +160,7 @@ the time of each part).
   guard).  Trusted: Lean's kernel, with the axioms `propext`, `Classical.choice` and
   `Quot.sound`.
 * `"native"`: under `tamalean.settle "slice"` (the default) the plan is settled by its read
-  trace, and compiled code checks its pieces with their frames (`checkFramedFrom`); under
+  trace, and compiled code checks its pieces with their frames (`checkTreeFrom`); under
   `"trial"` or `"off"`, or where the settling gives no pieces, the search hands up its plan as it
   found it, not settled, and compiled code checks the whole plan at once.  Either way it checks
   as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the same soundness theorem
@@ -252,7 +251,7 @@ register_option tamalean.certifyTrace : Bool := {
 kernel keeps what it evaluates until the end of the declaration it checks, so its memory grows
 with the plan.  A plan of more nodes than this is cut into pieces of at most this many nodes where
 it can be (`pieceCuts`): each piece is checked in an auxiliary theorem of its own, and the plan
-above it closes the context the piece starts from by that theorem (`checkLeafPlanPiece_sound`),
+above it closes the context the piece starts from by that theorem (`checkTree_sound`),
 so what the kernel keeps for each declaration's check grows with that declaration's piece only.
 The kernel checks each piece within `maxHeartbeats` counted from the start of that check, and
 that check is not charged to the goal's heartbeats, with `Elab.async` or without it
@@ -316,7 +315,7 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
 /-- **How the kernel's proof of a plan is built** under `tamalean.check "kernel"`: `"slice"` (the
 default) settles the plan as found by its read trace (`Search.sliceSettled`, which needs
 `Tamalean.Engine.Tactics.FramedCheck` imported), which computes its frames with it, and the kernel
-checks it with them (`checkFramedFrom`); `"trial"`, the search's own settling by trial walks
+checks it with them (`checkTreeFrom`); `"trial"`, the search's own settling by trial walks
 (`settleChain`), and the kernel checks the plan on the whole context (`checkLeafPlan`); `"off"`, no
 settling, the plan as found checked as under `"trial"`, which is for measurements (what settling
 saves the kernel).  Under `"native"`, `"slice"` settles the plan so too, and compiled code checks
@@ -347,7 +346,7 @@ def sliceSettledName : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
 /-- **Who checks the search's answer** (`tamalean.check`). -/
 inductive CheckMode where
   /-- `"kernel"`: the plan is settled, and the kernel checks it, with a frame where
-  `tamalean.settle "slice"` gives one (`checkFramedFrom`). -/
+  `tamalean.settle "slice"` gives one (`checkTreeFrom`). -/
   | kernel
   /-- `"native"`: the plan is not settled, and compiled code checks it whole. -/
   | native
@@ -1295,7 +1294,7 @@ structure GraphData where
   cert : Expr
   /-- For sources certified over a smaller set of traces than the criteria's (a table refined
   under restrictions, `NR = R.NonRedundantUnder Rs`), the proof that the leaf's trace is in it,
-  in the leaf's context; the plan is then checked through `checkLeafPlan_sound_graphOn`. -/
+  in the leaf's context; the plan is then checked through `checkTree_sound`. -/
   hnr? : Option Expr := none
 
 /-- **The handwritten graph sources of a `using` clause**, elaborated at the type of the registry's
@@ -1477,7 +1476,7 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
       return some { sources, NR, cert }
 
 /-- **The data a plan with graph sources is checked with**: `D` with the graph sources of `G`, as
-`checkLeafPlan_sound_graph` takes it. -/
+`checkTree_sound` takes it. -/
 def withGraphData (D : Expr) (G : GraphData) : MetaM Expr :=
   mkAppM ``CriteriaData.withGraphSources #[D, G.sources]
 
@@ -1812,7 +1811,7 @@ context it reaches the case in.  Each piece is an auxiliary theorem of its own (
 the supply the checker carries to the case bounds that context, and `checkLeafPlanFrom` accepts
 the piece from them, with the contexts of the pieces cut out of it in turn as its leaves; the
 supply and the context are written out, as the search computes them (`Search.reachAt`).  The leaf
-above is closed by that theorem (`checkLeafPlanPiece_sound`).  So every piece is checked by the
+above is closed by that theorem (`checkTree_sound`).  So every piece is checked by the
 kernel, in a declaration of its own, and what the kernel keeps for each declaration's check grows
 with that declaration's piece only.  Where the search cannot compute the contexts of the pieces
 (`Search.reachAt` fails at a position, or a context does not encode), the plan is checked whole,
@@ -1869,7 +1868,7 @@ private partial def cutPlan (cuts : Std.HashSet (Array Nat)) (path : Array Nat) 
       return (.reduce r subs.toList, leaves)
 
 /-- **`f args = rhs` by the kernel's evaluation**, `f` one of `checkLeafPlanFrom`,
-`checkLeafPlan` and `checkFramedFrom` (the roots of the kernel form,
+`checkLeafPlan` and `checkTreeFrom` (the roots of the kernel form,
 `LeafPlanKernelFormUsing.lean`): of the kernel form of `f`, turned into the equation of `f` by the
 form's equation, or, with `tamalean.kernelPrecompute false`, of `f` itself (`Eq.refl rhs`). -/
 def evalEqProofOn (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
@@ -1885,7 +1884,7 @@ the model's registry (`RegistryAlong.lean`). -/
 def alongThm? (f : Name) : Option Name :=
   if f == ``checkLeafPlanFrom then some ``checkLeafPlanFrom_along
   else if f == ``checkLeafPlan then some ``checkLeafPlan_along
-  else if f == ``checkFramedFrom then some ``checkFramedFrom_along
+  else if f == ``checkTreeFrom then some ``checkTreeFrom_along
   else none
 
 /-- **`f args = rhs` by the kernel's evaluation** (`evalEqProofOn`), the arguments `sig inst
@@ -1945,36 +1944,70 @@ def piecesLine (root : Nat) (others : List Nat) : String :=
 /-- **The proof of a goal by a plan checked with a frame** (`tamalean.settle "slice"`), as
 `leafPlanProofOf` gives it for a plan with no leaf in Lean's context: from the symbol tables, the
 signature, the registry, the trace, the context, the proof that the trace is valid, the criteria
-with their hypothesis and the evidence of their soundness (`none`: over every trace), the
+with their hypothesis (`none`: over every trace), the
 checker's arguments, the plan, the pieces its settling computed with it, where it did
-(`SearchRun.framed?`), and the graph sources with their certificate (and the traces it is
-over, with the proof that the trace is one), the proof of `CtxRealized registry dt ctx → False`
+(`SearchRun.framed?`), and the graph sources with the traces their certificate is over and the
+certificate (and, where those are not the criteria's, the proof that the trace is one of them),
+the proof of `CtxRealized registry dt ctx → False`
 and the milliseconds of the kernel's checks; `none` where it finds no frame. -/
 @[expose] def FramedProof : Type :=
-  SymCtx → (sig registry dt ctx hv : Expr) → Option (Expr × FVarId) → Option Expr →
-    CheckerArgs → Search.LeafPlanData → Option Search.SliceHanded → Option (Expr × Expr) →
-    Option (Expr × Expr) → (native : Bool) → TacticM (Option (Expr × Nat))
+  SymCtx → (sig registry dt ctx hv : Expr) → Option (Expr × FVarId) → CheckerArgs → Search.LeafPlanData → Option Search.SliceHanded → Option (Expr × Expr × Expr) →
+    Option Expr → (native : Bool) → TacticM (Option (Expr × Nat))
 
 /-- The implementation of the framed check, where one is registered
 (`Tamalean.Engine.Tactics.FramedCheck` registers its own). -/
 initialize framedProofRef : IO.Ref (Option FramedProof) ← IO.mkRef none
 
+/-- **A proof by `checkTree_sound`** of `CtxRealized registry dt ctx → False`, from the trace, the
+proof that it is valid, the checker's arguments, the criteria with their hypothesis (`none`: over
+every trace, the data of no criteria), the graph sources with the traces their certificate is over
+and the certificate (`none`: no graph source), the proof that the trace is one of those traces
+where they are not the criteria's, the frame, the plan, the supply, the context, the leaves, the
+check (`next.Bounds ctx ∧ checkTreeFrom … = some leaves`, or a form of it the kernel unfolds to,
+as `checkLeafPlan`'s with the frame `Frame.ofPlan plan`) and the proof that no leaf is realized. -/
+def treeSoundProof (sig registry dt hv : Expr) (A : CheckerArgs)
+    (criteria? : Option (Expr × FVarId)) (graph? : Option (Expr × Expr × Expr))
+    (hnr? : Option Expr) (frame plan next ctx leaves hchk hleaves : Expr) : MetaM Expr := do
+  let dI ← destructorsE registry
+  let evs ← synthInstance (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
+    #[none, none, none, none, some A.R, some A.ev])
+  let hn := match criteria? with
+    | some (_, hn) => Expr.fvar hn
+    | none => mkConst ``trivial
+  let (S, NR, hS, hnr) ← match graph? with
+    | some (S, NR, hS) => pure (S, NR, hS, hnr?.getD hn)
+    | none =>
+        let S := mkApp (mkConst ``List.nil [Level.zero]) (mkApp (mkConst ``GraphSource) sig)
+        let NR := Expr.lam `_ (← inferType dt) (mkConst ``True) .default
+        pure (S, NR, mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.extendsOn_nil)
+          #[sig, dI, registry, A.C, A.E, NR], mkConst ``trivial)
+  return mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkTree_sound)
+    #[sig, dI, registry, A.C, A.E, A.R, A.ev, evs, S, NR, hS, dt, hv, hn, hnr,
+      frame, plan, next, ctx, leaves, hchk, hleaves]
+
+/-- `Frame.ofPlan plan`, the frame that reads the whole context, and the root's supply
+`Supply.ofCtx ctx` with the proof that it bounds `ctx`, conjoined with `hchk`: what
+`treeSoundProof` takes of a plan `checkLeafPlan` checks from the root. -/
+def rootTreeArgs (plan ctx hchk : Expr) : MetaM (Expr × Expr × Expr) := do
+  let frame ← mkAppM ``Frame.ofPlan #[plan]
+  let next ← mkAppM ``Supply.ofCtx #[ctx]
+  let hb ← mkAppM `Tamalean.Engine.Refutation.Checker.Supply.ofCtx_bounds #[ctx]
+  return (frame, next, ← mkAppM ``And.intro #[hb, hchk])
+
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan of `data` whose leaves in
-Lean's context are `obs`, through `checkLeafPlan_sound` (over the traces of
-`criteria? = some (R, hn)`) or `checkLeafPlan_sound_all` (`none`), or, with the graph sources and
-their certificate of `graph? = some (S, hS)`, through `checkLeafPlan_sound_graph`
-(`checkLeafPlan_sound_all_graph`): the plan rebuilt as a literal term, and the premise
-`checkLeafPlan … = some leaves` by `rfl`, or, with `native` (`tamalean.check "native"`), by
-compiled code (`nativeTrue`), the plan whole, cut into auxiliary definitions of bounded depth
-(`cutDeep`), or, with `unchecked` (`"none"`), by `sorry`.  A plan of more nodes than
-`tamalean.kernelPieceNodes` is checked by the kernel in pieces, each an auxiliary theorem, which
-closes the leaf it leaves in the plan above it through `checkLeafPlanPiece_sound` and its forms
+Lean's context are `obs`, through `checkTree_sound` (`treeSoundProof`), over the traces of
+`criteria? = some (R, hn)` or over every trace (`none`), with the graph sources of `graph?`: the
+plan rebuilt as a literal term, and the premise `checkLeafPlan … = some leaves` by `rfl`, or, with
+`native` (`tamalean.check "native"`), by compiled code (`nativeTrue`), the plan whole, cut into
+auxiliary definitions of bounded depth (`cutDeep`), or, with `unchecked` (`"none"`), by `sorry`.
+A plan of more nodes than `tamalean.kernelPieceNodes` is checked by the kernel in pieces, each an
+auxiliary theorem, which closes the leaf it leaves in the plan above it by the same theorem
 (`pieceCuts`, `pieceTheorem`).  With the proof, the milliseconds the checks made here took: the
 kernel's of the pieces, or compiled code's (`tamalean.timePhases`). -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (A : CheckerArgs)
     (data : Search.LeafPlanData) (obs : Array LeafObligation) (native : Bool)
-    (graph? : Option (Expr × Expr) := none) (graphOn? : Option (Expr × Expr) := none)
+    (graph? : Option (Expr × Expr × Expr) := none) (hnr? : Option Expr := none)
     (framed : Bool := false) (handed? : Option Search.SliceHanded := none)
     (unchecked : Bool := false) :
     TacticM (Expr × Nat) := do
@@ -1983,14 +2016,11 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
   let bound := tamalean.kernelPieceNodes.get (← getOptions)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let hv ← mkValidTrace registry dt htr hfu
-  let evs? ← criteria?.mapM fun (R, _) => do
-    synthInstance (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
-      #[none, none, none, none, some R, some A.ev])
   -- with a frame, where one is asked for and found; a plan with a leaf in Lean's context, and
   -- one with no frame, are checked on the whole context
   -- (a plan of one leaf, as `rclose`'s, reads its context once: it gains nothing from a frame);
   -- where the file does not import the framed checker and its soundness, so too
-  -- Never route a source-table entry's plan here: `checkFramedFrom` omits the
+  -- Never route a source-table entry's plan here: `checkTreeFrom` omits the
   -- `marksConstruction` guard that `checkLeafPlan` keeps, which an entry's certificate needs
   -- (`checkLeafPlan_reachedUnmarked`); entries are checked by `checkLeafPlan` (`SourceTables`).
   if framed then
@@ -2000,7 +2030,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
       if data.nodes > 1 then
         fellBack := some "no framed checker imported, or no frame"
         if let some f ← framedProofRef.get then
-          if let some r ← f sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn?
+          if let some r ← f sc sig registry dt ctx hv criteria? A data handed? graph? hnr?
               native then
             return r
     if let some why := fellBack then
@@ -2044,25 +2074,9 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     let thm ← pieceTheorem sig registry A next start planE leavesE
     checkMs := checkMs + ((← IO.monoMsNow) - t₀)
     let hleaves ← mkMemForall registry dt sig leaves (qs.map (closed[·]!))
-    let piece := #[planE, next, start, leavesE, thm, hleaves]
-    closed := closed.insert q <| match graph?, criteria?, evs? with
-      | some (S, hS), some (R, hn), some evs =>
-          match graphOn? with
-          | some (NR, hnr) =>
-            mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graphOn)
-              (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr] ++ piece)
-          | none =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graph)
-            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
-      | some (S, hS), _, _ =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all_graph)
-            (#[sig, dI, registry, A.C, A.E, S, hS, dt, hv] ++ piece)
-      | none, some (R, hn), some evs =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound)
-            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
-      | none, _, _ =>
-          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all)
-            (#[sig, dI, registry, A.C, A.E, dt, hv] ++ piece)
+    let frame ← mkAppM ``Frame.ofPlan #[planE]
+    closed := closed.insert q (← treeSoundProof sig registry dt hv A criteria? graph? hnr? frame
+      planE next start leavesE thm hleaves)
   -- the plan above the pieces, checked in the declaration of the goal: its leaves in Lean's
   -- context are the starts of the pieces cut out of it and the plan's own obligations, in order
   let (plan, ls) := cutPlan cutSet #[] data.plan
@@ -2111,33 +2125,13 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     checkMs := checkMs + ((← IO.monoMsNow) - t₀)
     hchk ← mkAppM ``of_decide_eq_true #[h]
   let hclosed ← mkMemForall registry dt sig leaves proofs
-  -- graph sources: the theorems that take them
-  if let some (S, hS) := graph? then
-    match criteria?, evs? with
-    | some (R, hn), some evs =>
-        if let some (NR, hnr) := graphOn? then
-          return (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graphOn)
-            #[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr,
-              planExpr, ctx, leavesE, hchk, hclosed], checkMs)
-        return (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph)
-          #[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn,
-            planExpr, ctx, leavesE, hchk, hclosed], checkMs)
-    | _, _ =>
-        return (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all_graph)
-          #[sig, dI, registry, A.C, A.E, S, hS, dt, hv, planExpr, ctx, leavesE,
-            hchk, hclosed], checkMs)
-  match criteria?, evs? with
-  | some (R, hn), some evs => do
-      pure (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound)
-        #[sig, dI, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
-          leavesE, hchk, hclosed], checkMs)
-  | _, _ => do
-      pure (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all)
-        #[sig, dI, registry, A.C, A.E, dt, hv, planExpr, ctx, leavesE, hchk, hclosed], checkMs)
+  let (frame, next, hroot) ← rootTreeArgs planExpr ctx hchk
+  return (← treeSoundProof sig registry dt hv A criteria? graph? hnr? frame planExpr next ctx
+    leavesE hroot hclosed, checkMs)
 
 /-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
 (`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
-`checkLeafPlan_sound`, and the goals of the plan's leaves in Lean's context (`LeafGoal`), which
+`checkTree_sound`, and the goals of the plan's leaves in Lean's context (`LeafGoal`), which
 the caller closes or hands on.  The plan is rebuilt as a literal term, and so are the leaves; the
 premise `checkLeafPlan … = some leaves` is `rfl`, so the kernel evaluates the checker on the plan
 (the reductions, and the reflected closer at each leaf that names one) and compares the
@@ -2150,19 +2144,19 @@ checked by `closeWithLeafPlan`.
 `criteria? = some (R, hn)`: the leaf is one entered over non-redundant traces, and the sources
 need a certificate over every trace or over the traces `R` keeps.  `none`: one entered over every
 trace (`certify_all_traces`), checked with the data of no criteria, through
-`checkLeafPlan_sound_all`, and the sources need a certificate over every trace. -/
+`checkTree_sound`, and the sources need a certificate over every trace. -/
 def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (data : Search.LeafPlanData)
     (graph? : Option GraphData := none) (mode : CheckMode := .kernel) :
     TacticM (Expr × Array LeafGoal) := do
   let A ← checkerArgs sig registry (criteria?.map (·.1))
   let (A, graphArgs?) ← match graph? with
-    | some G => pure ({ A with D := ← withGraphData A.D G }, some (G.sources, G.cert))
+    | some G => pure ({ A with D := ← withGraphData A.D G }, some (G.sources, G.NR, G.cert))
     | none => pure (A, none)
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
   let (proof, _) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    (native := mode == .native) graphArgs? (graph?.bind fun G => G.hnr?.map (G.NR, ·))
+    (native := mode == .native) graphArgs? (graph?.bind (·.hnr?))
     (unchecked := mode == .unchecked)
   return (proof, obs.map (·.goal))
 
@@ -2195,7 +2189,7 @@ code, the plan whole (`"native"`); or nobody, the leaf closed by `sorry` (`"none
 The leaf is one entered over non-redundant traces, with `hnonredundant` in scope; with
 `overEveryTrace` (`certify_all_traces`), one entered over every trace.  With `graph? = some G` it
 is checked with the graph sources of `G` (`CriteriaData.withGraphSources`), the registry's source
-table's entries among them, which the search had too, through `checkLeafPlan_sound_graph` and
+table's entries among them, which the search had too, through `checkTree_sound` and
 their certificate (`graphSources?`). -/
 def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
     (htr hfu : FVarId) (data : Search.LeafPlanData)
@@ -2211,7 +2205,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     else pure (some (← recoverNonRedundantHyp))
   let A ← checkerArgs sig registry (criteria?.map (·.1))
   let (A, graphArgs?) ← match graph? with
-    | some G => pure ({ A with D := ← withGraphData A.D G }, some (G.sources, G.cert))
+    | some G => pure ({ A with D := ← withGraphData A.D G }, some (G.sources, G.NR, G.cert))
     | none => pure (A, none)
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
@@ -2227,7 +2221,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     | (.failed realized _, _) => throwError gapError tactic lg.index obs.size lg.reason realized
   let leavesMs := (← IO.monoMsNow) - tl₀
   let (proof, checkMs) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    (native := mode == .native) graphArgs? (graph?.bind fun G => G.hnr?.map (G.NR, ·))
+    (native := mode == .native) graphArgs? (graph?.bind (·.hnr?))
     (framed := mode == .kernel || (mode == .native && handed?.isSome)) (handed? := handed?)
   g.assign proof
   let totalMs := (← IO.monoMsNow) - t₀
@@ -2484,7 +2478,7 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Optio
 Each asks the search, compiled, what to do at the current leaf (`Search.tacticStep`,
 `Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
 literal reduction, re-derived through `checkReductionR_step`, or a literal
-plan with an explicit leaf for every case, checked through `checkLeafPlan_sound`, whose leaves
+plan with an explicit leaf for every case, checked through `checkTree_sound`, whose leaves
 hinted to Lean's context are closed there (`closeWithLeafPlan`). -/
 
 /-- One step of the search from the live goal (`stepCore`): close the leaf if the contradiction
@@ -2803,7 +2797,7 @@ evaluates the reflected closer of each leaf the search's test closes on the cons
 names; a leaf only a test of a theory with a table of variants or a group closes is closed in
 Lean's context, a theorem the kernel checks too (`closeWithLeafPlan`).  Fast search,
 kernel-checked result, and the axioms of an ordinary proof.  `certify_all_traces` does the same over every trace
-(`checkLeafPlan_sound_all`). -/
+(`checkTree_sound`). -/
 
 /-- **What a search run gives the rest of the tactic** (`runStages`), with the time of each
 stage in milliseconds (`tamalean.timePhases`): the answer, `none` where the search found a
@@ -3393,7 +3387,7 @@ its leaves hinted to Lean's context are closed there (`closeWithLeafPlan`).  The
 With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one entered over every
 trace: the search runs with the data of no criteria and the registry's graph sources over every
 trace (`DefaultGraphSources`), with no heartbeat limit (`evalCertifyUnlimited`), and the plan is
-checked with `checkLeafPlan` and the data of no criteria, through `checkLeafPlan_sound_all`.
+checked with `checkLeafPlan` and the data of no criteria, through `checkTree_sound`.
 
 **Its sources.**  The search reads the handwritten sources of a `using` clause first, then the
 registry's graph sources, its source table's entries among them (`leafData`), then the rules.
@@ -3481,7 +3475,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- other mode (the search's own settling in its place)
     -- a framed answer goes only to the framed check: where the file lacks its soundness, which
     -- the framed check needs (`framedProof`), the search's own settling in its place
-    let framedSound := (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
+    let framedSound := (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkTree_sound
     let slice ← if tamalean.settle.get (← getOptions) == "slice" &&
         ((← checkMode) == .kernel || (← checkMode) == .native) then do
         unless (← getEnv).contains sliceSettledName do
@@ -4589,7 +4583,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
 normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan,
 with an explicit leaf for every case, with the data of no criteria, through
-`checkLeafPlan_sound_all`, each leaf closed as `certify` closes it: the proof
+`checkTree_sound`, each leaf closed as `certify` closes it: the proof
 uses neither the bridge to non-redundant traces nor the criteria.  So it is there for a lemma the bridge does not apply to (one that
 mentions `KU`, say), and a lemma it proves holds on every valid trace.
 

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.Framed
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Engine.Search.LeafHints
 public import Tamalean.Engine.Search.StagedRun
 
@@ -9,10 +9,10 @@ public import Tamalean.Engine.Search.StagedRun
 
 Untrusted compiled code: from a plan with explicit leaves (`LeafPlan`) and the context it is
 checked from, the **frame** (`Checker.Frame`) that names, at each reduction, the constraints the
-reduction reads, so that `checkFramedFrom` accepts the plan with it.
+reduction reads, so that `checkTreeFrom` accepts the plan with it.
 
 The walk carries two contexts: the one `checkLeafPlanFrom` reaches (the *real* context), on which
-the plan is known to check, and the one `checkFramedFrom` reaches (the *framed* context), which
+the plan is known to check, and the one `checkTreeFrom` reaches (the *framed* context), which
 holds every constraint of the real one, at a position the walk records, besides constraints that
 a rewriting reduction has left behind.  At a reduction it picks constraints of the real context,
 in the real context's order (`readsOf`: a function per kind of reduction where there is one, a

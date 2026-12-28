@@ -936,25 +936,16 @@ is a function application *and* one of the two flags supplies the freshness law 
 
 Written as `(fs || _) && isFunctionPattern t`, never as a separate top-level disjunct:
 at `fs = true` the `||` iota-reduces and the test collapses *definitionally* to
-`isFunctionPattern t`, which is what keeps `checkCloserF_true` and the D3 tripwires
+`isFunctionPattern t`, which is what keeps the tripwires of `Test/Checker/RefutationChecker`
 `rfl`.  The `cs` half is conjoined with the head test precisely because it must not
 widen the disjunct at a destructor head — `extract(sign(~n, k))` really does normalize
 to a fresh atom, and `ClosureRegression.old_closer_unsound` is the standing witness. -/
 def freshClashPattern (fs cs : Bool) (t : Sig.GTermPattern) : Bool :=
   (fs || (cs && isConstructorFunctionPattern t)) && isFunctionPattern t
 
-/-- A positive message equation contradicts `isFresh fresh` when its other side
-is visibly a function application.  Both equality orientations are accepted. -/
-def checkFreshFunctionEquality (fresh : Sig.GTermPattern) :
-    Constraint Sig → Bool
-  | .formula (.atom true (.mEq lhs rhs)) =>
-      (decide (lhs = fresh) && isFunctionPattern rhs) ||
-        (decide (rhs = fresh) && isFunctionPattern lhs)
-  | _ => false
-
-/-- `checkFreshFunctionEquality` with the freshness law's two providers as flags: each
-side of the equation is tested by `freshClashPattern` instead of by `isFunctionPattern`.
-At `fs = true` it is definitionally `checkFreshFunctionEquality`, for every `cs`. -/
+/-- A positive message equation contradicts `isFresh fresh` when its other side is visibly a
+function application, as `freshClashPattern` tests it with the freshness law's two providers as
+flags.  Both equality orientations are accepted. -/
 def checkFreshFunctionEqualityF (fs cs : Bool) (fresh : Sig.GTermPattern) :
     Constraint Sig → Bool
   | .formula (.atom true (.mEq lhs rhs)) =>
@@ -1021,35 +1012,10 @@ universal whose bound variable accounts for every meta in the negative action;
 two nodes of distinct rules cannot both have fired at the same trace slot; and a fresh
 term cannot equal a function application.  Rule mismatch also closes when the
 two symbolic slots are related by a positive time equality.  It reads the nodes of what it is
-given: a caller gives it a context's expansion followed by its nodes (`Ctx.sourceView`). -/
-def checkCloser (ctx : Ctx Sig) : Closer → Bool
-  | .contra =>
-      (ctx.any fun c => match c with
-        | .formula (.atom false atom) => ctx.contains (.formula (.atom true atom))
-        | _ => false)
-      || (ctx.any fun d => isUnivNegShape d && ctx.any fun c => match c with
-        | .formula (.atom true (.action A _)) => checkUniversalNegativeAction A d
-        | _ => false)
-      || (ctx.any fun c => match c with
-        | .node slot n =>
-            ctx.any fun d => match d with
-              | .node otherSlot m =>
-                  decide (otherSlot = slot ∧ m.rule ≠ n.rule)
-              | _ => false
-        | _ => false)
-      || (ctx.any fun c => match c with
-        | .termCondition (.isFresh fresh) =>
-            ctx.any (checkFreshFunctionEquality fresh)
-        | _ => false)
-      || checkRuleMismatchAtEqualSlots ctx
-      || ctx.any (checkUniversalNegativeOrEscape ctx)
-      || (ctx.any fun c => match c with
-        | .termCondition (.isFresh fresh) => isFunctionPattern fresh
-        | _ => false)
+given: a caller gives it a context's expansion followed by its nodes (`Ctx.sourceView`).
 
-/-- `checkCloser` with disjuncts 4 and 7 — the two that rest on the freshness law "a
-function application never normalizes to a fresh atom" — gated by the **two** flags that
-can supply that law:
+Disjuncts 4 and 7 — the two that rest on the freshness law "a function application never
+normalizes to a fresh atom" — are gated by the **two** flags that can supply that law:
 
 * `fs` = `GTheory.FreshSafe`, the law at *every* head.  The plan checker runs it at
   `fs := registry.theory.freshSafe`, so under a theory with unit laws or destructor
@@ -1067,7 +1033,7 @@ top-level disjunct: it must not fire at a destructor head, where the law is plai
 standing witness), and the `(fs || _) && _` shape is what keeps `fs = true` reducing away
 by iota.
 
-At `fs = true` it is definitionally `checkCloser`, for every `cs` (`checkCloserF_true`). -/
+At `fs = true` the freshness law is taken at every head, for every `cs`. -/
 def checkCloserF (fs : Bool) (ctx : Ctx Sig) (closer : Closer) (cs : Bool := false) : Bool :=
   match closer with
   | .contra =>
@@ -1094,7 +1060,7 @@ def checkCloserF (fs : Bool) (ctx : Ctx Sig) (closer : Closer) (cs : Bool := fal
         | .termCondition (.isFresh fresh) => freshClashPattern fs cs fresh
         | _ => false)
 
-/-- The closer **the plan checker actually runs**: `checkCloser`'s theory-blind logical
+/-- The closer **the plan checker actually runs**: `checkCloserF`'s theory-blind logical
 disjuncts, plus the six disjuncts that need the registry — a retained equation refuted
 modulo the registry's equational theory (`clashEquation`), a contradiction that appears
 once the branch's equations are substituted and open terms are compared modulo the theory
@@ -1110,9 +1076,9 @@ last, the one on the normal-form condition: an irreducible application that the 
 with a term of another head or says is a name, or an irreducible application whose arguments
 are those of a variant that rewrites it (`irreducibleClash`).
 
-It is a separate definition rather than an eighth disjunct of `checkCloser` because
-`checkCloser` is registry-free by type, and that type is depended on by the untrusted
-search and by the interactive tactics' `mkAppM`.  Keeping `checkCloser` fixed also keeps
+It is a separate definition rather than an eighth disjunct of `checkCloserF` because
+`checkCloserF` is registry-free by type, and that type is depended on by the untrusted
+search and by the interactive tactics' `mkAppM`.  Keeping `checkCloserF` fixed also keeps
 the change *additive*: branch pruning (`checkReductionPruned`) stays syntactic, so no
 stored plan changes shape, while `checkPlan` accepts strictly more leaves.  Under the free
 theory `clashEquation` is `GTermPattern.clash` on
@@ -1129,7 +1095,7 @@ pruning filter each would run on every branch of every reduction, in the kernel.
 there on the same proofs, in the same count, each costs more: the slot-equality test alone (one
 scan of the context), the cycle test and the occurs check.
 
-It is given the context itself: `checkCloser`'s disjuncts read the context's expansion followed by
+It is given the context itself: `checkCloserF`'s disjuncts read the context's expansion followed by
 its nodes (`Ctx.sourceView`), whose rules they compare, and every other one the expansion. -/
 def checkCloserT (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : Closer → Bool
@@ -1178,7 +1144,7 @@ def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryCarrier registr
 The **structural** plan checker recurses on the `Plan` tree, dispatching per
 constructor.  At a `reduce` node it runs `checkReductionFrom` then recurses on the
 sub-plans against the produced contexts, each with its supply (one per case, via the
-mutually-recursive `checkPlanListFrom`); at a `close` leaf it runs `checkCloser`.  The nested
+mutually-recursive `checkPlanListFrom`); at a `close` leaf it runs `checkCloserT`.  The nested
 recursion through `cases : List (Plan Sig)` is made structural by the companion list
 function, which recurses on `cases` directly (so each sub-`plan` is a subterm).
 -/

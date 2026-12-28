@@ -114,7 +114,7 @@ example : checkCloserT acReg distinctCtx .contra = true := by
   decide
 
 /-- … and declines on the reordered union, which the AC theory *satisfies*: the theory-blind
-`checkCloser` would also decline, but `GTermPattern.clash` would not. -/
+`checkCloserF` would also decline, but `GTermPattern.clash` would not. -/
 example : checkCloserT acReg swapCtx .contra = false := by
   decide
 

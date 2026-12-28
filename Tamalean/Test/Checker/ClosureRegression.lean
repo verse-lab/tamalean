@@ -8,7 +8,7 @@ import Tamalean.Metatheory
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
 
-Two of `checkCloser`'s contradiction disjuncts (4 and 7) rest on the law "a function
+Two of the syntactic closer's contradiction disjuncts (4 and 7) rest on the law "a function
 application never normalizes to a fresh atom" (`NormFuncNotFresh`).  That law is false for
 every theory with a unit, nilpotence or destructor equation — `~n ⊕ 0 = ~n`,
 `extract(sign(~n, k)) = ~n` — so the checker conjoins those two disjuncts with the
@@ -22,7 +22,7 @@ destructor `extract(sign(m, k)) = m` and a context
 
 that is *genuinely satisfiable* (`?0, ?1 ↦ ~0`, on the empty trace), and shows:
 
-* `ungated_closes` — the ungated `checkCloser` closes it (disjunct 4);
+* `ungated_closes` — the ungated closer (`checkCloserF true`) closes it (disjunct 4);
 * `gated_declines`, `checkerT_declines`, `checkPlan_declines` — the gated closer, the
   registry-aware closer and the search's plan judgement all decline;
 * `leafHint_none`, `checkLeafPlan_keeps` — the search gives the leaf no hint, and the plan
@@ -218,7 +218,7 @@ def ctx : Ctx sig :=
 
 /-- (1) The UNGATED closer closes this branch (disjunct 4: a fresh atom cannot equal a
 function application). -/
-theorem ungated_closes : checkCloser ctx .contra = true := by decide
+theorem ungated_closes : checkCloserF true ctx .contra = true := by decide
 
 /-- (2) The gated closer declines, because the theory is not `freshSafe`. -/
 theorem gated_declines : checkCloserF weakReg.theory.freshSafe ctx .contra = false := by decide
@@ -260,12 +260,13 @@ the `FreshSafe` hypothesis the gate now supplies, is FALSE.  Any refactor that l
 checker reach disjunct 4 or 7 without the flag reintroduces this unsoundness. -/
 theorem old_closer_unsound :
     ¬ (∀ (dt : GDetailedTrace sig) (c : Ctx sig),
-        checkCloser c .contra = true → CtxRealized weakReg dt c → False) :=
+        checkCloserF true c .contra = true → CtxRealized weakReg dt c → False) :=
   fun h => h [] ctx ungated_closes ctx_realized
 
-/-- With the law the gate stands for, the ungated closer is sound (`checkCloser_contra_sound`):
+/-- With the law the gate stands for, the ungated closer is sound (`checkCloserF_contra_sound'`):
 on this satisfiable context it fires, so the carrier lacks the law. -/
 theorem law_needed : ¬ weakReg.theory.FreshSafe :=
-  fun hfs => checkCloser_contra_sound weakReg ctx hfs ungated_closes ctx_realized
+  fun hfs => checkCloserF_contra_sound' weakReg ctx true false (fun _ => hfs) (by simp)
+    ungated_closes ctx_realized
 
 end Tamalean.Test.Checker.ClosureRegression

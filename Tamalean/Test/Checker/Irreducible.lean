@@ -773,12 +773,12 @@ def invPlan : LeafPlan protocolSig :=
 
 example : checkLeafPlan registry R.checkerData invConcludesExp invPlan = some [] := by decide
 
-/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
+/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkTree_sound`). -/
 theorem invConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
     CtxRealized registry dt invConcludesExp → False :=
-  checkLeafPlan_sound registry R hv hn invPlan invConcludesExp []
-    (by decide) (fun _ h => nomatch h)
+  checkTree_sound registry R [] (extendsOn_nil registry fun _ => True) hv hn trivial
+    (.ofPlan invPlan) invPlan _ invConcludesExp [] ⟨Supply.ofCtx_bounds _, by decide⟩ (fun _ h => nomatch h)
 
 /-- At a node of `ku_exp` too. -/
 example : checkReductionR registry R.checkerData
@@ -931,12 +931,12 @@ def multPlan : LeafPlan protocolSig :=
 
 example : checkLeafPlan registry R.checkerData multConcludesExp multPlan = some [] := by decide
 
-/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
+/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkTree_sound`). -/
 theorem multConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
     CtxRealized registry dt multConcludesExp → False :=
-  checkLeafPlan_sound registry R hv hn multPlan multConcludesExp []
-    (by decide) (fun _ h => nomatch h)
+  checkTree_sound registry R [] (extendsOn_nil registry fun _ => True) hv hn trivial
+    (.ofPlan multPlan) multPlan _ multConcludesExp [] ⟨Supply.ofCtx_bounds _, by decide⟩ (fun _ h => nomatch h)
 
 /-- **Refused**: at a node of `ku_mult` whose argument is a product, which may be no normal form,
 and with the data of no criteria. -/

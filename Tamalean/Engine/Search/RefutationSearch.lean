@@ -92,7 +92,7 @@ cases (`prunedCases`), and the plan checks of the minimization (`planChecks`, `p
 The contexts it moves between, and the cases the checker computes, are the contexts as they are.
 
 Being untrusted, nothing here carries a soundness obligation: a plan emitted here becomes one with
-an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkLeafPlan_sound`),
+an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkTree_sound`),
 and each of whose leaves is closed by the reflected closer of the test that judged it closed.
 -/
 

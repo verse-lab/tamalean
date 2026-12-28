@@ -9543,7 +9543,7 @@ the search runs with are those of criteria `R` with graph sources `G`, as `certi
 the graph sources, `SourceEntry.graphSources`), certified as the plan checker's soundness theorem
 asks (`GraphSource.ExtendsOn`): no valid trace that `R` keeps realizes the seed.  The
 plan checker accepts the converted plan with no obligation (`certifyData_never_stuck`), so its
-soundness theorem (`checkLeafPlan_sound_graph`) gives this with nothing to prove in Lean's
+soundness theorem (`checkTree_sound`) gives this with nothing to prove in Lean's
 context. -/
 theorem certifyData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
@@ -9565,8 +9565,8 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier
   rw [leafPlanOf_leanLeaves_nil hlp] at hchk
   subst hD
   rw [checkLeafPlan_withSearch] at hchk
-  exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
-    (fun _ h => nomatch h)
+  exact checkTree_sound registry R G hsources hv hn hn _ lp _ ctx₀ []
+    ⟨Supply.ofCtx_bounds ctx₀, hchk⟩ (fun _ h => nomatch h)
 
 /-! ## The statement about the lemma
 
@@ -9764,7 +9764,7 @@ from the seed of `φ` with the lemmas seeded into it (`Seed.certifySeed`), in no
 (`Ctx.toNormal`), which `certify` searches from, answers `certify` (`certifyData`) is
 
 * a plan, which the tactic hands the kernel's plan checker, which hands no leaf to Lean's context,
-  and which the checker accepts with no obligation; so `checkLeafPlan_sound` and the meaning of
+  and which the checker accepts with no obligation; so `checkTree_sound` and the meaning of
   the seed (`Seed.seedOf_spec`) give `φ`, with nothing proved in Lean's context
   (`certify_proves`);
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
