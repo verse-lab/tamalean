@@ -98,7 +98,7 @@ example (dt : GDetailedTrace S) :
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, and the ordering. -/
-example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
@@ -107,8 +107,8 @@ def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 def g : Term := .const "g"
-def ga : Term := nf (.func .exp [g, a])
-def gab : Term := nf (.func .exp [ga, b])
+def ga : Term := nf (.func Fun.exp [g, a])
+def gab : Term := nf (.func Fun.exp [ga, b])
 
 /-! ### An exponentiation the attacker built, echoed -/
 
@@ -116,10 +116,10 @@ def gab : Term := nf (.func .exp [ga, b])
 `d_exp_0('g'^~a, ~b)` with a name of his own, coerces the result and sends it. -/
 def echoed : GDetailedTrace S := registry.traceOf
   [(TextbookAttacker.fr S, vals [a]), (AttackerRules.genFresh S, vals [a]),
-   (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S .exp (by decide), vals [g, a]),
+   (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S Fun.exp (by decide), vals [g, a]),
    (AttackerRules.isend S, vals [ga]), (Echo, vals [ga]), (AttackerRules.irecv S, vals [ga]),
    (TextbookAttacker.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [ga, b]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [ga, b]),
    (AttackerRules.coerce S, vals [gab]), (AttackerRules.isend S, vals [gab])]
 
 /-- It is a trace that meets normal deduction, but not the criterion: it receives `'g'^~a` after
@@ -155,9 +155,9 @@ theorem eliminate_echoed : registry.ValidTrace (criteria.eliminate echoed) ∧
 private def n : Term := .fresh 2
 private def m : Term := .fresh 3
 private def d : Term := .fresh 4
-private def inm : Term := nf (.func .inv [.func .pair [n, m]])
-private def gd : Term := nf (.func .exp [g, d])
-private def r : Term := nf (.func .exp [gd, inm])
+private def inm : Term := nf (.func Fun.inv [.func Fun.pair [n, m]])
+private def gd : Term := nf (.func Fun.exp [g, d])
+private def r : Term := nf (.func Fun.exp [gd, inm])
 
 /-- The attacker receives `inv(<~n, ~m>)` and coerces it, builds `'g'^~d` and sends it,
 receives it back and takes `d_exp_0('g'^~d, inv(<~n, ~m>))`.  The merged exponent
@@ -166,9 +166,9 @@ private def hidden : GDetailedTrace S := registry.traceOf
   [(TextbookAttacker.fr S, vals [n]), (TextbookAttacker.fr S, vals [m]), (Hide, vals [n, m]),
    (AttackerRules.irecv S, vals [inm]), (AttackerRules.coerce S, vals [inm]),
    (TextbookAttacker.fr S, vals [d]), (AttackerRules.genFresh S, vals [d]),
-   (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S .exp (by decide), vals [g, d]),
+   (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S Fun.exp (by decide), vals [g, d]),
    (AttackerRules.isend S, vals [gd]), (Echo, vals [gd]), (AttackerRules.irecv S, vals [gd]),
-   (AttackerRules.kdTheory S .exp 0 (by decide), vals [gd, inm]),
+   (AttackerRules.kdTheory S Fun.exp 0 (by decide), vals [gd, inm]),
    (AttackerRules.coerce S, vals [r]), (AttackerRules.isend S, vals [r])]
 
 /-- It is a trace that meets the criteria with normal deduction, but not this one. -/

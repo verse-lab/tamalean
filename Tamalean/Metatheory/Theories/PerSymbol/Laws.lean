@@ -7,10 +7,10 @@ public import Tamalean.Engine.Theory.FreshSubst
 /-!
 # What a theory described per symbol proves
 
-A theory supplies its equations `E` (the specification's `EquationalTheory`, unchanged), a
-normalizer described per symbol (`PerSymbol`, a map from a symbol to how it is treated, read by
-`PerSymbol.lookup`: the order of its entries does not matter, `lookup_eq_of_perm`), its equations
-besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
+A theory supplies its equations `E` (its `EquationalTheory`), a normalizer described per symbol
+(`PerSymbol`, a map from a symbol to how it is treated, read by `PerSymbol.lookup`: the order of
+its entries does not matter, `lookup_eq_of_perm`), its equations besides AC (`rules`), and these
+facts (`PerSymbol.Laws`), each with its meaning:
 
 * the equations are, in any order, AC for the AC symbols and the rules, which mention no fresh name
   and, like AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);

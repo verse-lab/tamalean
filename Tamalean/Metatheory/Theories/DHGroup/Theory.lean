@@ -1,10 +1,8 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
-import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Theory.VariantsSound
-public import Tamalean.Engine.Normalized.LawfulCarrier
 import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
@@ -70,7 +68,6 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
     ¬ (theory Sig syms).FreshSafe := by
   intro h
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
-
 
 /-- **The variants of exponentiation are consequences of the DH equations in every theory that
 extends them** (`SymbolVariants.SoundModulo`): each case is an instance of the DH equations.  The
@@ -142,18 +139,5 @@ theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
   have hV' : V = expVariants syms := List.mem_singleton.mp hV
   subst hV'
   exact expVariants_sound syms
-
-/-- Tamarin's full DH theory, as a `ModuloTheory`: its equations. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
-    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
-  equations := EquationalTheory.equations syms
-
-/-- Its normalizer decides its equations. -/
-theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
-    (heq : ModuloTheory.equations registry = EquationalTheory.equations syms)
-    (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
-  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
-    (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Metatheory.Theories.DHGroup

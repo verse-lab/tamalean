@@ -27,7 +27,8 @@ law the swap of stuck terms, the internal step of the bridge from the textbook a
 `DestructorConstructions.Requirements.normal`. -/
 example : registry.theory.DestructorNormal destructors :=
   GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (by exact Tamalean.Spec.GTermSignature.forall_of_funSymbols (by decide +kernel))
+    (by decide) (by decide)
     (Tamalean.Metatheory.Theories.DHModule.rtheory_composable _).swapAtEach
 
 end Tamalean.Test.Theories.DHModuleSwap

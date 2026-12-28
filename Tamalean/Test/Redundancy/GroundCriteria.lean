@@ -134,11 +134,11 @@ example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (
 
 def m : S.GTerm := .const "m"
 def k : S.GTerm := .const "k"
-def sig : S.GTerm := .func .sign [m, k]
-def tru : S.GTerm := .func .«true» []
+def sig : S.GTerm := .func Fun.sign [m, k]
+def tru : S.GTerm := .func Fun.«true» []
 
 /-- The valid signature check the rule sends normalizes to `true`. -/
-example : registry.theory.normTerm (.func .verify [sig, m, .func .pk [k]]) = tru := by decide
+example : registry.theory.normTerm (.func Fun.verify [sig, m, .func Fun.pk [k]]) = tru := by decide
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -187,7 +187,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ### The `coerce` branch of `KU(sign('m', 'k'))` -/
 
-def sigPat : S.GTermPattern := .func .sign [m.toPattern, k.toPattern]
+def sigPat : S.GTermPattern := .func Fun.sign [m.toPattern, k.toPattern]
 
 /-- A logged `KU(sign('m', 'k'))` at `#0`, from a `coerce`, with `KD(sign('m', 'k'))` in the
 state before it. -/
@@ -233,9 +233,9 @@ open GroundPremise
 
 abbrev S := protocolSig
 
-def c : S.GTerm := .func .fst [.const "c"]
+def c : S.GTerm := .func Fun.fst [.const "c"]
 def k : S.GTerm := .const "k"
-def tru : S.GTerm := .func .«true» []
+def tru : S.GTerm := .func Fun.«true» []
 
 /-- `fst('c')` is a stuck destructor application, and a normal form. -/
 example : registry.theory.normTerm c = c ∧ c.constructorOnly = false := by decide
@@ -247,9 +247,9 @@ def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.con
 `verify(sign(fst('c'), 'k'), fst('c'), pk('k'))` and sends `fst('c')`; the attacker receives it,
 coerces it, and sends it. -/
 def leaked : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.kuApply S .«true» (by decide), vals []),
+  [(AttackerRules.kuApply S Fun.«true» (by decide), vals []),
    (AttackerRules.isend S, vals [tru]),
-   (Check, vals [.func .sign [c, k], c, .func .pk [k]]),
+   (Check, vals [.func Fun.sign [c, k], c, .func Fun.pk [k]]),
    (AttackerRules.irecv S, vals [c]),
    (AttackerRules.coerce S, vals [c]),
    (AttackerRules.isend S, vals [c])]
@@ -282,7 +282,7 @@ example : (registry.replayFrom initialState (freshEliminate registry dt)).isSome
 /-- **The model fails the check of its rules**: the rule is variable-originating, but it takes
 `m` from below `verify` alone, and the carrier is not argument-wise at `verify`. -/
 example : decide registry.Grounded = true := by decide +kernel
-example : registry.theory.argwiseAt .verify = false := by decide
+example : registry.theory.argwiseAt Fun.verify = false := by decide
 example : registry.argwiseGroundedB = false := by decide +kernel
 example : FreshNames.okB registry = false := by decide +kernel
 
@@ -350,7 +350,7 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
         (canon_r_of_norm (RTheory.ofAC (AC.ACSpec.empty S.toGTermSignature)) equationRules
           (AC.ofAC_composable _)
           ⟨by decide, by decide, by decide⟩ _) with h | ⟨r, hr, hrg, τ, h⟩
-    · rw [h, show c = .func .fst [.const "c"] from rfl] at hku
+    · rw [h, show c = .func Fun.fst [.const "c"] from rfl] at hku
       injection hku with h1
       subst h1
       exact absurd hg (by decide)
@@ -423,7 +423,7 @@ open GroundRepeat
 `GroundPremise`, but the conclusion has it only in `verify(s, m, p)`, which it repeats whole and
 whose value is the received term.  Tamarin's abstraction replaces both occurrences by one variable
 and accepts the rule too. -/
-example : registry.theory.argwiseAt .verify = false := by decide
+example : registry.theory.argwiseAt Fun.verify = false := by decide
 example : registry.argwiseGroundedB = true := by decide +kernel
 example : FreshNames.okB registry = true := by decide +kernel
 

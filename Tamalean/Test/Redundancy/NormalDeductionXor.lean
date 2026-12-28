@@ -80,17 +80,17 @@ example : registryNormalDeduction =
     ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
       by decide +kernel⟩ := rfl
 
-abbrev requirements : DeductionRequirements registry .xor .zero :=
+abbrev requirements : DeductionRequirements registry Fun.xor Fun.zero :=
   registryNormalDeduction
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 def c : Term := .fresh 2
-def zero : Term := .func .zero []
-def ab : Term := nf (.func .xor [a, b])
-def bc : Term := nf (.func .xor [b, c])
-def ac : Term := nf (.func .xor [a, c])
+def zero : Term := .func Fun.zero []
+def ab : Term := nf (.func Fun.xor [a, b])
+def bc : Term := nf (.func Fun.xor [b, c])
+def ac : Term := nf (.func Fun.xor [a, c])
 
 /-! ### The tests -/
 
@@ -126,24 +126,24 @@ def received : List (GLawfulProtocolRule S × S.TermValuation) :=
 `d_xor_0(~a⊕~c, ~c)` on it; the attacker sends `~a`. -/
 def twice : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [bc]),
-   (AttackerRules.kdTheory S .xor 0 (by decide), vals [ab, bc]),
+   (AttackerRules.kdTheory S Fun.xor 0 (by decide), vals [ab, bc]),
    (AttackerRules.coerce S, vals [c]),
-   (AttackerRules.kdTheory S .xor 0 (by decide), vals [ac, c]),
+   (AttackerRules.kdTheory S Fun.xor 0 (by decide), vals [ac, c]),
    (AttackerRules.coerce S, vals [a]),
    (AttackerRules.isend S, vals [a])])
 
 /-- **A deconstruction of a single name**: `d_xor_0(~c, ~b⊕~c)`, which concludes `~b`. -/
 private def unadmitted : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [bc]),
-   (AttackerRules.kdTheory S .xor 0 (by decide), vals [c, bc])])
+   (AttackerRules.kdTheory S Fun.xor 0 (by decide), vals [c, bc])])
 
 /-- **The rules Tamarin does not have**: `ku_xor(~a⊕~b, ~b⊕~c)`, which cancels `~b`,
 `ku_xor(~a⊕~b, ~a⊕~b)`, which cancels to `zero`, and `d_xor_1(~a⊕~b, ~b⊕~c)`. -/
 private def extra : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [ab]), (AttackerRules.coerce S, vals [bc]),
-   (AttackerRules.kuApply S .xor (by decide), vals [ab, bc]),
-   (AttackerRules.kuApply S .xor (by decide), vals [ab, ab]),
-   (AttackerRules.kdTheory S .xor 1 (by decide), vals [ab, bc])])
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [ab, bc]),
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [ab, ab]),
+   (AttackerRules.kdTheory S Fun.xor 1 (by decide), vals [ab, bc])])
 
 /-- The three are traces, and none meets the criterion. -/
 example : (registry.replayFrom initialState twice).isSome = true ∧
@@ -226,11 +226,11 @@ example (dt : GDetailedTrace S) :
 
 /-- The checker's evidence for them: eager splitting of `pair`, the merges, and the normal-form
 condition up to the arrangement of the summands on the construction nodes of `⊕`. -/
-example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.constructionNormal (R := criteria) = [] ∧
-    Refutation.Checker.ReductionEvidence.constructionNormalAC (R := criteria) = [.xor] := by
+    Refutation.Checker.ReductionEvidence.constructionNormalAC (R := criteria) = [Fun.xor] := by
   decide
 
 /-- **The criteria's elimination on the three traces** has the steps of normal deduction's. -/
@@ -258,9 +258,9 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
-private def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
-private def zeroP : S.GTermPattern := .func .zero []
+def xorP (a b : S.GTermPattern) : S.GTermPattern := .func Fun.xor [a, b]
+private def hP (a : S.GTermPattern) : S.GTermPattern := .func Fun.h [a]
+private def zeroP : S.GTermPattern := .func Fun.zero []
 
 /-- The model's patterns: normal construction's, normal deduction's five, pairing's, the
 second argument's and fresh names'. -/
@@ -273,12 +273,12 @@ private def closing (ctx : Ctx S) : List String :=
   (criteria.patterns.filter (·.check (.of ctx) ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
-def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+def dAt (f : protocolSig.FunSym) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
 
 /-- A node of the construction rule of `f`, at `#s`. -/
-private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuAt (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kuApply S f hf, inst⟩]
 
@@ -286,11 +286,11 @@ private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
 
 /-- **A step of the rule without an admitted instance**: the rule at the second argument of `⊕`
 (`d_xor_1`), whatever its arguments; the second argument's own pattern closes it too. -/
-example : closing (dAt .xor 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] := by
+example : closing (dAt Fun.xor 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] := by
   decide +kernel
 
 /-- **Not `d_xor_0`**, on arguments of which the context says nothing. -/
-example : closing (dAt .xor 0 [mv 0, mv 1] ⟨1⟩) = [] := by decide +kernel
+example : closing (dAt Fun.xor 0 [mv 0, mv 1] ⟨1⟩) = [] := by decide +kernel
 
 /-! ### `kdUnadmittedPremise` -/
 
@@ -298,34 +298,34 @@ example : closing (dAt .xor 0 [mv 0, mv 1] ⟨1⟩) = [] := by decide +kernel
 `'c'`, a hash, a metavariable the context's equations define as a hash, and `zero`.  This is the
 first link of a chain from a received nonce. -/
 example : ∀ ctx ∈ [
-    .termCondition (.isFresh (mv 0)) :: dAt .xor 0 [mv 0, mv 2] ⟨1⟩,
-    dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩,
-    Constraint.eqTerm (mv 5) (hP (mv 0)) :: dAt .xor 0 [mv 5, mv 2] ⟨1⟩],
+    .termCondition (.isFresh (mv 0)) :: dAt Fun.xor 0 [mv 0, mv 2] ⟨1⟩,
+    dAt Fun.xor 0 [hP (mv 0), mv 2] ⟨1⟩,
+    Constraint.eqTerm (mv 5) (hP (mv 0)) :: dAt Fun.xor 0 [mv 5, mv 2] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
 
 /-- Where the term has no fresh name and no variable but public ones, fresh names' `kdFresh`
 closes the context too, on the step's `KD` premise; `zero`, which no key cancels part of,
 `kdUnadmittedKey` too. -/
 example : ∀ ctx ∈ [
-    .termCondition (.isConst (mv 0)) :: dAt .xor 0 [mv 0, mv 2] ⟨1⟩,
-    dAt .xor 0 [.const "c", mv 2] ⟨1⟩],
+    .termCondition (.isConst (mv 0)) :: dAt Fun.xor 0 [mv 0, mv 2] ⟨1⟩,
+    dAt Fun.xor 0 [.const "c", mv 2] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise", "kdFresh"] := by decide +kernel
-example : closing (dAt .xor 0 [zeroP, mv 2] ⟨1⟩) =
+example : closing (dAt Fun.xor 0 [zeroP, mv 2] ⟨1⟩) =
     ["kdUnadmittedPremise", "kdUnadmittedKey", "kdFresh"] := by decide +kernel
 
 /-- **Not what may be a sum**: `?0⊕?1`, a sum of two names, and a metavariable without a sort. -/
 example : ∀ ctx ∈ [
-    dAt .xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    dAt Fun.xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: .termCondition (.isFresh (mv 1)) ::
-      dAt .xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩,
-    dAt .xor 0 [mv 0, mv 2] ⟨1⟩],
+      dAt Fun.xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    dAt Fun.xor 0 [mv 0, mv 2] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-! ### `kdTwice` -/
 
 /-- Two xor deconstructions in a row: `d_xor_0` on `?0⊕?1` at `#1`, and `d_xor_0` at `#2`. -/
 def after (link : List (Constraint S)) : Ctx S :=
-  dAt .xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩ ++ dAt .xor 0 [mv 3, mv 4] ⟨2⟩ ++ link
+  dAt Fun.xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩ ++ dAt Fun.xor 0 [mv 3, mv 4] ⟨2⟩ ++ link
 
 /-- `d_xor_0` at `#1` supplies the `KD` premise of `d_xor_0` at `#2`. -/
 def twiceCtx : Ctx S := after [.edge ⟨1⟩ 0 ⟨2⟩ 0]
@@ -342,48 +342,48 @@ example : closing (after [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) = [] := by decide +
 /-- **A construction whose arguments cancel**: `ku_xor` with `zero`, of a term with itself, and
 of a name with a sum that has it once among summands apart from it (a hash, by its head). -/
 example : ∀ ctx ∈ [
-    kuAt .xor [zeroP, mv 1] ⟨1⟩,
-    kuAt .xor [mv 1, zeroP] ⟨1⟩,
-    kuAt .xor [mv 1, mv 1] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: kuAt .xor [mv 0, xorP (hP (mv 1)) (mv 0)] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: kuAt .xor [xorP (mv 0) (hP (mv 1)), mv 0] ⟨1⟩],
+    kuAt Fun.xor [zeroP, mv 1] ⟨1⟩,
+    kuAt Fun.xor [mv 1, zeroP] ⟨1⟩,
+    kuAt Fun.xor [mv 1, mv 1] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.xor [mv 0, xorP (hP (mv 1)) (mv 0)] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.xor [xorP (mv 0) (hP (mv 1)), mv 0] ⟨1⟩],
     closing ctx = ["kuCancels"] := by decide +kernel
 
 /-- **Not a construction that may be normal**: on metavariables without a sort; a name with a
 sum whose other summand may be a sum that has the name (`?1 = ~?0 ⊕ ~x`); a name with a sum of
 two hashes. -/
 example : ∀ ctx ∈ [
-    kuAt .xor [mv 0, mv 1] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: kuAt .xor [mv 0, xorP (mv 0) (mv 1)] ⟨1⟩,
-    .termCondition (.isFresh (mv 0)) :: kuAt .xor [mv 0, xorP (hP (mv 1)) (hP (mv 2))] ⟨1⟩],
+    kuAt Fun.xor [mv 0, mv 1] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.xor [mv 0, xorP (mv 0) (mv 1)] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt Fun.xor [mv 0, xorP (hP (mv 1)) (hP (mv 2))] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-- A step of `ku_f` at `#s`, as a reduction that adds it records it: its node, and the `KU` of
 the application it logs. -/
-private def kuLog (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuLog (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   kuAt f inst s hf ++ [Constraint.observed (.KU (.func f inst)) s]
 
 /-- **A construction that concludes no sum**: `ku_xor` whose sum the context equates with
 `zero`.  A normal sum has two summands; equated with a fresh name, normal construction's pattern
 closes it too. -/
-example : closing (Constraint.eqTerm (xorP (mv 1) (mv 2)) zeroP :: kuLog .xor [mv 1, mv 2] ⟨1⟩) =
+example : closing (Constraint.eqTerm (xorP (mv 1) (mv 2)) zeroP :: kuLog Fun.xor [mv 1, mv 2] ⟨1⟩) =
       ["kuCancels"] ∧
     closing (.termCondition (.isFresh (mv 0)) ::
-      Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: kuLog .xor [mv 1, mv 2] ⟨1⟩) =
+      Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: kuLog Fun.xor [mv 1, mv 2] ⟨1⟩) =
       ["kuOffLayer", "kuCancels"] := by decide +kernel
 
 /-- **Not a construction that may conclude a sum**: equated with a sum, or with a metavariable
 without a sort. -/
 example : ∀ ctx ∈ [
-    Constraint.eqTerm (xorP (mv 1) (mv 2)) (xorP (mv 3) (mv 4)) :: kuLog .xor [mv 1, mv 2] ⟨1⟩,
-    Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: kuLog .xor [mv 1, mv 2] ⟨1⟩],
+    Constraint.eqTerm (xorP (mv 1) (mv 2)) (xorP (mv 3) (mv 4)) :: kuLog Fun.xor [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: kuLog Fun.xor [mv 1, mv 2] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-! ### `kdUnadmittedKey` -/
 
 /-- `d_xor_0` on the received sum `p` and the key `k`, with the context's facts `fs`. -/
-private def keyCtx (p k : S.GTermPattern) (fs : Ctx S) : Ctx S := fs ++ dAt .xor 0 [p, k] ⟨1⟩
+private def keyCtx (p k : S.GTermPattern) (fs : Ctx S) : Ctx S := fs ++ dAt Fun.xor 0 [p, k] ⟨1⟩
 
 /-- The metavariables `ms` sorted fresh. -/
 private def fr (ms : List Nat) : Ctx S := ms.map fun m => .termCondition (.isFresh (mv m))
@@ -431,12 +431,12 @@ example : ∀ ctx ∈ [
 
 /-- **The plan checker closes a leaf hinted to each of the first four**, on the context with
 its nodes. -/
-example : checkLeafPlan registry D (dAt .xor 1 [mv 0, mv 1] ⟨1⟩)
+example : checkLeafPlan registry D (dAt Fun.xor 1 [mv 0, mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 1) [0])) = some [] ∧
-    checkLeafPlan registry D (dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩)
+    checkLeafPlan registry D (dAt Fun.xor 0 [hP (mv 0), mv 2] ⟨1⟩)
       (.leaf (.closer (.pattern 2) [0])) = some [] ∧
     checkLeafPlan registry D twiceCtx (.leaf (.closer (.pattern 3) [0, 1, 2])) = some [] ∧
-    checkLeafPlan registry D (kuAt .xor [zeroP, mv 1] ⟨1⟩)
+    checkLeafPlan registry D (kuAt Fun.xor [zeroP, mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 4) [0])) = some [] := by
   decide +kernel
 
@@ -449,7 +449,7 @@ theorem twice_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 /-! ### The normal-form condition of a construction at `⊕` -/
 
 /-- The construction rule `ku_xor`'s node at `#0`. -/
-private def kuXorCtx : Ctx S := kuAt .xor [mv 0, mv 1] ⟨0⟩
+private def kuXorCtx : Ctx S := kuAt Fun.xor [mv 0, mv 1] ⟨0⟩
 
 /-- **Accepted over xor's carrier, which records a group and has no table of variants**: one
 case, with the node's conclusion in normal form up to the arrangement of its summands. -/

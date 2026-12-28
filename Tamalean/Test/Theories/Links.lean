@@ -1,0 +1,156 @@
+module
+
+public import Tamalean.Metatheory.SplitAttacker.Bridge
+public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theory.ACComposable
+
+/-!
+# The equational builtins' links to their normalizers, on hand-written models
+
+For Diffie–Hellman, its additive form and multiset, each next to pairing: the builtin is the
+model's one base theory, its symbols in the model are its implementation's
+(`TheoryImpl.symbolsIn`), and the normalizer at them, under pairing's destructor equations, is a
+lawful carrier of the model's equations (`SplitAttacker.isNormalizingFor_equations`, from
+`SplitAttacker.mem_baseEquations_of_impl`).
+-/
+
+@[expose] public section
+
+namespace Tamalean.Test.Theories.Links
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Spec
+open GTermPattern (x y)
+
+/-- Pairing's destructor equations in a model with pairing. -/
+@[reducible] def pairing (theories : List Theory) (h : Theories.Pairing.theory ∈ theories) :
+    List (GRewriteRule (Model.sig theories FASig.none).toGTermSignature) :=
+  let ρ := (Theory.embed FASig.none h).fn
+  [{ head := ρ Theories.Pairing.fst.sym, args := [.func (ρ Theories.Pairing.pair.sym) [x, y]],
+      rhs := x },
+    { head := ρ Theories.Pairing.snd.sym, args := [.func (ρ Theories.Pairing.pair.sym) [x, y]],
+      rhs := y }]
+
+/-! ## Diffie–Hellman -/
+
+namespace DH
+
+def theories : List Theory := [Theories.Pairing.theory, Theories.DHGroup.theory]
+abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
+@[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+
+instance destructors : DestructorRules Sig.toGTermSignature where
+  rules := pairing theories (by simp [theories])
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
+
+theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+
+example : SplitAttacker.baseTheories model = [Theories.DHGroup.theory] := rfl
+
+def theorySymbols : Engine.Theories.DHGroup.Symbols Sig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.DHGroup.theory) FASig.none (by simp [theories])
+
+def rtheory : RTheory Sig.toGTermSignature :=
+  RTheory.withDestructors (Theories.DHGroup.rtheory theorySymbols) destructors
+    (Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
+
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+
+instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
+instance : LawfulCarrier registry :=
+  LawfulCarrier.ofCarrier registry _ rfl
+    (SplitAttacker.isNormalizingFor_equations model wellKinded
+      (base := (Theories.DHGroup.rtheory theorySymbols).equations)
+      (fun e => by
+        rw [Theories.DHGroup.rtheory_equations, SplitAttacker.mem_baseEquations_of_impl model rfl]
+        exact .rfl)
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
+    (fun _ => rfl) (fun _ => rfl)
+
+end DH
+
+/-! ## Additive Diffie–Hellman -/
+
+namespace DHModule
+
+def theories : List Theory := [Theories.Pairing.theory, Theories.DHModule.theory]
+abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
+@[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+
+instance destructors : DestructorRules Sig.toGTermSignature where
+  rules := pairing theories (by simp [theories])
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
+
+theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+
+example : SplitAttacker.baseTheories model = [Theories.DHModule.theory] := rfl
+
+def theorySymbols : Engine.Theories.DHModule.Symbols Sig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.DHModule.theory) FASig.none (by simp [theories])
+
+def rtheory : RTheory Sig.toGTermSignature :=
+  RTheory.withDestructors (Theories.DHModule.rtheory theorySymbols) destructors
+    (Theories.DHModule.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
+
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+
+instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
+instance : LawfulCarrier registry :=
+  LawfulCarrier.ofCarrier registry _ rfl
+    (SplitAttacker.isNormalizingFor_equations model wellKinded
+      (base := (Theories.DHModule.rtheory theorySymbols).equations)
+      (fun e => by
+        rw [Theories.DHModule.rtheory_equations, SplitAttacker.mem_baseEquations_of_impl model rfl]
+        exact .rfl)
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
+    (fun _ => rfl) (fun _ => rfl)
+
+end DHModule
+
+/-! ## Multiset: its union is taken apart -/
+
+namespace Multiset
+
+def theories : List Theory := [Theories.Pairing.theory, Theories.Multiset.theory]
+abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
+@[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+
+instance destructors : DestructorRules Sig.toGTermSignature where
+  rules := pairing theories (by simp [theories])
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
+
+theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+
+example : SplitAttacker.baseTheories model = [Theories.Multiset.theory] := rfl
+example : (SplitAttacker.unionSymbols model).map (·.1.name) = ["mun"] := by decide +kernel
+example : SplitAttacker.TakesUnionsApart model := rfl
+
+def theorySymbols : Engine.Theories.Multiset.Symbols Sig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.Multiset.theory) FASig.none (by simp [theories])
+
+def rtheory : RTheory Sig.toGTermSignature :=
+  RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ theorySymbols.mun)) destructors
+    (AC.ofAC_composable _) ⟨by decide, by decide, by decide⟩
+
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+
+instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
+instance : LawfulCarrier registry :=
+  LawfulCarrier.ofCarrier registry _ rfl
+    (SplitAttacker.isNormalizingFor_equations model wellKinded
+      (fun e => (SplitAttacker.mem_baseEquations_of_impl model rfl e).symm)
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
+    (fun _ => rfl) (fun _ => rfl)
+
+end Multiset
+
+end Tamalean.Test.Theories.Links

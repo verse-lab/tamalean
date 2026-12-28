@@ -79,10 +79,42 @@ def eqsWithoutAC (S : Symbols TSig) : Equations TSig :=
     -- hdec(henc(x, hpk(y)), y) = x
     (.func S.hdec [.func S.henc [x, .func S.hpk [y]], y], x) ]
 
-/-- **The theory**: its nine symbols, AC for `padd` and `hadd`, and the six equations above. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.henc, S.hdec, S.hpk, S.hadd, S.hneg, S.hzero, S.padd, S.pneg, S.pzero]
+def henc : Decl := ⟨"henc", 2⟩
+def hdec : Decl := ⟨"hdec", 2⟩
+def hpk : Decl := ⟨"hpk", 1⟩
+def hadd : Decl := ⟨"hadd", 2⟩
+def hneg : Decl := ⟨"hneg", 1⟩
+def hzero : Decl := ⟨"hzero", 0⟩
+def padd : Decl := ⟨"padd", 2⟩
+def pneg : Decl := ⟨"pneg", 1⟩
+def pzero : Decl := ⟨"pzero", 0⟩
+
+/-- **The theory**: its nine declarations, AC for `padd` and `hadd`, and the six equations
+above. -/
+def theory : Theory where
+  decls := [henc, hdec, hpk, hadd, hneg, hzero, padd, pneg, pzero]
+  equations := Theories.AC.equations padd.sym ++ Theories.AC.equations hadd.sym ++
+    [(.func padd.sym [x, .func pzero.sym []], x),
+      (.func padd.sym [x, .func pneg.sym [x]], .func pzero.sym []),
+      (.func hadd.sym [x, .func hzero.sym []], x),
+      (.func hadd.sym [x, .func hneg.sym [x]], .func hzero.sym []),
+      (.func hadd.sym [.func henc.sym [x, z], .func henc.sym [y, z]],
+        .func henc.sym [.func padd.sym [x, y], z]),
+      (.func hdec.sym [.func henc.sym [x, .func hpk.sym [y]], y], x)]
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := Theories.AC.equations S.padd ++ Theories.AC.equations S.hadd ++ eqsWithoutAC S
+
+/-- In a model with the theory, its nine declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ henc.sym, ρ hdec.sym, ρ hpk.sym, ρ hadd.sym, ρ hneg.sym, ρ hzero.sym, ρ padd.sym,
+      ρ pneg.sym, ρ pzero.sym,
+      Theory.nodup_embed FA hT (l := [henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym,
+        padd.sym, pneg.sym, pzero.sym]) (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 /-- Decryption, and decryption of the unit. -/
 def decRules (S : Symbols TSig) : List (GTermPattern TSig × GTermPattern TSig) :=

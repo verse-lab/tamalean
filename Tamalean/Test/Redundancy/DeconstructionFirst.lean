@@ -357,7 +357,7 @@ example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
 
 def k : Term := .fresh 0
 def a : Term := .fresh 1
-def c : Term := .func .senc [a, k]
+def c : Term := .func Fun.senc [a, k]
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -371,7 +371,7 @@ def built : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [k]),
    (TextbookAttacker.fr S, vals [a]),
    (AttackerRules.genFresh S, vals [a]),
-   (AttackerRules.kuApply S .senc (by decide), vals [a, k]),
+   (AttackerRules.kuApply S Fun.senc (by decide), vals [a, k]),
    (AttackerRules.isend S, vals [c]),
    (Echo, vals [c]),
    (AttackerRules.irecv S, vals [c]),
@@ -415,7 +415,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The ordering in the checker -/
 
-def cPat : S.GTermPattern := .func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def cPat : S.GTermPattern := .func Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- `KD(t)` in the state at `#s`: the premise of a `coerce` there. -/
 def kdIn (t : S.GTermPattern) (s : Nat) : Constraint S :=
@@ -423,7 +423,7 @@ def kdIn (t : S.GTermPattern) (s : Nat) : Constraint S :=
 
 /-- The attacker's construction of `senc(?0, ?1)`, a node. -/
 def builtStep : Constraint S :=
-  .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .senc (by decide)) fun m => .metaVar m)
+  .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S Fun.senc (by decide)) fun m => .metaVar m)
 
 /-- A context in which the attacker logs `KU(senc(?0, ?1))` at `#0` by constructing it, while
 `KD(senc(?0, ?1))` is in the state at `#1`. -/
@@ -559,7 +559,7 @@ example : checkReductionR registry criteria.checkerData
   decide
 
 /-- …or for a pair, a transparent application. -/
-private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU pairPat) ⟨0⟩, kdIn pairPat 1]
@@ -656,15 +656,15 @@ example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst
 
 def s : Term := .fresh 0
 def kk : Term := .const "k"
-def gs : Term := .func .g [s]
-def e : Term := .func .enc [gs, kk]
+def gs : Term := .func Fun.g [s]
+def e : Term := .func Fun.enc [gs, kk]
 
 def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 private def kdDecEnc : GLawfulProtocolRule S :=
   ⟨AttackerRules.kdRule S decAxiom.rhs
-      { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
+      { name := "kd_0_0_dec_enc", carrier := .func Fun.g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
 
@@ -677,7 +677,7 @@ def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [gs]),
    (AttackerRules.coerce S, vals [gs]),
    (AttackerRules.pub S, vals [kk]),
-   (AttackerRules.kuApply S .enc (by decide), vals [gs, kk]),
+   (AttackerRules.kuApply S Fun.enc (by decide), vals [gs, kk]),
    (AttackerRules.isend S, vals [e]),
    (Echo, vals [e]),
    (AttackerRules.irecv S, vals [e]),

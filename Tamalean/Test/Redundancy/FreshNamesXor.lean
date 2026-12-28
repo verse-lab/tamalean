@@ -105,7 +105,7 @@ example (dt : GDetailedTrace S) :
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
 names. -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     ReductionEvidence.kuUnique (R := criteria) = true ∧
     ReductionEvidence.kdUnique (R := criteria) = true ∧
     ReductionEvidence.kdBeforeKu (R := criteria) = true ∧
@@ -120,14 +120,14 @@ example : criteria.patterns.map (·.name) =
 def nf (t : Term) : Term := registry.theory.normTerm t
 def c : Term := .const "c"
 def n : Term := .fresh 0
-def nc : Term := .func .pair [n, c]
-def pad : Term := nf (.func .xor [n, c])
+def nc : Term := .func Fun.pair [n, c]
+def pad : Term := nf (.func Fun.xor [n, c])
 def a : Term := .fresh 1
 def b : Term := .fresh 2
 def cc : Term := .fresh 3
-def ab : Term := nf (.func .xor [a, b])
-def bc : Term := nf (.func .xor [b, cc])
-def ac : Term := nf (.func .xor [a, cc])
+def ab : Term := nf (.func Fun.xor [a, b])
+def bc : Term := nf (.func Fun.xor [b, cc])
+def ac : Term := nf (.func Fun.xor [a, cc])
 
 /-! ### A public name in clear -/
 
@@ -176,7 +176,7 @@ example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = 
 def dxor : GDetailedTrace S := registry.traceOf
   [(TextbookAttacker.fr S, vals [n]), (Pad, vals [n]), (AttackerRules.irecv S, vals [pad]),
    (AttackerRules.irecv S, vals [n]), (AttackerRules.coerce S, vals [n]),
-   (AttackerRules.kdTheory S .xor 0 (by decide), vals [pad, n]),
+   (AttackerRules.kdTheory S Fun.xor 0 (by decide), vals [pad, n]),
    (AttackerRules.coerce S, vals [c]), (AttackerRules.isend S, vals [c])]
 
 /-- It is a trace that meets normal deduction, but not fresh names: the deconstruction concludes
@@ -215,10 +215,10 @@ def built : GDetailedTrace S := registry.traceOf
    (TextbookAttacker.fr S, vals [cc]), (Three, vals [a, b, cc]),
    (AttackerRules.irecv S, vals [a]), (AttackerRules.coerce S, vals [a]),
    (AttackerRules.irecv S, vals [b]), (AttackerRules.coerce S, vals [b]),
-   (AttackerRules.kuApply S .xor (by decide), vals [a, b]),
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [a, b]),
    (AttackerRules.irecv S, vals [ab]), (AttackerRules.irecv S, vals [bc]),
    (AttackerRules.coerce S, vals [bc]),
-   (AttackerRules.kdTheory S .xor 0 (by decide), vals [ab, bc]),
+   (AttackerRules.kdTheory S Fun.xor 0 (by decide), vals [ab, bc]),
    (AttackerRules.coerce S, vals [ac]), (AttackerRules.isend S, vals [ac])]
 
 /-- It is a trace that meets normal deduction and fresh names. -/
@@ -284,7 +284,7 @@ abbrev S := protocolSig
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
 abbrev kuHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+  .allT ⟨0⟩ (.imp (.action (.KU (.func Fun.h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- **`KU(h('c'))` follows `KU('c')` over the non-redundant traces of a model over xor**:
@@ -296,8 +296,8 @@ theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
 /-- The trace that receives `h('c')` and coerces it logs `KU(h('c'))` and no `KU('c')`.  It meets
 normal deduction, but it concludes `KD(h('c'))`, which fresh names rule out. -/
 private def received : GDetailedTrace S := registry.traceOf
-  [(Publish, vals []), (AttackerRules.irecv S, vals [.func .h [.const "c"]]),
-   (AttackerRules.coerce S, vals [.func .h [.const "c"]])]
+  [(Publish, vals []), (AttackerRules.irecv S, vals [.func Fun.h [.const "c"]]),
+   (AttackerRules.coerce S, vals [.func Fun.h [.const "c"]])]
 
 example : (registry.replayFrom initialState received).isSome = true ∧
     normalDeduction registryNormalDeduction.tests received ∧

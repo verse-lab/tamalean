@@ -26,8 +26,9 @@ namespace Tamalean.Test.Theories.SumXor
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag MSum.theory)
 open Tamalean.Engine.Theories.Xor (xorEqs xorRules xorSymbols)
+open GTermPattern (x)
 
 variable {TSig : GTermSignature}
 
@@ -42,11 +43,26 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [xx, zz].Nodup
   arities : [xx, zz].map TSig.funArity = [2, 0]
 
-/-- The Spec's xor equations at these symbols. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.xx, S.zz]
+def xx : Decl := ⟨"xx", 2⟩
+def zz : Decl := ⟨"zz", 0⟩
+
+/-- **The theory**: xor's equations at `xx` and `zz`. -/
+def theory : Theory where
+  decls := [xx, zz]
+  equations := Theories.AC.equations xx.sym ++
+    [(.func xx.sym [x, .func zz.sym []], x), (.func xx.sym [x, x], .func zz.sym [])]
+
+/-- xor's equations at these symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S :=
-    EquationalTheory.equations (⟨S.xx, S.zz, S.arities⟩ : Spec.Theories.Xor.Symbols _)
+    EquationalTheory.equations (⟨S.xx, S.zz, S.arities⟩ : Engine.Theories.Xor.Symbols _)
+
+/-- In a model with the theory, its two declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ xx.sym, ρ zz.sym, Theory.nodup_embed FA hT (l := [xx.sym, zz.sym]) (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
@@ -55,7 +71,7 @@ def perSymbol (S : Symbols TSig) : PerSymbol TSig where
 
 theorem laws (S : Symbols TSig) :
     Laws (perSymbol S) (EquationalTheory.equations S) (xorRules S.xx S.zz) := by
-  per_symbol_laws [perSymbol, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
+  per_symbol_laws [perSymbol, Engine.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (fun S => xorRules S.xx S.zz) laws
@@ -99,9 +115,25 @@ def xor : XorT.Symbols TSig where
 
 end Symbols
 
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.msum, S.tag, S.xx, S.zz]
+/-- **The theory**: the sum's declarations and xor's, with their equations. -/
+def theory : Theory where
+  decls := MSum.theory.decls ++ XorT.theory.decls
+  equations := Theories.AC.equations MSum.msum.sym ++ (Theories.AC.equations XorT.xx.sym ++
+    [(.func XorT.xx.sym [x, .func XorT.zz.sym []], x),
+      (.func XorT.xx.sym [x, x], .func XorT.zz.sym [])])
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := EquationalTheory.equations S.sum ++ EquationalTheory.equations S.xor
+
+/-- In a model with the theory, its four declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ MSum.msum.sym, ρ MSum.tag.sym, ρ XorT.xx.sym, ρ XorT.zz.sym,
+      Theory.nodup_embed FA hT (l := [MSum.msum.sym, MSum.tag.sym, XorT.xx.sym, XorT.zz.sym])
+        (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 variable (S : Symbols TSig)
 
@@ -115,7 +147,7 @@ def perSymbol : PerSymbol TSig :=
 
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
   per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, XorT.perSymbol, Symbols.sum,
-    Symbols.xor, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
+    Symbols.xor, Engine.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws

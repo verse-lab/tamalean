@@ -128,8 +128,8 @@ example : FreshNames.okB registry = false := by decide +kernel
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- The checker's evidence: eager splitting of pairs and of unions, and the merges. -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
-example : ReductionEvidence.unions (R := criteria) = [.mun] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
+example : ReductionEvidence.unions (R := criteria) = [Fun.mun] := by decide
 example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
 example : ReductionEvidence.kdUnique (R := criteria) = true := by decide
 example : ReductionEvidence.freshNames (R := criteria) = true := by decide
@@ -139,8 +139,8 @@ example : ReductionEvidence.freshNames (R := criteria) = true := by decide
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 def c : Term := .const "c"
-def un (x y : Term) : Term := .func .mun [x, y]
-private def pr (x y : Term) : Term := .func .pair [x, y]
+def un (x y : Term) : Term := .func Fun.mun [x, y]
+private def pr (x y : Term) : Term := .func Fun.pair [x, y]
 
 /-- The union the rule sends, as the registry normalizes it. -/
 def U : Term := N (un (un a b) c)
@@ -160,7 +160,7 @@ example : unionElements Fun.mun (pr a (un b c)) = [] := rfl
 
 /-- `?0 ++ ?1 ++ 'c'`, as the lemmas below write the union. -/
 private def unionPat : S.GTermPattern :=
-  .func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], c.toPattern]
+  .func Fun.mun [.func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], c.toPattern]
 
 /-- A logged `KU(?0 ++ ?1 ++ 'c')` at `#0`, where `?0` is a fresh name. -/
 private def splitCtx : Ctx S :=
@@ -186,8 +186,8 @@ example : checkReductionR registry (RedundancyCriteria.none (registry := registr
     splitCtx (.kuImplicit unionPat ⟨0⟩) = none := by decide +kernel
 
 /-- `<?0, ?1>`, and `<?0, ?1> ++ ?2`: a pair and a message variable. -/
-private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
-private def pairUnionPat : S.GTermPattern := .func .mun [pairPat, .metaVar ⟨2⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def pairUnionPat : S.GTermPattern := .func Fun.mun [pairPat, .metaVar ⟨2⟩]
 
 /-- Without a union symbol in the evidence the union arm never fires: for every model without
 the multiset builtin the reduction is what it was. -/
@@ -206,7 +206,7 @@ example : checkReductionR registry criteria.checkerData
 
 /-- `?0 ++ 'c'`, and a logged `KU(?2)` at `#0` with `?2 = ?0 ++ 'c'` among the equations, `?0` a
 fresh name. -/
-private def definedPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, c.toPattern]
+private def definedPat : S.GTermPattern := .func Fun.mun [.metaVar ⟨0⟩, c.toPattern]
 
 private def definedCtx : Ctx S :=
   [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat, Constraint.observed (.KU (.metaVar ⟨2⟩)) ⟨0⟩,
@@ -255,8 +255,8 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
 /-- A logged `KU(?2 ++ 'c')` at `#0` with `?2 = ?0 ++ ?1` among the equations, `?0` and `?1`
 fresh names: as recorded, its one element is `'c'`. -/
 private def nestedCtx : Ctx S :=
-  [Constraint.eqTerm (.metaVar ⟨2⟩) (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-    Constraint.observed (.KU (.func .mun [.metaVar ⟨2⟩, c.toPattern])) ⟨0⟩,
+  [Constraint.eqTerm (.metaVar ⟨2⟩) (.func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+    Constraint.observed (.KU (.func Fun.mun [.metaVar ⟨2⟩, c.toPattern])) ⟨0⟩,
     .termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩))]
 
 /-- **A union behind a variable of a union**: the search splits under the pattern the logging
@@ -282,7 +282,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
   decide +kernel
 
 /-- `?0 ++ ?1`, two message variables: the split adds nothing. -/
-private def partPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def partPat : S.GTermPattern := .func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU partPat) ⟨0⟩] (.kuImplicit partPat ⟨0⟩) =
@@ -508,10 +508,10 @@ trace and over the non-redundant ones, by one trace: the attacker builds `'y' ++
 /-- The formula of `part_before_union_instance`. -/
 def instanceFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"],
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"],
       .const "z"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 example : Lemmas.part_before_union_instance =
@@ -718,7 +718,7 @@ private def takenOut (cases : Option (List (Ctx S))) : Option (List (List S.GTer
     | _ => none
 
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def unP (x y : S.GTermPattern) : S.GTermPattern := .func .mun [x, y]
+private def unP (x y : S.GTermPattern) : S.GTermPattern := .func Fun.mun [x, y]
 
 /-- **One case per element**: over the non-redundant traces the step takes `?0`, `?1` or `'c'`
 out of the union, and reads the union, the element with the other two… -/

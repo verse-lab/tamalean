@@ -87,7 +87,7 @@ abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The carrier records `⊕` as commutative. -/
-example : registry.theory.commutative = [.xor] := by decide +kernel
+example : registry.theory.commutative = [Fun.xor] := by decide +kernel
 
 /-- The criteria are the built-in ones with normal deduction, this one among them, and
 deconstruction before construction with fresh names on top… -/
@@ -123,8 +123,8 @@ def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
    (AttackerRules.irecv S, vals [k]),
-   (AttackerRules.kdTheory S .xor 1 (by decide), vals [n, k]),
-   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .xor [n, k])])]
+   (AttackerRules.kdTheory S Fun.xor 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func Fun.xor [n, k])])]
 
 def dt : GDetailedTrace S := registry.traceOf combine
 
@@ -176,10 +176,10 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
   ⟨hv, hn⟩
 
 private def xor1Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.xor 1 (by decide)) fun m => .metaVar m)]
 
 private def xor0Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.xor 0 (by decide)) fun m => .metaVar m)]
 
 /-- **The pattern closes a context that names a step of `d_xor_1`**, as normal deduction's
 `kdUnadmittedRule` does, and not one that names a step of `d_xor_0`. -/
@@ -203,7 +203,7 @@ abbrev S := protocolSig
 abbrev Term := S.GTerm
 
 /-- The carrier records `mult` as commutative; `exp` is not. -/
-example : registry.theory.commutative = [.mult] := by decide +kernel
+example : registry.theory.commutative = [Fun.mult] := by decide +kernel
 
 def n : Term := .fresh 0
 def k : Term := .fresh 1
@@ -217,8 +217,8 @@ def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
    (AttackerRules.irecv S, vals [k]),
-   (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
-   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
+   (AttackerRules.kdTheory S Fun.mult 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func Fun.mult [n, k])])]
 
 def dt : GDetailedTrace S := registry.traceOf combine
 
@@ -251,10 +251,10 @@ theorem eliminate_dt : registry.ValidTrace (CommutativeDeconstruction.eliminate 
     CommutativeDeconstruction.eliminate_criterion registryCommutative⟩
 
 private def mult1Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.mult 1 (by decide)) fun m => .metaVar m)]
 
 private def exp1Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.exp 1 (by decide)) fun m => .metaVar m)]
 
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
@@ -298,8 +298,8 @@ def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
    (AttackerRules.irecv S, vals [k]),
-   (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
-   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
+   (AttackerRules.kdTheory S Fun.mult 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func Fun.mult [n, k])])]
 
 def dt : GDetailedTrace S := registry.traceOf combine
 
@@ -320,10 +320,10 @@ example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +k
 example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
 
 private def mult1Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.mult 1 (by decide)) fun m => .metaVar m)]
 
 private def exp1Ctx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide)) fun m => .metaVar m)]
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.exp 1 (by decide)) fun m => .metaVar m)]
 
 /-- **Two patterns close a context that names a step of `d_mult_1`**: normal deduction's
 `kdUnadmittedRule`, which the search meets first, and `kdSecondArgument`, which is redundant on

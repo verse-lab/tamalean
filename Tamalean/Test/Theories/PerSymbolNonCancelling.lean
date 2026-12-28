@@ -33,9 +33,26 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [msum, tag].Nodup
   arities : [msum, tag].map TSig.funArity = [2, 1]
 
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.msum, S.tag]
+/-- The sum. -/
+def msum : Decl := ⟨"msum", 2⟩
+/-- The tag. -/
+def tag : Decl := ⟨"tag", 1⟩
+
+/-- **The theory**: the sum is associative and commutative. -/
+def theory : Theory where
+  decls := [msum, tag]
+  equations := Theories.AC.equations msum.sym
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := Theories.AC.equations S.msum
+
+/-- In a model with the theory, its two declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ msum.sym, ρ tag.sym, Theory.nodup_embed FA hT (l := [msum.sym, tag.sym]) (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where

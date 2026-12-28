@@ -2,11 +2,11 @@ module
 
 public import Tamalean.Metatheory
 public import Tamalean.Examples.DH
-public import Tamalean.Examples.Xor
+public import Tamalean.Examples.Xor.Model
 public import Tamalean.Test.Sources.MultisetSources
 meta import Tamalean.Metatheory
 meta import Tamalean.Examples.DH
-meta import Tamalean.Examples.Xor
+meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Metatheory.Theories
 meta import Tamalean.Metatheory.Theories
