@@ -1,10 +1,8 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHModule.RTheory
-import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Theory.TableArgs
-public import Tamalean.Engine.Normalized.LawfulCarrier
 import Tamalean.Metatheory.Theory.NormalizationSpecSound
 import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
@@ -88,18 +86,5 @@ theorem rtheory_variants_soundModulo {TSig : GTermSignature} (syms : Symbols TSi
 theorem rtheory_caseArgs {TSig : GTermSignature} (syms : Symbols TSig) :
     (rtheory syms).CaseArgs :=
   RTheory.caseArgs_of_nil _ rfl
-
-/-- The module, as a `ModuloTheory`: its equations. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
-    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
-  equations := EquationalTheory.equations syms
-
-/-- Its normalizer decides its equations. -/
-theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
-    (heq : ModuloTheory.equations registry = EquationalTheory.equations syms)
-    (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
-  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
-    (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Metatheory.Theories.DHModule
