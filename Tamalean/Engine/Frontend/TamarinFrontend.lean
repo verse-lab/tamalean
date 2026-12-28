@@ -3127,7 +3127,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
 (`protocolSig`), the renaming to positions (`numbering`), the model's interpretation of its
 theories renamed by it (`interpretation`) and the theories' images under it as a literal
 (`images`), which rename back to the model's (`images_eq`, by the kernel).  `Fun` is the type of
-the positions and `Fun.«f»` the position of `f`. -/
+the positions and `Fun.«f»` the position of `f`, as which messages print it (`delabTwinPosition`). -/
 def emitNumbered : CommandElabM Unit := do
   let names ← liftTermElabM do
     evalStrings (← elabGenerated "modelSig.funSymbols.map modelSig.funName")
@@ -3151,6 +3151,27 @@ def emitNumbered : CommandElabM Unit := do
   for f in names, k in [0:names.length] do
     emitCmd s!"abbrev {ctorId f} : Fun := Fin.mk {k} (by decide)"
   emitCmd "end Fun"
+
+open PrettyPrinter.Delaborator SubExpr in
+/-- **A position of a generated model's twin prints as the model's constant** `NS.Fun.«f»`: the
+position `k` below `List.length NS.symbols` (`emitNumbered`), `f` the name of the symbol there. -/
+@[delab app.Fin.mk]
+def delabTwinPosition : Delab := do
+  let_expr Fin.mk n k _ := ← getExpr | failure
+  let some k := k.nat? <|> k.rawNatLit? | failure
+  let_expr List.length _ l := n.consumeMData | failure
+  let .const c _ := l.consumeMData | failure
+  let some v := ((← getEnv).find? c).bind (·.value?) | failure
+  let mut rest := v
+  for _ in [0:k] do
+    let_expr List.cons _ _ tl := rest | failure
+    rest := tl
+  let_expr List.cons _ sym _ := rest | failure
+  let .lit (.strVal f) ← (try Meta.whnfD (← Meta.mkAppOptM ``GTermSignature.funName #[none, sym])
+    catch _ => failure) | failure
+  let fc := (c.getPrefix.str "Fun").str f
+  unless (← getEnv).contains fc do failure
+  return mkIdent (← unresolveNameGlobal fc)
 
 /-- **The model.**  `model` is what the theory states: its theories (`theories`), its protocol
 rules and its restrictions, against the Dolev–Yao attacker (`DYModel`), with its well-formedness
