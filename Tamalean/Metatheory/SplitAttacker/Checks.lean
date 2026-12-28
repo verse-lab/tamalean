@@ -23,10 +23,11 @@ registry:
 
 **The order of the equations.**  The normalizer's rewrite theory lists the base theories'
 equations, then the destructor equations, then the ground ones; a model lists its theories'
-equations in its own order.  Given the per-model kind check (`wellKinded`), the two lists have the
-same members (`mem_equations_iff`, `mem_layerEquations_iff`), and a normalizer for one is one for
-the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's
-order, serves the model's equations.
+equations in its own order.  Given the per-model kind check (`wellKinded`), the layers have the
+same members in both (`mem_equations_iff`, `mem_layerEquations_iff`), and where the base rewrite
+theory's equations prove what the base theories' prove (`equationalEq_baseEquations_of_impl`), a
+normalizer for one is one for the other (`isNormalizingFor_equations`).  So the carrier's
+certificate, proved over the engine's order, serves the model's equations.
 -/
 
 @[expose] public section
@@ -289,13 +290,25 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         simp [ruleOkB, h2]
     · simp [ruleOkB, hrole lr hlr]
 
-/-! ## Equations with the same members -/
+/-! ## Equations that prove the same equalities -/
 
-/-- A normalizer for one list of equations is one for every list with the same members. -/
-theorem isNormalizingFor_congr {E E' : Equations Sig.toGTermSignature}
-    {N : Sig.GTerm → Sig.GTerm} (h₁ : E ⊆ E') (h₂ : E' ⊆ E) (hN : IsNormalizingFor E N) :
-    IsNormalizingFor E' N := fun s t =>
-  ⟨fun h => (hN s t).mp (EquationalEq.mono h₂ h), fun h => EquationalEq.mono h₁ ((hN s t).mpr h)⟩
+/-- Two lists with the same members prove the same equalities. -/
+theorem equationalEq_iff_of_mem {TSig : GTermSignature} {E E' : Equations TSig}
+    (h : ∀ e, e ∈ E ↔ e ∈ E') (s t : GTerm TSig) :
+    EquationalEq E s t ↔ EquationalEq E' s t :=
+  ⟨EquationalEq.mono fun e he => (h e).mp he, EquationalEq.mono fun e he => (h e).mpr he⟩
+
+/-- Two lists that prove the same equalities prove the same with further equations `B`. -/
+theorem equationalEq_append_iff {TSig : GTermSignature} {A A' B : Equations TSig}
+    (h : ∀ s t, EquationalEq A s t ↔ EquationalEq A' s t) (s t : GTerm TSig) :
+    EquationalEq (A ++ B) s t ↔ EquationalEq (A' ++ B) s t := by
+  have key : ∀ {A A' : Equations TSig}, (∀ s t, EquationalEq A s t → EquationalEq A' s t) →
+      ∀ {s t}, EquationalEq (A ++ B) s t → EquationalEq (A' ++ B) s t := fun hA =>
+    EquationalEq.of_instances fun _ _ he tv => by
+      rcases List.mem_append.mp he with ha | hb
+      · exact EquationalEq.mono (List.subset_append_left _ _) (hA _ _ (.equation ha tv))
+      · exact .equation (List.mem_append_right _ hb) tv
+  exact ⟨key fun s t => (h s t).mp, key fun s t => (h s t).mpr⟩
 
 /-! ## The checks of a model's split registry -/
 
@@ -349,16 +362,16 @@ theorem mem_baseEquations_of_eq {T : Theory} (hb : baseTheories M = [T])
       simpa using (List.mem_filter.1 this).2
     exact ⟨T, mem_of_baseTheories_eq M hb, by simpa [hl] using he⟩
 
-/-- **With one base theory `T`, the base equations are those of its implementation**, at `T`'s
-symbols in the model. -/
-theorem mem_baseEquations_of_impl {T : Theory} {Symbols : GTermSignature → Type}
+/-- **With one base theory `T`, the base equations prove what its implementation's prove**, at
+`T`'s symbols in the model. -/
+theorem equationalEq_baseEquations_of_impl {T : Theory} {Symbols : GTermSignature → Type}
     [EquationalTheory Symbols] [TheoryImpl T Symbols] (hb : baseTheories M = [T])
-    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
-      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
-    e ∈ baseEquations M ↔
-      e ∈ EquationalTheory.equations (TheoryImpl.symbolsIn (T := T) FA
-        (mem_of_baseTheories_eq M hb)) := by
-  rw [mem_baseEquations_of_eq M hb, TheoryImpl.equations_symbolsIn]
+    (s t : (Model.sig M.theories FA).GTerm) :
+    EquationalEq (baseEquations M) s t ↔
+      EquationalEq (EquationalTheory.equations (TheoryImpl.symbolsIn (T := T) FA
+        (mem_of_baseTheories_eq M hb))) s t :=
+  (equationalEq_iff_of_mem (mem_baseEquations_of_eq M hb) s t).trans
+    (TheoryImpl.equations_symbolsIn _ _ s t)
 
 variable [Destructors (Model.sig M.theories FA).toGTermSignature]
 
@@ -412,20 +425,21 @@ theorem mem_layerEquations_iff (h : wellKinded M = true)
     · exact (List.mem_filter.mp hg).1
 
 /-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
-the base theories' equations (`base`, the base rewrite theory's) may come in any order. -/
+the base rewrite theory's equations (`base`) need only prove what the base theories' prove. -/
 theorem isNormalizingFor_equations (h : wellKinded M = true)
     {base : Equations (Model.sig M.theories FA).toGTermSignature}
-    (hbase : ∀ e, e ∈ base ↔ e ∈ baseEquations M)
+    (hbase : ∀ s t, EquationalEq base s t ↔ EquationalEq (baseEquations M) s t)
     {N : (Model.sig M.theories FA).GTerm → (Model.sig M.theories FA).GTerm}
     (hN : IsNormalizingFor (base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
     IsNormalizingFor M.equations N := by
-  have hmem : ∀ e, e ∈ M.equations ↔ e ∈ base ++
-      ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) := by
+  have hmem : ∀ e, e ∈ baseEquations M ++
+      ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) ↔ e ∈ M.equations := by
     intro e
-    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e, hbase]
-  exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
-    (fun e he => (hmem e).mp he) hN
+    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e]
+  intro s t
+  rw [← equationalEq_iff_of_mem hmem, ← equationalEq_append_iff hbase]
+  exact hN s t
 
 end Model
 

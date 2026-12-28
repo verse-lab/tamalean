@@ -76,7 +76,7 @@ instance impl : TheoryImpl theory Symbols where
       Theory.nodup_embed FA hT
         (l := [henc.sym, hdec.sym, pk.sym, hadd.sym, hunit.sym, padd.sym, pzero.sym]) (by decide),
       rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where

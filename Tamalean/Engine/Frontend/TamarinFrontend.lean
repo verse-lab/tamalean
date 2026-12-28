@@ -1325,21 +1325,21 @@ computes with), and the instance of `LawfulCarrier registry` (the proof that the
 exactly the equations, transported along `registry.theory = carrier` by `rfl`).  The certificate
 is over the normalizer's rewrite theory `rtheory`, whose list is the base theory's equations, then
 the model's destructor equations, then its ground ones; given the kind check `model_wellKinded`,
-that list and the model's have the same members, and a normalizer for one is one for the other
-(`SplitAttacker.isNormalizingFor_equations`), whatever the order the model lists its equations
-in.  That the base theory's equations are the model's base theory `base`'s, up to order, is
-`SplitAttacker.mem_baseEquations_of_impl` for a builtin and
-`NormalizedEquationalTheory.mem_builtin_equations` for a theory the model supplies, both by its
-engine implementation (`TheoryImpl`); without a base theory both lists are empty.  The statements
-read the model's only. -/
+a normalizer for that list is one for the model's (`SplitAttacker.isNormalizingFor_equations`),
+whatever the order the model lists its equations in, once the base theory's equations prove what
+the model's base theory `base`'s prove: `SplitAttacker.equationalEq_baseEquations_of_impl` for a
+builtin and `NormalizedEquationalTheory.equationalEq_builtin_equations` for a theory the model
+supplies, both by its engine implementation (`TheoryImpl`); without a base theory both lists are
+empty.  The statements read the model's only. -/
 def emitModelTheory (carrier : String) (theory : Option String) (base : Option String) :
     CommandElabM Unit := do
   let baseMem := match theory, base with
     | some t, some c =>
-        if t == suppliedTheory then s!"{suppliedClass}.mem_builtin_equations (T := {c}) model rfl"
-        else s!"fun _gen.e => (Tamalean.Metatheory.SplitAttacker.mem_baseEquations_of_impl \
-          (T := {c}) model rfl _gen.e).symm"
-    | _, _ => "fun _ => .rfl"
+        if t == suppliedTheory then
+          s!"{suppliedClass}.equationalEq_builtin_equations (T := {c}) model rfl"
+        else s!"fun _gen.s _gen.t => (Tamalean.Metatheory.SplitAttacker.\
+          equationalEq_baseEquations_of_impl (T := {c}) model rfl _gen.s _gen.t).symm"
+    | _, _ => "fun _ _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
     "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"

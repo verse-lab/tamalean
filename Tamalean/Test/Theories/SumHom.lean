@@ -82,7 +82,7 @@ instance impl : TheoryImpl theory Symbols where
       ρ pzero.sym,
       Theory.nodup_embed FA hT (l := [msum.sym, tag.sym, henc.sym, hadd.sym, hzero.sym, padd.sym,
         pneg.sym, pzero.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 theorem laws (S : Symbols TSig) :
     Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by

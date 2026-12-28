@@ -114,7 +114,7 @@ instance impl : TheoryImpl theory Symbols where
       ρ pneg.sym, ρ pzero.sym,
       Theory.nodup_embed FA hT (l := [henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym,
         padd.sym, pneg.sym, pzero.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 /-- Decryption, and decryption of the unit. -/
 def decRules (S : Symbols TSig) : List (GTermPattern TSig × GTermPattern TSig) :=

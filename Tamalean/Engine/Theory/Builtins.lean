@@ -10,7 +10,9 @@ The engine and its proofs name an equational builtin's symbols by a structure wi
 (`Theories.Xor.Symbols`, …), with an instance of `EquationalTheory` each.  The structure implements
 the builtin's theory in `Tamalean/Spec/Model/Theories/` (`TheoryImpl`): in a model with the
 builtin, its symbols are the builtin's declarations (`Theories.Xor.impl`), at which the equations
-are the builtin's, by `rfl`.
+are the builtin's, by `rfl`.  Diffie–Hellman's are Tamarin's thirteen rules in place of the
+specification's axioms; its implementation is with the proof that they prove the same
+(`Metatheory.Theories.DHGroup.impl`).
 
 The rules the engine's normalizers are proved against are listed here, in the order the proofs
 read them (`Theories.Xor.eqsWithoutAC`, …).
@@ -51,7 +53,7 @@ instance impl : TheoryImpl Spec.Theories.Xor.theory Symbols where
   symbolsIn FA hT :=
     ⟨(Theory.embed FA hT).fn Spec.Theories.Xor.xor.sym,
       (Theory.embed FA hT).fn Spec.Theories.Xor.zero.sym, rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.Xor
 
@@ -109,19 +111,9 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     -- 13. mult(inv(x), inv(y)) = inv(mult(x, y))
     (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
 
-/-- **Diffie–Hellman**, over its five symbols. -/
+/-- **Diffie–Hellman**, over its five symbols, by Tamarin's thirteen rules. -/
 instance equationalTheory : EquationalTheory Symbols where
   equations S := Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
-
-open Spec.Theories.DHGroup in
-/-- **The specification's Diffie–Hellman**: in a model with it, its five declarations. -/
-instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
-    ⟨ρ exp.sym, ρ mult.sym, ρ inv.sym, ρ one.sym, ρ neutral.sym,
-      Theory.nodup_embed FA hT (l := [exp.sym, mult.sym, inv.sym, one.sym, neutral.sym])
-        (by decide), rfl⟩
-  equations_symbolsIn _ _ := rfl
 
 end Tamalean.Engine.Theories.DHGroup
 
@@ -291,7 +283,7 @@ instance impl : TheoryImpl Spec.Theories.DHModule.theory Symbols where
       Theory.nodup_embed FA hT
         (l := [add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym])
         (by decide), rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.DHModule
 
@@ -342,6 +334,6 @@ instance equationalTheory : EquationalTheory Symbols where
 /-- **The specification's multiset**: in a model with it, its declaration. -/
 instance impl : TheoryImpl Spec.Theories.Multiset.theory Symbols where
   symbolsIn FA hT := ⟨(Theory.embed FA hT).fn Spec.Theories.Multiset.mun.sym, rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.Multiset

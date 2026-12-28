@@ -10,8 +10,8 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 
 `Model.lean` reads every equation of `dh.spthy`:
 
-* Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`Tamalean.Spec.Theories.DHGroup.theory`);
+* Tamarin's `diffie-hellman` builtin, as the specification states it: AC multiplication of
+  exponents and five axioms (`Tamalean.Spec.Theories.DHGroup.theory`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
@@ -19,7 +19,9 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 `dhE` is their union: the model's equations, which `Dh.registry`'s statements are modulo, and to
 which its carrier is faithful (`registry_faithful`).  Every lemma the reader states (`Dh.Lemmas`) is
 about `Dh.registry` and therefore modulo `dhE` (`Tamalean/Test/Frontend/DHModel.lean` pins the
-parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation is among them.
+parts of `dhE` down).  The carrier's certificate is over Tamarin's thirteen rules in place of the
+five axioms (`rtheory_equations`), which prove the same (`dhE_iff`).  `verifyEq_mem` checks by
+`decide` that the verify equation is among them.
 
 ## The honest run, and the labels modulo the equations
 
@@ -65,10 +67,6 @@ theorem rtheory_equations :
   erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations]
   rfl
 
-/-- `dhE` has the carrier's equations, in the theories' order. -/
-theorem dhE_perm : dhE.Perm rtheory.equations := by
-  rw [rtheory_equations]; decide +kernel
-
 /-- The upstream ground equation, as a pattern pair. -/
 @[expose] def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
   (.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
@@ -82,6 +80,12 @@ have the same normal form exactly when they are equal modulo `dhE` (the model's 
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
   LawfulCarrier.normalizing
+
+/-- **The carrier's equations prove what `dhE` proves**: Tamarin's thirteen rules stand for the
+five axioms, and the carrier decides both. -/
+theorem dhE_iff (s t : protocolSig.GTerm) :
+    EquationalEq rtheory.equations s t ↔ EquationalEq dhE s t :=
+  (GTheory.ofRTheory_termEq_iff rtheory s t).symm.trans (registry_faithful s t).symm
 
 /-! ## The honest run -/
 
@@ -159,8 +163,8 @@ example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
 private def unitValuation : protocolSig.TermValuation := fun _ => .fresh 0
 
 /-- The free carrier — the identity, i.e. no normalizer at all — is **not** faithful to
-Tamarin's DH equations: rule 1 relates `exp(~0, one)` and `~0`, which the identity keeps
-apart.  So a proof against the free semantics transfers to the empty theory, never to
+Tamarin's DH equations: `exp(x, one) = x` relates `exp(~0, one)` and `~0`, which the identity
+keeps apart.  So a proof against the free semantics transfers to the empty theory, never to
 `dhE`: a statement modulo `dhE` needs a carrier faithful to `dhE`, which is what
 `registry_faithful` supplies. -/
 theorem free_not_faithful :

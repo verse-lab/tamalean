@@ -104,7 +104,7 @@ instance impl : TheoryImpl theory Symbols where
         (l := [MSum.msum.sym, MSum.tag.sym, HEnc.henc.sym, HEnc.hdec.sym, HEnc.pk.sym,
           HEnc.hadd.sym, HEnc.hunit.sym, HEnc.padd.sym, HEnc.pzero.sym]) (by decide),
       rfl⟩
-  equations_symbolsIn _ _ := rfl
+  equations_symbolsIn _ _ _ _ := .rfl
 
 variable (S : Symbols TSig)
 
