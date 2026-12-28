@@ -3,6 +3,7 @@ module
 public import Tamalean.Spec.Model
 public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.SplitAttacker.Theory
 
 /-!
 # The split attacker of a model
@@ -18,20 +19,16 @@ model's namespace: a model has no dot notation for them.
 Nothing here is part of what a lemma of a model states: the bridge
 (`Tamalean/Metatheory/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
 
-**The theories.**  A theory whose equations all have the shape `f(args) = x`, with `x` a
-variable, or `f(args) = c`, with `c` a nullary symbol, is a *layer* (`isLayer`): its equations
-lie on top of the others.  `destructorRule?` reads `f(args) = x` as a lawful rewrite rule, and
-decides its validity on the spot; `isGround` reads `f(args) = c`.  The destructor equations give
-the split attacker's destruction rules; the ground ones give none, as in Tamarin
-(`destructionRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`).  `wellKinded` says every
-layer equation is of one of the two kinds; a model decides it per model.
-
-Every other theory is a *base* theory.  Its symbols get the theory deconstructions
-(`deconstructed`), except its union symbols: those its attacker rules take apart, read off the
-rules' shape `[K(f(x, y))] --> [K(_)]` (`takeApartSymbol?`).  The split attacker takes a union
-apart with its own rule (`AttackerRules.kdUnionRule`), not with the theory's attacker rule.
-Each is classified once, over its own declarations, and carried into the model's signature
-(`Theory.embed`).
+**The theories.**  Each theory is a *layer* or a *base* theory, by the shape of its equations
+(`isLayer`, `Tamalean/Engine/SplitAttacker/Theory.lean`), classified once over its own declarations
+and carried into the model's signature (`Theory.embed`).  A layer's equations lie on top of the
+others: `destructorRule?` reads `f(args) = x` as a lawful rewrite rule, and decides its validity on
+the spot; `isGround` reads `f(args) = c`.  The destructor equations give the split attacker's
+destruction rules; the ground ones give none, as in Tamarin (`destructionRules`,
+`lib/theory/src/Theory/Tools/IntruderRules.hs`).  `wellKinded` says every layer equation is of one
+of the two kinds; a model decides it per model.  A base theory's symbols get the theory
+deconstructions (`deconstructed`), except its union symbols, which the split attacker takes apart
+with its own rule (`AttackerRules.kdUnionRule`).
 
 The search reads the generated registry, so this file belongs with the engine's compiled code
 (`Tamalean/Engine/SplitAttacker/`).  It sits here for now: the proof that the registry's rules
@@ -51,7 +48,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory
 open Tamalean.Engine
 
-open Tamalean.Engine.Normalization
+open Tamalean.Engine.Normalization Tamalean.Engine.SplitAttacker
 
 namespace SplitAttacker
 
@@ -83,40 +80,6 @@ theorem eqOf_destructorRule? {e : GTermPattern TSig × GTermPattern TSig}
   · cases h
 
 end
-
-/-- **A ground equation**, `f(args) = c` with `c` a nullary symbol: it gives no destruction
-rule. -/
-def isGround {TSig : GTermSignature} : GTermPattern TSig × GTermPattern TSig → Bool
-  | (.func _ _, .func _ []) => true
-  | _ => false
-
-/-! ## Per theory -/
-
-/-- The shape of a destructor equation, `f(args) = x` with `x` a variable. -/
-def isDestructorShape {TSig : GTermSignature} : GTermPattern TSig × GTermPattern TSig → Bool
-  | (.func _ _, .metaVar _) => true
-  | _ => false
-
-/-- **A layer**: a theory whose equations all have the shape of a destructor equation or of a
-ground one. -/
-def isLayer (T : Theory) : Bool :=
-  T.equations.all fun e => isDestructorShape e || isGround e
-
-/-- The symbol a rule takes apart, when the rule has the shape `[K(f(x, y))] --> [K(_)]`. -/
-def takeApartSymbol? {Sig : GProtocolSignature} (lr : GLawfulProtocolRule Sig) :
-    Option Sig.FunSym :=
-  match lr.rule.premises, lr.rule.actions, lr.rule.conclusions with
-  | [.K (.func f [_, _])], [], [.K _] => some f
-  | _, _, _ => none
-
-/-- The union symbols of a theory: those its attacker rules take apart. -/
-def unionSymbolsOf (T : Theory) : List (Decl.tsig T.decls).FunSym :=
-  T.attackerRules.filterMap takeApartSymbol?
-
-/-- The symbols of a theory that get the theory deconstructions (`d_exp`, `d_xor`), in its order
-(plans name rules by position): none for a layer, else its symbols but its union symbols. -/
-def deconstructed (T : Theory) : List (Decl.tsig T.decls).FunSym :=
-  if isLayer T then [] else (Decl.tsig T.decls).funSymbols.removeAll (unionSymbolsOf T)
 
 /-- The union symbol `u` as the symbols of the multiset theory, when it has the arity of a
 union. -/

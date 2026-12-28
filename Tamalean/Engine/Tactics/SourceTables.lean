@@ -326,10 +326,10 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   unless seedsHold.size == d.seeds.length do
     throwError "source_table: the entry of {d.text} has {d.seeds.length} seeds, and \
       {seedsHold.size} proofs that they hold"
-  let goalCs ← d.goal.mapM fun c => constraintE sc T.registry c
+  let goalCs ← d.goal.mapM fun c => constraintE sc c
   let goalE := listE cTy goalCs
   -- the seeds, as formula constraints in front of the goal, where the plan starts
-  let seedCs ← d.seeds.mapM fun c => constraintE sc T.registry c
+  let seedCs ← d.seeds.mapM fun c => constraintE sc c
   let fmlTy := mkApp (mkConst ``NNFFormula) sig
   let seedsE := listE fmlTy (seedCs.map (·.appArg!))
   let startE := listE cTy (seedCs ++ goalCs)
@@ -340,7 +340,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let mut closedThms : Array (Expr × Name) := #[]
   let mut opened : Array (Nat × String) := #[]
   for cs in d.leaves, reason in d.reasons, keep in d.keep, k in [0:d.leaves.length] do
-    let cs ← cs.mapM fun c => constraintE sc T.registry c
+    let cs ← cs.mapM fun c => constraintE sc c
     let leaf := listE cTy cs
     match reason with
     | none => leaves := leaves.push (leaf, false)
@@ -710,7 +710,7 @@ private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × N
     for e in cases do
       let mut cs := #[]
       for c in e do
-        cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc regE x))
+        cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc x))
       entries := entries.push (listE ctxTy cs.toList)
     let tc := T.appendAfter "_cases"
     addAndCompileCut tc casesTy (listE (← mkAppM ``List #[ctxTy]) entries.toList)
@@ -749,8 +749,8 @@ private def emitCaseData (registry N : Name) (spec : Expr) : CommandElabM (Optio
     for e in data do
       let mut ds := #[]
       for (k, a, tc, slc) in e do
-        let kE := listE cTy (← k.mapM fun x => constraintE sc regE x)
-        let aE := listE cTy (← a.mapM fun x => constraintE sc regE x)
+        let kE := listE cTy (← k.mapM fun x => constraintE sc x)
+        let aE := listE cTy (← a.mapM fun x => constraintE sc x)
         ds := ds.push (mkAppN (mkConst ``CaseData.mk) #[sig, kE, aE, mkNatLit tc, mkNatLit slc])
       entries := entries.push (listE dTy ds.toList)
     let dsTy ← mkAppM ``List #[dTy]

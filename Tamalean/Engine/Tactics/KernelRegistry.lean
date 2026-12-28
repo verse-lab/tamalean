@@ -51,6 +51,7 @@ reads names back) and written as a literal.  Proofs, types and what does not eva
 constructor (a function) are kept as they are.  The result is definitionally the term, which the
 kernel checks where it is used. -/
 partial def deepNorm (e : Expr) : MetaM Expr := do
+  if e.isLit then return e
   let ty ← inferType e
   if ← isProp ty then return e
   let tyW ← whnfD ty

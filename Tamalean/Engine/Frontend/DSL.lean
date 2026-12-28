@@ -74,8 +74,9 @@ dot notation, resolved against the protocol's symbol types):
   does not declare it.  The built-in `GAction.Fresh` that `fr` logs (a deliberate
   difference from Tamarin, `TextbookAttacker.fr`) has no spelling here: a statement about it
   is written in Lean with the constructors;
-* `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
-  `f(…)` elaborates to the function symbol constructor literally named `f`;
+* `⟨a, b⟩` elaborates to the function symbol `Fun.pair`; a general application
+  `f(…)` elaborates to the function symbol `Fun.f`, the model's constant for `f` (a generated
+  model declares one per symbol, in its namespace `Fun`);
 * every action and every function application must have as many arguments as the signature's
   `actionArity`/`funArity` says, which the elaborator checks (see "Arities" below): an action
   atom with another number of arguments would match no action of a trace, and make the lemma
@@ -158,6 +159,9 @@ syntax:30 tamConseq:31 " | " tamConseq:30 : tamConseq
 /-- `.foo` dotted-identifier syntax (anonymous-constructor notation). -/
 def mkDotIdent (n : Name) : TSyntax `term :=
   ⟨mkNode ``Lean.Parser.Term.dotIdent #[mkAtom ".", mkIdent n]⟩
+
+/-- The model's function symbol `f`: the constant `Fun.f`. -/
+def mkFunIdent (f : Name) : TSyntax `term := mkIdent (`Fun ++ f)
 
 /-! ## Guardedness -/
 
@@ -331,11 +335,11 @@ partial def elabTamTermPat (vars : List (Name × Nat)) (stx : Syntax) :
     | none => Macro.throwErrorAt stx s!"unknown variable '{x.getId}' (bind it in the All prefix)"
   | `(tamTerm| $s:str) => `(GTermPattern.const $s)
   | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => do
-    `(GTermPattern.func $(mkDotIdent `pair)
+    `(GTermPattern.func $(mkFunIdent `pair)
         [$(← elabTamTermPat vars a), $(← elabTamTermPat vars b)])
   | `(tamTerm| $f:ident($args:tamTerm,*)) => do
     let es ← args.getElems.mapM (elabTamTermPat vars)
-    `(GTermPattern.func $(mkDotIdent f.getId) [$es,*])
+    `(GTermPattern.func $(mkFunIdent f.getId) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported term syntax"
 
 /-- Elaborate a surface action into a `GActionPattern`. -/
@@ -533,7 +537,8 @@ def checkArities (sig : Expr) (apps : Array TamApp) : TermElabM Unit := do
     let saved ← saveState
     let sym? ← try
         some <$> (withoutErrToSorry <| withSynthesize <|
-          elabTermEnsuringType (mkDotIdent app.sym) symTy)
+          elabTermEnsuringType (if app.action then mkDotIdent app.sym else mkFunIdent app.sym)
+            symTy)
       catch _ => saved.restore; pure none
     let some sym := sym? | continue
     let arity ← instantiateMVars (mkApp arityOf sym)
