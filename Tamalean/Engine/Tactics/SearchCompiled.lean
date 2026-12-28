@@ -287,8 +287,7 @@ equalities are compiled (`boxSymbols`).  They are reported apart, and `tamalean.
 lets them run interpreted: compiling them needs the symbols as data, which changes what a model's
 users write. -/
 def signatureTypes : List Name :=
-  [`Tamalean.Spec.GProtocolSignature, `Tamalean.Spec.GActionSignature,
-    `Tamalean.Spec.GFactSignature, `Tamalean.Spec.GTermSignature]
+  [`Tamalean.Spec.GProtocolSignature, `Tamalean.Spec.GTermSignature]
 
 /-- The declarations whose closures the compiled code of `d` builds (partial applications in its
 IR), through the auxiliary declarations the compiler makes (`d._redArg`, `d._lam_0`, closed terms
@@ -658,10 +657,9 @@ def enumOrEmpty (ty : Lean.Expr) : MetaM Bool := do
 def enumSignature (c : Name) : MetaM Bool := do
   let some ci := (← getEnv).find? c | return false
   unless ci.type.isConstOf ``Tamalean.Spec.GProtocolSignature do return false
-  let act := mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.toGActionSignature) (mkConst c)
-  let tsig := mkApp (mkConst ``Tamalean.Spec.GActionSignature.toGTermSignature) act
+  let tsig := mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.toGTermSignature) (mkConst c)
   #[mkApp (mkConst ``Tamalean.Spec.GTermSignature.FunSym) tsig,
-    mkApp (mkConst ``Tamalean.Spec.GActionSignature.ActionSym) act,
+    mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.ActionSym) (mkConst c),
     mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c)].allM enumOrEmpty
 
 /-- `c` is a model's facts and actions (`FASig`) whose types are enumerations, or empty, from a

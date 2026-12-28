@@ -39,7 +39,7 @@ open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- The variables of an action `A @ #i`: `#i` and every message variable of `A`. -/
-def actionFrees (A : GActionPattern Sig.toGActionSignature) (i : TimeMetaId) : List Binder :=
+def actionFrees (A : GActionPattern Sig) (i : TimeMetaId) : List Binder :=
   A.metas.map .msg ++ [.time i]
 
 /-- The variables an action among the conjuncts guards. -/

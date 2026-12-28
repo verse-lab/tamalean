@@ -108,7 +108,7 @@ end GFact
 
 namespace GAction
 
-variable {Sig : GActionSignature} {V W : Type}
+variable {Sig : GProtocolSignature} {V W : Type}
 
 /-- A function applied to every term of an action (`GFact.mapTerms`). -/
 def mapTerms (g : GTerm Sig.toGTermSignature V → GTerm Sig.toGTermSignature W) :

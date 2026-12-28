@@ -46,8 +46,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 abbrev Premise (Sig : GProtocolSignature) := Multiset (GFact Sig)
 abbrev Conclusion (Sig : GProtocolSignature) := Multiset (GFact Sig)
-abbrev ActionLabel (Sig : GActionSignature) := Multiset (GAction Sig)
-abbrev GTrace (Sig : GActionSignature) := List (ActionLabel Sig)
+abbrev ActionLabel (Sig : GProtocolSignature) := Multiset (GAction Sig)
+abbrev GTrace (Sig : GProtocolSignature) := List (ActionLabel Sig)
 
 /-- The persistent facts of a multiset, as a set (persistent facts have
 multiplicity at most one in states). -/
@@ -283,11 +283,11 @@ abbrev GDetailedTrace (Sig : GProtocolSignature) [Destructors Sig.toGTermSignatu
 
 /-- Project a detailed trace to its action labels. -/
 def GDetailedTrace.toTrace (dt : GDetailedTrace Sig) :
-    GTrace Sig.toGActionSignature :=
+    GTrace Sig :=
   dt.map (·.label)
 
 /-- Remove silent (empty) action labels from a trace. -/
-def GTrace.filterEmpty {ActionSig : GActionSignature}
+def GTrace.filterEmpty {ActionSig : GProtocolSignature}
     (trace : GTrace ActionSig) : GTrace ActionSig :=
   trace.filter (· ≠ 0)
 
@@ -460,7 +460,7 @@ theorem GDetailedTrace.freshUnique_of_toTrace {dt dt' : GDetailedTrace Sig}
 
 /-- Observable freshness discipline: the same fresh value does not occur in
 two distinct action labels. -/
-def GTrace.FreshUnique {ActionSig : GActionSignature}
+def GTrace.FreshUnique {ActionSig : GProtocolSignature}
     (trace : GTrace ActionSig) : Prop :=
   trace.Pairwise fun left right =>
     ∀ t : ActionSig.GTerm,
@@ -501,7 +501,7 @@ theorem GDetailedTrace.freshUnique_iff_toTrace
 
 /-- The observable discipline survives putting back the silent (empty) labels, which log no
 `Fresh`. -/
-theorem GTrace.pairwise_fresh_of_filterEmpty {ActionSig : GActionSignature}
+theorem GTrace.pairwise_fresh_of_filterEmpty {ActionSig : GProtocolSignature}
     {trace : GTrace ActionSig}
     (hunique : trace.filterEmpty.FreshUnique) :
     trace.FreshUnique := by
@@ -593,14 +593,14 @@ def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig) [RegistryCarrier re
 /-- The observable traces admitted by a registry, restricted to detailed
 traces satisfying the global freshness discipline. Empty labels are silent. -/
 @[no_expose] def GRuleRegistry.Traces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
-    Set (GTrace Sig.toGActionSignature) :=
+    Set (GTrace Sig) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
       dt.toTrace.filterEmpty = trace}
 
 /-- The observable traces admitted by a registry without imposing the global
 freshness discipline. Empty labels are silent. -/
 @[no_expose] def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
-    Set (GTrace Sig.toGActionSignature) :=
+    Set (GTrace Sig) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧
       dt.toTrace.filterEmpty = trace}
 
@@ -614,7 +614,7 @@ theorem GRuleRegistry.Traces_subset_Traces'
 repeat a built-in `Fresh t` is a trace of `Traces`. -/
 theorem GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {trace : GTrace Sig.toGActionSignature}
+    {trace : GTrace Sig}
     (htrace : trace ∈ registry.Traces') (hfresh : trace.FreshUnique) :
     trace ∈ registry.Traces := by
   obtain ⟨dt, hdetailed, hproject⟩ := htrace

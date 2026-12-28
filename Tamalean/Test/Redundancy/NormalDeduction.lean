@@ -241,7 +241,7 @@ example : registry.ValidTrace (requirements.eliminate chain) ∧
     requirements.kuFreeLabels_eliminate chain_valid⟩
 
 example : (requirements.eliminate chain).kuFreeLabels.getLast? =
-    some ({GAction.K gabh} : ActionLabel S.toGActionSignature) := by decide +kernel
+    some ({GAction.K gabh} : ActionLabel S) := by decide +kernel
 
 /-! ### The criterion among the model's criteria -/
 

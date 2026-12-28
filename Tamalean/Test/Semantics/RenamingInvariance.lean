@@ -500,7 +500,7 @@ example : ¬ revealsPubOtherThanB.evalT registry.theory withStuck (TraceFormula.
     TraceFormula.dummyIV := by
   have hlabel : ∀ k < withStuck.length, ∀ h : k < withStuck.length, withStuck[k].label =
       (([.ProtoAction .Reveal [stuck], .ProtoAction .Reveal [.const "B"]] :
-        List (GAction S.toGActionSignature)) : ActionLabel S) := by
+        List (GAction S)) : ActionLabel S) := by
     decide
   simp only [revealsPubOtherThanB, TraceFormula.evalT, GDetailedTrace.actionAtIdx,
     TimeValuation.set, TermValuation.set, ↓reduceIte,

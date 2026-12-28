@@ -258,19 +258,18 @@ its argument terms against `binds` (`reflectTermPat`).  Used to turn the negated
 reachability consequent's action `C` into a pattern `Cpat` with `Cpat.eval qv = C`. -/
 private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e : Expr) :
     MetaM Expr := do
-  let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
   match (← whnf e).getAppFnArgs with
   | (``GAction.Fresh, #[_, _, t]) =>
-    mkAppOptM ``GAction.Fresh #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GAction.Fresh #[some sig, some metaE, some (← reflectTermPat tsig binds t)]
   | (``GAction.K, #[_, _, t]) =>
-    mkAppOptM ``GAction.K #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GAction.K #[some sig, some metaE, some (← reflectTermPat tsig binds t)]
   | (``GAction.KU, #[_, _, t]) =>
-    mkAppOptM ``GAction.KU #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+    mkAppOptM ``GAction.KU #[some sig, some metaE, some (← reflectTermPat tsig binds t)]
   | (``GAction.ProtoAction, #[_, _, a, args]) =>
     let elems ← getListExprs args
     let pats ← elems.mapM (reflectTermPat tsig binds)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
-    mkAppOptM ``GAction.ProtoAction #[some actionSig, some metaE, some a, some patList]
+    mkAppOptM ``GAction.ProtoAction #[some sig, some metaE, some a, some patList]
   | _ => throwError "check: unsupported consequent action{indentExpr e}"
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
@@ -1474,8 +1473,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   let sig := htrArgs[0]!
   let registry := htrArgs[2]!
   let dt := htrArgs[4]!
-  let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
-  let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
+  let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
   -- The antecedent: its observations, its other conjuncts, and one slot per timepoint,
   -- its timepoint equalities solved by substitution (`prepareAntecedent`).  Some observation-
   -- consuming plan nodes can refer to actions introduced by earlier reductions, so the number

@@ -50,7 +50,7 @@ theorem natBeq (a b : Nat) : Nat.beq a b = decide (a = b) := by
 /-! ## Actions, facts, sort conditions -/
 
 section
-variable {ASig : GActionSignature}
+variable {ASig : GProtocolSignature}
 
 noncomputable def abeqK (A B : GActionPattern ASig) : Bool :=
   GAction.rec (motive := fun _ => Bool)
@@ -78,7 +78,7 @@ theorem abeqK_eq (A B : GActionPattern ASig) : abeqK A B = decide (A = B) := by
     | _ => rfl
 
 /-- The equality of action patterns, decided by `abeqK`. -/
-noncomputable def actionDecEqK (ASig : GActionSignature) : DecidableEq (GActionPattern ASig) :=
+noncomputable def actionDecEqK (ASig : GProtocolSignature) : DecidableEq (GActionPattern ASig) :=
   fun A B => decidable_of_bool (abeqK A B) (by rw [abeqK_eq]; simp)
 
 theorem actionDecEqK_eqc : @actionDecEqK = @instDecidableEqGActionPattern := by

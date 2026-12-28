@@ -140,8 +140,7 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
         facts := facts.push (name, ← inferType pf, pf)
   -- the carrier's flags
   let theory := mkApp4 (mkConst ``GRuleRegistry.theory) sig D registry C
-  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
   let mut alien := #[]
   let mut owned := false
@@ -162,8 +161,7 @@ the atoms with the head of such a symbol. -/
 def argwiseFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr)) := do
   let D ← destructorsE registry
   let theory := mkApp4 (mkConst ``GRuleRegistry.theory) sig D registry (← carrierE registry)
-  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
   let mut facts := #[]
   for f in funs, k in [0:funs.size] do
@@ -194,8 +192,7 @@ private partial def symbolCandidates (e : Expr) (acc : Array Expr := #[]) : Arra
 it) and apart from the other entries (`hsym…`): the theories' lemma sets ask `g ≠ xr`. -/
 private def symbolFacts (sig : Expr) (facts : Array (Name × Expr × Expr)) :
     MetaM (Array (Name × Expr × Expr)) := do
-  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   let funSym := mkApp (mkConst ``GTermSignature.FunSym) tsig
   let funs ← (← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)).mapM kernelNormalize
   let mut named : Array (Expr × Expr) := #[]
@@ -371,8 +368,7 @@ private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
 
 /-- The term signature of a protocol signature. -/
 private def tsigOf (sig : Expr) : Expr :=
-  mkApp (mkConst ``GActionSignature.toGTermSignature)
-    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
 
 /-- `Leaf.realFact T nv F`, unfolded. -/
 private def bFact (b : Builder) (env : Env) (F : Expr) : MetaM Expr := do
@@ -396,7 +392,7 @@ private def bAction (b : Builder) (env : Env) (A : Expr) : MetaM Expr := do
   | GAction.K asig _ t => return mkApp3 (mkConst ``GAction.K) asig groundE (← bTerm b env t)
   | GAction.KU asig _ t => return mkApp3 (mkConst ``GAction.KU) asig groundE (← bTerm b env t)
   | GAction.ProtoAction asig _ a args =>
-      let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) asig
+      let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) asig
       return mkApp4 (mkConst ``GAction.ProtoAction) asig groundE a (← bTerms b env tsig args)
   | _ => throwError "realize: expected a literal action pattern{indentExpr A}"
 

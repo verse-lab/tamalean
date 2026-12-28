@@ -56,7 +56,7 @@ theorem condMentionsK_eq (x : TermMetaId) (c : GTermCondition TSig) :
 end
 
 section
-variable {ASig : GActionSignature}
+variable {ASig : GProtocolSignature}
 
 noncomputable def amentionsK (x : TermMetaId) (A : GActionPattern ASig) : Bool :=
   GAction.rec (motive := fun _ => Bool) (fun t => mentionsK x t) (fun t => mentionsK x t)

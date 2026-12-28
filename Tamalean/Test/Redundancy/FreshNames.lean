@@ -395,8 +395,8 @@ example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and the same `KU(h('c'))`, now after a `KU('c')`. -/
 example : (criteria.eliminate dt).map (·.label) =
-    [0, ((([.KU c] : List (GAction S.toGActionSignature))) : ActionLabel S),
-      ((([.KU hc] : List (GAction S.toGActionSignature))) : ActionLabel S)] := by
+    [0, ((([.KU c] : List (GAction S))) : ActionLabel S),
+      ((([.KU hc] : List (GAction S))) : ActionLabel S)] := by
   decide
 
 /-- The input concludes `KD(h('c'))`, without a fresh name… -/

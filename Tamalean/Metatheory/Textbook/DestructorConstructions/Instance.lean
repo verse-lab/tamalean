@@ -259,7 +259,7 @@ def GTermPattern.destructorSymbolsList {TSig : GTermSignature} [Destructors TSig
 end
 
 /-- The destructor symbols an action pattern applies. -/
-def GActionPattern.destructorSymbols {ASig : GActionSignature} [Destructors ASig.toGTermSignature] :
+def GActionPattern.destructorSymbols {ASig : GProtocolSignature} [Destructors ASig.toGTermSignature] :
     GActionPattern ASig → List ASig.FunSym
   | .Fresh t | .K t | .KU t => GTermPattern.destructorSymbols t
   | .ProtoAction _ args => GTermPattern.destructorSymbolsList args

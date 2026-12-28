@@ -53,14 +53,14 @@ private def silent : GStep S := registry.stepOf (AttackerRules.irecv S) (vals [p
 /-- A step that logs only `KU(~psk)`. -/
 private def coerced : GStep S := registry.stepOf (AttackerRules.coerce S) (vals [psk])
 
-private def registered : GAction S.toGActionSignature := .ProtoAction .Register [A, B, psk]
-private def revealedA : GAction S.toGActionSignature := .ProtoAction .Reveal [A]
-private def revealedB : GAction S.toGActionSignature := .ProtoAction .Reveal [B]
+private def registered : GAction S := .ProtoAction .Register [A, B, psk]
+private def revealedA : GAction S := .ProtoAction .Reveal [A]
+private def revealedB : GAction S := .ProtoAction .Reveal [B]
 
-example : register.label = (([registered] : List (GAction S.toGActionSignature)) : ActionLabel S) :=
+example : register.label = (([registered] : List (GAction S)) : ActionLabel S) :=
   by decide
 example : reveal.label =
-    (([revealedA, revealedB] : List (GAction S.toGActionSignature)) : ActionLabel S) := by decide
+    (([revealedA, revealedB] : List (GAction S)) : ActionLabel S) := by decide
 
 /-- The registration, a silent step and a `KU` step, then the reveal. -/
 private def long : GDetailedTrace S := [register, silent, coerced, reveal]
@@ -68,8 +68,8 @@ private def long : GDetailedTrace S := [register, silent, coerced, reveal]
 private def short : GDetailedTrace S := [register, reveal]
 
 example : long.kuFreeLabels = short.kuFreeLabels := by decide
-example : long.kuFreeLabels = [(([registered] : List (GAction S.toGActionSignature)) : ActionLabel S),
-    (([revealedA, revealedB] : List (GAction S.toGActionSignature)) : ActionLabel S)] := by decide
+example : long.kuFreeLabels = [(([registered] : List (GAction S)) : ActionLabel S),
+    (([revealedA, revealedB] : List (GAction S)) : ActionLabel S)] := by decide
 
 /-! ## The lemma -/
 

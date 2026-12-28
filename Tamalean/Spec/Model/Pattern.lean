@@ -148,12 +148,12 @@ def wellFormed {Sig : GProtocolSignature} {V : Type} : GFact Sig V → Bool
 end GFact
 
 /-- Action patterns: actions with pattern arguments, as in a rule or a formula. -/
-abbrev GActionPattern (Sig : GActionSignature) : Type := GAction Sig TermMetaId
+abbrev GActionPattern (Sig : GProtocolSignature) : Type := GAction Sig TermMetaId
 
 namespace GAction
 
 /-- The action with each variable `x` of its arguments replaced by `σ x` (`GTerm.eval`). -/
-def eval {Sig : GActionSignature} {V W : Type} (ap : GAction Sig V)
+def eval {Sig : GProtocolSignature} {V W : Type} (ap : GAction Sig V)
     (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig W :=
   match ap with
   | .Fresh t => .Fresh (t.eval σ)
@@ -161,13 +161,13 @@ def eval {Sig : GActionSignature} {V W : Type} (ap : GAction Sig V)
   | .KU t => .KU (t.eval σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.eval σ))
 
-def metas {Sig : GActionSignature} {V : Type} : GAction Sig V → List V
+def metas {Sig : GProtocolSignature} {V : Type} : GAction Sig V → List V
   | .Fresh t | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTerm.metas
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument terms themselves well-formed. -/
-def wellFormed {Sig : GActionSignature} {V : Type} : GAction Sig V → Bool
+def wellFormed {Sig : GProtocolSignature} {V : Type} : GAction Sig V → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed

@@ -72,7 +72,7 @@ end
 
 /-- `renamePat` on the terms of an action. -/
 def renameAction (σ : List (TermMetaId × Sig.GTermPattern)) :
-    GActionPattern Sig.toGActionSignature → GActionPattern Sig.toGActionSignature
+    GActionPattern Sig → GActionPattern Sig
   | .Fresh t => .Fresh (renamePat σ t)
   | .K t => .K (renamePat σ t)
   | .KU t => .KU (renamePat σ t)
@@ -277,7 +277,7 @@ def timeEnv (ts : List TimeMetaId) (al : List (Nat × Nat)) (slots : List Nat) :
   ts.map fun i => (i, slotAt al slots (lastPos ts i))
 
 /-- The observation `A @ #i` of the antecedent, as `A` and `i`, if the conjunct is one. -/
-def observation? : TraceFormula Sig → Option (GActionPattern Sig.toGActionSignature × TimeMetaId)
+def observation? : TraceFormula Sig → Option (GActionPattern Sig × TimeMetaId)
   | .action A i => some (A, i)
   | _ => none
 

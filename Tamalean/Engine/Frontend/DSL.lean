@@ -573,12 +573,11 @@ open Lean.Elab Lean.Elab.Term Lean.Meta in
 its number of arguments.  A symbol that does not elaborate is skipped: the formula's elaboration
 reports it. -/
 def checkArities (sig : Expr) (apps : Array TamApp) : TermElabM Unit := do
-  let sigA := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
-  let sigT := mkApp (mkConst ``GActionSignature.toGTermSignature) sigA
+  let sigT := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   for app in apps do
     let (symTy, arityOf, what) := if app.action then
-        (mkApp (mkConst ``GActionSignature.ActionSym) sigA,
-          mkApp (mkConst ``GActionSignature.actionArity) sigA, "an action")
+        (mkApp (mkConst ``GProtocolSignature.ActionSym) sig,
+          mkApp (mkConst ``GProtocolSignature.actionArity) sig, "an action")
       else (mkApp (mkConst ``GTermSignature.FunSym) sigT,
           mkApp (mkConst ``GTermSignature.funArity) sigT, "a function symbol")
     let saved ← saveState

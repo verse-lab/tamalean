@@ -137,14 +137,14 @@ theorem realFact_eq (T : GTheory Sig) (tv : Sig.TermValuation) (F : GFactPattern
 
 /-- The normal form of an action pattern's value under a valuation of normal forms. -/
 def realAction (T : GTheory Sig) (nv : Sig.TermValuation) :
-    GActionPattern Sig.toGActionSignature → GAction Sig.toGActionSignature
+    GActionPattern Sig → GAction Sig
   | .Fresh t => .Fresh (realTerm T nv t)
   | .K t => .K (realTerm T nv t)
   | .KU t => .KU (realTerm T nv t)
   | .ProtoAction a args => .ProtoAction a (realTerms T nv args)
 
 theorem realAction_eq (T : GTheory Sig) (tv : Sig.TermValuation)
-    (A : GActionPattern Sig.toGActionSignature) :
+    (A : GActionPattern Sig) :
     realAction T (nvOf T tv) A = A.evalT T tv := by
   cases A <;>
     simp [realAction, GActionPattern.evalT, GAction.eval, T.normAction_eq,

@@ -65,8 +65,7 @@ opaque evalStrings (e : Expr) : MetaM (List String)
 symbols of the signature, `1` the fact symbols (`factSyms`), `2` the action symbols
 (`actionSyms`), `3` the rules.  `symAt` names the tables by these tags. -/
 def symbolTableE (sig inst registry carrier : Expr) (tag : Nat) : Expr :=
-  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   match tag with
   | 0 => mkApp (mkConst ``GTermSignature.funSymbols) tsig
   | 1 => mkAppN (mkConst ``Checker.factSyms) #[sig, inst, registry, carrier]

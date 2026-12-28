@@ -67,7 +67,7 @@ instance instDecidableEqGTermPattern (TSig : GTermSignature) : DecidableEq (GTer
   inferInstance
 instance instDecidableEqGFactPattern (Sig : GProtocolSignature) : DecidableEq (GFactPattern Sig) :=
   inferInstance
-instance instDecidableEqGActionPattern (Sig : GActionSignature) :
+instance instDecidableEqGActionPattern (Sig : GProtocolSignature) :
     DecidableEq (GActionPattern Sig) :=
   inferInstance
 
@@ -127,7 +127,7 @@ end GFact
 
 namespace GAction
 
-variable {Sig : GActionSignature} [Destructors Sig.toGTermSignature] {V : Type}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {V : Type}
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
 def constructorOnly : GAction Sig V → Bool
@@ -689,7 +689,7 @@ end GFact
 namespace GAction
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
-def subst {Sig : GActionSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
+def subst {Sig : GProtocolSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
     GAction Sig V → GAction Sig W
   | .Fresh t => .Fresh (t.subst σ)
   | .K t => .K (t.subst σ)
@@ -705,7 +705,7 @@ export Tamalean.Spec.GAction (Fresh K KU ProtoAction)
 
 open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GActionSignature}
+variable {Sig : GProtocolSignature}
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
 @[no_expose] def ofAction (a : GAction Sig) : GActionPattern Sig := a.mapTerms GTerm.toPattern

@@ -39,12 +39,11 @@ namespace Decl
 /-- The protocol signature of the declarations `ds`, with the facts and actions `FA`.  It unfolds
 where implicit arguments are checked (as `Model.sig` does), so `FA`'s symbols have its types. -/
 @[implicit_reducible] def sig (ds : List Decl) (FA : FASig) : GProtocolSignature where
-  toGActionSignature :=
-    { toGTermSignature := tsig ds
-      ActionSym := FA.ActionSym
-      actionArity := FA.actionArity
-      actionName := FA.actionName
-      deqAction := FA.deqAction }
+  toGTermSignature := tsig ds
+  ActionSym := FA.ActionSym
+  actionArity := FA.actionArity
+  actionName := FA.actionName
+  deqAction := FA.deqAction
   FactSym := FA.FactSym
   factArity := FA.factArity
   persistent := FA.persistent

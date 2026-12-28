@@ -927,7 +927,6 @@ def listE (ty : Expr) (es : List Expr) : Expr :=
 structure SymCtx where
   tacticName : String
   sig : Expr
-  actionSig : Expr
   tsig : Expr
   funs : Expr
   facts : Expr
@@ -999,12 +998,12 @@ private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
         #[sc.sig, metaE, ← symAt sc 1 sc.facts s, ← patsE sc args]
 
 private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
-  | .fresh t => do return mkAppN (mkConst ``GAction.Fresh) #[sc.actionSig, metaE, ← patE sc t]
-  | .k t => do return mkAppN (mkConst ``GAction.K) #[sc.actionSig, metaE, ← patE sc t]
-  | .ku t => do return mkAppN (mkConst ``GAction.KU) #[sc.actionSig, metaE, ← patE sc t]
+  | .fresh t => do return mkAppN (mkConst ``GAction.Fresh) #[sc.sig, metaE, ← patE sc t]
+  | .k t => do return mkAppN (mkConst ``GAction.K) #[sc.sig, metaE, ← patE sc t]
+  | .ku t => do return mkAppN (mkConst ``GAction.KU) #[sc.sig, metaE, ← patE sc t]
   | .proto a args => do
       return mkAppN (mkConst ``GAction.ProtoAction)
-        #[sc.actionSig, metaE, ← symAt sc 2 sc.actions a, ← patsE sc args]
+        #[sc.sig, metaE, ← symAt sc 2 sc.actions a, ← patsE sc args]
 
 private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
   | .action A i => do
@@ -1190,8 +1189,7 @@ partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
 the tactic in errors.  The tables of a registry with a record (`registryRecord?`) start out
 evaluated. -/
 def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
-  let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
-  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
+  let tsig := mkApp (mkConst ``GProtocolSignature.toGTermSignature) sig
   let mut peeled : Std.HashMap Nat (Array Expr × Option Expr) := {}
   if let some r ← registryRecord? registry then
     for tables in r.tables, tag in [0:r.tables.size] do
@@ -1199,7 +1197,7 @@ def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
   let carrier ← carrierE registry
   let inst ← destructorsE registry
   return {
-    tacticName, sig, actionSig, tsig
+    tacticName, sig, tsig
     funs := symbolTableE sig inst registry carrier 0
     facts := symbolTableE sig inst registry carrier 1
     actions := symbolTableE sig inst registry carrier 2
@@ -2627,7 +2625,7 @@ private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   | GAction.K _ _ _ => return some `K
   | GAction.KU _ _ _ => return some `KU
   | GAction.ProtoAction sig _ sym _ => do
-      match ← evalString? (← mkAppM ``GActionSignature.actionName #[sig, sym]) with
+      match ← evalString? (← mkAppM ``GProtocolSignature.actionName #[sig, sym]) with
       | some s => return some (Name.mkSimple s)
       | none => ctorSuffix? sym
   | _ => return none
@@ -2780,8 +2778,7 @@ def collideCore (n : Nat) (usingStx? : Option Syntax) : TacticM Unit := do
   let rExpr ← g.withContext do
     let (sig, _, _, _) ← parseInteractiveGoal g
     let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
-    let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
-    let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
+    let tsig ← mkAppM ``GProtocolSignature.toGTermSignature #[sig]
     let tE ← mkAppOptM ``GTerm.metaVar #[some tsig, some (mkConst ``TermMetaId), some idE]
     mkAppM ``Reduction.freshUnique #[tE]
   stepCore "collide" (some rExpr) usingStx?

@@ -84,7 +84,7 @@ theorem renamePat_nil_eval (tv : Sig.TermValuation) :
 /-- **An action with its variables renamed has the normal form of the action**, under the same
 condition as `normTerm_renamePat`. -/
 theorem renameAction_evalT (T : GTheory Sig) {σ : List (TermMetaId × Sig.GTermPattern)}
-    {tv tv' : Sig.TermValuation} (A : GActionPattern Sig.toGActionSignature)
+    {tv tv' : Sig.TermValuation} (A : GActionPattern Sig)
     (h : ∀ x ∈ A.metas, ∃ q, σ.lookup x = some q ∧
         T.normTerm (q.eval tv) = T.normTerm (tv' x)) :
     (renameAction σ A).evalT T tv = A.evalT T tv' := by

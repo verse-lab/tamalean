@@ -139,7 +139,7 @@ theorem ruleAt_stepInst {registry : GRuleRegistry Sig} [RegistryCarrier registry
       Fs.map (realFact registry.theory (nvOf registry.theory st.valuation)) =
         Fs.map (·.evalT st.theory st.valuation) :=
     fun Fs => List.map_congr_left fun F _ => by rw [realFact_eq, hT]
-  have hA : ∀ As : List (GActionPattern Sig.toGActionSignature),
+  have hA : ∀ As : List (GActionPattern Sig),
       As.map (realAction registry.theory (nvOf registry.theory st.valuation)) =
         As.map (·.evalT st.theory st.valuation) :=
     fun As => List.map_congr_left fun A _ => by rw [realAction_eq, hT]
