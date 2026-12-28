@@ -146,23 +146,6 @@ theorem canon_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
   show (CanonList xr zr args ∧ _) ↔ _
   rw [canonList_iff]
 
-/-- Canonical terms are fixed points of the normalizer. -/
-theorem canon_norm_eq : ∀ t : GTerm TSig, Canon xr zr t → norm (xorTop xr zr) t = t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro _; rfl
-  | const s => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [canon_func] at h
-      rw [norm_func]
-      have hmap : args.map (norm (xorTop xr zr)) = args := by
-        have hc := List.map_congr_left (l := args) (f := norm (xorTop xr zr)) (g := id)
-          (fun a ha => ih a ha (h.1 a ha))
-        simpa using hc
-      rw [hmap]
-      exact h.2
-
 /-- A canonical atom list: sorted, duplicate-free, canonical atoms. -/
 def CanonAtoms (xr zr : TSig.FunSym) (l : List (GTerm TSig)) : Prop :=
   Sorted l ∧ l.Nodup ∧ ∀ u ∈ l, Canon xr zr u ∧ IsAtom xr zr u
