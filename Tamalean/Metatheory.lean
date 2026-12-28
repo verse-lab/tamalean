@@ -45,11 +45,6 @@ public import Tamalean.Metatheory.Theory.NamesKept
 public import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
 public import Tamalean.Metatheory.Proof.Constraints.HeadsSound
 public import Tamalean.Metatheory.Proof.Constraints.ImpossibleChainSound
-public import Tamalean.Metatheory.Proof.Constraints.FreshTwiceWitnessSound
-public import Tamalean.Metatheory.Proof.Constraints.TimeGuardWitnessSound
-public import Tamalean.Metatheory.Proof.Constraints.TimeGuardLazySound
-public import Tamalean.Metatheory.Proof.Constraints.RuleIndexSound
-public import Tamalean.Metatheory.Proof.Constraints.ParentKept
 public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
 public import Tamalean.Metatheory.Proof.Uniqueness.Lineage
 public import Tamalean.Metatheory.Proof.Uniqueness.LineageCheckSound
@@ -196,7 +191,6 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
-public import Tamalean.Metatheory.Proof.Checker.RedundancyNormalLayers
 public import Tamalean.Metatheory.Proof.Checker.RedundancyOneElementOut
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
@@ -205,8 +199,6 @@ public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Metatheory.Proof.Checker.RenameSound
 public import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
-public import Tamalean.Metatheory.Proof.Checker.SubstituteAtSound
-public import Tamalean.Metatheory.Proof.Checker.LeafPlanParentSound
 public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Tamalean.Metatheory.Textbook.RenamingInvarianceSound
