@@ -67,7 +67,8 @@ def σ : protocolSig.TermValuation := fun x =>
 def step : GStep protocolSig := ⟨AttackerRules.kuApply protocolSig Fun.exp (by decide), σ, T⟩
 
 /-- It concludes `a ⊕ b`. -/
-theorem conclusion : T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp)) = .func Fun.xx [a, b] := by
+theorem conclusion :
+    T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp)) = .func Fun.xx [a, b] := by
   decide +kernel
 
 /-- **Normal construction on the joint layer keeps the step**: `a ⊕ b` is on it. -/
@@ -84,7 +85,8 @@ theorem joint : NormalConstruction (ownedBy own) step := by
 theorem not_layered : ¬ LayeredConstruction own step := by
   intro h
   have := h Fun.exp 0 rfl rfl _ ((construction_mem_conclusion rfl).mpr rfl)
-  change onLayer (layerOf own 0) (T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp))) = true at this
+  change onLayer (layerOf own 0) (T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp))) = true
+    at this
   rw [conclusion] at this
   cases this
 

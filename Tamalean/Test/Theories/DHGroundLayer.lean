@@ -107,7 +107,8 @@ theorem registry_verify_redex : registry.theory.normTerm redex = .func Fun.«tru
 
 /-- A wrong key stays stuck. -/
 theorem verify_wrong_key :
-    rtheory.rNorm (.func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 2]]) =
+    rtheory.rNorm
+        (.func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 2]]) =
       .func Fun.verify [.func Fun.sign [.fresh 0, .fresh 1], .func Fun.pk [.fresh 2]] := by decide
 
 /-- A signature by `~1` does not verify against the *key* `~1` itself (only against `pk(~1)`). -/
@@ -130,13 +131,15 @@ example :
 
 /-- The layers interact: `exp('g', verify-redex * inv(true)) = 'g'`. -/
 example :
-    rtheory.rNorm (.func Fun.exp [.const "g", .func Fun.mult [redex, .func Fun.inv [.func Fun.«true» []]]]) =
+    rtheory.rNorm
+        (.func Fun.exp [.const "g", .func Fun.mult [redex, .func Fun.inv [.func Fun.«true» []]]]) =
       .const "g" := by decide
 
 /-- Terms without a verify redex normalize as before: the honest shared key. -/
 example :
     rtheory.rNorm (.func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]) =
-      Modulo.withoutGround.rNorm (.func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]) := by
+      Modulo.withoutGround.rNorm
+        (.func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]) := by
   decide
 
 /-! ## Why the layer is needed -/

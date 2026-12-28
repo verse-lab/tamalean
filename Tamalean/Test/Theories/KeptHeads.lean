@@ -59,7 +59,8 @@ example : sortedClash registry [.eqTerm (mv 2) ballot, .termCondition (.isFresh 
 example : sortedClash registry [.eqTerm ballot (.const "c")] = true := by decide +kernel
 
 /-- **Not a decryption**, which may be the plaintext, a name. -/
-example : sortedClash registry [.termCondition (.isConst (.func Fun.hdec [mv 0, mv 1]))] = false := by
+example :
+    sortedClash registry [.termCondition (.isConst (.func Fun.hdec [mv 0, mv 1]))] = false := by
   decide +kernel
 
 end Tally
@@ -75,7 +76,8 @@ abbrev P := protocolSig.GTermPattern
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
 
 /-- **A sum sorted as a fresh name**: the leaf is closed. -/
-example : sortedClash registry [.termCondition (.isFresh (.func Fun.comb [mv 0, mv 1]))] = true := by
+example :
+    sortedClash registry [.termCondition (.isFresh (.func Fun.comb [mv 0, mv 1]))] = true := by
   decide +kernel
 
 /-- **Not outside the declared arity.** -/

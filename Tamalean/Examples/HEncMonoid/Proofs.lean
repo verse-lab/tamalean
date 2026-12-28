@@ -52,8 +52,8 @@ theorem tally_integrity : Lemmas.tally_integrity := by
 
 /-- The model's normal form of an application of a symbol of the theory to normal arguments:
 the theory's normalizer, per symbol. -/
-theorem normTerm_func {f : protocolSig.FunSym} (hf : destructors.ruleFor f = none) {args : List Term}
-    (hargs : ∀ a ∈ args, registry.theory.normTerm a = a) :
+theorem normTerm_func {f : protocolSig.FunSym} (hf : destructors.ruleFor f = none)
+    {args : List Term} (hargs : ∀ a ∈ args, registry.theory.normTerm a = a) :
     registry.theory.normTerm (.func f args) = (HEnc.perSymbol theorySymbols).top f args := by
   show Normalization.norm (destrTop _ destructors) (.func f args) = _
   rw [Normalization.norm_func]
@@ -67,7 +67,8 @@ theorem tally_ne_pzero {c v s : Term} (hc : registry.theory.normTerm c = c)
     (hv : registry.theory.normTerm v = v) (hs : registry.theory.normTerm s = s)
     (hfr : v.IsFresh)
     (h : registry.theory.normTerm (.func Fun.hdec [registry.theory.normTerm (.func Fun.hadd
-      [c, registry.theory.normTerm (.func Fun.henc [v, registry.theory.normTerm (.func Fun.pk [s])])]),
+      [c, registry.theory.normTerm
+        (.func Fun.henc [v, registry.theory.normTerm (.func Fun.pk [s])])]),
       s]) = registry.theory.normTerm (.func Fun.pzero [])) : False := by
   have hpk : registry.theory.normTerm (.func Fun.pk [s]) = .func Fun.pk [s] :=
     (normTerm_func (by decide) (by simpa using hs)).trans

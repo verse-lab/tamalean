@@ -107,7 +107,8 @@ example : SumXorSigned.registrySlices.order.isSome := rfl
 namespace SumXor
 
 /-- The sum's theory and xor's, each with its order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.xx ∧ registryPart1 Fun.zz := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.xx ∧
+    registryPart1 Fun.zz := by
   decide
 example : registrySlices.order.isSome := rfl
 
@@ -126,8 +127,8 @@ tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
 namespace SumGroup
 
 /-- The sum's theory and the group's, each with its order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.gm ∧ registryPart1 Fun.gi ∧
-    registryPart1 Fun.gu := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.gm ∧
+    registryPart1 Fun.gi ∧ registryPart1 Fun.gu := by
   decide
 example : registrySlices.order.isSome := rfl
 
@@ -166,8 +167,9 @@ tamarin_theory_file "../Spthy/spthy/sum_hom_parts.spthy"
 namespace SumHomParts
 
 /-- The sum's theory, and the homomorphism's exempt one, which has no order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.henc ∧ registryPart1 Fun.hadd ∧
-    registryPart1 Fun.hzero ∧ registryPart1 Fun.padd ∧ registryPart1 Fun.pneg ∧ registryPart1 Fun.pzero := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.henc ∧
+    registryPart1 Fun.hadd ∧ registryPart1 Fun.hzero ∧ registryPart1 Fun.padd ∧
+    registryPart1 Fun.pneg ∧ registryPart1 Fun.pzero := by
   decide
 example : registrySlices.order = none := rfl
 

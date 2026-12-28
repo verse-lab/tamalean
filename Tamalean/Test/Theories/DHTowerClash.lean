@@ -54,8 +54,8 @@ private def formatP : P := .func Dh.Fun.format [mv 2, mv 3, mv 4, mv 5, mv 6]
 
 /-- **A tower over `'g'` is apart from other heads and other names**, either way round. -/
 example : ∀ p ∈ [expP g (mv 0), expP (expP g (mv 0)) (mv 1)],
-    ∀ q ∈ [signP (mv 2) (mv 3), formatP, pairP (mv 2) (mv 3), .func Dh.Fun.DH_neutral [], .const "h",
-      .fresh 7, expP (.fresh 7) (mv 8), expP (expP (.const "h") (mv 8)) (mv 9)],
+    ∀ q ∈ [signP (mv 2) (mv 3), formatP, pairP (mv 2) (mv 3), .func Dh.Fun.DH_neutral [],
+      .const "h", .fresh 7, expP (.fresh 7) (mv 8), expP (expP (.const "h") (mv 8)) (mv 9)],
     T.clashTerm p q = true ∧ T.clashTerm q p = true := by decide +kernel
 
 /-- **Below a pair too**, where the carrier is argument-wise. -/
@@ -65,8 +65,8 @@ example : T.clashTerm (pairP (mv 0) (expP g (mv 1))) (pairP (mv 2) (signP (mv 3)
 /-- **Not with what it may equal**: `'g'` itself (the exponent `one`), another tower over `'g'`, a
 metavariable, a product or an inverse (the theory's own symbols), an application of a destructor
 (`fst(?5)`, `extract(?5)`, which may normalize to anything). -/
-example : ∀ q ∈ [g, expP g (mv 5), expP (expP g (mv 5)) (mv 6), mv 5, .func Dh.Fun.mult [mv 5, mv 6],
-      .func Dh.Fun.inv [mv 5], .func Dh.Fun.fst [mv 5], .func Dh.Fun.extract [mv 5]],
+example : ∀ q ∈ [g, expP g (mv 5), expP (expP g (mv 5)) (mv 6), mv 5,
+      .func Dh.Fun.mult [mv 5, mv 6], .func Dh.Fun.inv [mv 5], .func Dh.Fun.fst [mv 5], .func Dh.Fun.extract [mv 5]],
     T.clashTerm (expP g (mv 0)) q = false := by decide +kernel
 
 /-- **Nor where the base is a metavariable**: `?0^?1` is a signature where `?1` is `one`. -/

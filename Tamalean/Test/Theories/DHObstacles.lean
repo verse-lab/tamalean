@@ -120,7 +120,8 @@ theorem eval_determines_fails :
       (∀ id ∈ p.metas, registry.theory.normTerm (v₂ id) = v₂ id) ∧
       registry.theory.normTerm (p.eval v₁) = registry.theory.normTerm (p.eval v₂) ∧
       ∃ id ∈ p.metas, v₁ id ≠ v₂ id :=
-  ⟨keyPat, vAlice, vSwapped, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  ⟨keyPat, vAlice, vSwapped, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel⟩
 
 /-- **Argument-wise decomposition is unsound at `exp`.**  `f(as) = f(bs) → as = bs` is
 what `RefutationChecker.checkDecomposeTermEqReduction` does; equal towers need not have
