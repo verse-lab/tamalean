@@ -8,7 +8,8 @@ public import Tamalean.Spec.Model.Theories.AC
 
 The builtin `diffie-hellman`: exponentiation `exp`, the product of exponents `mult` (associative
 and commutative), its inverse `inv` and unit `one`, the absorbing base `DH_neutral`, and five
-axioms, as Tamarin's manual states them.
+axioms, as Tamarin's manual states them. Note that our engine uses other axioms, the same 13
+that also Tamarin uses, which are proven to be equivalent those stated here.
 -/
 
 @[expose] public section
