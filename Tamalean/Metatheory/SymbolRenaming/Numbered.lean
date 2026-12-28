@@ -11,8 +11,7 @@ position to the symbol there (`ofNumbered`), both maps of signatures to and from
 `numberedSig Sig syms`.  `ofNumbered` undoes `toNumbered` always (`ofNumbered_toNumbered`), and the
 converse holds when `syms` has no duplicates (`toNumbered_ofNumbered`), as a model's signature's
 list has not (`nodup_funSymbols_sig`); so rules modulo equations and their numbered twins have the
-same lemmas (`Iso`, `iso_of`).  Rules and formulas written over the twin that rename back to a
-model's are the model's renamed to positions (`map_rename_toNumbered`, `map_formula_toNumbered`).
+same lemmas (`Iso`, `iso_of`).
 -/
 
 @[expose] public section
@@ -61,22 +60,6 @@ theorem toNumbered_ofNumbered (h : ∀ f, f ∈ syms) (hnd : syms.Nodup) :
 /-- The signature's own list lists every symbol. -/
 theorem mem_of_eq_funSymbols (hs : syms = Sig.funSymbols) (f : Sig.FunSym) : f ∈ syms :=
   hs ▸ Sig.funSymbols_complete f
-
-/-- Rules over the twin that rename back to `P` are `P` renamed to positions. -/
-theorem map_rename_toNumbered (h : ∀ f, f ∈ syms) (hnd : syms.Nodup)
-    {P : List (GLawfulProtocolRule Sig)} {P' : List (GLawfulProtocolRule (numberedSig Sig syms))}
-    (hP : P = P'.map (·.rename (ofNumbered syms))) : P.map (·.rename (toNumbered syms h)) = P' := by
-  rw [hP, List.map_map]
-  exact (List.map_congr_left fun r _ =>
-    lawfulRule_leftInv _ (toNumbered_ofNumbered h hnd) r).trans (List.map_id' P')
-
-/-- Formulas over the twin that rename back to `Φ` are `Φ` renamed to positions. -/
-theorem map_formula_toNumbered (h : ∀ f, f ∈ syms) (hnd : syms.Nodup)
-    {Φ : List (TraceFormula Sig)} {Φ' : List (TraceFormula (numberedSig Sig syms))}
-    (hΦ : Φ = Φ'.map (formula (ofNumbered syms))) : Φ.map (formula (toNumbered syms h)) = Φ' := by
-  rw [hΦ, List.map_map]
-  exact (List.map_congr_left fun φ _ =>
-    formula_leftInv _ (toNumbered_ofNumbered h hnd) φ).trans (List.map_id' Φ')
 
 /-- A list without its duplicates has none. -/
 theorem nodup_eraseDups {α : Type} [BEq α] [LawfulBEq α] (l : List α) : l.eraseDups.Nodup := by

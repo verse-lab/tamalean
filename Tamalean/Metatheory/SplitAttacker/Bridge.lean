@@ -18,10 +18,10 @@ because the split registry's protocol rules are the model's (`protocolRules_regi
 textbook registry adds the textbook attacker's own rules and the theories' attacker rules, which
 together are the model's attacker (`DYModel.isDY`).
 
-The bridges hold over any interpretation of the theories (`holds_withRules_iff`,
+The bridges hold over any images of the theories (`holds_withRules_iff`,
 `sat_withRules_iff`), for the textbook attacker's rules with the theories' attacker rules and any
 protocol rules, modulo the theories' equations (`SymbolRenaming.Holds`).  A model's (`holds_iff`,
-`sat_iff`) are these at its own interpretation (`Interpretation.embed`).
+`sat_iff`) are these at the images under its own interpretation (`Interpretation.embed`).
 
 A lemma of a model holds under every valuation of its free variables; the engine's statements
 evaluate the formula, and the restrictions, at one valuation (`TraceFormula.dummyTV`).  The two
@@ -145,18 +145,18 @@ theorem evalE_iff_dummy {E : Equations Sig.toGTermSignature} {t : QTrace Sig}
 
 end
 
-/-! ## Over an interpretation of the theories -/
+/-! ## Over the theories' images -/
 
 section
 
-variable {theories : List Theory} {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  (ι : Interpretation theories Sig) {ps : List (GLawfulProtocolRule Sig)}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (ts : List (TheoryImage Sig)) {ps : List (GLawfulProtocolRule Sig)}
 
 /-- **The split registry's protocol rules are `ps`**, when they are of protocol role. -/
 theorem protocolRules_registry (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true) :
-    (registry ι ps).protocolRules = ps := by
+    (registry ts ps).protocolRules = ps := by
   simp only [GRuleRegistry.protocolRules, registry, attackerRules, List.filter_append]
-  have h1 : (defaultAttackerRules _ (destructorRules ι) (theorySymbols ι) (unionSymbols ι)).filter
+  have h1 : (defaultAttackerRules _ (destructorRules ts) (theorySymbols ts) (unionSymbols ts)).filter
       (fun lr => decide (lr.role = .protocol)) = [] := by
     rw [List.filter_eq_nil_iff]
     intro lr hlr
@@ -168,8 +168,8 @@ theorem protocolRules_registry (hps : ps.all (fun lr => decide (lr.role = .proto
 /-- **The textbook registry of the split registry has the textbook attacker's rules with the
 theories' attacker rules, then `ps`.** -/
 theorem textbook_rules (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true) :
-    (registry ι ps).textbook.rules = SymbolRenaming.withRules Sig ι.attackerRules ++ ps := by
-  rw [GRuleRegistry.textbook_rules, protocolRules_registry ι hps]
+    (registry ts ps).textbook.rules = SymbolRenaming.withRules Sig (theoryRules ts) ++ ps := by
+  rw [GRuleRegistry.textbook_rules, protocolRules_registry ts hps]
   rfl
 
 /-- **The bridge for all-traces lemmas**: the lemma of the textbook attacker with the theories'
@@ -179,17 +179,17 @@ the textbook registry of the split registry, for a closed formula under closed r
 theorem holds_withRules_iff (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true)
     {Φ : List (TraceFormula Sig)} (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
     {φ : TraceFormula Sig} (hφ : (φ.toNNF true).closed = true) :
-    SymbolRenaming.Holds (SymbolRenaming.withRules Sig ι.attackerRules ++ ps) ι.equations Φ φ ↔
-      ModuloTheory.HoldsUnder (registry ι ps).textbook Φ φ := by
+    SymbolRenaming.Holds (SymbolRenaming.withRules Sig (theoryRules ts) ++ ps) (equations ts) Φ φ ↔
+      ModuloTheory.HoldsUnder (registry ts ps).textbook Φ φ := by
   unfold SymbolRenaming.Holds SymbolRenaming.Traces ModuloTheory.HoldsUnder
     ModuloTheory.AdmittedTraces
-  rw [textbook_rules ι hps]
+  rw [textbook_rules ts hps]
   refine forall_congr' fun t => ?_
-  have hr : (∀ r ∈ Φ, ∀ tv iv, r.evalE ι.equations t tv iv) ↔
-      ∀ r ∈ Φ, r.evalE ι.equations t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
+  have hr : (∀ r ∈ Φ, ∀ tv iv, r.evalE (equations ts) t tv iv) ↔
+      ∀ r ∈ Φ, r.evalE (equations ts) t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
     forall₂_congr fun r h => ⟨fun h' => h' _ _, fun h' tv iv => (evalE_iff_dummy (hR r h) tv iv).mpr h'⟩
-  have hf : (∀ tv iv, φ.evalE ι.equations t tv iv) ↔
-      φ.evalE ι.equations t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
+  have hf : (∀ tv iv, φ.evalE (equations ts) t tv iv) ↔
+      φ.evalE (equations ts) t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
     ⟨fun h' => h' _ _, fun h' tv iv => (evalE_iff_dummy hφ tv iv).mpr h'⟩
   exact imp_congr (and_congr Iff.rfl (and_congr Iff.rfl hr)) hf
 
@@ -197,17 +197,17 @@ theorem holds_withRules_iff (hps : ps.all (fun lr => decide (lr.role = .protocol
 theorem sat_withRules_iff (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true)
     {Φ : List (TraceFormula Sig)} (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
     {ψ : TraceFormula Sig} (hψ : (ψ.toNNF true).closed = true) :
-    SymbolRenaming.Sat (SymbolRenaming.withRules Sig ι.attackerRules ++ ps) ι.equations Φ ψ ↔
-      ModuloTheory.SatUnder (registry ι ps).textbook Φ ψ := by
+    SymbolRenaming.Sat (SymbolRenaming.withRules Sig (theoryRules ts) ++ ps) (equations ts) Φ ψ ↔
+      ModuloTheory.SatUnder (registry ts ps).textbook Φ ψ := by
   unfold SymbolRenaming.Sat SymbolRenaming.Traces ModuloTheory.SatUnder
     ModuloTheory.AdmittedTraces
-  rw [textbook_rules ι hps]
+  rw [textbook_rules ts hps]
   refine exists_congr fun t => ?_
-  have hr : (∀ r ∈ Φ, ∀ tv iv, r.evalE ι.equations t tv iv) ↔
-      ∀ r ∈ Φ, r.evalE ι.equations t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
+  have hr : (∀ r ∈ Φ, ∀ tv iv, r.evalE (equations ts) t tv iv) ↔
+      ∀ r ∈ Φ, r.evalE (equations ts) t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
     forall₂_congr fun r h => ⟨fun h' => h' _ _, fun h' tv iv => (evalE_iff_dummy (hR r h) tv iv).mpr h'⟩
-  have hf : (∃ tv iv, ψ.evalE ι.equations t tv iv) ↔
-      ψ.evalE ι.equations t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
+  have hf : (∃ tv iv, ψ.evalE (equations ts) t tv iv) ↔
+      ψ.evalE (equations ts) t (TraceFormula.dummyTV _) TraceFormula.dummyIV :=
     ⟨fun ⟨tv, iv, h'⟩ => (evalE_iff_dummy hψ tv iv).mp h', fun h' => ⟨_, _, h'⟩⟩
   exact and_congr (and_congr Iff.rfl (and_congr Iff.rfl hr)) hf
 
@@ -223,28 +223,34 @@ under closed restrictions. -/
 theorem holds_iff (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true)
     {φ : TraceFormula (Model.sig M.theories FA)} (hφ : (φ.toNNF true).closed = true) :
     M.Holds φ ↔ ModuloTheory.HoldsUnder
-      (registry (.embed M.theories FA) M.protocolRules).textbook M.restrictions φ := by
+      (registry (images (.embed M.theories FA)) M.protocolRules).textbook M.restrictions φ := by
   rw [SymbolRenaming.holds_model]
-  show SymbolRenaming.Holds (M.attacker ++ M.protocolRules) _ _ _ ↔ _
-  rw [M.isDY]
-  exact holds_withRules_iff (.embed M.theories FA) M.protocol_wf hR hφ
+  show SymbolRenaming.Holds (M.attacker ++ M.protocolRules) (Interpretation.embed _ FA).equations
+    _ _ ↔ _
+  have h := holds_withRules_iff (images (.embed M.theories FA)) M.protocol_wf hR hφ
+  rw [theoryRules_images] at h
+  rw [M.isDY, ← equations_images]
+  exact h
 
 /-- **The bridge for exists-trace lemmas of a model**, under the same conditions. -/
 theorem sat_iff (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true)
     {ψ : TraceFormula (Model.sig M.theories FA)} (hψ : (ψ.toNNF true).closed = true) :
     M.Sat ψ ↔ ModuloTheory.SatUnder
-      (registry (.embed M.theories FA) M.protocolRules).textbook M.restrictions ψ := by
+      (registry (images (.embed M.theories FA)) M.protocolRules).textbook M.restrictions ψ := by
   rw [SymbolRenaming.sat_model]
-  show SymbolRenaming.Sat (M.attacker ++ M.protocolRules) _ _ _ ↔ _
-  rw [M.isDY]
-  exact sat_withRules_iff (.embed M.theories FA) M.protocol_wf hR hψ
+  show SymbolRenaming.Sat (M.attacker ++ M.protocolRules) (Interpretation.embed _ FA).equations
+    _ _ ↔ _
+  have h := sat_withRules_iff (images (.embed M.theories FA)) M.protocol_wf hR hψ
+  rw [theoryRules_images] at h
+  rw [M.isDY, ← equations_images]
+  exact h
 
 /-- Without restrictions, a lemma of the model is `ModuloTheory.Holds` of the textbook
 registry. -/
 theorem holds_iff_of_nil (h : M.restrictions = []) {φ : TraceFormula (Model.sig M.theories FA)}
     (hφ : (φ.toNNF true).closed = true) :
     M.Holds φ ↔
-      ModuloTheory.Holds (registry (.embed M.theories FA) M.protocolRules).textbook φ := by
+      ModuloTheory.Holds (registry (images (.embed M.theories FA)) M.protocolRules).textbook φ := by
   rw [holds_iff M (by simp [h]) hφ, h]
   unfold ModuloTheory.HoldsUnder ModuloTheory.AdmittedTraces ModuloTheory.Holds
     TraceFormula.HoldsE
@@ -255,7 +261,8 @@ theorem holds_iff_of_nil (h : M.restrictions = []) {φ : TraceFormula (Model.sig
 registry. -/
 theorem sat_iff_of_nil (h : M.restrictions = []) {ψ : TraceFormula (Model.sig M.theories FA)}
     (hψ : (ψ.toNNF true).closed = true) :
-    M.Sat ψ ↔ ModuloTheory.Sat (registry (.embed M.theories FA) M.protocolRules).textbook ψ := by
+    M.Sat ψ ↔
+      ModuloTheory.Sat (registry (images (.embed M.theories FA)) M.protocolRules).textbook ψ := by
   rw [sat_iff M (by simp [h]) hψ, h]
   unfold ModuloTheory.SatUnder ModuloTheory.AdmittedTraces ModuloTheory.Sat TraceFormula.SatE
   simp only [List.not_mem_nil, false_imp_iff, imp_true_iff, and_true]

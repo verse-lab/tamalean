@@ -12,7 +12,7 @@ public meta import Tamalean.Engine.Tactics.RegistryRecord
 /-!
 # A model's registry as a literal, once: `kernel_registry`
 
-A model's registry is a computation: `SplitAttacker.registry ι ps` computes the split attacker's
+A model's registry is a computation: `SplitAttacker.registry ts ps` computes the split attacker's
 rules from the model's equations and symbols.  The kernel evaluates it again in every declaration
 that reads a rule (its caches last one declaration): every piece of every plan, every entry of a
 source table.  On WireGuard that is more each time than a short plan costs.
@@ -51,9 +51,12 @@ head constructor (`Kernel.whnf`), and each of the constructor's fields is writte
 string is computed by compiled code (`Refutation.Interactive.evalStrings`, by which the frontend
 reads names back) and written as a literal.  Proofs, types and what does not evaluate to a
 constructor (a function) are kept as they are, except that a position `Fin.mk n k h` with `k` a
-literal gets the proof that the kernel decides by comparing two numbers.  A subterm met again is
-written once.  The result is definitionally the term, which the kernel checks where it is used. -/
-partial def deepNormWith (cache : IO.Ref (Std.HashMap Expr Expr)) (e : Expr) : MetaM Expr := do
+literal gets the proof that the kernel decides by comparing two numbers.  With `hoist`, a proof
+that is a constructor's field becomes an auxiliary theorem stated over the literal.  A subterm met
+again is written once.  The result is definitionally the term, which the kernel checks where it is
+used. -/
+partial def deepNormWith (cache : IO.Ref (Std.HashMap Expr Expr)) (e : Expr)
+    (hoist := false) : MetaM Expr := do
   if e.isLit then return e
   if let some r := (← cache.get)[e]? then return r
   let r ← do
@@ -73,15 +76,19 @@ partial def deepNormWith (cache : IO.Ref (Std.HashMap Expr Expr)) (e : Expr) : M
       let some (.ctorInfo ci) := (← getEnv).find? c | return e'
       let args := e'.getAppArgs
       if c == ``Fin.mk && args.size == 3 then
-        let k ← deepNormWith cache args[1]!
+        let k ← deepNormWith cache args[1]! hoist
         if k.isRawNatLit then
           let lt ← mkAppM ``LT.lt #[k, args[0]!]
           let inst ← synthInstance (mkApp (mkConst ``Decidable) lt)
           return mkApp3 e'.getAppFn args[0]! k
             (mkApp3 (mkConst ``of_decide_eq_true) lt inst (← mkEqRefl (mkConst ``Bool.true)))
       let mut out := args.extract 0 ci.numParams
+      let mut fty ← inferType (mkAppN e'.getAppFn out)
       for a in args.extract ci.numParams args.size do
-        out := out.push (← deepNormWith cache a)
+        let .forallE _ dom body _ ← whnfD fty | throwError "kernel_registry: not a constructor"
+        let a' ← if hoist && (← isProp dom) then mkAuxTheorem dom a else deepNormWith cache a hoist
+        out := out.push a'
+        fty := body.instantiate1 a'
       pure (mkAppN e'.getAppFn out)
   cache.modify (·.insert e r)
   return r
@@ -89,6 +96,14 @@ partial def deepNormWith (cache : IO.Ref (Std.HashMap Expr Expr)) (e : Expr) : M
 @[inherit_doc deepNormWith]
 def deepNorm (e : Expr) : MetaM Expr := do
   deepNormWith (← IO.mkRef {}) e
+
+/-- `kernel_literal% e`: the closed term `e` written with constructors (`deepNorm`), its proofs
+auxiliary theorems stated over the literal, so that checking a term that reads the literal does not
+evaluate `e`. -/
+elab "kernel_literal% " e:term : term <= ty => do
+  let e ← Term.elabTermEnsuringType e ty
+  Term.synthesizeSyntheticMVarsNoPostponing
+  deepNormWith (← IO.mkRef {}) (← instantiateMVars e) (hoist := true)
 
 /-- `kernel_registry r`: the registry `r` written as a literal, `r.kernelLit`, and the equation
 `r.kernelLit = r` (`r.kernelLit_eq`), which the kernel checks by evaluating `r` once.  With
@@ -120,5 +135,24 @@ elab "kernel_rfl" : tactic => Elab.Tactic.liftMetaTactic fun g => do
   let some (_, a, b) := (← whnfR (← g.getType)).eq? | throwError "kernel_rfl: not an equation"
   g.assign (← mkExpectedTypeHint (← mkEqRefl a) (← mkEq a b))
   return []
+
+/-- `kernel_mem` closes `a ∈ l`, for a list `l`, by `List.getElem_mem` at the first position of
+`a` in `l`, found by evaluating `l`; the kernel alone checks that the entry there is `a`, without
+deciding equality of the entries. -/
+elab "kernel_mem" : tactic => Elab.Tactic.liftMetaTactic fun g => do
+  let ty ← instantiateMVars (← g.getType)
+  let_expr Membership.mem _ _ _ l a := ty | throwError "kernel_mem: not a membership{indentExpr ty}"
+  let mut rest := l
+  let mut i := 0
+  repeat
+    let .ok r := Kernel.whnf (← getEnv) {} rest | break
+    let_expr List.cons _ hd tl := r | break
+    if ← withNewMCtxDepth (isDefEq hd a) then
+      let lt ← mkAppM ``LT.lt #[mkNatLit i, ← mkAppM ``List.length #[l]]
+      g.assign (← mkExpectedTypeHint (← mkAppM ``List.getElem_mem #[← mkDecideProof lt]) ty)
+      return []
+    rest := tl
+    i := i + 1
+  throwError "kernel_mem: no entry of{indentExpr l}\nis{indentExpr a}"
 
 end Tamalean.Engine.KernelRegistry

@@ -91,9 +91,13 @@ example : rtheory.equations =
 
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom, sdecAxiom] := rfl
 
-/-- The statements' equations are the model's, numbered. -/
-example : ModuloTheory.equations registry = model.equations.rename numbering.fn :=
-  Tamalean.Metatheory.SplitAttacker.equations_rename _ _
+/-- The statements' equations rename back to the model's. -/
+example : model.equations = (ModuloTheory.equations registry).rename
+    (Tamalean.Metatheory.SymbolRenaming.ofNumbered symbols).fn := by
+  show _ = (Tamalean.Metatheory.SplitAttacker.equations images).rename _
+  rw [← Tamalean.Metatheory.SplitAttacker.equations_map_rename, ← images_eq,
+    Tamalean.Metatheory.SplitAttacker.equations_images]
+  rfl
 
 /-- The attacker deconstructs every symbol of the module at every position, as for
 `diffie-hellman` (Tamarin's `d_exp` and its counterparts); the 0-ary ones have none. -/

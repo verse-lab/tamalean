@@ -41,8 +41,8 @@ model's theories (`theories`: pairing, the supplied theories, the builtins, and 
 (`protocolSig`, over the positions of the model's symbols, a constant `Fun.«f»` per symbol), one
 `GProtocolRule`/`GLawfulProtocolRule` per rule over each, the model (`def model : DYModel FA`:
 its theories, its rules and its restrictions), and the registry the checker and the search run on,
-the twin's split attacker, `abbrev registry := SplitAttacker.registry interpretation
-protocolRules` at the model's interpretation of its theories renamed to positions
+the twin's split attacker, `abbrev registry := SplitAttacker.registry images
+protocolRules` at the images of the model's theories renamed to positions, written as a literal
 (`defaultAttackerRules … ++ protocolRules`),
 with its equations (`ModuloTheory`, the model's),
 its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`LawfulCarrier`),
@@ -762,13 +762,17 @@ def suppliedTheory : String := "with_theories"
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
-/-- The interpretation of the model's theories that its split attacker is over, as generated code
-names it: the model's own renamed to positions (`emitNumbered`). -/
+/-- The model's interpretation of its theories renamed to positions, as generated code names it
+(`emitNumbered`). -/
 def modelInterp : String := "interpretation"
+
+/-- The theories' images that the model's split attacker is over, as generated code names them:
+the images under `interpretation`, as a literal (`emitNumbered`). -/
+def modelImages : String := "images"
 
 /-- The model's split registry, as generated code names it. -/
 def splitRegistry : String :=
-  s!"Tamalean.Metatheory.SplitAttacker.registry {modelInterp} protocolRules"
+  s!"Tamalean.Metatheory.SplitAttacker.registry {modelImages} protocolRules"
 
 /-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
 gives their slices one by one (`emitTheoryParts`). -/
@@ -1150,11 +1154,13 @@ def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) :=
   else return none
 
 /-- Run `k` with the symbols named as the model's own theory declares them
-(`Theories.ConstructorSystem.theory`): `Decl.sym ⟨"f", n⟩`. -/
+(`Theories.ConstructorSystem.theory`): `Decl.sym ⟨"f", n⟩`, its membership by position
+(`kernel_mem`). -/
 def asOwnTheory {α : Type} (k : GenM α) : GenM α := do
   let t ← get
   let ar := t.funArity
-  set { t with symSrc := fun f => s!"(Tamalean.Spec.Decl.sym ⟨{f.quote}, {ar.getD f 0}⟩)" }
+  set { t with symSrc := fun f =>
+    s!"(Tamalean.Spec.Decl.sym ⟨{f.quote}, {ar.getD f 0}⟩ (by kernel_mem))" }
   try k finally modify fun t' => { t' with symSrc := t.symSrc }
 
 /-- Generate the definition for one equation `f(args) = rhs`: a `GRewriteRule` destructor axiom
@@ -1337,8 +1343,9 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   let baseMem := match theory, base with
     | some t, some c =>
         if t == suppliedTheory then
-          s!"{suppliedClass}.equationalEq_builtin_equations (T := {c}) {modelInterp} rfl"
-        else s!"fun _gen.s _gen.t => (Tamalean.Metatheory.SplitAttacker.\
+          s!"images_interpretation ▸ \
+            {suppliedClass}.equationalEq_builtin_equations (T := {c}) {modelInterp} rfl"
+        else s!"fun _gen.s _gen.t => images_interpretation ▸ (Tamalean.Metatheory.SplitAttacker.\
           equationalEq_baseEquations_of_impl (T := {c}) {modelInterp} rfl _gen.s _gen.t).symm"
     | _, _ => "fun _ _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
@@ -1346,7 +1353,7 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
   emitCmd s!"instance : Tamalean.Engine.LawfulCarrier registry := \
     Tamalean.Engine.LawfulCarrier.ofCarrier registry _ rfl \
-    (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations {modelInterp} model_wellKinded \
+    (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations {modelImages} model_wellKinded \
       ({baseMem}) (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)"
   -- the registry as a literal, which the kernel's plan checks read in place of the computation
@@ -1467,7 +1474,8 @@ def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
       "    (hφ : ((Tamalean.Metatheory.SymbolRenaming.formula numbering φ).toNNF true).closed = \
         true) :\n" ++
       s!"    model.{lhs} φ ↔ {stmt} (Tamalean.Metatheory.SymbolRenaming.formula numbering φ) :=\n" ++
-      s!"  Tamalean.Metatheory.SplitAttacker.{thm} model symbols_eq protocolRules_eq {args} hφ{nil}")
+      s!"  Tamalean.Metatheory.SplitAttacker.{thm} model symbols_eq images_eq protocolRules_eq \
+        {args} hφ{nil}")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations.  Over
@@ -2073,8 +2081,8 @@ def emitRegistryFacts (registry ps thys : String) : CommandElabM Unit := do
   let split := s!"{registry}_split"
   emitCmd (s!"theorem {split} :\n" ++
     s!"    Tamalean.Engine.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
-    s!"      (Tamalean.Metatheory.SplitAttacker.unionSymbols {modelInterp}) :=\n" ++
-    s!"  Tamalean.Metatheory.SplitAttacker.protocolSplit {modelInterp} protocol_wf " ++
+    s!"      (Tamalean.Metatheory.SplitAttacker.unionSymbols {modelImages}) :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.protocolSplit {modelImages} protocol_wf " ++
       "(by decide +kernel)")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Metatheory.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
@@ -3106,7 +3114,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     | _, _, _ => pure "Or.inl (by decide +kernel)"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"instance {registry}Textbook : Tamalean.Metatheory.TextbookRequirements {registry} where\n" ++
-    s!"  ok := Tamalean.Metatheory.SplitAttacker.okB_registry {modelInterp} protocol_wf\n" ++
+    s!"  ok := Tamalean.Metatheory.SplitAttacker.okB_registry {modelImages} protocol_wf\n" ++
     s!"  unions := {unions}\n" ++
     s!"  requirements := {registry}DestructorConstructions")
   unless ok do
@@ -3116,9 +3124,10 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
 
 /-- **The twin the engine runs on**: the model's symbols in the order of its signature's list
 (`symbols`, which the kernel checks against it), the signature over their positions
-(`protocolSig`), the renaming to positions (`numbering`) and the model's interpretation of its
-theories renamed by it (`interpretation`).  `Fun` is the type of the positions and `Fun.«f»` the
-position of `f`. -/
+(`protocolSig`), the renaming to positions (`numbering`), the model's interpretation of its
+theories renamed by it (`interpretation`) and the theories' images under it as a literal
+(`images`), which rename back to the model's (`images_eq`, by the kernel).  `Fun` is the type of
+the positions and `Fun.«f»` the position of `f`. -/
 def emitNumbered : CommandElabM Unit := do
   let names ← liftTermElabM do
     evalStrings (← elabGenerated "modelSig.funSymbols.map modelSig.funName")
@@ -3131,6 +3140,12 @@ def emitNumbered : CommandElabM Unit := do
     "    (Tamalean.Metatheory.SymbolRenaming.mem_of_eq_funSymbols symbols_eq)")
   emitCmd ("abbrev interpretation : Tamalean.Engine.Interpretation theories protocolSig :=\n" ++
     "  (Tamalean.Engine.Interpretation.embed theories FA).rename numbering")
+  emitCmd ("def images : List (Tamalean.Metatheory.SplitAttacker.TheoryImage protocolSig) :=\n" ++
+    "  kernel_literal% Tamalean.Metatheory.SplitAttacker.images interpretation")
+  emitCmd ("theorem images_eq : Tamalean.Metatheory.SplitAttacker.images\n" ++
+    "    (Tamalean.Engine.Interpretation.embed theories FA) =\n" ++
+    "    images.map (·.rename (Tamalean.Metatheory.SymbolRenaming.ofNumbered symbols)) := \
+      by kernel_rfl")
   emitCmd "abbrev Fun : Type := protocolSig.FunSym"
   emitCmd "namespace Fun"
   for f in names, k in [0:names.length] do
@@ -3143,10 +3158,10 @@ decided by the kernel.  It is reducible, so that the instances over `protocolSig
 attacker's statements over the twin of `Model.sig model.theories FA`.  The twin's rules
 (`protocolRules`) and restrictions rename back to the model's (`protocolRules_eq`,
 `restrictions_eq`, by the kernel).  `model_wellKinded` is the kernel's check
-that every equation of a layer is a destructor equation or a ground one.  The registry, emitted
-later, is the twin's split attacker, `SplitAttacker.registry` at the model's interpretation of its
-theories renamed to positions and the twin's rules: the default attacker's rules
-for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
+that every equation of a layer is a destructor equation or a ground one.  `images` are the images
+under `interpretation` (`images_interpretation`).  The registry, emitted later, is the twin's
+split attacker, `SplitAttacker.registry` at `images` and the twin's rules: the default attacker's
+rules for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
 with its flag that every rule is constructor-only: the engine's check of the model's rules against
 the destructors it infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which
 rule validity does not ask. -/
@@ -3172,7 +3187,10 @@ def emitModel (ruleNames : Array String) (restricted : Bool) : CommandElabM Unit
   emitCmd ("theorem protocol_wf : protocolRules.all (fun lr => decide (lr.role = .protocol)) = \
     true :=\n  Tamalean.Metatheory.SplitAttacker.protocol_wf_numbered model protocolRules_eq")
   emitCmd ("theorem model_wellKinded : " ++
-    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelInterp} = true := by decide +kernel")
+    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelImages} = true := by decide +kernel")
+  emitCmd ("theorem images_interpretation : " ++
+    s!"Tamalean.Metatheory.SplitAttacker.images {modelInterp} = {modelImages} :=\n" ++
+    "  Tamalean.Metatheory.SplitAttacker.images_numberedInterp model symbols_eq images_eq")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -3444,14 +3462,16 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitCmd (genFA tables)
   -- **The theories and the signature**: a function symbol is a declaration of the model's
   -- theories, with a proof (`Model.sig`); `ModelFun` is their type and `ModelFun.«f»` the symbol
-  -- `f`.  The engine runs on the twin over their positions (`emitNumbered`).
+  -- `f`, its proof by position (`kernel_mem`).  The engine runs on the twin over their positions
+  -- (`emitNumbered`).
   emitCmd ("def theories : List Tamalean.Spec.Theory :=\n  [" ++
     ",\n    ".intercalate tables.theoryList.toList ++ "]")
   emitCmd "abbrev modelSig : GProtocolSignature := Tamalean.Spec.Model.sig theories FA"
   emitCmd "abbrev ModelFun : Type := modelSig.FunSym"
   emitCmd "namespace ModelFun"
   for f in tables.funOrder do
-    emitCmd s!"abbrev {ctorId f} : ModelFun := ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, by decide⟩"
+    emitCmd s!"abbrev {ctorId f} : ModelFun := \
+      ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, by kernel_mem⟩"
   emitCmd "end ModelFun"
   emitNumbered
   for (_, twin, own) in ruleDefs do
