@@ -82,7 +82,7 @@ private def dec (a b : Pat) : Pat := .func Fun.hdec [a, b]
 
 /-- `henc` and `hdec` have tables, of two and three cases. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
-    [(.henc, 2, 2), (.hdec, 2, 3)] := by decide +kernel
+    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3)] := by decide +kernel
 
 /-- `hdec`'s first case is decryption: the ciphertext is an encryption, normal (`henc` has a
 rule), under the key's public key. -/

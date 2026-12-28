@@ -36,8 +36,10 @@ example : rtheory.equations
     = (Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero).equations
         ++ destructors.equations := rfl
 
-/-- The statements' equations: xor (AC, unit, nilpotence) and the two projections. -/
-example : ModuloTheory.equations registry = rtheory.equations := rfl
+/-- The statements' equations, in the order of the model's theories: the two projections (pairing
+comes first), then xor's (AC, unit, nilpotence). -/
+example : ModuloTheory.equations registry = destructors.equations
+    ++ (Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero).equations := rfl
 
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom] := rfl
 

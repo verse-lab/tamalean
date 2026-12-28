@@ -342,7 +342,7 @@ example : ModuloTheory.HoldsNonRedundant registry sentHc := by
 /-- The steps the source keeps at the goal: those that log a `KU` of an application of `h`, the
 construction `ku_h`. -/
 def keepH (_ : GLawfulProtocolRule S) : S.GTermPattern → Bool
-  | .func Fun.h _ => true
+  | .func f _ => f == Fun.h
   | _ => false
 
 /-- **A logged `KU(h('c'))` was logged by its construction**: the goal `KU(h('c'))` logged at
@@ -377,7 +377,7 @@ theorem hc_constructed {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt
     (hn : criteria.NonRedundant dt) {p : Nat} (hp : p < dt.length)
     (hrule : (dt[p]'hp).lawfulRule ∈ registry.rules)
     (hconcl : GFact.KU hc ∈ (dt[p]'hp).conclusion) :
-    (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule S .h := by
+    (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule S Fun.h := by
   obtain ⟨axs, ps, thys, _unions, hs⟩ := registry_splitFacts.split
   have hfresh : freshNamesCriterion dt :=
     ((Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl).mp hn).2.2.2.2
@@ -404,7 +404,7 @@ theorem hc_constructed {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt
     simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func, List.map_map,
       Function.comp_def, GTermPattern.eval_metaVar, hth] at hconcl'
-    obtain rfl : g = .h := registry_splitFacts.roots g hnd .h (by decide) _ [c] hconcl'.symm
+    obtain rfl : g = Fun.h := registry_splitFacts.roots g hnd Fun.h (by decide) _ [c] hconcl'.symm
     exact hku
 
 /-- **The source covers its goal on the goal's names over the traces the criteria keep**: the
@@ -489,7 +489,7 @@ abbrev allData : CriteriaData S :=
 /-- The leaf: the step of `ku_h` at `#0`, its premise `KU(?0)` logged at `#2` before it, `h(?0)`
 the goal's `h('c')`, and `KU('c')` logged nowhere. -/
 private def refutedLeaf : Ctx S :=
-  [.node ⟨0⟩ ⟨AttackerRules.kuApply S .h (by decide), [.metaVar ⟨0⟩]⟩,
+  [.node ⟨0⟩ ⟨AttackerRules.kuApply S Fun.h (by decide), [.metaVar ⟨0⟩]⟩,
     .observed (.KU (.func Fun.h [.metaVar ⟨0⟩])) ⟨0⟩, .observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩,
     .ltIdx ⟨2⟩ ⟨0⟩, .eqTerm hcPat (.func Fun.h [.metaVar ⟨0⟩])] ++ refutedCtx
 

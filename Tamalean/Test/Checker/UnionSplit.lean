@@ -38,7 +38,7 @@ abbrev Pat := S.GTermPattern
 /-- The carrier, with `mun` among its unions. -/
 abbrev T : GTheory S := registry.theory
 
-example : T.unions = [.mun] := rfl
+example : T.unions = [Fun.mun] := rfl
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def mun (a b : Pat) : Pat := .func Fun.mun [a, b]

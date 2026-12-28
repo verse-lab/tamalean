@@ -3345,6 +3345,26 @@ def readSupplied (T : Syntax) : CommandElabM (Name × TheoryInfo × Option Name)
       `{suppliedClass} {S}`"
   return (n, info, some S)
 
+/-- Emit `theorySymbols`: the base theory `c`'s symbols as its engine implementation takes them
+(`TheoryImpl.symbolsIn`), each symbol field the model's constant `Fun.«f»`. -/
+def emitTheorySymbols (c : String) : CommandElabM Unit := do
+  let src := s!"Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) (theories := theories) FA \
+    (by simp [theories])"
+  let (S, fields) ← liftTermElabM do
+    let e ← elabGenerated src
+    let some S := (← Meta.whnfR (← Meta.inferType e)).getAppFn.constName?
+      | throwError "tamarin_theory: the symbols of `{c}` are not a structure"
+    let funSym ← elabGenerated "protocolSig.FunSym"
+    let mut fields := #[]
+    for f in getStructureFieldsFlattened (← getEnv) S (includeSubobjectFields := false) do
+      if ← Meta.isDefEq (← Meta.inferType (← Meta.mkProjection e f)) funSym then
+        fields := fields.push f
+    let names ← evalStrings (← elabGenerated ("[" ++ ", ".intercalate
+      (fields.toList.map fun f => s!"protocolSig.funName ({src}).{f}") ++ "]"))
+    return (S, fields.toList.zip names)
+  emitCmd (s!"def theorySymbols : {S} protocolSig.toGTermSignature :=\n  \{ {src} with " ++
+    ", ".intercalate (fields.map fun (f, n) => s!"{f} := Fun.{ctorId n}") ++ " }")
+
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: its facts and
 actions, its theory list and signature, one constant per function symbol, one
 `GLawfulProtocolRule` per rule, the equations, the model (`emitModel`), then the registry and what
@@ -3507,16 +3527,14 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- theory-deconstruction rule, as in Tamarin.  The registry computes them from the model's
   -- theories (`SplitAttacker.theorySymbols`, `unionSymbols`); these lists name them for the
   -- registry's facts (`emitRegistryFacts`), and `theorySymbols` names the base theory's symbols
-  -- as its engine implementation does (`TheoryImpl.symbolsIn`).
+  -- as its engine implementation takes them (`emitTheorySymbols`).
   unless tables.deconstructed.isEmpty do
     emitCmd ("def builtinSymbols : List Fun := [" ++
       String.intercalate ", " (tables.deconstructed.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
   unless tables.unions.isEmpty do
     emitCmd ("def unionSymbols : List Fun := [" ++
       String.intercalate ", " (tables.unions.toList.map (s!"Fun.{ctorId ·}")) ++ "]")
-  if let some c := tables.baseConst then
-    emitCmd s!"def theorySymbols := Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) \
-      (theories := theories) FA (by simp [theories])"
+  if let some c := tables.baseConst then emitTheorySymbols c
   -- **The model's equational theory.**  The base theory below, the layers' equations (implicit
   -- pairing's, the builtins' and the model's own) on top (`RTheory.withDestructors`): `E` is the
   -- union, and one certificate covers it.  Pairing guarantees that there are destructor

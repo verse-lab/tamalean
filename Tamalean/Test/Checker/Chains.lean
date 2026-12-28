@@ -447,7 +447,8 @@ example : Search.ModelScope withLeak {} where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   graphSources := ⟨[], Search.TableScope.nil, .ofTable rfl⟩
-  tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s; decide +kernel),
+    fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
   frTakesAtom := by decide +kernel
@@ -972,12 +973,13 @@ example : (instances registry attack).map (·.1.rule.name) =
 /-- The `coerce` of `?0` at `#0`: on the attack, of the secret at step 9. -/
 private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]
 
-/-- The case of `solvePremise` on its premise, and of it the case of `chainStep` for `kd_adec`
-(the first after the one in which the chain ends). -/
+/-- The case of `solvePremise` on its premise, and of it the case of `chainStep` whose step is
+`kd_adec`. -/
 private def sourced : Ctx S :=
   ((checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).getD []).headD []
 private def stepped : Ctx S :=
-  ((checkReductionR registry D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).getD 1 []
+  (((checkReductionR registry D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).find? fun ctx =>
+    ctx.any fun | .node _ n => n.rule.rule.name == "kd_adec" | _ => false).getD []
 
 example : stepped.contains (.edge ⟨1⟩ 0 ⟨2⟩ 0) = true ∧
     stepped.contains (.chain ⟨2⟩ 0 ⟨0⟩ 0) = true := by decide +kernel

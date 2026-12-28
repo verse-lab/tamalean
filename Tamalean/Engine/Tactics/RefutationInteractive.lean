@@ -1567,6 +1567,19 @@ inductive CaseOutcome where
   that closer on the constraints the search names: it is a goal. -/
   | gap (g : MVarId)
 
+/-- `ctx` with each node's rule written with constructors (`KernelRegistry.deepNorm`) where the
+kernel left it around a functional compiled code cannot run (`KernelForm.auxiliary`). -/
+def compiledRules (sig ctx : Expr) : MetaM Expr := do
+  let env ← getEnv
+  let cons ← (← peelList ctx).mapM fun c => do
+    let some (_, slot, n) := c.app3? ``Constraint.node | return c
+    let some (sig', lr, inst) := n.app3? ``Node.mk | return c
+    unless (lr.find? fun e => e.isConst && KernelForm.auxiliary env e.constName!).isSome do
+      return c
+    let lr ← try KernelRegistry.deepNorm lr catch _ => pure lr
+    return mkAppN c.getAppFn #[sig, slot, mkAppN n.getAppFn #[sig', lr, inst]]
+  mkListLit (← mkAppM ``Constraint #[sig]) cons.toList
+
 /-- The cases of a step, encoded, for compiled code (`tamalean.check` not `"kernel"`). -/
 def stepCasesD {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (registry : GRuleRegistry Sig) [RegistryCarrier registry] (cases : Option (List (Ctx Sig))) :
@@ -1629,7 +1642,8 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
         | Option.some _ l => pure l
         | Option.none _ => throwError notApplies
         | _ => throwError "reduction evaluation got stuck at{indentExpr scrutV}"
-      ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
+      ((← peelList ctxsExpr).mapM fun c => do compiledRules sig (← literalCtx sig c) :
+        MetaM (Array Expr))
     else
       let some cs ← evalStepCases (mkAppN (mkConst ``stepCasesD) #[sig, dI, registry, A.C, scrut])
         | throwError notApplies

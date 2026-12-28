@@ -361,7 +361,7 @@ destructors from an instance, which a model gets from its layer of destructor eq
 instance : Destructors sig.toGTermSignature := .none _
 
 /-- The symbol of the multiset theory. -/
-def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature :=
+def theorySymbols : Tamalean.Engine.Theories.Multiset.Symbols sig.toGTermSignature :=
   ⟨.mun, rfl⟩
 
 /-- No rule; its equations are the multiset theory's, its normalizer the multiset normalizer. -/
@@ -420,7 +420,7 @@ example : TextbookAttacker.UnionLaws registry :=
   Or.inr ⟨destructors,
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (RTheory.ofAC_unionAt_of_not_opaque _)
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
@@ -428,7 +428,7 @@ example : TextbookAttacker.UnionLaws registry :=
         subst hu
         exact registryUnionElements.carrier
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
 
 /-- **`secret_s` does not hold against the textbook attacker**, by the model's bridge. -/

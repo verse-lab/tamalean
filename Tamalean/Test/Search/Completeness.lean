@@ -2234,8 +2234,9 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
         (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
-          (.and (.mEq (.metaVar ⟨0⟩) (.func Fun.pair [.metaVar ⟨1⟩]))
-            (.mEq (.metaVar ⟨0⟩) (.func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
+          (.and (.mEq (.metaVar ⟨0⟩) (.func FstLemma.Fun.pair [.metaVar ⟨1⟩]))
+            (.mEq (.metaVar ⟨0⟩)
+              (.func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
   certify
 
 /-- `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`, as above. -/
@@ -2243,8 +2244,9 @@ private def onePair : TraceFormula FstLemma.protocolSig :=
   .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
     (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
       (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
-        (.and (.mEq (.metaVar ⟨0⟩) (.func Fun.pair [.metaVar ⟨1⟩]))
-          (.mEq (.metaVar ⟨0⟩) (.func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))
+        (.and (.mEq (.metaVar ⟨0⟩) (.func FstLemma.Fun.pair [.metaVar ⟨1⟩]))
+          (.mEq (.metaVar ⟨0⟩)
+            (.func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))
 
 /-! **A seed that applies a symbol at another arity than its own is outside the scope**
 (`SeedScope.wellFormed`): `pair` applied to one argument.  Its other checks pass. -/
@@ -2261,28 +2263,30 @@ reduction whose data apply a symbol at another arity than its own, the search's 
 An instance binding `x` to `pair(y)` is refused, the same at `pair(y, y)` is not. -/
 
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩])] []).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []).dataPasses .wellFormed
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩])] []).dataChecked
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []).dataChecked
 #guard (Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
 #guard !(Refutation.Plan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses
+    .wellFormed
 #guard !(Refutation.LeafPlan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses
+    .wellFormed
 
 /-- A context that observes `A(pair(~1))`, `pair` at one argument, and the universal
 `∀x #i. ¬A(x) @ #i`, guarded by `A`. -/
 private def illFormedObservation : Ctx FstLemma.protocolSig :=
   [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
       ⟨0⟩)))),
-    Constraint.observed (.ProtoAction .A [.func Fun.pair [.fresh 1]]) ⟨1⟩]
+    Constraint.observed (.ProtoAction .A [.func FstLemma.Fun.pair [.fresh 1]]) ⟨1⟩]
 
 /-- The same with `pair` at its two arguments. -/
 private def wellFormedObservation : Ctx FstLemma.protocolSig :=
   [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
       ⟨0⟩)))),
-    Constraint.observed (.ProtoAction .A [.func Fun.pair [.fresh 1, .fresh 1]]) ⟨1⟩]
+    Constraint.observed (.ProtoAction .A [.func FstLemma.Fun.pair [.fresh 1, .fresh 1]]) ⟨1⟩]
 
 /-! **The saturation skips an instance at another arity**: the universal's guard matches the
 observation and binds `x` to `pair(~1)`, which the search's test refuses, so the saturation

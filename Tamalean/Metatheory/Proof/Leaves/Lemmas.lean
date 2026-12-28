@@ -34,8 +34,6 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   application (`isFresh_func`, …), and no term is both a fresh name and a public one
   (`isFresh_isConst`, for a term whose head the leaf does not give, such as a variable a rule
   sorts fresh and the rule `pub` public).
-* **Symbols**: a model's symbol is a declaration with a proof, so two symbols differ where their
-  declarations' names or arities do (`Subtype.mk.injEq`, `Decl.mk.injEq`).
 * **Time points**: orderings and equations of time points are `Nat` facts as they stand; an
   adjacency (no step strictly between two slots, `Constraint.adjacent`) is arithmetic
   (`adjacent_le`, which the prelude applies: `grind` instantiates no hypothesis over every
@@ -209,10 +207,6 @@ theorem isFresh_isConst {t : GTerm TSig} (hf : t.IsFresh) (hc : t.IsConst) : Fal
 grind_pattern [tamalean_leaf] isFresh_isConst => t.IsFresh, t.IsConst
 
 end Sorts
-
-/-! ## Symbols -/
-
-attribute [tamalean_leaf] Subtype.mk.injEq Decl.mk.injEq
 
 /-! ## Time points -/
 

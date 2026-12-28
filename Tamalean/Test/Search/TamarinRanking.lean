@@ -948,7 +948,7 @@ private def keys (ctx : Ctx S) : List (List Int) :=
   let cs := [Reduction.solveAction ⟨6⟩ (.KU hashed), .solvePremise ⟨1⟩ 0].zipIdx.map fun (r, i) =>
     Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r (Thunk.pure 1) i
   match D.heuristic.keys with
-  | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [.pair] } cs
+  | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [Fun.pair] } cs
   | none => []
 
 -- the `irecv` comes before the `coerce`: the chase is the `KU(c)` goal, open (the first

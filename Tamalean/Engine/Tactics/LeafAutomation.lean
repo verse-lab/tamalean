@@ -180,6 +180,45 @@ private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
         ++ (← splitAnd b (mkApp3 (mkConst ``And.right) a b pf))
   | _ => return #[(ty, pf)]
 
+/-- The closed applications of constants in `e`: where a fact may name a symbol. -/
+private partial def symbolCandidates (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
+  let acc := if !e.hasLooseBVars && !e.hasFVar && e.getAppFn.isConst then acc.push e else acc
+  match e with
+  | .app f a => symbolCandidates a (symbolCandidates f acc)
+  | .lam _ t b _ | .forallE _ t b _ => symbolCandidates b (symbolCandidates t acc)
+  | .letE _ t v b _ => symbolCandidates b (symbolCandidates v (symbolCandidates t acc))
+  | .mdata _ b | .proj _ _ b => symbolCandidates b acc
+  | _ => acc
+
+/-- The symbols the theory's facts name, each equal to its `funSymbols` entry (as the leaves write
+it) and apart from the other entries (`hsym…`): the theories' lemma sets ask `g ≠ xr`. -/
+private def symbolFacts (sig : Expr) (facts : Array (Name × Expr × Expr)) :
+    MetaM (Array (Name × Expr × Expr)) := do
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let funSym := mkApp (mkConst ``GTermSignature.FunSym) tsig
+  let funs ← (← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)).mapM kernelNormalize
+  let mut named : Array (Expr × Expr) := #[]
+  for (_, ty, _) in facts do
+    for e in symbolCandidates ty do
+      if named.any (·.1 == e) then continue
+      if ← isDefEq (← inferType e) funSym then
+        let n ← kernelNormalize e
+        if let some c ← funs.findM? (isDefEq n ·) then named := named.push (e, c)
+  let mut out := #[]
+  for (e, c) in named do
+    unless e == c do
+      out := out.push (Name.mkSimple s!"hsym{out.size}", ← mkEq e c, ← mkEqRefl c)
+    for g in funs do
+      if g == c then continue
+      let ty := mkNot (← mkEq g e)
+      let inst ← synthInstance (mkApp (mkConst ``Decidable) ty)
+      if (← kernelWhnf (mkApp2 (mkConst ``Decidable.decide) ty inst)).isConstOf ``Bool.true then
+        out := out.push (Name.mkSimple s!"hsym{out.size}", ty,
+          mkApp3 (mkConst ``of_decide_eq_true) ty inst (mkApp2 (mkConst ``Eq.refl [Level.one])
+            (mkConst ``Bool) (mkConst ``Bool.true)))
+  return out
+
 /-- **The facts of the registry's theory**, when it has a lemma set for the leaf tactics (a
 `Leaf.LeafTheory` instance, which the frontend emits): its `fact`, one hypothesis `htheory…` per
 conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), the
@@ -197,6 +236,7 @@ def theoryFacts (sig registry : Expr) :
     mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.proof) sig D registry C inst
   let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
   let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
+  let facts := facts ++ (← symbolFacts sig facts)
   let names := fun (field : Name) => do
     let mut attrs := #[]
     for a in ← peelList (← kernelWhnf (mkApp5 (mkConst field) sig D registry C inst)) do

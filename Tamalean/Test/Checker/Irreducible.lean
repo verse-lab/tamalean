@@ -527,7 +527,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
       Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
   have happ : registry.theory.normTerm (.func Fun.fst [x]) =
-      destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors .fst [x] := by
+      destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors Fun.fst [x] := by
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
     simp [hx]
@@ -558,7 +558,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
       have hirr : registry.theory.normTerm (.func Fun.fst [x]) = .func Fun.fst [x] := by
         rw [happ, destrTop_of_nomatch _ destructors hr hm]
         exact Tamalean.Metatheory.Theories.DHGroup.top_id theorySymbols Fun.fst [x] (by simp)
-          (by simp [theorySymbols])
+          (fun h => absurd h.1 (by decide +kernel))
       refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), fun _ => x,
         fun _ _ => hx, ?_⟩
       refine ⟨by simp [mv, hx], by simp, ?_, rfl⟩

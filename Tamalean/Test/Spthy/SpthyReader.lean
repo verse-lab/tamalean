@@ -57,10 +57,10 @@ tamarin_theory_file "spthy/builtins.spthy"
 
 namespace SpthyBuiltins
 
-/-- The builtins' symbols, in the order the `builtins:` line names them, then pairing's. -/
+/-- Pairing's symbols, then the builtins', in the order the `builtins:` line names them. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true", "revealSign",
-     "revealVerify", "getMessage", "pair", "fst", "snd"] := rfl
+    ["pair", "fst", "snd", "h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true",
+     "revealSign", "revealVerify", "getMessage"] := by decide +kernel
 
 /-- Two ground equations, in the one layer of the model's equations. -/
 example : groundRules.rules.map (·.head) = [Fun.verify, Fun.revealVerify] := rfl
@@ -173,9 +173,9 @@ tamarin_theory_file "spthy/braces_app.spthy"
 
 /-- `f{t1, t2, t3}u` is `f(<t1, t2, t3>, u)`, in a premise as anywhere. -/
 example : SpthyBraces.ReceiveRule.premises =
-    [.In (.func Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-     .In (.func Fun.sign [.func Fun.pair [.const "tag", .func Fun.pair [.metaVar ⟨0⟩,
-       .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
+    [.In (.func SpthyBraces.Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+     .In (.func SpthyBraces.Fun.sign [.func SpthyBraces.Fun.pair [.const "tag",
+       .func SpthyBraces.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
 
 /-- The brace spelling and the application spelling read to the same rules … -/
 example : SpthyBraces.registry.rules.map (fun r => (toString r.rule,
@@ -216,9 +216,10 @@ tamarin_theory_file "spthy/minimal_saved.spthy"
 
 namespace MinimalExample
 
-/-- The saved file spells the signature out, in Tamarin's (alphabetical) order. -/
+/-- The saved file spells the signature out, in Tamarin's (alphabetical) order: pairing's symbols
+come first, then the others in that order. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["fst", "h", "pair", "sdec", "senc", "snd"] := rfl
+    ["pair", "fst", "snd", "h", "sdec", "senc"] := by decide +kernel
 
 /-- The protocol rules are `minimal.spthy`'s, rule by rule: same premises, actions,
 conclusions and side conditions. -/
