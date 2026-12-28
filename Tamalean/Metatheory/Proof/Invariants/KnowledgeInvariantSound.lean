@@ -51,16 +51,8 @@ as `Below`, already lifted to the current position.  `knowledge_induction_steps`
 induction for a goal that names steps: its construction case also gets the step's rule and
 instance, and its receipt case the step of `irecv`.
 
-Two consequences of the trace discipline that almost every instance needs are proved here
-too, generically: a reachable `KU t` was *logged* as a `KU t` action at an earlier step
-(`ku_logged`) — every rule that concludes `KU` labels its step with it, as in Tamarin — and a
-reachable `In t` was preceded by a reachable `KU t` (`in_ku`), because `isend` is the only
-producer of `In`.
-
-Finally `withDestructors_alien_subterm` is the carrier fact an instance uses at a
-construction step whose head belongs to the equational theory: for a base theory combined
-with destructor rules, an alien-headed subterm of the normal form sits inside the normal
-form of some argument.
+A consequence of the trace discipline is proved here too, generically: a reachable `In t` was
+preceded by a reachable `KU t` (`in_ku`), because `isend` is the only producer of `In`.
 
 Nothing in this file mentions a protocol or a particular theory.
 
