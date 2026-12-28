@@ -30,7 +30,6 @@ public import Tamalean.Engine.Proof.Checker.RegistryAlong
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.LeafView
-public import Tamalean.Engine.Proof.Checker.LeafPlanParent
 public import Tamalean.Engine.Proof.Checker.Edges
 public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
@@ -43,7 +42,6 @@ public import Tamalean.Engine.Proof.Checker.ExtractingShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.SubstituteSlot
-public import Tamalean.Engine.Proof.Checker.SubstituteAt
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
@@ -56,10 +54,6 @@ public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
 public import Tamalean.Engine.Proof.Constraints.SortedClash
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
-public import Tamalean.Engine.Proof.Constraints.TimeGuardWitness
-public import Tamalean.Engine.Proof.Constraints.TimeGuardLazy
-public import Tamalean.Engine.Proof.Constraints.FreshTwiceWitness
-public import Tamalean.Engine.Proof.Constraints.RuleIndex
 public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
@@ -74,7 +68,6 @@ public import Tamalean.Engine.Proof.Sources.AtomicSources
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 public import Tamalean.Engine.Proof.Sources.GraphSources
-public import Tamalean.Engine.Proof.Sources.CaseRead
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
