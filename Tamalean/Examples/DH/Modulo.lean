@@ -16,11 +16,10 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
 
-`dhE` is their union, and `Dh.registry`'s carrier is faithful to it (`registry_faithful`).
-Every lemma the reader states (`Dh.Lemmas`) is about `Dh.registry` and therefore modulo `dhE`
-(`ModuloTheory.equations registry` is `dhE` by `rfl`; `Tamalean/Test/Frontend/DHModel.lean` pins
-that and the parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation
-is among them.
+`dhE` is their union: the model's equations, which `Dh.registry`'s statements are modulo, and to
+which its carrier is faithful (`registry_faithful`).  Every lemma the reader states (`Dh.Lemmas`) is
+about `Dh.registry` and therefore modulo `dhE` (`Tamalean/Test/Frontend/DHModel.lean` pins the
+parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation is among them.
 
 ## The honest run, and the labels modulo the equations
 
@@ -52,23 +51,23 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 @[expose] def dhSyms : Tamalean.Engine.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide, by decide⟩
 
-/-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
-Tamarin's `diffie-hellman` (AC multiplication of exponents together with Lankford's thirteen
-rules), the model's six destructor equations, and the ground equation
-`verify(sign(m, k), pk(k)) = true`.  The model's equations are one layer over the group
-(`RTheory.withDestructors`), and one certificate covers their union. -/
+/-- **The equational theory the statements below mention**: all of `dh.spthy`'s, the model's
+equations (its theories'), which are the registry's. -/
 abbrev dhE : Equations protocolSig.toGTermSignature :=
-  rtheory.equations
+  ModuloTheory.equations registry
 
-/-- `dhE` is Tamarin's own DH theory, the model's six destructor equations, and the ground
-equation. -/
-theorem dhE_eq :
-    dhE = EquationalTheory.equations dhSyms ++ destructors.equations ++
+/-- The carrier's equations: Tamarin's own DH theory, then the layer of the model's destructor
+equations and the ground equation over it (`RTheory.withDestructors`). -/
+theorem rtheory_equations :
+    rtheory.equations = EquationalTheory.equations dhSyms ++ destructors.equations ++
       groundRules.equations := by
-  show rtheory.equations = _
   rw [List.append_assoc]
   erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations]
   rfl
+
+/-- `dhE` has the carrier's equations, in the theories' order. -/
+theorem dhE_perm : dhE.Perm rtheory.equations := by
+  rw [rtheory_equations]; decide +kernel
 
 /-- The upstream ground equation, as a pattern pair. -/
 @[expose] def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
@@ -78,16 +77,11 @@ theorem dhE_eq :
 /-- **`verify(sign(m, k), pk(k)) = true` is one of the model's equations.** -/
 theorem verifyEq_mem : verifyEq ∈ dhE := by decide
 
-/-- …and so it is one of the equations the reader's statements (`Dh.Lemmas`) are modulo. -/
-theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry := by decide
-
 /-- **Faithfulness of the registry's carrier to all of `dh.spthy`'s equations**: two terms
-have the same normal form exactly when they are equal modulo `dhE`.  This rests on the
-certificate of the layer of the model's equations (`destrTop_cert`) over the group and
-`DHGroup.top_cert`. -/
+have the same normal form exactly when they are equal modulo `dhE` (the model's `LawfulCarrier`). -/
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
-  fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm
+  LawfulCarrier.normalizing
 
 /-! ## The honest run -/
 

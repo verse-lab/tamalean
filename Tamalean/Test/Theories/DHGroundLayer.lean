@@ -73,7 +73,7 @@ theorem rtheory_equations :
     rtheory.equations =
       EquationalTheory.equations Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq] :=
-  Modulo.dhE_eq
+  Modulo.rtheory_equations
 
 /-- **The certificate** of the combined constructor, for the group's equations together with the
 destructor equations and the verify equation. -/
@@ -146,7 +146,7 @@ example :
 
 /-- The redex equals `true` modulo the full upstream theory. -/
 theorem redex_eq_true : EquationalEq rtheory.equations redex (.func Fun.«true» []) :=
-  EquationalEq.equation Modulo.verifyEq_mem (fun x => .fresh x.val)
+  EquationalEq.equation (Modulo.dhE_perm.subset Modulo.verifyEq_mem) (fun x => .fresh x.val)
 
 /-- **The carrier without the ground equation is not faithful to the full upstream theory**: it
 keeps the redex apart from `true`. -/
