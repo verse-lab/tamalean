@@ -27,9 +27,7 @@ The two closures the criteria take from a theory are proved outright (`localClos
 the application is normal, and otherwise its normal form is a known argument; the closure of
 deconstruction before construction is never asked for, since no deconstruction is admitted.  Both
 hold for any tests that agree with the theory's at its symbols, so the theory's slice (`slice`)
-composes with another theory's (`Slice.union`).  A model over the theory alone gets the criteria
-from the slice (`Requirements.criteria`), sound with no hypothesis (`Requirements.holds_iff`),
-given the carrier's construction laws.
+composes with another theory's (`Slice.union`).
 -/
 
 @[expose] public section
@@ -173,63 +171,5 @@ def slice (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT
   order := some (localOrderClosure registry.theory inT heads)
 
 end Closures
-
-/-! ## The requirements -/
-
-/-- **What the criteria need of a registry over a theory that cancels at most to an argument**:
-normal construction's requirements (`normal`), the carrier's law (`offLayer`), and the checks the
-kernel decides: every rule that reads `KD` is one the elimination covers (`readers`), the
-commutative criterion's requirements (`commutative`), whose symbols are theory symbols
-(`commutativeTheory`), and fresh names' check of the rules (`construction`). -/
-structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
-  normal : NormalConstruction.Requirements registry
-  offLayer : registry.theory.OffLayerArgument normal.inT
-  readers : registry.rules.all (NormalDeduction.readerOkB registry normal.inT) = true
-  commutative : CommutativeDeconstruction.Requirements registry
-  commutativeTheory : registry.theory.commutative.all normal.inT = true
-  construction : FreshNames.constructOkB registry = true
-
-namespace Requirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  (C : Requirements registry) (heads : List (TransparentHead registry))
-
-/-- **The theory's slice.** -/
-def slice : Slice registry heads :=
-  NonCancelling.slice C.normal.inT C.normal.ok C.normal.split C.offLayer heads
-
-theorem facts : Slice.Facts registry (C.slice heads).tests.inT :=
-  ⟨C.normal.split, C.normal.ok, C.normal.layer, C.normal.roots, C.readers, C.commutative⟩
-
-/-- The order closure. -/
-def order : LocalOrderClosure registry (C.slice heads).tests heads :=
-  localOrderClosure registry.theory C.normal.inT heads
-
-/-- **The built-in criteria over the theory.** -/
-def criteria (laws : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
-  (C.slice heads).criteria (C.facts heads) (C.order heads) C.commutativeTheory
-    (.ofCheck C.construction laws)
-
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def evidence (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
-    Refutation.Checker.ReductionEvidence (C.criteria heads laws) :=
-  (C.slice heads).evidence (C.facts heads) (C.order heads) C.commutativeTheory
-    (.ofCheck C.construction laws) hm
-
-theorem evidence_sound (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
-      (C.criteria heads laws) (C.evidence heads hm laws) :=
-  (C.slice heads).evidence_sound (C.facts heads) (C.order heads) C.commutativeTheory
-    (.ofCheck C.construction laws) hm
-
-/-- **The criteria are a sound optimization**: a bridgeable formula holds on every trace exactly
-when it holds on the traces the criteria keep. -/
-theorem holds_iff (laws : registry.theory.ConstructionLaws) {φ : TraceFormula Sig}
-    (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry (C.criteria heads laws) :=
-  RedundancyCriteria.holds_iff _ hb
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NonCancelling

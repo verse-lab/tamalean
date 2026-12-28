@@ -73,18 +73,13 @@ instance normalized : Theories.NormalizedEquationalTheory Symbols :=
       exact unionAt_acOnly _ (lookup_of_mem (P := perSymbol S) (by simp [perSymbol])) }
 
 open Tamalean.Metatheory.Theories.PerSymbol in
-/-- **The theory cancels at most to an argument**: its one entry is AC without a unit, which the
-kernel's check accepts, so a model over it gets the built-in criteria. -/
-instance nonCancelling : Tamalean.Metatheory.Theories.NonCancellingTheory Symbols :=
-  have laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
-      Laws (perSymbol S) (equationalTheory.equations S) (perSymbol S).equations := by
-    per_symbol_laws [perSymbol, equationalTheory]
-  .ofTable (T := normalized) perSymbol (perSymbol · |>.equations) laws
-    (fun S => nonCancelling_of_check (laws S) (by
-      have h := S.arities
-      simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h
-      simp [nonCancellingB, entryOkB, perSymbol, h]))
-    fun _ => rfl
+/-- **The theory's table**: its one entry is AC without a unit, which the kernel's check finds to
+cancel at most to an argument, so a model over it gets the built-in criteria. -/
+instance perSymbolTheory : Tamalean.Metatheory.Theories.PerSymbolTheory Symbols where
+  table := perSymbol
+  rules := (perSymbol · |>.equations)
+  laws S := by per_symbol_laws [perSymbol, equationalTheory]
+  rtheory_eq _ := rfl
 
 end Comb
 

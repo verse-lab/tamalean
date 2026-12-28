@@ -2,13 +2,14 @@ module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
 public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+public import Tamalean.Metatheory.Theories.PerSymbol.Parts
 
 /-!
 # A theory described per symbol that cancels at most to an argument
 
 `MSum`: a sum `msum`, associative and commutative with no unit, and a kept tag `tag`.  Its table cancels at most to an argument, which the kernel decides entry by entry
-(`nonCancellingB_perSymbol`): a sum stays a sum.  So it is a `NonCancellingTheory`, and a model over it gets the built-in
-criteria (`Test/Frontend/NonCancellingCriteria.lean`).
+(`nonCancellingB_perSymbol`): a sum stays a sum.  So a model over it gets the built-in criteria from
+its table (`PerSymbolTheory`, `Test/Frontend/NonCancellingCriteria.lean`).
 -/
 
 @[expose] public section
@@ -74,8 +75,8 @@ theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
-instance : NonCancellingTheory Symbols :=
-  NonCancellingTheory.ofCheck perSymbol (perSymbol · |>.equations) laws nonCancellingB_perSymbol
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
 end MSum
 
