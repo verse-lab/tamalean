@@ -1391,10 +1391,11 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   discard <| tryEmitCmd "kernel_registry registry"
 
 /-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
-`equations:` are layered on top of by `RTheory.withDestructors`.  The module's and a supplied
-theory's are their table's, through `suppliedClass` (`classTheory`).  The AC-only carriers go
-through `RTheory.ofAC`, whose normalizer is definitionally the AC normalizer
-(`GTheory.ofRTheory_ofAC_normTerm`). -/
+`equations:` are layered on top of by `RTheory.withDestructors`: xor's and multiset's are their
+tables' (Diffie–Hellman's has its table's laws, run by the engine's own normalizing constructor);
+the module's and a supplied theory's are their table's, through `suppliedClass` (`classTheory`).
+Without an equational theory it is the empty AC theory (`RTheory.ofAC`), whose normalizer is
+definitionally the AC normalizer (`GTheory.ofRTheory_ofAC_normTerm`). -/
 def builtinRTheory : Option String → String × String
   | some "diffie-hellman" =>
       ("Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols",
@@ -1406,7 +1407,8 @@ def builtinRTheory : Option String → String × String
       ("_root_.Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero",
        "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _")
   | some "multiset" =>
-      ("RTheory.ofAC (AC.acSpec₁ Fun.mun)", "AC.ofAC_composable _")
+      ("Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun",
+       "Tamalean.Metatheory.Theories.Multiset.rtheory_composable _")
   | some b =>
       if classTheory (some b) then
         (s!"{suppliedClass}.rtheory theorySymbols", s!"{suppliedClass}.composable theorySymbols")
@@ -2780,7 +2782,7 @@ def exposureProofs (theory : Option String) (layer : String) :
     Option (String × String × (String → String)) :=
   match theory with
   | some "multiset" =>
-      some ("RTheory.ofAC (AC.acSpec₁ Fun.mun)",
+      some ("Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun",
         s!"Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
           {layer} _ _",
         fun carrier =>
@@ -2845,7 +2847,9 @@ def emitExposureSources (registry unions : String)
   let fresh := s!"{registry}_freshSafeOnConstructors"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {fresh} : {registry}.theory.FreshSafeOnConstructors :=\n" ++
-      "  Tamalean.Engine.GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors rfl\n" ++
+      "  Tamalean.Engine.GRuleRegistry.freshSafeOnConstructors_of_destructors rfl\n" ++
+      "    (fun f _ => Tamalean.Metatheory.Theories.SymbolNormalizer.top_not_fresh_of_acOnly \
+        (by decide) f)\n" ++
       "    (Tamalean.Spec.GTermSignature.forall_of_funSymbols (by decide +kernel))") do
     return
   let graph := s!"{registry}_exposureGraphSource"
@@ -3020,10 +3024,10 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       s!"{groundArgs} (fun _ => rfl)"
   | some "multiset", false =>
       roots "destructorNormal_withDestructors_theory" "noCancel_withDestructors_theory"
-        s!"_ _ _ _ (by decide)\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
+        s!"_ _ _ _ (by decide)\n    {opacityProof}\n    (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))"
   | some "multiset", true =>
       roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
-        s!"{groundArgs}\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
+        s!"{groundArgs}\n    {opacityProof}\n    (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))"
   | some "xor", ground => swapAt "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _" ground
   | some "diffie-hellman", ground =>
       swapAt "_root_.Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _" ground
@@ -3095,9 +3099,9 @@ def unionNoCancelProof (theory : Option String) (ground : Bool) : Option String 
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
   match theory, ground with
   | some "multiset", false => some ("Tamalean.Engine.GTheory.noCancel_withDestructors_theory \
-      _ _ _ _ (by decide) " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
+      _ _ _ _ (by decide) " ++ opacityProof ++ " (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))")
   | some "multiset", true => some (s!"Tamalean.Engine.GTheory.noCancel_addGround_theory \
-      {groundArgs} " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
+      {groundArgs} " ++ opacityProof ++ " (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))")
   | _, _ => none
 
 /-- **The requirements of the bridge from the textbook attacker** (`TextbookRequirements`), as the

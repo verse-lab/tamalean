@@ -227,7 +227,7 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
     (GTermSignature.forall_of_funSymbols (by decide +kernel))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
   carrier u hu := by
     have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
     rw [h, List.mem_singleton] at hu
@@ -236,7 +236,7 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
       (RTheory.unionRoots _ (by decide +kernel) _)
   noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
     (GTermSignature.forall_of_funSymbols (by decide +kernel))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
 
 /-- **The key is secret against the textbook attacker**, from the lemma against the split attacker
 with destructor constructions. -/
@@ -278,7 +278,7 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols MultisetForward.registry = [MultisetForward.Fun.mun] :=
           by decide +kernel
@@ -289,7 +289,7 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
           (RTheory.unionRoots _ (by decide +kernel) _)
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 /-- `union_elements.spthy` meets the union laws. -/
 example : TextbookAttacker.UnionLaws UnionElements.registry :=
@@ -297,7 +297,7 @@ example : TextbookAttacker.UnionLaws UnionElements.registry :=
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols UnionElements.registry = [UnionElements.Fun.mun] :=
           by decide +kernel
@@ -306,7 +306,7 @@ example : TextbookAttacker.UnionLaws UnionElements.registry :=
         exact UnionElements.registryUnionElements.carrier
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 /-- The model with a ground equation over the union meets the union laws: the ground layer over
 the union's. -/
@@ -315,7 +315,7 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols GroundUnion.registry = [GroundUnion.Fun.mun] :=
           by decide +kernel
@@ -324,7 +324,7 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
         exact GroundUnion.registryUnionElements.carrier
       noCancel := GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 end OtherUnions
 
@@ -349,7 +349,7 @@ example : TextbookAttacker.UnionLaws registry :=
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
         rw [h, List.mem_singleton] at hu
@@ -357,7 +357,7 @@ example : TextbookAttacker.UnionLaws registry :=
         exact registryUnionElements.carrier
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 /-- **`secret_s` does not hold against the textbook attacker**, by the model's bridge. -/
 theorem secret_s_not_textbook :

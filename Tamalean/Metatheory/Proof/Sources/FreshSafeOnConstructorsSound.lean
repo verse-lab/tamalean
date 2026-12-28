@@ -94,38 +94,26 @@ theorem withDestructors_freshSafeOnConstructors
             · rw [hs]; exact fun h => h
             · rw [hc']; exact fun h => h
 
-/-- **The instance an AC model is**: an AC base (`RTheory.ofAC`, multiset union for example)
-with the model's own equations layered on top.  `AC.acTop_not_fresh` gives the base law at
-*every* head, so only the `decide`-able `hground` is left. -/
-theorem withDestructors_ofAC_freshSafeOnConstructors
-    (A : AC.ACSpec Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hc : (RTheory.ofAC A).Composable) (hd : D.DisjointFrom (RTheory.ofAC A))
-    (hground : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
-      (D.ruleFor f).all (fun r => GRewriteRule.publicGround r.rhs) = true) :
-    (GTheory.ofRTheory
-      (RTheory.withDestructors (RTheory.ofAC A) D hc hd)).FreshSafeOnConstructors :=
-  withDestructors_freshSafeOnConstructors _ _ _ _
-    (fun f _ args => AC.acTop_not_fresh A f args) hground
-
 end GTheory
 
 namespace GRuleRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- The registry-level phrasing for a model whose carrier is "an AC builtin plus the
-model's own `equations:`", ground equations included.  `hT` is `rfl` for a frontend-generated
-model. -/
-theorem freshSafeOnConstructors_of_ofAC_destructors {registry : GRuleRegistry Sig}
+/-- The registry-level phrasing for a model whose carrier is a base theory that never normalizes
+a constructor's application to a fresh name, with the model's own `equations:` on top, ground
+equations included.  `hT` is `rfl` for a frontend-generated model. -/
+theorem freshSafeOnConstructors_of_destructors {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
-    {A : AC.ACSpec Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}
-    {hc : (RTheory.ofAC A).Composable} {hd : D.DisjointFrom (RTheory.ofAC A)}
-    (hT : registry.theory
-      = GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC A) D hc hd))
+    {R : RTheory Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}
+    {hc : R.Composable} {hd : D.DisjointFrom R}
+    (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+    (hbase : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
+      ∀ args : List Sig.GTerm, ¬ (R.top f args).IsFresh)
     (hground : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
       (D.ruleFor f).all (fun r => GRewriteRule.publicGround r.rhs) = true) :
     registry.theory.FreshSafeOnConstructors :=
-  hT ▸ GTheory.withDestructors_ofAC_freshSafeOnConstructors A D hc hd hground
+  hT ▸ GTheory.withDestructors_freshSafeOnConstructors R D hc hd hbase hground
 
 end GRuleRegistry
 

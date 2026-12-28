@@ -17,9 +17,8 @@ The engine only rearranges: at an AC symbol it sorts the union of the two argume
 and at every other head it keeps the application.  None of that creates or
 drops a layer atom, so every layer atom of the result is one of an argument.
 
-This is the one fact about a theory that `TheoryExposure.exposureLaw_theoryOpen` needs, so every
-builtin the AC engine provides gets its exposure law here (`ofAC_exposureLaw`): multiset
-union, with or without a model's destructor equations.
+This is the one fact about a theory that `TheoryExposure.exposureLaw_theoryOpen` needs; a model
+without an equational theory gets its exposure law from it.
 
 A union has the converse too (`GTheory.UnionCarrier.unionExposure`): the normal form of `x ++ y`
 exposes what the normal form of `x` or of `y` exposes, since its elements are theirs
@@ -106,17 +105,6 @@ arguments. -/
 theorem ofAC_layerAtomsClosed (A : ACSpec TSig) :
     LayerAtomsClosed (fun f => !(RTheory.ofAC A).isOpaque f) (RTheory.ofAC A).top :=
   fun _ hf args _ hu => layerAtoms_acTop A hf args hu
-
-/-- **The exposure law of every AC theory with destructors `D`**, for the table
-`theoryOpen (RTheory.ofAC A) D`: every argument of a declared symbol, and the positions the
-destructor equations project through. -/
-theorem ofAC_exposureLaw {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-    (A : ACSpec Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (RTheory.ofAC A).Composable)
-    (hd : D.DisjointFrom (RTheory.ofAC A)) :
-    Exposure.ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC A) D hc hd))
-      (Exposure.theoryOpen (RTheory.ofAC A) D) :=
-  Exposure.exposureLaw_theoryOpen (RTheory.ofAC A) D hc hd (ofAC_layerAtomsClosed A)
 
 /-! ## The converse at a union -/
 

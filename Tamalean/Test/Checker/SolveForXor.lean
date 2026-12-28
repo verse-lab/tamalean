@@ -15,9 +15,9 @@ meta import Tamalean.Metatheory.Theories
 # Solving an equation in the group of xor for a metavariable
 
 `Reduction.solveFor l r x t` (`Tamalean/Engine/Proof/Checker/SolveFor.lean`) is generic over the
-groups a carrier records, and xor's terms are one: `⊕`, with the unit `zero`, every element its
-own inverse (`Tamalean.Metatheory.Theories.Xor.xorGroup`).  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t`
-and `l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
+groups a carrier records, and xor's terms are one, which xor's table records: `⊕`, with the unit
+`zero`, every element its own inverse.  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t` and
+`l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
 nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.lean` has the same
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
@@ -431,9 +431,9 @@ end Proofs
 /-! ## 5. Axioms -/
 
 /--
-info: 'Tamalean.Metatheory.Theories.Xor.xorGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.groups_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.Xor.xorGroup_law
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.groups_sound
 
 end Tamalean.Test.Checker.SolveForXor

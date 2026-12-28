@@ -6,6 +6,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Variants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
@@ -560,12 +561,17 @@ theorem groupAt_of_check {op i u : TSig.FunSym} (hg : P.groupAtB op i u = true) 
     · cases h3
 
 theorem mem_groups {G : SymbolGroup TSig} (hG : G ∈ P.groups) :
-    ∃ op i u, P.groupAtB op i u = true ∧ G = ⟨op, some i, u⟩ := by
-  obtain ⟨⟨op, k⟩, -, he⟩ := List.mem_filterMap.mp hG
+    (∃ op i u, P.groupAtB op i u = true ∧ G = ⟨op, some i, u⟩) ∨
+      ∃ op u, P.lookup op = some (.ac u (some .cancel)) ∧ P.lookup u = some .kept ∧
+        G = ⟨op, none, u⟩ := by
+  obtain ⟨⟨op, k⟩, hm, he⟩ := List.mem_filterMap.mp hG
   dsimp only at he
   split at he
   · split at he
-    · next hg => cases he; exact ⟨_, _, _, hg, rfl⟩
+    · next hg => cases he; exact .inl ⟨_, _, _, hg, rfl⟩
+    · cases he
+  · split at he
+    · next hu => cases he; exact .inr ⟨_, _, lookup_of_mem hm, hu, rfl⟩
     · cases he
   · cases he
 
@@ -666,18 +672,21 @@ include h in
 theorem groups_sound : ∀ G ∈ P.groups, G.Law (norm P.top) ∧ G.DegreeLaw (norm P.top) ∧
     G.inTheory P.isOpaque = true := by
   intro G hG
-  obtain ⟨op, i, u, hg, rfl⟩ := mem_groups hG
-  obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
-  refine ⟨group_law h hg, group_degreeLaw hg, ?_⟩
-  simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hi,
-    isOpaque_of_lookup hu]
+  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨op, u, hop, hu, rfl⟩
+  · obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
+    refine ⟨group_law h hg, group_degreeLaw hg, ?_⟩
+    simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hi,
+      isOpaque_of_lookup hu]
+  · refine ⟨cancel_law (canon_norm' h) hop hu, cancel_degreeLaw (canon_norm' h) hop hu, ?_⟩
+    simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hu]
 
 include h in
 /-- …and are torsion-free. -/
 theorem torsionFree_sound : ∀ G ∈ P.groups, G.hasInverse = true → G.TorsionFree (norm P.top) := by
-  intro G hG _
-  obtain ⟨op, i, u, hg, rfl⟩ := mem_groups hG
-  exact group_torsionFree h hg
+  intro G hG hi
+  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨op, u, -, -, rfl⟩
+  · exact group_torsionFree h hg
+  · cases hi
 
 /-! ## The tower heads -/
 
@@ -1070,6 +1079,28 @@ theorem unionAt_acOnly [Destructors TSig] {f : TSig.FunSym} (hf : P.lookup f = s
     rw [top_acOnly hf]
     exact Join.acTop_congr (by simp [AC.declFor_acSpec₁, hd]) args
   topCanon := topCanon h
+
+/-- **Every symbol of a table whose entries are all AC alone is a union** of its rewrite theory. -/
+theorem unionAt_of_acOnly [Destructors TSig]
+    (hP : (P.entries.all fun e => e.2 matches .acOnly) = true) (f : TSig.FunSym)
+    (hf : (rtheory P E rules h).isOpaque f = false) : (rtheory P E rules h).UnionAt f := by
+  cases hl : P.lookup f with
+  | none => cases (isOpaque_iff.mpr hl).symm.trans hf
+  | some k =>
+      have hk := List.all_eq_true.mp hP _ (mem_of_lookup hl)
+      cases k <;> simp at hk
+      exact unionAt_acOnly h hl
+
+/-- **A table whose entries are all AC alone never normalizes an application to a fresh name.** -/
+theorem top_not_fresh_of_acOnly (hP : (P.entries.all fun e => e.2 matches .acOnly) = true)
+    (f : TSig.FunSym) (args : List (GTerm TSig)) : ¬ (P.top f args).IsFresh := by
+  cases hl : P.lookup f with
+  | none => rw [top_of_isOpaque (isOpaque_iff.mpr hl)]; exact id
+  | some k =>
+      have hk := List.all_eq_true.mp hP _ (mem_of_lookup hl)
+      cases k <;> simp at hk
+      rw [top_acOnly hl]
+      exact AC.acTop_not_fresh _ f args
 
 /-! ## Run by the engine's own code -/
 

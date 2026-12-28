@@ -1,7 +1,7 @@
 module
 
 import Tamalean.Metatheory.Theories.Multiset.NormalForm
-import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
 import Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Metatheory.Theory.UnionNormalForm
@@ -20,14 +20,13 @@ open Tamalean.Spec
 The exposure analysis (`Tamalean.Engine.Proof.Invariants.ExposureCover`) derives where an honest
 fresh name can reach the attacker from the rules, given which argument positions expose and two
 laws of the carrier.  For the multiset theory with a model's equations, the carrier
-`GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ mun)) D …)` (the layer `D`
-of its destructor equations, and of its ground equations for a model with them), both hold for
-the table `theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`: both arguments of the union, and the
-positions the destructor equations project through.
+`GTheory.ofRTheory (RTheory.withDestructors (rtheory mun) D …)` (the layer `D` of its destructor
+equations, and of its ground equations for a model with them), both hold for the table
+`theoryOpen (rtheory mun) D`: both arguments of the union, and the positions the destructor
+equations project through.
 
 * `exposureLaw_withDestructors`: normalizing an application exposes a name only if a normalized
-  argument does (`ExposureLaw`).  The AC engine only rearranges the elements of its arguments
-  (`AC.ofAC_exposureLaw`).
+  argument does (`ExposureLaw`), by the table's layer-atom law.
 * `unionExposure`: conversely, the normal form of `x ++ y` exposes what the normal form of `x`
   or of `y` exposes (`UnionExposure`), since its elements are theirs
   (`GTheory.UnionCarrier.mem_bag`).  That is the law by which the analysis follows Tamarin's
@@ -48,20 +47,18 @@ open Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (mun : Sig.FunSym)
 
 /-- **The exposure law of the multiset theory with the equations `D`**, for the table
-`theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`. -/
+`theoryOpen (rtheory mun) D`. -/
 theorem exposureLaw_withDestructors (D : DestructorRules Sig.toGTermSignature)
-    (hc : (RTheory.ofAC (AC.acSpec₁ mun)).Composable)
-    (hd : D.DisjointFrom (RTheory.ofAC (AC.acSpec₁ mun))) :
-    ExposureLaw
-      (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ mun)) D hc hd))
-      (theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D) :=
-  AC.ofAC_exposureLaw _ D hc hd
+    (hc : (rtheory mun).Composable) (hd : D.DisjointFrom (rtheory mun)) :
+    ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (rtheory mun) D hc hd))
+      (theoryOpen (rtheory mun) D) :=
+  exposureLaw_theoryOpen _ D hc hd (SymbolNormalizer.layerAtomsClosed (laws mun))
 
 /-- **The converse at the union**, for every carrier of which `mun` is a union and the same
 table: a multiset exposes what a sub-multiset exposes. -/
 theorem unionExposure {mun : Sig.FunSym} {T : GTheory Sig} (hc : T.UnionCarrier mun)
     (D : DestructorRules Sig.toGTermSignature) :
-    UnionExposure T (theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D) (unions mun) :=
+    UnionExposure T (theoryOpen (rtheory mun) D) (unions mun) :=
   hc.unionExposure fun i k => theoryOpen_of_inTheory _ D (unionAt mun).inTheory i k
 
 end Tamalean.Metatheory.Theories.Multiset

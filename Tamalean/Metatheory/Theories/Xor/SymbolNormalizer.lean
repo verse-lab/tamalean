@@ -12,7 +12,7 @@ public import Tamalean.Engine.Theory.XorTable
 unit `zr`, and two equal atoms cancel (`MergeForm.cancel`); `zr` is kept.
 The facts per symbol (`laws`) are the table's (`symbol_normalizer_laws`).  The engine's own
 normalizing constructor `xorTop` is the table's at every application (`top_eq`), and its gates
-and AC declaration are the table's (`isOpaque_eq`, `shapeSafe_eq`, `acSpec_eq`).
+and AC declaration are the table's (`isOpaque_eq`, `acSpec_eq`).
 -/
 
 @[expose] public section
@@ -40,81 +40,12 @@ theorem isOpaque_eq : (perSymbol xr zr).isOpaque = opaqueGate xr zr := by
   simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate]
   split <;> simp_all [eq_comm, beq_eq]
 
-theorem shapeSafe_eq : (perSymbol xr zr).shapeSafe = shapeGate xr := by
-  funext f
-  simp only [SymbolNormalizer.shapeSafe, perSymbol, shapeGate]
-  split <;> simp_all [eq_comm, beq_eq, SymbolNorm.keepsShape]
-
 theorem acSpec_eq : AC.acSpec₁ xr = (perSymbol xr zr).acSpec := by
   unfold SymbolNormalizer.acSpec AC.acSpec₁ SymbolNormalizer.acDecls perSymbol
   congr 1
   split <;> rfl
 
-/-! ## Equal atoms cancel -/
-
-theorem noMerge_iff {L : List (GTerm TSig)} :
-    NoMerge (Merge.cancel (TSig := TSig)) L ↔ L.Nodup := by
-  unfold NoMerge List.Nodup
-  simp only [cancel_mergeable]
-
-/-- Under the key `[k]`, the atoms add up to `k` when it is there an odd number of times. -/
-theorem encAt_eq (k : GTerm TSig) :
-    ∀ L : List (GTerm TSig),
-      encAt Merge.cancel [k] L = if L.count k % 2 = 1 then some k else none
-  | [] => by simp [encAt]
-  | v :: vs => by
-      rw [encAt_cons, encAt_eq k vs, List.count_cons]
-      by_cases hv : v = k
-      · subst hv
-        simp only [valAt, Merge.cancel, ite_true, beq_self_eq_true]
-        by_cases hc : vs.count v % 2 = 1
-        · simp [hc, oplus, Nat.add_mod]
-        · have : vs.count v % 2 = 0 := by omega
-          simp [this, oplus, Nat.add_mod]
-      · have : (v == k) = false := by simp [hv]
-        simp [valAt, Merge.cancel, hv, this]
-
-/-- No atom has a key other than a singleton. -/
-theorem encAt_of_ne (kk : List (GTerm TSig)) (h : ∀ k, kk ≠ [k]) (L : List (GTerm TSig)) :
-    encAt Merge.cancel kk L = none :=
-  encAt_of_forall fun v _ => by simp [valAt, Merge.cancel, Ne.symm (h v)]
-
-theorem denEq_parity (L : List (GTerm TSig)) : DenEq Merge.cancel (parity L) L := by
-  refine ⟨by simp [aliens, Merge.cancel], fun kk => ?_⟩
-  by_cases h : ∃ k, kk = [k]
-  · obtain ⟨k, rfl⟩ := h
-    rw [encAt_eq, encAt_eq, count_parity, Nat.mod_mod]
-  · have h' : ∀ k, kk ≠ [k] := fun k hk => h ⟨k, hk⟩
-    rw [encAt_of_ne kk h', encAt_of_ne kk h']
-
 /-! ## The facts per symbol -/
-
-theorem eq_nil (a : GTerm TSig) :
-    EquationalEq (xorEqs xr zr) (.func xr [a, a]) (.func zr []) := by
-  have h := EquationalEq.equation (E := xorEqs xr zr)
-    (lhs := (.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig))
-    (rhs := .func zr []) (by simp [xorEqs, xorRules]) (fun _ => a)
-  simpa using h
-
-/-- **Merging is cancelling**: two equal atoms add up to `zr`. -/
-theorem merge_laws {Q : GTerm TSig → Prop} :
-    MergeLaws (Merge.cancel (TSig := TSig)) (xorEqs xr zr) xr zr (layer (perSymbol xr zr)) Q :=
-  cancel_laws (by simp [xorEqs, xorRules])
-
-/-- **The sum is the parity of the atoms**, on every pair of terms. -/
-theorem sum_eq_parity (a b : GTerm TSig) :
-    (Merge.cancel (TSig := TSig)).sum xr zr a b =
-      encode xr zr (parity (xflat xr zr a ++ xflat xr zr b)) := by
-  unfold Merge.sum
-  congr 1
-  have hM := merge_laws xr zr (Q := fun _ => True)
-  have hT : ∀ L : List (GTerm TSig), ∀ v ∈ L, True := fun _ _ _ => trivial
-  have hd := denEq_foldr hM (hT []) (L := xflat xr zr a ++ xflat xr zr b) (hT _)
-  rw [List.nil_append] at hd
-  exact eq_of_denEq (insertAll_sorted _ sorted_nil) (parity_sorted _)
-    (noMerge_perm (perm_insertAll_nil _).symm (noMerge_foldr hM (hT []) (by simp [NoMerge]) (hT _)))
-    (noMerge_iff.mpr (parity_nodup _))
-    (((DenEq.of_perm hM (perm_insertAll_nil _) (hT _)).trans hd).trans (denEq_parity _).symm)
 
 /-- **xor's facts per symbol**, from its table. -/
 theorem laws : LawfulSymbolNormalizer (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) := by
@@ -129,7 +60,7 @@ theorem top_eq : xorTop xr zr = (perSymbol xr zr).top := by
     match args with
     | [a, b] =>
         simp only [xorTop, ite_true, SymbolNorm.apply]
-        exact (sum_eq_parity xr zr a b).symm
+        exact (sum_cancel xr zr a b).symm
     | [] => rfl
     | [_] => rfl
     | _ :: _ :: _ :: _ => rfl

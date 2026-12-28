@@ -102,7 +102,4 @@ def xorNorm (xr zr : TSig.FunSym) : GTerm TSig → GTerm TSig := norm (xorTop xr
 @[simp, noinline] def opaqueGate (xr zr : TSig.FunSym) (f : TSig.FunSym) : Bool :=
   !decide (f = xr) && !decide (f = zr)
 
-/-- Shape-preserving heads: everything but `xr`. -/
-@[simp, noinline] def shapeGate (xr : TSig.FunSym) (f : TSig.FunSym) : Bool := !decide (f = xr)
-
 end Tamalean.Engine.Theories.Xor
