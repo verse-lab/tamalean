@@ -50,10 +50,11 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its two declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
-    ⟨ρ msum.sym, ρ tag.sym, Theory.nodup_embed FA hT (l := [msum.sym, tag.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+  symbolsIn ι :=
+    let ρ := ι.fn
+    ⟨ρ msum.sym, ρ tag.sym, ι.nodup_map (l := [msum.sym, tag.sym]) (by decide),
+      by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where

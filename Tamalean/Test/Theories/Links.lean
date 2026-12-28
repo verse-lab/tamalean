@@ -38,6 +38,7 @@ namespace DH
 def theories : List Theory := [Theories.Pairing.theory, Theories.DHGroup.theory]
 abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
 @[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+abbrev interp : Interpretation theories Sig := .embed theories FASig.none
 
 instance destructors : DestructorRules Sig.toGTermSignature where
   rules := pairing theories (by simp [theories])
@@ -45,26 +46,27 @@ instance destructors : DestructorRules Sig.toGTermSignature where
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+theorem wellKinded : SplitAttacker.wellKinded interp = true := by decide +kernel
 
-example : SplitAttacker.baseTheories model = [Theories.DHGroup.theory] := rfl
+example : SplitAttacker.baseTheories theories = [Theories.DHGroup.theory] := rfl
 
 def theorySymbols : Engine.Theories.DHGroup.Symbols Sig.toGTermSignature :=
-  TheoryImpl.symbolsIn (T := Theories.DHGroup.theory) FASig.none (by simp [theories])
+  TheoryImpl.symbolsIn (T := Theories.DHGroup.theory) (interp.map (by simp [theories]))
 
 def rtheory : RTheory Sig.toGTermSignature :=
   RTheory.withDestructors (Theories.DHGroup.rtheory theorySymbols) destructors
     (Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
 
-abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry interp model.protocolRules
 
-instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry interp model.protocolRules))
 instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
-    (SplitAttacker.isNormalizingFor_equations model wellKinded
+    (SplitAttacker.isNormalizingFor_equations interp wellKinded
       (base := (Theories.DHGroup.rtheory theorySymbols).equations)
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -77,6 +79,7 @@ namespace DHModule
 def theories : List Theory := [Theories.Pairing.theory, Theories.DHModule.theory]
 abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
 @[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+abbrev interp : Interpretation theories Sig := .embed theories FASig.none
 
 instance destructors : DestructorRules Sig.toGTermSignature where
   rules := pairing theories (by simp [theories])
@@ -84,26 +87,27 @@ instance destructors : DestructorRules Sig.toGTermSignature where
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+theorem wellKinded : SplitAttacker.wellKinded interp = true := by decide +kernel
 
-example : SplitAttacker.baseTheories model = [Theories.DHModule.theory] := rfl
+example : SplitAttacker.baseTheories theories = [Theories.DHModule.theory] := rfl
 
 def theorySymbols : Engine.Theories.DHModule.Symbols Sig.toGTermSignature :=
-  TheoryImpl.symbolsIn (T := Theories.DHModule.theory) FASig.none (by simp [theories])
+  TheoryImpl.symbolsIn (T := Theories.DHModule.theory) (interp.map (by simp [theories]))
 
 def rtheory : RTheory Sig.toGTermSignature :=
   RTheory.withDestructors (Theories.DHModule.rtheory theorySymbols) destructors
     (Theories.DHModule.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
 
-abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry interp model.protocolRules
 
-instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry interp model.protocolRules))
 instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
-    (SplitAttacker.isNormalizingFor_equations model wellKinded
+    (SplitAttacker.isNormalizingFor_equations interp wellKinded
       (base := (Theories.DHModule.rtheory theorySymbols).equations)
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -116,6 +120,7 @@ namespace Multiset
 def theories : List Theory := [Theories.Pairing.theory, Theories.Multiset.theory]
 abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
 @[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
+abbrev interp : Interpretation theories Sig := .embed theories FASig.none
 
 instance destructors : DestructorRules Sig.toGTermSignature where
   rules := pairing theories (by simp [theories])
@@ -123,26 +128,27 @@ instance destructors : DestructorRules Sig.toGTermSignature where
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+theorem wellKinded : SplitAttacker.wellKinded interp = true := by decide +kernel
 
-example : SplitAttacker.baseTheories model = [Theories.Multiset.theory] := rfl
-example : (SplitAttacker.unionSymbols model).map (·.1.name) = ["mun"] := by decide +kernel
+example : SplitAttacker.baseTheories theories = [Theories.Multiset.theory] := rfl
+example : (SplitAttacker.unionSymbols interp).map (·.1.name) = ["mun"] := by decide +kernel
 
 def theorySymbols : Engine.Theories.Multiset.Symbols Sig.toGTermSignature :=
-  TheoryImpl.symbolsIn (T := Theories.Multiset.theory) FASig.none (by simp [theories])
+  TheoryImpl.symbolsIn (T := Theories.Multiset.theory) (interp.map (by simp [theories]))
 
 def rtheory : RTheory Sig.toGTermSignature :=
   RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ theorySymbols.mun)) destructors
     (AC.ofAC_composable _) ⟨by decide, by decide, by decide⟩
 
-abbrev registry : GRuleRegistry Sig := SplitAttacker.registry model
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry interp model.protocolRules
 
-instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry interp model.protocolRules))
 instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
-    (SplitAttacker.isNormalizingFor_equations model wellKinded
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl model rfl s t).symm)
+    (SplitAttacker.isNormalizingFor_equations interp wellKinded
+      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 

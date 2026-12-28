@@ -49,8 +49,8 @@ instance equationalTheory : Engine.EquationalTheory Symbols where
 
 /-- In a model with the theory, its declaration. -/
 instance impl : Engine.TheoryImpl theory Symbols where
-  symbolsIn FA hT := ⟨(Theory.embed FA hT).fn comb.sym, rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+  symbolsIn ι := ⟨ι.fn comb.sym, by simp only [List.map, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 open Tamalean.Engine in
 /-- **The theory, described per symbol**: `comb` is associative and commutative, with no unit and

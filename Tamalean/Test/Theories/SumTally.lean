@@ -96,15 +96,15 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its nine declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ MSum.msum.sym, ρ MSum.tag.sym, ρ HEnc.henc.sym, ρ HEnc.hdec.sym, ρ HEnc.pk.sym,
       ρ HEnc.hadd.sym, ρ HEnc.hunit.sym, ρ HEnc.padd.sym, ρ HEnc.pzero.sym,
-      Theory.nodup_embed FA hT
+      ι.nodup_map
         (l := [MSum.msum.sym, MSum.tag.sym, HEnc.henc.sym, HEnc.hdec.sym, HEnc.pk.sym,
           HEnc.hadd.sym, HEnc.hunit.sym, HEnc.padd.sym, HEnc.pzero.sym]) (by decide),
-      rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+      by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 variable (S : Symbols TSig)
 

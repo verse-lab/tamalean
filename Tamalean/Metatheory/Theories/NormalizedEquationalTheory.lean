@@ -61,17 +61,16 @@ namespace NormalizedEquationalTheory
 variable {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **The rewrite theory's equations prove what the base equations of a model whose one base
-theory `T` the theory implements prove**, at `T`'s symbols in the model
+/-- **The rewrite theory's equations prove what the base equations of theories whose one base
+theory `T` the theory implements prove**, at `T`'s symbols in `Sig`
 (`SplitAttacker.isNormalizingFor_equations` reads it). -/
-theorem equationalEq_builtin_equations {T : Theory} [TheoryImpl T Symbols] {FA : FASig}
-    (M : DYModel FA) [Destructors (Model.sig M.theories FA).toGTermSignature]
-    (hb : SplitAttacker.baseTheories M = [T]) (s t) :
-    EquationalEq (rtheory (TheoryImpl.symbolsIn (T := T) FA
-      (SplitAttacker.mem_of_baseTheories_eq M hb))).equations s t ↔
-      EquationalEq (SplitAttacker.baseEquations M) s t :=
+theorem equationalEq_builtin_equations {T : Theory} [TheoryImpl T Symbols] {theories : List Theory}
+    (ι : Interpretation theories Sig) (hb : SplitAttacker.baseTheories theories = [T]) (s t) :
+    EquationalEq (rtheory (TheoryImpl.symbolsIn (T := T)
+      (ι.map (SplitAttacker.mem_of_baseTheories_eq hb)))).equations s t ↔
+      EquationalEq (SplitAttacker.baseEquations ι) s t :=
   (SplitAttacker.equationalEq_iff_of_mem (rtheory_equations _) s t).trans
-    (SplitAttacker.equationalEq_baseEquations_of_impl M hb s t).symm
+    (SplitAttacker.equationalEq_baseEquations_of_impl ι hb s t).symm
 
 /-- **The carrier of a model over the theory with ground equations** (the layer of its destructor
 equations `D` and its ground equations `G` on the theory) reads its destructor equations
