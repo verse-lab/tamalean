@@ -25,8 +25,6 @@ prove generically: those of exponentiation, and the search's tables.
   `exp(b, e)` with `b` canonical, not an `exp` node, not `DH-neutral`, and `e` canonical, not
   `one` (`canon_exp`); the exponent layer maps canonical arguments to canonical terms
   (`canon_expTop`).
-* **The tower rule on normal forms** (`expTop_tower_canon`): the group product is associative
-  (on all terms, `gmul_assoc`) with `one` as a two-sided unit on canonical terms.
 * **The exponent layer's steps** (`eq_exp_one`, `eq_exp_neutral`, `eq_exp_exp`), and the group
   laws (`hasGroup`).
 * **The variants of exponentiation**, **the group of exponents** and **the tower head**, which
@@ -162,10 +160,6 @@ theorem gmul_one_left_of_canon {a : GTerm TSig} (ha : Canon S a) :
     gmul S.mult S.inv S.one (.func S.one []) a = a :=
   PerSymbol.gmul_one_left_of_canon (top_mult S) (top_inv S) ha
 
-theorem gmul_one_right_of_canon {a : GTerm TSig} (ha : Canon S a) :
-    gmul S.mult S.inv S.one a (.func S.one []) = a :=
-  PerSymbol.gmul_one_right_of_canon (top_mult S) (top_inv S) ha
-
 private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
     (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
   have := List.sizeOf_lt_of_mem h
@@ -265,9 +259,6 @@ theorem canon_norm (t : GTerm TSig) : Canon S (norm (top S) t) := by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ha
       exact ih q hq
 
-theorem canon_of_isNormalized {t : GTerm TSig} (h : IsNormalized (top S) t) : Canon S t :=
-  h ▸ canon_norm S t
-
 /-- A subterm of a canonical term is canonical. -/
 theorem canon_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t) (ht : Canon S t) :
     Canon S u := by
@@ -275,43 +266,9 @@ theorem canon_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t) (ht : Canon S
   | refl => exact ht
   | func ha _ ih => exact ih (((canon_func S _ _).mp ht).1 _ ha)
 
-/-- **The subterm law**: a subterm of a normal form is a normal form. -/
-theorem top_subtermNormal : SubtermNormal (norm (top S)) :=
-  fun _ _ ht hsub => canon_norm_eq S _ (canon_of_subterm S hsub (canon_of_isNormalized S ht))
-
-/-- **`NormalizerCert.output_normal`**. -/
-theorem top_output_normal :
-    ∀ f args, (∀ a ∈ args, IsNormalized (top S) a) → IsNormalized (top S) (top S f args) := by
-  intro f args h
-  exact canon_norm_eq S _ (canon_top S f args (fun a ha => canon_of_isNormalized S (h a ha)))
-
 end Canonical
 
-/-! ## §3  The tower rule -/
-
-section Agree
-
-variable (S : Symbols TSig)
-
-/-- **The tower rule on normal forms**, the group instance of the monoid's generic
-`expTop_tower`: the product is associative on all terms and has `one` as a two-sided
-unit on canonical ones. -/
-theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y)
-    (hZ : Canon S Z) :
-    expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one)
-        (expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) X Y) Z =
-      expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) X
-        (gmul S.mult S.inv S.one Y Z) := by
-  refine DHMonoid.expTop_tower (Canon S) (fun a ha => gmul_one_left_of_canon S ha)
-    (fun a ha => gmul_one_right_of_canon S ha) (fun a b c _ _ _ => gmul_assoc a b c) hY hZ ?_
-  intro X' E' hXe
-  subst hXe
-  obtain ⟨_, hE, hE1, hX'n, hX'a⟩ := (canon_exp S).mp hX
-  exact ⟨hE, hE1, hX'n, hX'a⟩
-
-end Agree
-
-/-! ## §4  The steps -/
+/-! ## §3  The steps -/
 
 section Steps
 
@@ -350,7 +307,7 @@ theorem eq_exp_exp (x y z : GTerm TSig) :
 
 end Steps
 
-/-! ## §5  The search's tables -/
+/-! ## §4  The search's tables -/
 
 section RTheoryObligations
 

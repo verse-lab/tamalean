@@ -304,19 +304,6 @@ theorem gList_sorted {P : List (GTerm TSig)} (hP : Sorted P) (Q : List (GTerm TS
   | [] => exact hP
   | q :: qs => exact sortedInsert_sorted TermOrder.le_total TermOrder.le_trans' _ hP
 
-/-- A Lankford normal form that is a fresh name has that name as a numerator atom. -/
-theorem genc_eq_fresh {P Q : List (GTerm TSig)} {n : Nat}
-    (h : genc mult inv one P Q = .fresh n) : GTerm.fresh n ∈ P := by
-  have hl := ACU.encode_eq_fresh h
-  match Q, hl with
-  | [], hl => rw [gList_nil] at hl; rw [hl]; simp
-  | q :: qs, hl =>
-      have hmem : GTerm.fresh n ∈ sortedInsert (.func inv [encode mult one (q :: qs)]) P := by
-        rw [← gList_cons, hl]; simp
-      rcases sortedInsert_mem hmem with h' | h'
-      · cases h'
-      · exact h'
-
 end Encode
 
 /-! ## §3  Cancellation and the canonical pair -/
@@ -537,15 +524,6 @@ theorem gmul_one_left (a : GTerm TSig) :
 theorem gmul_one_right (a : GTerm TSig) :
     gmul mult inv one a (.func one []) = gNF mult inv one (gflat mult inv one a) := by
   rw [gmul, gflat_one, gadd_nil_right]
-
-/-- A product that is a fresh name exposes a fresh numerator atom of a factor. -/
-theorem gNF_eq_fresh {X : SBag TSig} {n : Nat} (h : gNF mult inv one X = .fresh n) :
-    GTerm.fresh n ∈ X.1 := by
-  rw [gNF_def] at h
-  have h1 := genc_eq_fresh h
-  obtain ⟨c1, _⟩ := count_nfPair (GTerm.fresh n) X
-  have := List.count_pos_iff.mpr h1
-  exact List.count_pos_iff.mp (by omega)
 
 /-! ### Degrees
 

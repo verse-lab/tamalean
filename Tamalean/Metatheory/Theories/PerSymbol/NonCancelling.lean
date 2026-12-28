@@ -792,20 +792,6 @@ theorem TableCarrier.layerAtomsLaw (C : TableCarrier T P) (h : Laws P E rules) :
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ha
   exact ⟨v, hv, hwa⟩
 
-/-- **The carrier of a model over the theory leaves the layer only as an argument** at a symbol
-whose entry cancels at most to an argument, with any layer of equations on it. -/
-theorem offLayer_withDestructors_at {f : Sig.FunSym}
-    (hsym : ∀ k, P.lookup f = some k → SymbolNonCancelling P f k)
-    (hf : RTheory.theorySymbol (rtheory P E rules h) f = true) (args : List Sig.GTerm)
-    (hargs : ∀ a ∈ args,
-      (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm a = a)
-    (hoff : onLayer (RTheory.theorySymbol (rtheory P E rules h))
-      ((GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
-        (.func f args)) = false) :
-    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
-      (.func f args) ∈ args :=
-  (TableCarrier.withDestructors h D hc hd).offLayer_at h hsym hf args hargs hoff
-
 /-- **The carrier of a model over the theory leaves the layer only as an argument**, with any
 layer of equations on it. -/
 theorem offLayerArgument_withDestructors (hn : NonCancelling P) :

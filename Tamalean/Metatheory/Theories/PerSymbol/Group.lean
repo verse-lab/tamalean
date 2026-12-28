@@ -20,8 +20,8 @@ Lankford normal forms (`DHGroup.gmul`, `DHGroup.ginv`), for a normalizing constr
 * normal forms are AC-normal for `mult` (`group_acCanon`);
 * neither the product nor the inverse brings in a layer atom (`layerAtoms_gmul`,
   `layerAtoms_ginv`);
-* AC and Lankford's equations (`lankford`, the group's axioms among them) have one normal form on
-  both sides (`agree_groupAC`, `agree_group`); AC and the axioms (`SymbolNorm.groupEquations`) give
+* Lankford's equations (`lankford`, the group's axioms among them) have one normal form on
+  both sides (`agree_group`); AC and the axioms (`SymbolNorm.groupEquations`) give
   the laws the group's steps use (`hasGroup_of_mem`).
 
 The steps themselves, which do not depend on `nm`, are `DHGroup.Signed`'s.
@@ -628,18 +628,6 @@ theorem groupEquations_sub_lankford {e : GTermPattern TSig × GTermPattern TSig}
 variable (hm : ∀ a b, nm mult [a, b] = gmul mult inv one a b)
   (hi : ∀ a, nm inv [a] = ginv mult inv one a) (ho : nm one [] = .func one [])
   (htop : TopCanon nm)
-
-include hm hi htop in
-/-- AC of `mult` has one normal form on both sides: both have the same coefficients. -/
-theorem agree_groupAC {e : GTermPattern TSig × GTermPattern TSig}
-    (he : e ∈ (⟨mult⟩ : AC.SpineDecl TSig).equations) (σ : TermValuation TSig) :
-    norm nm (e.1.eval σ) = norm nm (e.2.eval σ) := by
-  refine canon_ext_coef hm hi (canon_norm htop _) (canon_norm htop _) fun v => ?_
-  simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
-    List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl <;>
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-      norm_func, hm, coef_gmul] <;> omega
 
 include hm hi ho htop in
 /-- Each of Lankford's equations has one normal form on both sides. -/
