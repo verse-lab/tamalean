@@ -11,9 +11,7 @@ A sorted list is the canonical representative of a multiset (`Sorted.sorted_eq_o
 This module adds the one operation a *nilpotent* AC symbol needs on top of that:
 `cancelPairs` deletes equal adjacent pairs.  On a sorted list equal elements are
 adjacent, so what survives is exactly the elements of odd multiplicity, each once
-(`count_cancelPairs`): the list's **parity vector**.  `cancel_canon` is the payoff —
-two sorted lists with the same parities cancel to the same list — and it is what
-makes xor's normal form (in the separate theory library) a function of the parity vector.
+(`count_cancelPairs`): the list's **parity vector**.
 
 Structural recursion only: the kernel evaluates `cancelPairs` under `decide`.
 
@@ -134,16 +132,6 @@ theorem cancelPairs_of_nodup : ∀ {l : List (GTerm TSig)}, l.Nodup → cancelPa
       have hxy : x ≠ y := fun h => (List.nodup_cons.mp hn).1 (by simp [h])
       rw [ite_eq_right hxy, ih₂ (List.nodup_cons.mp hn).2]
 
-/-- **Canonicity.**  Two sorted lists with the same parity for every element cancel to
-the same list. -/
-theorem cancel_canon {l₁ l₂ : List (GTerm TSig)} (h₁ : Sorted l₁) (h₂ : Sorted l₂)
-    (hc : ∀ x, List.count x l₁ % 2 = List.count x l₂ % 2) :
-    cancelPairs l₁ = cancelPairs l₂ := by
-  refine sorted_eq_of_perm (cancelPairs_sorted h₁) (cancelPairs_sorted h₂) ?_
-  rw [List.perm_iff_count]
-  intro x
-  rw [count_cancelPairs x h₁, count_cancelPairs x h₂, hc]
-
 /-! ## The parity normal form of an arbitrary list -/
 
 theorem perm_insertAll_nil (l : List (GTerm TSig)) : (insertAll l []).Perm l := by
@@ -164,14 +152,6 @@ theorem mem_of_mem_parity {x : GTerm TSig} {l : List (GTerm TSig)} (h : x ∈ pa
     x ∈ l := by
   have := mem_insertAll.mp (mem_of_mem_cancelPairs h)
   simpa using this
-
-/-- `parity` depends only on the parity vector of its input. -/
-theorem parity_eq {l₁ l₂ : List (GTerm TSig)}
-    (hc : ∀ x, List.count x l₁ % 2 = List.count x l₂ % 2) : parity l₁ = parity l₂ := by
-  refine cancel_canon (insertAll_sorted l₁ sorted_nil) (insertAll_sorted l₂ sorted_nil) ?_
-  intro x
-  rw [(perm_insertAll_nil l₁).count_eq,
-    (perm_insertAll_nil l₂).count_eq, hc]
 
 /-- A sorted duplicate-free list is its own parity normal form. -/
 theorem parity_of_sorted_nodup {l : List (GTerm TSig)} (hs : Sorted l) (hn : l.Nodup) :

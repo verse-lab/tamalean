@@ -109,61 +109,6 @@ inductive RealRun (S : GActionPattern Sig → TimeMetaId → Prop) :
       RealRun S gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ) σf ρf →
       RealRun S ((G, i) :: gs) σ ρ σf ρf
 
-/-- **A matcher that finds nothing finds nothing at the end of any run**: where `findGuardMatch`
-returns `none`, its continuation returns `none` at the bindings every run through observations of
-the list ends with. -/
-theorem findGuardMatch_eq_none_of_run {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
-    {S : GActionPattern Sig → TimeMetaId → Prop}
-    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf)
-    (h : findGuardMatch obs modE same p gs σ ρ = none) : p σf ρf = none := by
-  induction hr with
-  | nil => simpa [findGuardMatch] using h
-  | @cons G i gs σ σ' σf ρ ρf A s hA hhead hρ hm _ ih =>
-      apply ih
-      obtain ⟨An, hmem⟩ := hS A s hA
-      unfold findGuardMatch at h
-      have h1 := List.findSome?_eq_none_iff.mp h _ hmem
-      simp only [hhead, hρ, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
-        hm, Option.bind_some] at h1
-      split at h1
-      · cases h1
-      · assumption
-
-/-- A run through the observations of one predicate is a run through those of a larger one. -/
-theorem RealRun.mono {S S' : GActionPattern Sig → TimeMetaId → Prop}
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf)
-    (hS : ∀ G ∈ gs.map Prod.fst, ∀ A s, S A s → G.sameHead A = true → S' A s) :
-    RealRun S' gs σ ρ σf ρf := by
-  induction hr with
-  | nil => exact .nil
-  | cons hA hhead hρ hm _ ih =>
-      refine .cons (hS _ List.mem_cons_self _ _ hA hhead) hhead hρ hm
-        (ih fun G hG => hS G (List.mem_cons_of_mem _ hG))
-
-/-- **A run through the context's observations, each matched syntactically, is a run of the
-matcher** (`ModRun`), whatever it matches modulo the theory: the matcher tries the syntactic match
-first. -/
-theorem RealRun.modRun {S : GActionPattern Sig → TimeMetaId → Prop}
-    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same : Bindings Sig → Bindings Sig → Bool}
-    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf) :
-    ModRun obs modE same gs σ ρ σf ρf := by
-  induction hr with
-  | nil => exact .nil
-  | cons hA hhead hρ hm _ ih =>
-      obtain ⟨An, hmem⟩ := hS _ _ hA
-      exact .syn hmem hhead hρ hm ih
-
 /-! ## What the saturation reads -/
 
 /-- **The observations the saturation matches a guard against, of those the context has**: each

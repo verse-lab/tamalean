@@ -184,58 +184,6 @@ theorem captureFree_of_lt : ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.G
         · rename_i hji; exact .inl hji.symm
         · exact hρ j
 
-/-- A metavariable a substitution puts for a free variable of a pattern is one of the
-instance's. -/
-theorem GActionPattern.mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPattern)
-    {x m : TermMetaId} (hm : m ∈ (σ x).metas) (A : GActionPattern Sig) (hx : x ∈ A.metas) :
-    m ∈ (A.subst σ).metas := by
-  cases A with
-  | Fresh t | K t | KU t => exact GTermPattern.mem_metas_subst_of_mem σ hm t hx
-  | ProtoAction s args =>
-      simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap] at hx
-      obtain ⟨a, ha, hxa⟩ := hx
-      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
-        List.mem_map]
-      exact ⟨_, ⟨a, ha, rfl⟩, GTermPattern.mem_metas_subst_of_mem σ hm a hxa⟩
-
-/-- **A metavariable a substitution puts for a free variable of a formula is one of the
-instance's.** -/
-theorem mem_termMetas_subst_of_free : ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern}
-    {ρ : TimeMetaId → TimeMetaId} {x m : TermMetaId}, x ∈ φ.freeTermMetas →
-    m ∈ (σ x).metas → m ∈ (φ.subst σ ρ).termMetas
-  | .tt, _, _, _, _, h, _ | .ff, _, _, _, _, h, _ => by simp [NNFFormula.freeTermMetas] at h
-  | .atom b a, σ, ρ, x, m, hx, hm => by
-      have key : m ∈ (a.subst σ ρ).toTrace.termMetas := by
-        cases a with
-        | action A i =>
-            simp only [NNFFormula.freeTermMetas, FormulaAtom.toTrace,
-              TraceFormula.termMetas] at hx
-            simpa [FormulaAtom.subst, FormulaAtom.toTrace, TraceFormula.termMetas] using
-              GActionPattern.mem_metas_subst_of_mem σ hm A hx
-        | mEq l r =>
-            simp only [NNFFormula.freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas,
-              List.mem_append] at hx
-            simp only [FormulaAtom.subst, FormulaAtom.toTrace, TraceFormula.termMetas,
-              List.mem_append]
-            exact hx.imp (GTermPattern.mem_metas_subst_of_mem σ hm l)
-              (GTermPattern.mem_metas_subst_of_mem σ hm r)
-        | tLt _ _ | tEq _ _ =>
-            simp [NNFFormula.freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas] at hx
-      cases b <;> simpa [NNFFormula.subst, NNFFormula.termMetas, NNFFormula.toTrace,
-        TraceFormula.termMetas] using key
-  | .and l r, σ, ρ, x, m, hx, hm | .or l r, σ, ρ, x, m, hx, hm => by
-      simp only [NNFFormula.freeTermMetas, List.mem_append] at hx
-      simp only [NNFFormula.subst, NNFFormula.termMetas, NNFFormula.toTrace,
-        TraceFormula.termMetas, List.mem_append]
-      exact hx.imp (fun h => mem_termMetas_subst_of_free l h hm)
-        (fun h => mem_termMetas_subst_of_free r h hm)
-  | .allM s y b, σ, ρ, x, m, hx, hm | .exM s y b, σ, ρ, x, m, hx, hm => by
-      simp only [NNFFormula.freeTermMetas, List.mem_filter, decide_eq_true_eq] at hx
-      have hm' : m ∈ (shadowT σ y x).metas := by simp only [shadowT, hx.2, ↓reduceIte]; exact hm
-      exact mem_termMetas_subst_of_free b hx.1 hm'
-  | .allT i b, σ, ρ, x, m, hx, hm | .exT i b, σ, ρ, x, m, hx, hm =>
-      mem_termMetas_subst_of_free b hx hm
-
 /-- **The slot a substitution puts for a free slot of a formula is one of the instance's.** -/
 theorem mem_timeMetas_subst_of_free : ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern}
     {ρ : TimeMetaId → TimeMetaId} {i : TimeMetaId}, i ∈ φ.freeTimeMetas →
@@ -669,19 +617,6 @@ theorem mem_termMetas_toNormal_of_argwiseIn (T : GTheory Sig) {k : TermMetaId} :
       simp only [NNFFormula.argwiseIn] at h
       simpa [NNFFormula.toNormal, NNFFormula.termMetas, NNFFormula.toTrace,
         TraceFormula.termMetas] using mem_termMetas_toNormal_of_argwiseIn T b bound hk h
-
-/-- A conjunction of atoms is not false. -/
-theorem falsish_of_conjSignedAtoms : ∀ {φ : NNFFormula Sig} {atoms : List (Bool × FormulaAtom Sig)},
-    conjSignedAtoms φ = some atoms → φ.falsish = false
-  | .atom _ _, _, _ => rfl
-  | .and l r, atoms, h => by
-      simp only [conjSignedAtoms] at h
-      split at h
-      · rename_i ls rs hl hr
-        simp [NNFFormula.falsish, falsish_of_conjSignedAtoms hl, falsish_of_conjSignedAtoms hr]
-      · cases h
-  | .tt, _, h | .ff, _, h | .or _ _, _, h | .allM _ _ _, _, h | .exM _ _ _, _, h
-  | .allT _ _, _, h | .exT _ _, _, h => by simp [conjSignedAtoms] at h
 
 /-- **A time existential whose bound slot occurs in a body of atoms opens with progress**: one
 of the atoms mentions the bound slot. -/

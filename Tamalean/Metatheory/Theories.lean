@@ -54,7 +54,6 @@ public import Tamalean.Metatheory.Theory.FreshSubtermSound
 public import Tamalean.Metatheory.Theory.RTheoryFreshSound
 public import Tamalean.Metatheory.Normalized.QuotientTransfer
 public import Tamalean.Metatheory.Theory.DestructorConservativeSound
-public import Tamalean.Metatheory.Normalized.StandardRegistrySound
 public import Tamalean.Metatheory.Proof.Uniqueness.Lineage
 public import Tamalean.Metatheory.Theory.DestructorAlienHead
 public import Tamalean.Metatheory.Proof.Sources.Deduction

@@ -535,28 +535,6 @@ theorem evaluationMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier r
     ne_solvePremise_of_mem_evaluationMoves hr, ne_chainStep_of_mem_evaluationMoves hr⟩) none
     (fun _ h => by cases h) m h
 
-/-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
-cases kept where they progress or where there are none) is checked, with those cases. -/
-theorem mem_filterMap_accept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
-    {next : Supply} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rs.filterMap fun r =>
-      match prunedCasesR registry D next ctx r with
-      | some [] => some (r, [])
-      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
-      | none => none) :
-    prunedCasesR registry D next ctx m.1 = some m.2 := by
-  obtain ⟨r, -, hr⟩ := List.mem_filterMap.mp h
-  split at hr
-  · rename_i hc
-    cases hr
-    exact hc
-  · split at hr
-    · cases hr
-      assumption
-    · cases hr
-  · cases hr
-
 /-- An eager collision the search takes is checked, with the cases it keeps. -/
 theorem collisionCases_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx rc : Ctx Sig}

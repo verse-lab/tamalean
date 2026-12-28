@@ -275,25 +275,6 @@ theorem eq_of_eval_eq (p q : GTermPattern TSig) (h : ∀ θ : TermValuation TSig
     p = q :=
   eq_of_eval_eq_names p q fun θ _ => h θ
 
-/-- **Two lists of patterns with one value under every valuation into fresh names are one list**
-(`eq_of_eval_eq_names`). -/
-theorem eq_of_map_eval_eq_names : ∀ (args bs : List (GTermPattern TSig)),
-    (∀ θ, NamesOnly θ → args.map (eval · θ) = bs.map (eval · θ)) → args = bs
-  | [], [], _ => rfl
-  | [], _ :: _, h => by have := h (fun _ => .fresh 0) fun _ => ⟨0, rfl⟩; simp at this
-  | _ :: _, [], h => by have := h (fun _ => .fresh 0) fun _ => ⟨0, rfl⟩; simp at this
-  | a :: as, b :: bs, h => by
-      have hab : ∀ θ : TermValuation TSig, NamesOnly θ → a.eval θ = b.eval θ := fun θ hθ => by
-        have := h θ hθ
-        simp only [List.map_cons, List.cons.injEq] at this
-        exact this.1
-      have hrest : ∀ θ : TermValuation TSig, NamesOnly θ →
-          as.map (eval · θ) = bs.map (eval · θ) := fun θ hθ => by
-        have := h θ hθ
-        simp only [List.map_cons, List.cons.injEq] at this
-        exact this.2
-      rw [eq_of_eval_eq_names a b hab, eq_of_map_eval_eq_names as bs hrest]
-
 end GTermPattern
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
@@ -308,31 +289,6 @@ open Tamalean.Spec.GFact (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **Two facts with one value under every valuation into fresh names are one fact**
-(`GTermPattern.eq_of_eval_eq_names`). -/
-theorem eq_of_eval_eq_names (F G : GFactPattern Sig)
-    (h : ∀ θ, GTermPattern.NamesOnly θ → F.eval θ = G.eval θ) : F = G := by
-  have hθ₀ := h (fun _ => .fresh 0) fun _ => ⟨0, rfl⟩
-  cases F <;> cases G <;> simp only [eval, reduceCtorEq] at hθ₀
-  case ProtoFact.ProtoFact s args s' bs =>
-    simp only [GFact.ProtoFact.injEq] at hθ₀
-    obtain ⟨rfl, -⟩ := hθ₀
-    refine congrArg _ (GTermPattern.eq_of_map_eval_eq_names args bs fun θ hθ => ?_)
-    have := h θ hθ
-    simp only [eval, GFact.ProtoFact.injEq, true_and] at this
-    exact this
-  all_goals
-    rename_i t u
-    exact congrArg _ (GTermPattern.eq_of_eval_eq_names t u fun θ hθ => by
-      have := h θ hθ
-      simp only [eval] at this
-      injection this)
-
-/-- **Two facts with one value under every valuation are one fact** (`eq_of_eval_eq_names`). -/
-theorem eq_of_eval_eq (F G : GFactPattern Sig) (h : ∀ θ : Sig.TermValuation, F.eval θ = G.eval θ) :
-    F = G :=
-  eq_of_eval_eq_names F G fun θ _ => h θ
-
 end GFactPattern
 
 namespace GActionPattern
@@ -340,26 +296,6 @@ namespace GActionPattern
 open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- **Two actions with one value under every valuation into fresh names are one action**
-(`GTermPattern.eq_of_eval_eq_names`). -/
-theorem eq_of_eval_eq_names (A B : GActionPattern Sig)
-    (h : ∀ θ, GTermPattern.NamesOnly θ → A.eval θ = B.eval θ) : A = B := by
-  have hθ₀ := h (fun _ => .fresh 0) fun _ => ⟨0, rfl⟩
-  cases A <;> cases B <;> simp only [eval, reduceCtorEq] at hθ₀
-  case ProtoAction.ProtoAction s args s' bs =>
-    simp only [GAction.ProtoAction.injEq] at hθ₀
-    obtain ⟨rfl, -⟩ := hθ₀
-    refine congrArg _ (GTermPattern.eq_of_map_eval_eq_names args bs fun θ hθ => ?_)
-    have := h θ hθ
-    simp only [eval, GAction.ProtoAction.injEq, true_and] at this
-    exact this
-  all_goals
-    rename_i t u
-    exact congrArg _ (GTermPattern.eq_of_eval_eq_names t u fun θ hθ => by
-      have := h θ hθ
-      simp only [eval] at this
-      injection this)
 
 end GActionPattern
 
@@ -722,57 +658,6 @@ theorem _root_.Tamalean.Spec.GTermPattern.eq_of_evalT_eq {T : GTheory Sig}
   GTermPattern.eq_of_eval_eq_names p q fun θ hθ => by
     rw [← GTermPattern.evalT_eq_eval_of_names hT hθ hp,
       ← GTermPattern.evalT_eq_eval_of_names hT hθ hq]
-    exact h θ
-
-/-- The normal forms of the arguments of a list without destructors are their values. -/
-theorem map_evalT_eq_of_names {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
-    {θ : Sig.TermValuation} (hθ : GTermPattern.NamesOnly θ) {args : List Sig.GTermPattern}
-    (h : args.all GTerm.constructorOnly = true) :
-    (args.map (GTerm.eval · θ)).map T.normTerm = args.map (GTerm.eval · θ) := by
-  rw [List.map_map]
-  exact List.map_congr_left fun a ha =>
-    GTermPattern.evalT_eq_eval_of_names hT hθ (List.all_eq_true.mp h a ha)
-
-/-- **Over a carrier that commutes with every constructor, two facts without destructors with one
-normal form under every valuation are one fact** (`GTermPattern.eq_of_evalT_eq`). -/
-theorem _root_.Tamalean.Spec.GFactPattern.eq_of_evalT_eq {T : GTheory Sig}
-    (hT : T.NormArgwiseOnConstructors) {F G : GFactPattern Sig} (hF : F.constructorOnly = true)
-    (hG : G.constructorOnly = true) (h : ∀ θ, F.evalT T θ = G.evalT T θ) : F = G := by
-  have e : ∀ {θ : Sig.TermValuation}, GTermPattern.NamesOnly θ → ∀ H : GFactPattern Sig,
-      H.constructorOnly = true → H.evalT T θ = H.eval θ := by
-    intro θ hθ H hH
-    unfold GFactPattern.evalT
-    rw [T.normFact_eq]
-    cases H with
-    | ProtoFact s args =>
-        simp only [GFact.eval, GFact.mapTerms, GFact.constructorOnly] at hH ⊢
-        rw [map_evalT_eq_of_names hT hθ hH]
-    | _ =>
-        simp only [GFact.eval, GFact.mapTerms, GFact.constructorOnly] at hH ⊢
-        rw [show T.normTerm _ = _ from GTermPattern.evalT_eq_eval_of_names hT hθ hH]
-  exact GFactPattern.eq_of_eval_eq_names F G fun θ hθ => by
-    rw [← e hθ F hF, ← e hθ G hG]
-    exact h θ
-
-/-- **Over a carrier that commutes with every constructor, two actions without destructors with
-one normal form under every valuation are one action** (`GTermPattern.eq_of_evalT_eq`). -/
-theorem _root_.Tamalean.Spec.GActionPattern.eq_of_evalT_eq {T : GTheory Sig}
-    (hT : T.NormArgwiseOnConstructors) {A B : GActionPattern Sig} (hA : A.constructorOnly = true)
-    (hB : B.constructorOnly = true) (h : ∀ θ, A.evalT T θ = B.evalT T θ) : A = B := by
-  have e : ∀ {θ : Sig.TermValuation}, GTermPattern.NamesOnly θ → ∀ H : GActionPattern Sig,
-      H.constructorOnly = true → H.evalT T θ = H.eval θ := by
-    intro θ hθ H hH
-    unfold GActionPattern.evalT
-    rw [T.normAction_eq]
-    cases H with
-    | ProtoAction s args =>
-        simp only [GAction.eval, GAction.mapTerms, GAction.constructorOnly] at hH ⊢
-        rw [map_evalT_eq_of_names hT hθ hH]
-    | _ =>
-        simp only [GAction.eval, GAction.mapTerms, GAction.constructorOnly] at hH ⊢
-        rw [show T.normTerm _ = _ from GTermPattern.evalT_eq_eval_of_names hT hθ hH]
-  exact GActionPattern.eq_of_eval_eq_names A B fun θ hθ => by
-    rw [← e hθ A hA, ← e hθ B hB]
     exact h θ
 
 /-! ## The solutions only become fewer -/

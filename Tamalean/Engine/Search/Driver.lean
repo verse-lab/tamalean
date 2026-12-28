@@ -1785,8 +1785,7 @@ leaf closed as the search closes one.  `none` when a step is taken neither way, 
 not close: the plan needs the substitution.  A plan that checks at `ctx` as it is, is returned
 as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spelled with `?y`
 replaced too.  Each step is taken at its context with the cases the search's judgement reads
-(`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx` (`respell_checks`,
-in `Metatheory/Search/CertifyData.lean`). -/
+(`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx`. -/
 @[expose] def respell (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId)
@@ -1828,10 +1827,9 @@ traces the criteria keep, with the data `D` it is given: `synthPlanE`, which clo
 pattern, passes the criteria's data, and `outline`, which does not, passes it without the
 patterns (`CriteriaData.withoutPatterns`).  A substitution is tested with the steps below it
 spelled as before it where the context without it refuses them (`respell`), which takes each
-step with the cases that test reads, so that a plan it returns is one the test accepts at `ctx`
-(`respell_checks`); the respelled plan is kept where its steps' data apply no destructor too
-(`dataKept`): so every plan `dropStep` returns in place of its argument is one the search keeps
-(`planKept`, `dropStep_kept`), and the minimisation, `respell` too, stays untrusted. -/
+step with the cases that test reads, so that a plan it returns is one the test accepts at `ctx`;
+the respelled plan is kept where its steps' data apply no destructor too (`dataKept`).  The
+minimisation, `respell` too, is untrusted. -/
 @[expose] def dropStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as

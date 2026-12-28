@@ -71,7 +71,6 @@ public import Tamalean.Metatheory.Normalized.NoTextbookKnowledge
 public import Tamalean.Metatheory.Theory.NormalizationSpecSound
 public import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Metatheory.Normalized.Origination
-public import Tamalean.Metatheory.Normalized.StandardRegistrySound
 public import Tamalean.Metatheory.Normalized.Providers
 public import Tamalean.Metatheory.Normalized.ProvidersReplay
 public import Tamalean.Metatheory.Search.SolvedFormSound
@@ -275,7 +274,6 @@ public import Tamalean.Metatheory.Search.LaidRules
 public import Tamalean.Metatheory.Search.LaidFresh
 public import Tamalean.Metatheory.Search.OpeningMoves
 public import Tamalean.Metatheory.Search.GraphProgress
-public import Tamalean.Metatheory.Search.UnifiedFacts
 public import Tamalean.Metatheory.Search.EdgeMoves
 public import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
 public import Tamalean.Metatheory.Proof.Checker.SolveForSound

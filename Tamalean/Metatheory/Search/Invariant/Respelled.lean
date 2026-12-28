@@ -205,15 +205,6 @@ theorem respell_sort (h : c' = c ∨ c' = c.toNormal T) {d : GTermCondition Sig.
     obtain ⟨q', he, hv⟩ := sortOn_toNormal T d q
     exact ⟨q', he, hv⟩
 
-/-- **A respelled constraint is a normal-form condition exactly where the constraint is.** -/
-theorem respell_isIrreducible (h : c' = c ∨ c' = c.toNormal T) :
-    c'.isIrreducible = c.isIrreducible := by
-  rcases h with rfl | rfl
-  · rfl
-  · rcases Constraint.toNormal_cases T c with
-      he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩ | ⟨φ, rfl, he⟩ <;>
-      rw [he] <;> rfl
-
 end Respell
 
 /-! ## A node respelled -/

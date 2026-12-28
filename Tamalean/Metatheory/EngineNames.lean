@@ -124,7 +124,7 @@ import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
 import Tamalean.Metatheory.Theory.FreshSubtermSound
 import Tamalean.Metatheory.Normalized.QuotientTransfer
 import Tamalean.Metatheory.Theory.DestructorConservativeSound
-import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Normalized.Semantics
 import Tamalean.Metatheory.Proof.Uniqueness.Lineage
 import Tamalean.Metatheory.Theory.DestructorAlienHead
 import Tamalean.Metatheory.Proof.Sources.Deduction
@@ -175,7 +175,6 @@ meta import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
 meta import Tamalean.Metatheory.Theory.FreshSubtermSound
 meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 meta import Tamalean.Metatheory.Theory.DestructorConservativeSound
-meta import Tamalean.Metatheory.Normalized.StandardRegistrySound
 meta import Tamalean.Metatheory.Proof.Uniqueness.Lineage
 meta import Tamalean.Metatheory.Theory.DestructorAlienHead
 meta import Tamalean.Metatheory.Proof.Sources.Deduction

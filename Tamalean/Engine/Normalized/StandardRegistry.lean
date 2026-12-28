@@ -11,8 +11,6 @@ classification of the rules that conclude an attacker fact would be false.
 `GRuleRegistry.Standard` pins the registry to `defaultAttackerRules ++ protocolRules` with the
 protocol rules concluding no attacker facts; `GRuleRegistry.StandardWith` allows the
 theory-deconstruction and union-deconstruction rules of a model with an equational builtin.
-
-The producer classification of a standard registry is in `StandardRegistrySound.lean`.
 -/
 
 @[expose] public section
@@ -46,7 +44,7 @@ default attacker rules for some rewrite axioms, the theory-deconstruction rules 
 (`AttackerRules.kdTheoryRules`) and the union-deconstruction rules for `unions`
 (`AttackerRules.kdUnionRules`), followed by constructor-only rules that conclude no `KU`/`KD`
 fact directly (`protoConcludesNoAttacker`), with well-formed destructor axioms.  The `KU` producers are the same for every
-`thys` and `unions` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`);
+`thys` and `unions` (`coerce`/`pub`/`genFresh`/`kuApply`);
 the `KD` producers are `irecv`, the destruction rules of the axioms, when `thys ≠ []` the
 theory-deconstruction rules, and when `unions ≠ []` the union-deconstruction rules.
 

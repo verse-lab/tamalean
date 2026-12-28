@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Normalized.Origination
 import Tamalean.Metatheory.Proof.Sources.TraceFacts
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Metatheory.Proof.Sources.Deduction
@@ -74,7 +74,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -104,7 +104,7 @@ end Tamalean.Metatheory.KnowledgeInvariant
 
 namespace Tamalean.Engine.KnowledgeInvariant
 open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant
-open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ProtocolSplit
@@ -151,7 +151,7 @@ end Tamalean.Engine.KnowledgeInvariant
 
 namespace Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
-open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Evaluating one fact or action pattern -/

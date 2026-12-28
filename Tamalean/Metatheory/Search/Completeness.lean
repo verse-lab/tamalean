@@ -16,7 +16,9 @@ import Tamalean.Metatheory.Search.CollapsedPremise
 public import Tamalean.Metatheory.Search.LaidDeconstruction
 import Tamalean.Metatheory.Search.LayoutSound
 import Tamalean.Metatheory.Search.GraphProgress
-import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Metatheory.Search.EdgeMoves
 import Tamalean.Metatheory.Search.CoveredSlots
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
@@ -219,8 +221,7 @@ invariants the search maintains, one documented field per invariant (`Invariant`
 generic theorem on their conjunction (`Reached.invariantOn`).  The edges, the actions and the
 loggings of the `KU` premises are stated over the solutions of the equations modulo the carrier's
 theory, not after the context's definitions, which change as the context grows; at a solved leaf they give the forms the construction reads
-(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
-fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every field is proved:
+(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).  Every field is proved:
 the invariant holds at every context the checker reaches (`Reached.invariant`), which follows the
 plan checker, the model's graph sources first.  A case of the plan checker is a case of an action
 source, a case of a premise source, or a case of the checker (`checkReductionFromG_cases`), and a
@@ -1173,8 +1174,8 @@ theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB_of_formulas
 each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
 its certificate, `SourceEntry.CheckedOn.checks`) with data `D` without graph sources, as
 `source_table` computes and certifies them with the model's criteria and evidence, where the
-model's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`, as every model's the
-frontend builds is: `RegistryEvidence.ofSplit_eq_ofChecks`) and every rule concluding a `KU` logs
+model's evidence is the checks' own record (as every model's the frontend builds is:
+`RegistryEvidence.ofSplit_eq_ofChecks`) and every rule concluding a `KU` logs
 it (`RegistryFacts.kuLogged`); and no entry has a leaf closed in Lean's context. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     (hE : E = RegistryEvidence.ofChecks registry) (hS : D.graphSources = [])

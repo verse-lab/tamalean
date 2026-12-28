@@ -1987,47 +1987,6 @@ theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryCarrier regi
 
 /-! ## Invariants that hold over some carriers only -/
 
-/-- **The invariant `I` where `p` holds**: a constraint is good where `p` makes it good in `I`.
-For an invariant a theory's reductions break, which the scope's carriers keep. -/
-def LocalInv.onlyIf (p : Prop) (I : LocalInv Sig) : LocalInv Sig where
-  Good C c := p → I.Good C c
-  mono h hC hp := I.mono (h hp) hC
-  cats := I.cats
-  off h _ := I.off h
-
-theorem LocalInv.holds_onlyIf {p : Prop} {I : LocalInv Sig} {ctx : Ctx Sig} :
-    (I.onlyIf p).Holds ctx ↔ (p → I.Holds ctx) :=
-  ⟨fun h hp c hc => h c hc hp, fun h c hc hp => h hp c hc⟩
-
-theorem Piece.Keeps.onlyIf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {sources : List (GraphSource Sig)} {I : LocalInv Sig} {p : Prop} {q : Piece Sig}
-    (h : p → q.Keeps registry sources I) : q.Keeps registry sources (I.onlyIf p) :=
-  fun hf hI hctx hq d hd hp => h hp hf (LocalInv.holds_onlyIf.mp hI hp) hctx hq d hd
-
-theorem LocalInv.OnSources.ofOnlyIf {I : LocalInv Sig} {p : Prop}
-    {sources : List (GraphSource Sig)} (h : (I.onlyIf p).OnSources sources) (hp : p) :
-    I.OnSources sources :=
-  fun g hg => ⟨(h g hg).1, fun u ctx cs hcs leaf hl =>
-    LocalInv.holds_onlyIf.mp ((h g hg).2 u ctx cs hcs leaf hl) hp⟩
-
-theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {I : LocalInv Sig} {p : Prop}
-    (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
-  substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
-  renameSlot he hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).renameSlot he (LocalInv.holds_onlyIf.mp hI hp)
-  drop hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).drop hf (LocalInv.holds_onlyIf.mp hI hp)
-  dropSlot hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).dropSlot hf (LocalInv.holds_onlyIf.mp hI hp)
-
-theorem LocalInv.Respells.onlyIf {T : GTheory Sig} {I : LocalInv Sig} {p : Prop}
-    (h : p → I.Respells T) : (I.onlyIf p).Respells T :=
-  ⟨fun hC hI => LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).respell hC (LocalInv.holds_onlyIf.mp hI hp)⟩
-
 /-! ## The reductions without a case in the scope -/
 
 section NoCase

@@ -377,23 +377,6 @@ theorem kd_silent (hok : ruleOkB rules lr = true) (hkd : concludesKD lr.rule = t
   · rw [h] at hkd; cases hkd
   · exact h
 
-/-- **A rule that reads `KD`** is `coerce` or a destruction whose walk is closed. -/
-theorem kd_reader (hok : ruleOkB rules lr = true) (hrd : readsKD lr.rule = true) :
-    lr = AttackerRules.coerce Sig ∨
-      ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
-        walkClosed rules ρ walkFuel c keys = true := by
-  simp only [ruleOkB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
-    at hok
-  obtain ⟨-, h⟩ := hok
-  rcases h with (h | h) | h
-  · rw [h] at hrd; cases hrd
-  · exact .inl h
-  · refine .inr ?_
-    split at h
-    · rename_i c keys ρ hd
-      exact ⟨c, keys, ρ, hd, h⟩
-    · cases h
-
 end RuleFacts
 
 /-- **What covering gives**: no action, no side condition, the one conclusion `KD ρ`, and every
