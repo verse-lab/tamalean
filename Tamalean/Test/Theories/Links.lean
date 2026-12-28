@@ -131,7 +131,6 @@ theorem wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
 
 example : SplitAttacker.baseTheories model = [Theories.Multiset.theory] := rfl
 example : (SplitAttacker.unionSymbols model).map (·.1.name) = ["mun"] := by decide +kernel
-example : SplitAttacker.TakesUnionsApart model := rfl
 
 def theorySymbols : Engine.Theories.Multiset.Symbols Sig.toGTermSignature :=
   TheoryImpl.symbolsIn (T := Theories.Multiset.theory) FASig.none (by simp [theories])

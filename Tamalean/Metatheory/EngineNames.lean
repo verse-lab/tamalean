@@ -241,7 +241,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Spec.Model.Sat, .definition),
     (`Tamalean.Spec.LawfulModel.toModel, .definition),
     (`Tamalean.Spec.DYModel.toLawfulModel, .definition),
-    (`Tamalean.Metatheory.SplitAttacker.TakesUnionsApart, .definition),
     (`Tamalean.Metatheory.SplitAttacker.holds_iff, .theorem),
     (`Tamalean.Metatheory.SplitAttacker.sat_iff, .theorem),
     (`Tamalean.Metatheory.SplitAttacker.holds_iff_of_nil, .theorem),

@@ -83,8 +83,7 @@ instance destructors : DestructorRules protocolSig.toGTermSignature where
 theorem model_wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
 
 example : SplitAttacker.baseTheories model = [Theories.Xor.theory] := rfl
-example : SplitAttacker.TakesUnionsApart model := rfl
-example : SplitAttacker.unions model = [] := rfl
+example : SplitAttacker.unionSymbols model = [] := rfl
 example : (SplitAttacker.theorySymbols model).map (·.1.name) = ["xor", "zero"] := by decide
 example : (SplitAttacker.destructorRules model).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] :=
   by decide +kernel
@@ -115,7 +114,7 @@ instance : LawfulCarrier registry :=
 
 example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
     model.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  SplitAttacker.holds_iff_of_nil model rfl rfl hφ
+  SplitAttacker.holds_iff_of_nil model rfl hφ
 
 example : Prop := SplitAttacker.Holds model .tt
 

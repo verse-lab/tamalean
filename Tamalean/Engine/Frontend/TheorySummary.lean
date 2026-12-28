@@ -38,15 +38,13 @@ end
 end
 
 /-- **What the frontend reads off a theory**, a line each: `decl NAME ARITY` per declaration,
-`layer` if it is a layer, `eq LHS = RHS` per equation, `deconstructed NAME` and `union NAME` per
-such symbol (`SplitAttacker.deconstructed`, `unionSymbolsOf`), and `rule NAME` per attacker
-rule. -/
+`layer` if it is a layer, `eq LHS = RHS` per equation, `deconstructed NAME` per such symbol
+(`SplitAttacker.deconstructed`), and `rule NAME` per attacker rule. -/
 def theorySummary (T : Theory) : List String :=
   T.decls.map (fun d => s!"decl {d.name} {d.arity}") ++
   (if SplitAttacker.isLayer T then ["layer"] else []) ++
   T.equations.map (fun e => s!"eq {patternSurface e.1} = {patternSurface e.2}") ++
   (SplitAttacker.deconstructed T).map (fun f => s!"deconstructed {f.1.name}") ++
-  (SplitAttacker.unionSymbolsOf T).map (fun f => s!"union {f.1.name}") ++
   T.attackerRules.map (fun r => s!"rule {r.rule.name}")
 
 end Tamalean.Engine.Frontend

@@ -85,7 +85,7 @@ example : (TextbookAttacker.kuFormula (Sig := protocolSig) "a").bridgeableB = fa
 
 example : ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula "a") ↔
     ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
-  ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) "a"
+  ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) noUnions "a"
 
 /-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split the
 frontend proves of every model, the kernel's check agreeing, and its registry with destructor
@@ -212,10 +212,8 @@ section Multiset
 
 open Tamalean.Test.Sources.MultisetSecrecy Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
-/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart: the model's equations
-name the multiset theory's symbol as their union symbol. -/
-example : ModuloTheory.unions registry = [theorySymbols] := rfl
-
+/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart: the multiset theory's
+rule takes its symbol apart. -/
 example : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
 
 example : (registry.textbook.rules.map (·.name)).contains "take_apart_mun" = true := by
