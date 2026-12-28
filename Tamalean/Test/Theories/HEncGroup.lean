@@ -108,13 +108,13 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its nine declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ henc.sym, ρ hdec.sym, ρ hpk.sym, ρ hadd.sym, ρ hneg.sym, ρ hzero.sym, ρ padd.sym,
       ρ pneg.sym, ρ pzero.sym,
-      Theory.nodup_embed FA hT (l := [henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym,
-        padd.sym, pneg.sym, pzero.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+      ι.nodup_map (l := [henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym,
+        padd.sym, pneg.sym, pzero.sym]) (by decide), by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 /-- Decryption, and decryption of the unit. -/
 def decRules (S : Symbols TSig) : List (GTermPattern TSig × GTermPattern TSig) :=

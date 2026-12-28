@@ -112,16 +112,16 @@ initialize registryRecordExt :
       mods.foldl (fun m rs => rs.foldl (fun m r => m.insert r.registry r) m) {}
   }
 
-/-- The record of `registry`, if `registry` is a constant that has one, or the split registry of a
-model, `SplitAttacker.registry model`, that a recorded constant abbreviates: a generated model's
-`registry` is `abbrev registry := SplitAttacker.registry model`, which the tactics may unfold. -/
+/-- The record of `registry`, if `registry` is a constant that has one, or a split registry,
+`SplitAttacker.registry ι ps`, that a recorded constant abbreviates: a generated model's
+`registry` is `abbrev registry := SplitAttacker.registry ι ps`, which the tactics may unfold. -/
 def registryRecord? (registry : Expr) : CoreM (Option RegistryRecord) := do
   let records := registryRecordExt.getState (← getEnv)
   match registry with
   | .const n _ => return records.find? n
   | _ =>
-    -- `@SplitAttacker.registry sig inst model`, `inst` the destructors of `sig`
-    unless registry.isAppOfArity `Tamalean.Metatheory.SplitAttacker.registry 3 do return none
+    -- `@SplitAttacker.registry theories sig ι inst ps`, `inst` the destructors of `sig`
+    unless registry.isAppOfArity `Tamalean.Metatheory.SplitAttacker.registry 5 do return none
     let env ← getEnv
     return records.foldl (init := none) fun found n r =>
       found <|> (if (env.find? n).bind (·.value?) == some registry then some r else none)

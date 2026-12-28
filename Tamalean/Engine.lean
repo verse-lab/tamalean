@@ -109,6 +109,7 @@ public import Tamalean.Engine.Syntax.Destructors
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Names
+public import Tamalean.Engine.Syntax.Numbered
 public import Tamalean.Engine.Syntax.Pattern
 public import Tamalean.Engine.Syntax.Rewrite
 public import Tamalean.Engine.Syntax.Rule

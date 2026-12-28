@@ -8,10 +8,10 @@ public import Tamalean.Spec.Model.Proofs.Pattern
 
 The engine and its proofs name an equational builtin's symbols by a structure with their arities
 (`Theories.Xor.Symbols`, …), with an instance of `EquationalTheory` each.  The structure implements
-the builtin's theory in `Tamalean/Spec/Model/Theories/` (`TheoryImpl`): in a model with the
-builtin, its symbols are the builtin's declarations (`Theories.Xor.impl`), at which the equations
-are the builtin's, by `rfl`.  Diffie–Hellman's are Tamarin's thirteen rules in place of the
-specification's axioms; its implementation is with the proof that they prove the same
+the builtin's theory in `Tamalean/Spec/Model/Theories/` (`TheoryImpl`): in a signature that
+interprets the builtin, its symbols are the builtin's declarations' images (`Theories.Xor.impl`), at
+which the equations are the builtin's, by `rfl`.  Diffie–Hellman's are Tamarin's thirteen rules in
+place of the specification's axioms; its implementation is with the proof that they prove the same
 (`Metatheory.Theories.DHGroup.impl`).
 
 The rules the engine's normalizers are proved against are listed here, in the order the proofs
@@ -48,12 +48,12 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 instance equationalTheory : EquationalTheory Symbols where
   equations S := Spec.Theories.AC.equations S.xor ++ eqsWithoutAC S
 
-/-- **The specification's xor**: in a model with it, its two declarations. -/
+/-- **The specification's xor**: in a signature that interprets it, its two declarations. -/
 instance impl : TheoryImpl Spec.Theories.Xor.theory Symbols where
-  symbolsIn FA hT :=
-    ⟨(Theory.embed FA hT).fn Spec.Theories.Xor.xor.sym,
-      (Theory.embed FA hT).fn Spec.Theories.Xor.zero.sym, rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+  symbolsIn ι :=
+    ⟨ι.fn Spec.Theories.Xor.xor.sym, ι.fn Spec.Theories.Xor.zero.sym,
+      by simp only [List.map, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.Xor
 
@@ -273,17 +273,17 @@ instance equationalTheory : EquationalTheory Symbols where
       Spec.Theories.AC.equations S.gmult ++ eqsWithoutAC S
 
 open Spec.Theories.DHModule in
-/-- **The specification's additive Diffie–Hellman**: in a model with it, its eight
+/-- **The specification's additive Diffie–Hellman**: in a signature that interprets it, its eight
 declarations. -/
 instance impl : TheoryImpl Spec.Theories.DHModule.theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ add.sym, ρ neg.sym, ρ zero.sym, ρ mult.sym, ρ one.sym, ρ exp.sym, ρ neutral.sym,
       ρ gmult.sym,
-      Theory.nodup_embed FA hT
+      ι.nodup_map
         (l := [add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym])
-        (by decide), rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+        (by decide), by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.DHModule
 
@@ -331,9 +331,10 @@ def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
 instance equationalTheory : EquationalTheory Symbols where
   equations S := Spec.Theories.AC.equations S.mun
 
-/-- **The specification's multiset**: in a model with it, its declaration. -/
+/-- **The specification's multiset**: in a signature that interprets it, its declaration. -/
 instance impl : TheoryImpl Spec.Theories.Multiset.theory Symbols where
-  symbolsIn FA hT := ⟨(Theory.embed FA hT).fn Spec.Theories.Multiset.mun.sym, rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+  symbolsIn ι :=
+    ⟨ι.fn Spec.Theories.Multiset.mun.sym, by simp only [List.map, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.Multiset

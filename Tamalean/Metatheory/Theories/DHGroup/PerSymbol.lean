@@ -161,15 +161,15 @@ theorem equationalEq_iff_spec (s t : GTerm TSig) :
   (dhgNorm_isNormalizingFor S s t).trans (isNormalizingFor h s t).symm
 
 open Spec.Theories.DHGroup in
-/-- **The specification's Diffie–Hellman**: in a model with it, its five declarations, at which
-the thirteen rules prove what its equations prove. -/
+/-- **The specification's Diffie–Hellman**: in a signature that interprets it, its five
+declarations, at which the thirteen rules prove what its equations prove. -/
 instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ exp.sym, ρ mult.sym, ρ inv.sym, ρ one.sym, ρ neutral.sym,
-      Theory.nodup_embed FA hT (l := [exp.sym, mult.sym, inv.sym, one.sym, neutral.sym])
-        (by decide), rfl⟩
-  equations_symbolsIn _ _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
+      ι.nodup_map (l := [exp.sym, mult.sym, inv.sym, one.sym, neutral.sym]) (by decide),
+      by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
 
 /-- **The DH group as a rewrite theory modulo AC**: the table's laws, run by the engine's own
 `top S` and gates, with the variants of exponentiation (`expVariants`), the group of exponents

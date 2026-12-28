@@ -70,13 +70,13 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its seven declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ henc.sym, ρ hdec.sym, ρ pk.sym, ρ hadd.sym, ρ hunit.sym, ρ padd.sym, ρ pzero.sym,
-      Theory.nodup_embed FA hT
+      ι.nodup_map
         (l := [henc.sym, hdec.sym, pk.sym, hadd.sym, hunit.sym, padd.sym, pzero.sym]) (by decide),
-      rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+      by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where

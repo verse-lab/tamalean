@@ -308,25 +308,22 @@ theorem equationalEq_append_iff {TSig : GTermSignature} {A A' B : Equations TSig
       · exact .equation (List.mem_append_right _ hb) tv
   exact ⟨key fun s t => (h s t).mp, key fun s t => (h s t).mpr⟩
 
-/-! ## The checks of a model's split registry -/
+/-! ## The checks of a split registry -/
 
 section Model
 
-variable {FA : FASig} (M : DYModel FA)
+variable {theories : List Theory} {Sig : GProtocolSignature} (ι : Interpretation theories Sig)
 
-/-- A member of the model's equations, as its theory's equation. -/
+/-- A member of the theories' equations, as its theory's equation. -/
 theorem mem_equations_iff_exists
-    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
-      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
-    e ∈ M.equations ↔ ∃ T, ∃ hT : T ∈ M.theories, e ∈ T.equations.rename (Theory.embed FA hT).fn := by
-  change e ∈ M.theories.attach.flatMap (fun p => p.1.equations.rename (Theory.embed FA p.2).fn) ↔ _
-  simp only [List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
+    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
+    e ∈ ι.equations ↔ ∃ T, ∃ hT : T ∈ theories, e ∈ T.equations.rename (ι.map hT).fn := by
+  simp only [Interpretation.equations, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
 
-/-- **A model's equations are its base theories' and its layers'.** -/
+/-- **The theories' equations are the base theories' and the layers'.** -/
 theorem mem_equations_iff
-    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
-      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
-    e ∈ M.equations ↔ e ∈ baseEquations M ∨ e ∈ layerEquations M := by
+    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
+    e ∈ ι.equations ↔ e ∈ baseEquations ι ∨ e ∈ layerEquations ι := by
   rw [mem_equations_iff_exists]
   simp only [baseEquations, layerEquations, List.mem_flatMap, List.mem_attach, true_and,
     Subtype.exists]
@@ -338,13 +335,11 @@ theorem mem_equations_iff
   · rintro (⟨T, hT, he⟩ | ⟨T, hT, he⟩) <;> refine ⟨T, hT, ?_⟩ <;> split at he <;> simp_all
 
 /-- **With one base theory `T`, the base equations are `T`'s.** -/
-theorem mem_baseEquations_of_eq {T : Theory} (hb : baseTheories M = [T])
-    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
-      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
-    e ∈ baseEquations M ↔
-      e ∈ T.equations.rename (Theory.embed FA (mem_of_baseTheories_eq M hb)).fn := by
-  have hmem : ∀ T', T' ∈ M.theories → isLayer T' = false → T' = T := fun T' h hl => by
-    have : T' ∈ baseTheories M := List.mem_filter.2 ⟨h, by simp [hl]⟩
+theorem mem_baseEquations_of_eq {T : Theory} (hb : baseTheories theories = [T])
+    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
+    e ∈ baseEquations ι ↔ e ∈ T.equations.rename (ι.map (mem_of_baseTheories_eq hb)).fn := by
+  have hmem : ∀ T', T' ∈ theories → isLayer T' = false → T' = T := fun T' h hl => by
+    have : T' ∈ baseTheories theories := List.mem_filter.2 ⟨h, by simp [hl]⟩
     rw [hb] at this
     exact List.mem_singleton.1 this
   simp only [baseEquations, List.mem_flatMap, List.mem_attach, true_and, Subtype.exists]
@@ -356,54 +351,57 @@ theorem mem_baseEquations_of_eq {T : Theory} (hb : baseTheories M = [T])
     · simp [hl] at he
   · intro he
     have hl : isLayer T = false := by
-      have : T ∈ baseTheories M := by rw [hb]; exact List.mem_singleton_self T
+      have : T ∈ baseTheories theories := by rw [hb]; exact List.mem_singleton_self T
       simpa using (List.mem_filter.1 this).2
-    exact ⟨T, mem_of_baseTheories_eq M hb, by simpa [hl] using he⟩
+    exact ⟨T, mem_of_baseTheories_eq hb, by simpa [hl] using he⟩
 
 /-- **With one base theory `T`, the base equations prove what its implementation's prove**, at
-`T`'s symbols in the model. -/
+`T`'s symbols in `Sig`. -/
 theorem equationalEq_baseEquations_of_impl {T : Theory} {Symbols : GTermSignature → Type}
-    [EquationalTheory Symbols] [TheoryImpl T Symbols] (hb : baseTheories M = [T])
-    (s t : (Model.sig M.theories FA).GTerm) :
-    EquationalEq (baseEquations M) s t ↔
-      EquationalEq (EquationalTheory.equations (TheoryImpl.symbolsIn (T := T) FA
-        (mem_of_baseTheories_eq M hb))) s t :=
-  (equationalEq_iff_of_mem (mem_baseEquations_of_eq M hb) s t).trans
-    (TheoryImpl.equations_symbolsIn _ _ s t)
+    [EquationalTheory Symbols] [TheoryImpl T Symbols] (hb : baseTheories theories = [T])
+    (s t : Sig.GTerm) :
+    EquationalEq (baseEquations ι) s t ↔
+      EquationalEq (EquationalTheory.equations (TheoryImpl.symbolsIn (T := T)
+        (ι.map (mem_of_baseTheories_eq hb)))) s t :=
+  (equationalEq_iff_of_mem (mem_baseEquations_of_eq ι hb) s t).trans
+    (TheoryImpl.equations_symbolsIn _ s t)
 
-variable [Destructors (Model.sig M.theories FA).toGTermSignature]
+variable [Destructors Sig.toGTermSignature] {ps : List (GLawfulProtocolRule Sig)}
 
-/-- **The textbook check holds of every model's split registry**, with no hypothesis. -/
-theorem okB_registry [RegistryCarrier (registry M)] [LawfulCarrier (registry M)] :
-    okB (registry M) M.equations = true :=
-  okB_of_split (registry M) rfl (fun lr h => by
-      have := List.all_eq_true.mp M.protocol_wf lr h
+/-- **The textbook check holds of every split registry** whose protocol rules are of protocol
+role. -/
+theorem okB_registry [RegistryCarrier (registry ι ps)] [LawfulCarrier (registry ι ps)]
+    (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true) :
+    okB (registry ι ps) ι.equations = true :=
+  okB_of_split (registry ι ps) rfl (fun lr h => by
+      have := List.all_eq_true.mp hps lr h
       simpa using this)
     (fun ax hax => by
       obtain ⟨e, he, hr⟩ := List.mem_filterMap.mp hax
       rw [eqOf_destructorRule? hr]
-      exact (mem_equations_iff M e).mpr (.inr he))
+      exact (mem_equations_iff ι e).mpr (.inr he))
     (fun _ hu => hu)
 
 /-- Without a theory's attacker rule the union laws hold. -/
-theorem unionLaws_of_theoryRules_nil [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
-    (h : theoryRules M = []) : UnionLaws (registry M) := .inl h
+theorem unionLaws_of_theoryRules_nil [RegistryCarrier (registry ι ps)]
+    [LawfulCarrier (registry ι ps)] (h : theoryRules ι = []) : UnionLaws (registry ι ps) := .inl h
 
-/-- The registry's shape, proved once, given the engine's check of the model's protocol rules
+/-- The registry's shape, proved once, given the engine's check of the protocol rules
 (`protocolConstructorOnly`), which a model decides. -/
-theorem protocolSplit [RegistryCarrier (registry M)] (hco : protocolConstructorOnly M = true) :
-    KnowledgeInvariant.ProtocolSplit (registry M) (destructorRules M) M.protocolRules
-      (theorySymbols M) (unionSymbols M) :=
-  ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp M.protocol_wf R h,
+theorem protocolSplit [RegistryCarrier (registry ι ps)]
+    (hps : ps.all (fun lr => decide (lr.role = .protocol)) = true)
+    (hco : protocolConstructorOnly ps = true) :
+    KnowledgeInvariant.ProtocolSplit (registry ι ps) (destructorRules ι) ps
+      (theorySymbols ι) (unionSymbols ι) :=
+  ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp hps R h,
     List.all_eq_true.mp hco R h⟩⟩
 
-/-- **The layer equations in the engine's order have the model's members**, given the per-model
+/-- **The layer equations in the engine's order have the same members**, given the per-model
 kind check: the normalizer's rewrite theory lists its destructor equations before its ground
 ones. -/
-theorem mem_layerEquations_iff (h : wellKinded M = true)
-    (e : GTermPattern (Model.sig M.theories FA).toGTermSignature ×
-      GTermPattern (Model.sig M.theories FA).toGTermSignature) :
-    e ∈ layerEquations M ↔ e ∈ (destructorRules M).map (eqOf ·.rule) ++ groundEquations M := by
+theorem mem_layerEquations_iff (h : wellKinded ι = true)
+    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
+    e ∈ layerEquations ι ↔ e ∈ (destructorRules ι).map (eqOf ·.rule) ++ groundEquations ι := by
   constructor
   · intro he
     have hk := List.all_eq_true.mp h e he
@@ -420,19 +418,19 @@ theorem mem_layerEquations_iff (h : wellKinded M = true)
       exact he'
     · exact (List.mem_filter.mp hg).1
 
-/-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
+/-- **The carrier's certificate, in the engine's order, is one for the theories' equations**, so
 the base rewrite theory's equations (`base`) need only prove what the base theories' prove. -/
-theorem isNormalizingFor_equations (h : wellKinded M = true)
-    {base : Equations (Model.sig M.theories FA).toGTermSignature}
-    (hbase : ∀ s t, EquationalEq base s t ↔ EquationalEq (baseEquations M) s t)
-    {N : (Model.sig M.theories FA).GTerm → (Model.sig M.theories FA).GTerm}
+theorem isNormalizingFor_equations (h : wellKinded ι = true)
+    {base : Equations Sig.toGTermSignature}
+    (hbase : ∀ s t, EquationalEq base s t ↔ EquationalEq (baseEquations ι) s t)
+    {N : Sig.GTerm → Sig.GTerm}
     (hN : IsNormalizingFor (base ++
-      ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
-    IsNormalizingFor M.equations N := by
-  have hmem : ∀ e, e ∈ baseEquations M ++
-      ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) ↔ e ∈ M.equations := by
+      ((destructorRules ι).map (eqOf ·.rule) ++ groundEquations ι)) N) :
+    IsNormalizingFor ι.equations N := by
+  have hmem : ∀ e, e ∈ baseEquations ι ++
+      ((destructorRules ι).map (eqOf ·.rule) ++ groundEquations ι) ↔ e ∈ ι.equations := by
     intro e
-    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e]
+    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff ι h e]
   intro s t
   rw [← equationalEq_iff_of_mem hmem, ← equationalEq_append_iff hbase]
   exact hN s t

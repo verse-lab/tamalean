@@ -40,7 +40,8 @@ model's theories (`theories`: pairing, the supplied theories, the builtins, and 
 (`protocolSig := Model.sig theories FA`), its symbols' type `Fun` with a constant `Fun.«f»` per
 symbol, one `GProtocolRule`/`GLawfulProtocolRule` per rule, the model (`def model : DYModel FA`:
 its theories, its rules and its restrictions), and the registry the checker and the search run on, the model's split attacker,
-`abbrev registry := SplitAttacker.registry model` (`defaultAttackerRules … ++ protocolRules`),
+`abbrev registry := SplitAttacker.registry ι model.protocolRules` at the model's interpretation
+`ι` of its theories (`defaultAttackerRules … ++ protocolRules`),
 with its equations (`ModuloTheory`, the model's),
 its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`LawfulCarrier`),
 the facts about its rules that the proofs read, proved once from its shape
@@ -751,6 +752,14 @@ def suppliedTheory : String := "with_theories"
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
+/-- The interpretation of the model's theories that its split attacker is over, as generated code
+names it: the model's own (`Interpretation.embed`). -/
+def modelInterp : String := "(Tamalean.Engine.Interpretation.embed theories FA)"
+
+/-- The model's split registry, as generated code names it. -/
+def splitRegistry : String :=
+  s!"Tamalean.Metatheory.SplitAttacker.registry {modelInterp} model.protocolRules"
+
 /-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
 gives their slices one by one (`emitTheoryParts`). -/
 def perSymbolClass : String := "Tamalean.Metatheory.Theories.PerSymbolTheory"
@@ -1313,18 +1322,18 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   let baseMem := match theory, base with
     | some t, some c =>
         if t == suppliedTheory then
-          s!"{suppliedClass}.equationalEq_builtin_equations (T := {c}) model rfl"
+          s!"{suppliedClass}.equationalEq_builtin_equations (T := {c}) {modelInterp} rfl"
         else s!"fun _gen.s _gen.t => (Tamalean.Metatheory.SplitAttacker.\
-          equationalEq_baseEquations_of_impl (T := {c}) model rfl _gen.s _gen.t).symm"
+          equationalEq_baseEquations_of_impl (T := {c}) {modelInterp} rfl _gen.s _gen.t).symm"
     | _, _ => "fun _ _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
-    "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
+    s!"  inferInstanceAs (Tamalean.Engine.ModuloTheory ({splitRegistry}))")
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
-  emitCmd ("instance : Tamalean.Engine.LawfulCarrier registry := \
+  emitCmd s!"instance : Tamalean.Engine.LawfulCarrier registry := \
     Tamalean.Engine.LawfulCarrier.ofCarrier registry _ rfl \
-    (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
-      " ++ s!"({baseMem}) " ++ "(fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
-    (fun _ => rfl) (fun _ => rfl)")
+    (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations {modelInterp} model_wellKinded \
+      ({baseMem}) (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
+    (fun _ => rfl) (fun _ => rfl)"
   -- the registry as a literal, which the kernel's plan checks read in place of the computation
   -- of the attacker's rules (`kernel_registry`, `Tactics/KernelRegistry.lean`); where it fails,
   -- the checks read the registry as it is defined
@@ -2050,8 +2059,9 @@ def emitRegistryFacts (registry ps thys : String) : CommandElabM Unit := do
   let split := s!"{registry}_split"
   emitCmd (s!"theorem {split} :\n" ++
     s!"    Tamalean.Engine.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
-    "      (Tamalean.Metatheory.SplitAttacker.unionSymbols model) :=\n" ++
-    "  Tamalean.Metatheory.SplitAttacker.protocolSplit model (by decide +kernel)")
+    s!"      (Tamalean.Metatheory.SplitAttacker.unionSymbols {modelInterp}) :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.protocolSplit {modelInterp} model.protocol_wf " ++
+      "(by decide +kernel)")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Metatheory.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
   let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
@@ -3082,7 +3092,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     | _, _, _ => pure "Or.inl (by decide +kernel)"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"instance {registry}Textbook : Tamalean.Metatheory.TextbookRequirements {registry} where\n" ++
-    "  ok := Tamalean.Metatheory.SplitAttacker.okB_registry model\n" ++
+    s!"  ok := Tamalean.Metatheory.SplitAttacker.okB_registry {modelInterp} model.protocol_wf\n" ++
     s!"  unions := {unions}\n" ++
     s!"  requirements := {registry}DestructorConstructions")
   unless ok do
@@ -3095,7 +3105,8 @@ rules and its restrictions, against the Dolev–Yao attacker (`DYModel`), with i
 decided by the kernel.  It is reducible, so that the instances over `protocolSig` serve the split
 attacker's statements over `Model.sig model.theories FA`.  `model_wellKinded` is the kernel's check
 that every equation of a layer is a destructor equation or a ground one.  The registry, emitted
-later, is the model's split attacker, `SplitAttacker.registry model`: the default attacker's rules
+later, is the model's split attacker, `SplitAttacker.registry` at the model's interpretation of its
+theories and its protocol rules: the default attacker's rules
 for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
 with its flag that every rule is constructor-only: the engine's check of the model's rules against
 the destructors it infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which
@@ -3109,8 +3120,8 @@ def emitModel (ruleNames : String) (restricted : Bool) : CommandElabM Unit := do
     "  equations_wf := by decide +kernel\n" ++
     "  restrictions_wf := by decide +kernel\n" ++
     "  protocol_wf := by decide +kernel")
-  emitCmd ("theorem model_wellKinded : Tamalean.Metatheory.SplitAttacker.wellKinded model = true := " ++
-    "by decide +kernel")
+  emitCmd ("theorem model_wellKinded : " ++
+    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelInterp} = true := by decide +kernel")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -3146,8 +3157,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
-  emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
-    "Tamalean.Metatheory.SplitAttacker.registry model")
+  emitCmd s!"abbrev registry : GRuleRegistry protocolSig := {splitRegistry}"
   emitModelTheory "GTheory.ofRTheory rtheory" tables.theory tables.baseConst
   let thys := theorySymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -3217,7 +3227,8 @@ def readSupplied (T : Syntax) : CommandElabM (Name × TheoryInfo × Option Name)
   let S? ← liftTermElabM do
     try
       let e ← Term.withoutErrToSorry <| elabGenerated s!"Tamalean.Engine.TheoryImpl.symbolsIn \
-        (T := {n}) (theories := [{n}]) Tamalean.Spec.FASig.none (List.mem_singleton_self _)"
+        (T := {n}) (Tamalean.Spec.Theory.embed (theories := [{n}]) Tamalean.Spec.FASig.none \
+          (List.mem_singleton_self _))"
       return (← Meta.whnfR (← Meta.inferType e)).getAppFn.constName?
     catch _ => return none
   let some S := S? | throwErrorAt T "tamarin_theory: `{n}` has no engine implementation: \
@@ -3236,8 +3247,8 @@ def readSupplied (T : Syntax) : CommandElabM (Name × TheoryInfo × Option Name)
 /-- Emit `theorySymbols`: the base theory `c`'s symbols as its engine implementation takes them
 (`TheoryImpl.symbolsIn`), each symbol field the model's constant `Fun.«f»`. -/
 def emitTheorySymbols (c : String) : CommandElabM Unit := do
-  let src := s!"Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) (theories := theories) FA \
-    (by simp [theories])"
+  let src := s!"Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) \
+    ({modelInterp}.map (T := {c}) (by simp [theories]))"
   let (S, fields) ← liftTermElabM do
     let e ← elabGenerated src
     let some S := (← Meta.whnfR (← Meta.inferType e)).getAppFn.constName?
@@ -3443,8 +3454,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let carrier :=
     if tables.theory.isNone then s!"GTheory.ofRTheoryCS rtheory\n    {opacityProof}"
     else "GTheory.ofRTheory rtheory"
-  emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
-    "Tamalean.Metatheory.SplitAttacker.registry model")
+  emitCmd s!"abbrev registry : GRuleRegistry protocolSig := {splitRegistry}"
   -- What this model's theorems are about: the equations.  The model's bridges take a lemma to
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.

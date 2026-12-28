@@ -65,6 +65,9 @@ def send : GLawfulProtocolRule protocolSig where
 `Model.sig model.theories FA`. -/
 @[reducible] def model : DYModel FA := { theories, protocolRules := [send] }
 
+/-- The model's interpretation of its theories. -/
+abbrev interp : Interpretation theories protocolSig := .embed theories FA
+
 /-! ## The destructors and the split registry -/
 
 def fstAxiom : GRewriteRule protocolSig.toGTermSignature :=
@@ -80,35 +83,37 @@ instance destructors : DestructorRules protocolSig.toGTermSignature where
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem model_wellKinded : SplitAttacker.wellKinded model = true := by decide +kernel
+theorem model_wellKinded : SplitAttacker.wellKinded interp = true := by decide +kernel
 
-example : SplitAttacker.baseTheories model = [Theories.Xor.theory] := rfl
-example : SplitAttacker.unionSymbols model = [] := rfl
-example : (SplitAttacker.theorySymbols model).map (·.1.name) = ["xor", "zero"] := by decide
-example : (SplitAttacker.destructorRules model).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] :=
-  by decide +kernel
-example : (SplitAttacker.registry model).rules.map (·.rule.name) =
+example : SplitAttacker.baseTheories theories = [Theories.Xor.theory] := rfl
+example : SplitAttacker.unionSymbols interp = [] := rfl
+example : (SplitAttacker.theorySymbols interp).map (·.1.name) = ["xor", "zero"] := by decide
+example :
+    (SplitAttacker.destructorRules interp).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] := by
+  decide +kernel
+example : (SplitAttacker.registry interp model.protocolRules).rules.map (·.rule.name) =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_pair", "ku_xor", "ku_zero",
       "ku_senc", "kd_fst", "kd_snd", "kd_sdec", "d_xor_0", "d_xor_1", "send"] := by decide +kernel
 
 /-! ## The carrier: xor's table under the destructor equations -/
 
 def theorySymbols : Tamalean.Engine.Theories.Xor.Symbols protocolSig.toGTermSignature :=
-  TheoryImpl.symbolsIn (T := Theories.Xor.theory) FA (by simp [theories])
+  TheoryImpl.symbolsIn (T := Theories.Xor.theory) (interp.map (by simp [theories]))
 
 def rtheory : RTheory protocolSig.toGTermSignature :=
   RTheory.withDestructors (Theories.NormalizedEquationalTheory.rtheory theorySymbols) destructors
     (Theories.NormalizedEquationalTheory.composable theorySymbols)
     ⟨by decide, by decide, by decide⟩
 
-abbrev registry : GRuleRegistry protocolSig := SplitAttacker.registry model
+abbrev registry : GRuleRegistry protocolSig := SplitAttacker.registry interp model.protocolRules
 
-instance : ModuloTheory registry := inferInstanceAs (ModuloTheory (SplitAttacker.registry model))
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry interp model.protocolRules))
 instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
-    (SplitAttacker.isNormalizingFor_equations model model_wellKinded
-      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations model rfl)
+    (SplitAttacker.isNormalizingFor_equations interp model_wellKinded
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -116,7 +121,7 @@ example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
     model.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
   SplitAttacker.holds_iff_of_nil model rfl hφ
 
-example : Prop := SplitAttacker.Holds model .tt
+example : Prop := SplitAttacker.Holds interp model.protocolRules .tt
 
 /-! ## A model with another attacker -/
 

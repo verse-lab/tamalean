@@ -59,10 +59,11 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its two declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
-    ⟨ρ xx.sym, ρ zz.sym, Theory.nodup_embed FA hT (l := [xx.sym, zz.sym]) (by decide), rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+  symbolsIn ι :=
+    let ρ := ι.fn
+    ⟨ρ xx.sym, ρ zz.sym, ι.nodup_map (l := [xx.sym, zz.sym]) (by decide),
+      by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
@@ -128,12 +129,12 @@ instance equationalTheory : EquationalTheory Symbols where
 
 /-- In a model with the theory, its four declarations. -/
 instance impl : TheoryImpl theory Symbols where
-  symbolsIn FA hT :=
-    let ρ := (Theory.embed FA hT).fn
+  symbolsIn ι :=
+    let ρ := ι.fn
     ⟨ρ MSum.msum.sym, ρ MSum.tag.sym, ρ XorT.xx.sym, ρ XorT.zz.sym,
-      Theory.nodup_embed FA hT (l := [MSum.msum.sym, MSum.tag.sym, XorT.xx.sym, XorT.zz.sym])
-        (by decide), rfl⟩
-  equations_symbolsIn _ _ _ _ := .rfl
+      ι.nodup_map (l := [MSum.msum.sym, MSum.tag.sym, XorT.xx.sym, XorT.zz.sym])
+        (by decide), by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
 
 variable (S : Symbols TSig)
 
