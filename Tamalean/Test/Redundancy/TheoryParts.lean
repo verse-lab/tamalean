@@ -59,17 +59,17 @@ tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
 namespace SumTallyParts
 
 /-- The sum's theory and the tally's, each with its order closure. -/
-example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .hdec := by decide
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.hdec := by decide
 example : registrySlices.order.isSome := rfl
 
 /-- `d_msum_0` at a fresh name. -/
 def dmsum : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **The sum keeps its restriction next to the tally**: no deconstruction at the sum. -/
 example : ¬ normalDeduction registrySlices.tests [dmsum] := by
   intro h
-  have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
 /- The table's normalizer is a test theory's code, which no library precompiles, so the search runs
@@ -107,7 +107,7 @@ example : SumXorSigned.registrySlices.order.isSome := rfl
 namespace SumXor
 
 /-- The sum's theory and xor's, each with its order closure. -/
-example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .xx ∧ registryPart1 .zz := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.xx ∧ registryPart1 Fun.zz := by
   decide
 example : registrySlices.order.isSome := rfl
 
@@ -126,20 +126,20 @@ tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
 namespace SumGroup
 
 /-- The sum's theory and the group's, each with its order closure. -/
-example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .gm ∧ registryPart1 .gi ∧
-    registryPart1 .gu := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.gm ∧ registryPart1 Fun.gi ∧
+    registryPart1 Fun.gu := by
   decide
 example : registrySlices.order.isSome := rfl
 
 /-- `d_gm_1` at a fresh name. -/
 def dgm₁ : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **The group keeps its restriction next to the sum**: no deconstruction at the product's second
 argument. -/
 example : ¬ normalDeduction registrySlices.tests [dgm₁] := by
   intro h
-  have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+  have := (h.1 dgm₁ (by simp)).2 Fun.gm 1 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
 end SumGroup
@@ -166,19 +166,19 @@ tamarin_theory_file "../Spthy/spthy/sum_hom_parts.spthy"
 namespace SumHomParts
 
 /-- The sum's theory, and the homomorphism's exempt one, which has no order closure. -/
-example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .henc ∧ registryPart1 .hadd ∧
-    registryPart1 .hzero ∧ registryPart1 .padd ∧ registryPart1 .pneg ∧ registryPart1 .pzero := by
+example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.henc ∧ registryPart1 Fun.hadd ∧
+    registryPart1 Fun.hzero ∧ registryPart1 Fun.padd ∧ registryPart1 Fun.pneg ∧ registryPart1 Fun.pzero := by
   decide
 example : registrySlices.order = none := rfl
 
 /-- `d_msum_0` at a fresh name. -/
 def dmsum : GStep protocolSig :=
-  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+  ⟨AttackerRules.kdTheory protocolSig Fun.msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
 
 /-- **The sum keeps its restriction next to the exempt theory**: no deconstruction at the sum. -/
 example : ¬ normalDeduction registrySlices.tests [dmsum] := by
   intro h
-  have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
 set_option tamalean.searchCompiled false in

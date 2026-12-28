@@ -39,9 +39,9 @@ abbrev D : RTheory protocolSig.toGTermSignature :=
 
 /-- xor at the declared symbols `xx` and `zz`. -/
 abbrev X : RTheory protocolSig.toGTermSignature :=
-  Tamalean.Metatheory.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) .xx .zz
+  Tamalean.Metatheory.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) Fun.xx Fun.zz
 
-theorem DX_disjoint : D.Disjoint X := by intro f; cases f <;> decide
+theorem DX_disjoint : D.Disjoint X := GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **The union's carrier.** -/
 abbrev T : GTheory protocolSig :=
@@ -50,10 +50,10 @@ abbrev T : GTheory protocolSig :=
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _))
 
 /-- Diffie–Hellman's symbols are theory `0`, xor's theory `1`. -/
-def own : protocolSig.FunSym → Option Nat
-  | .exp | .mult | .inv | .one | .DH_neutral => some 0
-  | .xx | .zz => some 1
-  | _ => none
+def own (f : protocolSig.FunSym) : Option Nat :=
+  if f ∈ [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral] then some 0
+  else if f ∈ [Fun.xx, Fun.zz] then some 1
+  else none
 
 def a : protocolSig.GTerm := .fresh 0
 def b : protocolSig.GTerm := .fresh 1
@@ -64,27 +64,27 @@ def σ : protocolSig.TermValuation := fun x =>
     (.const "undef")
 
 /-- `ku_exp` at `a ⊕ b` and `one`, over the union's carrier. -/
-def step : GStep protocolSig := ⟨AttackerRules.kuApply protocolSig .exp (by decide), σ, T⟩
+def step : GStep protocolSig := ⟨AttackerRules.kuApply protocolSig Fun.exp (by decide), σ, T⟩
 
 /-- It concludes `a ⊕ b`. -/
-theorem conclusion : T.normTerm (.func .exp (constructionArgs σ .exp)) = .func .xx [a, b] := by
+theorem conclusion : T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp)) = .func Fun.xx [a, b] := by
   decide +kernel
 
 /-- **Normal construction on the joint layer keeps the step**: `a ⊕ b` is on it. -/
 theorem joint : NormalConstruction (ownedBy own) step := by
   intro g _ hr t ht
-  obtain rfl : g = .exp := (kuApplyRule_inj hr).symm
+  obtain rfl : g = Fun.exp := (kuApplyRule_inj hr).symm
   rw [construction_mem_conclusion hr, GFact.KU.injEq] at ht
   subst ht
-  change onLayer (ownedBy own) (T.normTerm (.func .exp (constructionArgs σ .exp))) = true
+  change onLayer (ownedBy own) (T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp))) = true
   rw [conclusion]
   rfl
 
 /-- **Normal construction per layer rules it out**: `a ⊕ b` is off Diffie–Hellman's layer. -/
 theorem not_layered : ¬ LayeredConstruction own step := by
   intro h
-  have := h .exp 0 rfl rfl _ ((construction_mem_conclusion rfl).mpr rfl)
-  change onLayer (layerOf own 0) (T.normTerm (.func .exp (constructionArgs σ .exp))) = true at this
+  have := h Fun.exp 0 rfl rfl _ ((construction_mem_conclusion rfl).mpr rfl)
+  change onLayer (layerOf own 0) (T.normTerm (.func Fun.exp (constructionArgs σ Fun.exp))) = true at this
   rw [conclusion] at this
   cases this
 

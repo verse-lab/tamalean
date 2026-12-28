@@ -122,7 +122,7 @@ open DhPairLeak
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-abbrev inT : Fun → Bool := registryNormalConstruction.inT
+abbrev inT : protocolSig.FunSym → Bool := registryNormalConstruction.inT
 
 /-- The model passes the requirements, so its criteria start with normal construction, for the
 symbols of the DH theory: `exp`, `mult`, `inv`, `one` and `DH_neutral`. -/
@@ -414,7 +414,7 @@ open XorPairLeak
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-abbrev inT : Fun → Bool := registryNormalConstruction.inT
+abbrev inT : protocolSig.FunSym → Bool := registryNormalConstruction.inT
 
 /-- The symbols of the xor theory: `⊕` and `zero`. -/
 example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide

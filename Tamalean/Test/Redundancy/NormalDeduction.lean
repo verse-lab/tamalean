@@ -312,12 +312,12 @@ private def closing (ctx : Ctx S) : List String :=
   (criteria.patterns.filter (·.check (.of ctx) ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
-def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+def dAt (f : protocolSig.FunSym) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
 
 /-- A node of the construction rule of `f`, at `#s`. -/
-private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuAt (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kuApply S f hf, inst⟩]
 
@@ -442,7 +442,7 @@ example : ∀ ctx ∈ [
 
 /-- A step of `ku_f` at `#s`, as a reduction that adds it records it: its node, and the `KU` of
 the application it logs. -/
-private def kuLog (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+private def kuLog (f : protocolSig.FunSym) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   kuAt f inst s hf ++ [Constraint.observed (.KU (.func f inst)) s]
 

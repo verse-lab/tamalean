@@ -39,13 +39,13 @@ open Tamalean.Examples.HEncMonoid.HEncTally
 abbrev P := protocolSig.GTermPattern
 
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
-private def ballot : P := .func .henc [mv 0, .func .pk [mv 1]]
+private def ballot : P := .func Fun.henc [mv 0, .func Fun.pk [mv 1]]
 
 /-- The carrier keeps `henc`, `pk` and the units, not `hdec` nor the sums. -/
-example : registry.theory.keepsHead .henc = true ∧ registry.theory.keepsHead .pk = true ∧
-    registry.theory.keepsHead .pzero = true ∧ registry.theory.keepsHead .hunit = true ∧
-    registry.theory.keepsHead .hdec = false ∧ registry.theory.keepsHead .hadd = false ∧
-    registry.theory.keepsHead .padd = false ∧ registry.theory.argwise .henc = false := by
+example : registry.theory.keepsHead Fun.henc = true ∧ registry.theory.keepsHead Fun.pk = true ∧
+    registry.theory.keepsHead Fun.pzero = true ∧ registry.theory.keepsHead Fun.hunit = true ∧
+    registry.theory.keepsHead Fun.hdec = false ∧ registry.theory.keepsHead Fun.hadd = false ∧
+    registry.theory.keepsHead Fun.padd = false ∧ registry.theory.argwise Fun.henc = false := by
   decide +kernel
 
 /-- **A ballot sorted as a public name**: the leaf is closed. -/
@@ -59,7 +59,7 @@ example : sortedClash registry [.eqTerm (mv 2) ballot, .termCondition (.isFresh 
 example : sortedClash registry [.eqTerm ballot (.const "c")] = true := by decide +kernel
 
 /-- **Not a decryption**, which may be the plaintext, a name. -/
-example : sortedClash registry [.termCondition (.isConst (.func .hdec [mv 0, mv 1]))] = false := by
+example : sortedClash registry [.termCondition (.isConst (.func Fun.hdec [mv 0, mv 1]))] = false := by
   decide +kernel
 
 end Tally
@@ -75,11 +75,11 @@ abbrev P := protocolSig.GTermPattern
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
 
 /-- **A sum sorted as a fresh name**: the leaf is closed. -/
-example : sortedClash registry [.termCondition (.isFresh (.func .comb [mv 0, mv 1]))] = true := by
+example : sortedClash registry [.termCondition (.isFresh (.func Fun.comb [mv 0, mv 1]))] = true := by
   decide +kernel
 
 /-- **Not outside the declared arity.** -/
-example : sortedClash registry [.termCondition (.isFresh (.func .comb [mv 0]))] = false := by
+example : sortedClash registry [.termCondition (.isFresh (.func Fun.comb [mv 0]))] = false := by
   decide +kernel
 
 end Comb

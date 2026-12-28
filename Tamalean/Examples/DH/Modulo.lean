@@ -102,9 +102,9 @@ private def ridB : Term := .fresh 3
 private def x : Term := .fresh 4
 private def y : Term := .fresh 5
 
-private def exp (a b : Term) : Term := .func .exp [a, b]
-private def sign (m k : Term) : Term := .func .sign [m, k]
-private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+private def exp (a b : Term) : Term := .func Fun.exp [a, b]
+private def sign (m k : Term) : Term := .func Fun.sign [m, k]
+private def format (a b c d e : Term) : Term := .func Fun.format [a, b, c, d, e]
 
 private def gx : Term := exp (.const "g") x
 private def gy : Term := exp (.const "g") y
@@ -132,7 +132,7 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 /-- `exec` with the agents and the key written out. -/
 private def execWith (k : Term) : TraceFormula protocolSig :=
   let data : protocolSig.GTermPattern :=
-    .func .pair [A.toPattern, .func .pair [B.toPattern, k.toPattern]]
+    .func Fun.pair [A.toPattern, .func Fun.pair [B.toPattern, k.toPattern]]
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .and
     (.action (.ProtoAction .Commit [.const "R", .const "I", data]) ⟨0⟩)
     (.action (.ProtoAction .Commit [.const "I", .const "R", data]) ⟨1⟩)
@@ -154,8 +154,8 @@ position, has no candidates: the evaluator leaves the quantifier undecided, and 
 so. -/
 example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
     ((TraceFormula.exM .msg ⟨0⟩ <| .exT ⟨0⟩ <| .action (.ProtoAction .Commit
-        [.const "R", .const "I", .func .pair [A.toPattern,
-          .func .pair [B.toPattern, .func .exp [gx.toPattern, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
+        [.const "R", .const "I", .func Fun.pair [A.toPattern,
+          .func Fun.pair [B.toPattern, .func Fun.exp [gx.toPattern, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
       TraceFormula protocolSig).toNNF true)
     (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
 

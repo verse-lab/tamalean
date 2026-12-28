@@ -1,5 +1,6 @@
 module
 
+public import Tamalean
 public import Tamalean.Examples.HEncMonoid.Laws
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean
