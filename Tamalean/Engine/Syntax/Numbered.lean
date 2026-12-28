@@ -35,7 +35,7 @@ name; the facts and actions are the signature's. -/
   -- chains as long as the list, which every literal holding a position would carry)
   funSymbols := (List.range syms.length).filterMap fun i =>
     if h : i < syms.length then some ⟨i, h⟩ else none
-  funSymbols_complete i := List.mem_filterMap.2 ⟨i.1, List.mem_range.2 i.2, dif_pos i.2⟩
+  funSymbols_complete i := List.mem_filterMap.2 ⟨i.1, List.mem_range.2 i.2, dite_eq_left i.2⟩
   ActionSym := Sig.ActionSym
   actionArity := Sig.actionArity
   actionName := Sig.actionName
