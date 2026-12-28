@@ -6,12 +6,12 @@ public import Tamalean.Metatheory.NonRedundant.Redundancy
 /-!
 # Statements over a split attacker
 
-Two layers below a model's lemmas, both over the split registry of an interpretation of its
-theories and its protocol rules (`SplitAttacker.registry ι ps`):
+Two layers below a model's lemmas, both over the split registry of its theories' images and its
+protocol rules (`SplitAttacker.registry ts ps`):
 
-* `SplitAttacker.Holds ι ps φ`, the middle layer: `φ` holds on every trace of the split attacker,
+* `SplitAttacker.Holds ts ps φ`, the middle layer: `φ` holds on every trace of the split attacker,
   redundant ones included (`TraceFormula.Holds`);
-* `SplitAttacker.HoldsNonRedundant ι ps φ`, the bottom layer: `φ` holds on the traces the
+* `SplitAttacker.HoldsNonRedundant ts ps φ`, the bottom layer: `φ` holds on the traces the
   model's redundancy criteria keep (`ModuloTheory.HoldsNonRedundant`).
 
 A lemma restated on a lower layer is stated over these.  The model's own statement is
@@ -25,17 +25,17 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.SplitAttacker
 open Tamalean.Engine
 
-variable {theories : List Theory} {Sig : GProtocolSignature} (ι : Interpretation theories Sig)
+variable {Sig : GProtocolSignature} (ts : List (TheoryImage Sig))
   (ps : List (GLawfulProtocolRule Sig)) [Destructors Sig.toGTermSignature]
 
 /-- **The middle layer**: `φ` holds on every trace of the split attacker, redundant ones
 included. -/
-def Holds [RegistryCarrier (registry ι ps)] (φ : TraceFormula Sig) : Prop :=
-  TraceFormula.Holds (registry ι ps) φ
+def Holds [RegistryCarrier (registry ts ps)] (φ : TraceFormula Sig) : Prop :=
+  TraceFormula.Holds (registry ts ps) φ
 
 /-- **The bottom layer**: `φ` holds on the traces the model's redundancy criteria keep. -/
-def HoldsNonRedundant [RegistryCarrier (registry ι ps)] [LawfulCarrier (registry ι ps)]
-    [HasRedundancyCriteria (registry ι ps)] (φ : TraceFormula Sig) : Prop :=
-  ModuloTheory.HoldsNonRedundant (registry ι ps) φ
+def HoldsNonRedundant [RegistryCarrier (registry ts ps)] [LawfulCarrier (registry ts ps)]
+    [HasRedundancyCriteria (registry ts ps)] (φ : TraceFormula Sig) : Prop :=
+  ModuloTheory.HoldsNonRedundant (registry ts ps) φ
 
 end Tamalean.Metatheory.SplitAttacker

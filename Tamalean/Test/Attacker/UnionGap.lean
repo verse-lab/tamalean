@@ -85,7 +85,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-- The builtin's one symbol reaches the attacker as a union symbol, and as no theory symbol:
 the registry has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`). -/
-example : SplitAttacker.unionSymbols interpretation = [Fun.mun] := rfl
+example : SplitAttacker.unionSymbols images = [Fun.mun] := rfl
 
 /-- The multiset theory names the same symbol (`theorySymbols`), and its rule takes it apart: the
 textbook attacker's union symbol. -/

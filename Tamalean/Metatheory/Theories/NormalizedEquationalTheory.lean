@@ -68,7 +68,7 @@ theorem equationalEq_builtin_equations {T : Theory} [TheoryImpl T Symbols] {theo
     (ι : Interpretation theories Sig) (hb : SplitAttacker.baseTheories theories = [T]) (s t) :
     EquationalEq (rtheory (TheoryImpl.symbolsIn (T := T)
       (ι.map (SplitAttacker.mem_of_baseTheories_eq hb)))).equations s t ↔
-      EquationalEq (SplitAttacker.baseEquations ι) s t :=
+      EquationalEq (SplitAttacker.baseEquations (SplitAttacker.images ι)) s t :=
   (SplitAttacker.equationalEq_iff_of_mem (rtheory_equations _) s t).trans
     (SplitAttacker.equationalEq_baseEquations_of_impl ι hb s t).symm
 

@@ -68,6 +68,9 @@ def send : GLawfulProtocolRule protocolSig where
 /-- The model's interpretation of its theories. -/
 abbrev interp : Interpretation theories protocolSig := .embed theories FA
 
+/-- The theories' images under it. -/
+abbrev imgs : List (SplitAttacker.TheoryImage protocolSig) := SplitAttacker.images interp
+
 /-! ## The destructors and the split registry -/
 
 def fstAxiom : GRewriteRule protocolSig.toGTermSignature :=
@@ -83,15 +86,15 @@ instance destructors : DestructorRules protocolSig.toGTermSignature where
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem model_wellKinded : SplitAttacker.wellKinded interp = true := by decide +kernel
+theorem model_wellKinded : SplitAttacker.wellKinded imgs = true := by decide +kernel
 
 example : SplitAttacker.baseTheories theories = [Theories.Xor.theory] := rfl
-example : SplitAttacker.unionSymbols interp = [] := rfl
-example : (SplitAttacker.theorySymbols interp).map (·.1.name) = ["xor", "zero"] := by decide
+example : SplitAttacker.unionSymbols imgs = [] := rfl
+example : (SplitAttacker.theorySymbols imgs).map (·.1.name) = ["xor", "zero"] := by decide
 example :
-    (SplitAttacker.destructorRules interp).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] := by
+    (SplitAttacker.destructorRules imgs).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] := by
   decide +kernel
-example : (SplitAttacker.registry interp model.protocolRules).rules.map (·.rule.name) =
+example : (SplitAttacker.registry imgs model.protocolRules).rules.map (·.rule.name) =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_pair", "ku_xor", "ku_zero",
       "ku_senc", "kd_fst", "kd_snd", "kd_sdec", "d_xor_0", "d_xor_1", "send"] := by decide +kernel
 
@@ -105,14 +108,14 @@ def rtheory : RTheory protocolSig.toGTermSignature :=
     (Theories.NormalizedEquationalTheory.composable theorySymbols)
     ⟨by decide, by decide, by decide⟩
 
-abbrev registry : GRuleRegistry protocolSig := SplitAttacker.registry interp model.protocolRules
+abbrev registry : GRuleRegistry protocolSig := SplitAttacker.registry imgs model.protocolRules
 
 instance : ModuloTheory registry :=
-  inferInstanceAs (ModuloTheory (SplitAttacker.registry interp model.protocolRules))
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry imgs model.protocolRules))
 instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
-    (SplitAttacker.isNormalizingFor_equations interp model_wellKinded
+    (SplitAttacker.isNormalizingFor_equations imgs model_wellKinded
       (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
@@ -121,7 +124,7 @@ example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
     model.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
   SplitAttacker.holds_iff_of_nil model rfl hφ
 
-example : Prop := SplitAttacker.Holds interp model.protocolRules .tt
+example : Prop := SplitAttacker.Holds imgs model.protocolRules .tt
 
 /-! ## A model with another attacker -/
 

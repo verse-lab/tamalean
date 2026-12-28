@@ -13,10 +13,11 @@ split into `KU` and `KD`, construction rules for constructors, and destruction r
 the equations (`defaultAttackerRules`).  This file computes it for a model against the
 Dolev–Yao attacker (`DYModel`, `Tamalean/Spec/Model.lean`), over any signature that interprets the
 model's theories (`Interpretation`): the model's own (`Interpretation.embed`) or one renamed from
-it.  It computes, as functions of the interpretation and the protocol rules, the theory symbols,
-the union symbols, the destructor and ground equations, the attacker's rules and the registry the
-checker and the search run on (`SplitAttacker.registry ι ps`).  They are not in the model's
-namespace: a model has no dot notation for them.
+it.  It reads the theories as the signature has them (`TheoryImage`, `images ι`), and computes, as
+functions of the images and the protocol rules, the theory symbols, the union symbols, the
+destructor and ground equations, the attacker's rules and the registry the checker and the search
+run on (`SplitAttacker.registry ts ps`).  A generated model writes its images as a literal.  They
+are not in the model's namespace: a model has no dot notation for them.
 
 Nothing here is part of what a lemma of a model states: the bridge
 (`Tamalean/Metatheory/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
@@ -90,52 +91,83 @@ theorem mem_of_baseTheories_eq {theories : List Theory} {T : Theory}
     (h : baseTheories theories = [T]) : T ∈ theories :=
   List.mem_of_mem_filter (h ▸ List.mem_singleton_self T : T ∈ baseTheories theories)
 
-/-! ## Over an interpretation of the theories -/
+/-! ## Over the theories' images in a signature -/
 
-variable {theories : List Theory} {Sig : GProtocolSignature} (ι : Interpretation theories Sig)
+/-- **A theory as a signature has it**: whether it is a layer, and its equations, attacker rules
+and deconstructed symbols in the signature. -/
+structure TheoryImage (Sig : GProtocolSignature) where
+  /-- the theory is a layer (`isLayer`) -/
+  layer : Bool
+  /-- its equations -/
+  equations : Equations Sig.toGTermSignature
+  /-- its attacker rules -/
+  attackerRules : List (GLawfulProtocolRule Sig)
+  /-- its symbols that get the theory deconstructions (`deconstructed`) -/
+  deconstructed : List Sig.FunSym
+
+/-- **The theories' images under an interpretation**, in the order of the theory list. -/
+def images {theories : List Theory} {Sig : GProtocolSignature} (ι : Interpretation theories Sig) :
+    List (TheoryImage Sig) :=
+  theories.attach.map fun ⟨T, hT⟩ =>
+    ⟨isLayer T, T.equations.rename (ι.map hT).fn, T.attackerRules.map (.rename (ι.map hT)),
+      (deconstructed T).map (ι.map hT).fn⟩
+
+variable {Sig : GProtocolSignature} (ts : List (TheoryImage Sig))
 
 /-- The symbols that get the theory deconstructions: the base theories'. -/
-def theorySymbols : List Sig.FunSym :=
-  theories.attach.flatMap fun ⟨T, hT⟩ => (deconstructed T).map (ι.map hT).fn
+def theorySymbols : List Sig.FunSym := ts.flatMap (·.deconstructed)
 
 /-- **The theories' attacker rules**, in the signature: the textbook attacker's rules besides its
 own (`TextbookAttacker.rules`). -/
-def theoryRules : List (GLawfulProtocolRule Sig) :=
-  theories.attach.flatMap fun ⟨T, hT⟩ =>
-    T.attackerRules.map (GLawfulProtocolRule.rename (ι.map hT))
+def theoryRules : List (GLawfulProtocolRule Sig) := ts.flatMap (·.attackerRules)
 
 /-- **The union symbols**: those the theories' attacker rules take apart (`takeApartSymbol?`). -/
 def unionSymbols : List Sig.FunSym :=
-  (theoryRules ι).filterMap takeApartSymbol?
+  (theoryRules ts).filterMap takeApartSymbol?
+
+/-- **The theories' equations**, in the order of the theory list. -/
+def equations : Equations Sig.toGTermSignature := ts.flatMap (·.equations)
 
 /-- The equations of the base theories, in the order of the theory list. -/
 def baseEquations : Equations Sig.toGTermSignature :=
-  theories.attach.flatMap fun ⟨T, hT⟩ =>
-    if isLayer T then [] else T.equations.rename (ι.map hT).fn
+  ts.flatMap fun t => if t.layer then [] else t.equations
 
 /-- The equations of the layers, in the order of the theory list. -/
 def layerEquations : Equations Sig.toGTermSignature :=
-  theories.attach.flatMap fun ⟨T, hT⟩ =>
-    if isLayer T then T.equations.rename (ι.map hT).fn else []
+  ts.flatMap fun t => if t.layer then t.equations else []
+
+section
+
+variable {theories : List Theory} (ι : Interpretation theories Sig)
+
+/-- The images' equations are the interpretation's. -/
+theorem equations_images : equations (images ι) = ι.equations := by
+  simp only [equations, images, Interpretation.equations, List.flatMap_map]
+
+/-- The images' attacker rules are the interpretation's. -/
+theorem theoryRules_images : theoryRules (images ι) = ι.attackerRules := by
+  simp only [theoryRules, images, Interpretation.attackerRules, List.flatMap_map]
+
+end
 
 variable [Destructors Sig.toGTermSignature]
 
 /-- **The destructor equations**, as lawful rewrite rules, in the order of the theory list. -/
 def destructorRules : List (GLawfulRewriteRule Sig.toGTermSignature) :=
-  (layerEquations ι).filterMap destructorRule?
+  (layerEquations ts).filterMap destructorRule?
 
 /-- **The ground equations**, in the order of the theory list. -/
 def groundEquations : Equations Sig.toGTermSignature :=
-  (layerEquations ι).filter isGround
+  (layerEquations ts).filter isGround
 
 /-- **Every layer equation is of a kind the split attacker represents**: a destructor equation
 or a ground one.  A model decides it per model. -/
-def wellKinded : Bool := (layerEquations ι).all fun e => (destructorRule? e).isSome || isGround e
+def wellKinded : Bool := (layerEquations ts).all fun e => (destructorRule? e).isSome || isGround e
 
 /-- **The split attacker's rules**: the default attacker for the destructor equations, the theory
 symbols and the union symbols. -/
 def attackerRules : List (GLawfulProtocolRule Sig) :=
-  defaultAttackerRules _ (destructorRules ι) (theorySymbols ι) (unionSymbols ι)
+  defaultAttackerRules _ (destructorRules ts) (theorySymbols ts) (unionSymbols ts)
 
 /-- **The protocol rules apply no destructor** (`GProtocolRule.constructorOnly`), the
 destructors the engine infers from the model's theories (`Destructors`).  This is the engine's
@@ -148,14 +180,14 @@ protocol rules `ps`.  Its flag that every rule is constructor-only is the engine
 protocol rules (`protocolConstructorOnly`); the split attacker's rules are constructor-only by
 construction. -/
 def registry (ps : List (GLawfulProtocolRule Sig)) : GRuleRegistry Sig where
-  rules := attackerRules ι ++ ps
+  rules := attackerRules ts ++ ps
   constructorOnly := protocolConstructorOnly ps
   constructorOnly_sound := GRuleRegistry.rules_constructorOnly_of_default_protocol
 
 /-- The registry's equations and attacker rules are the theories'. -/
-instance (ps : List (GLawfulProtocolRule Sig)) : ModuloTheory (registry ι ps) where
-  equations := ι.equations
-  attackerRules := theoryRules ι
+instance (ps : List (GLawfulProtocolRule Sig)) : ModuloTheory (registry ts ps) where
+  equations := equations ts
+  attackerRules := theoryRules ts
 
 end SplitAttacker
 

@@ -139,12 +139,12 @@ theorem builtinSymbols_eq : builtinSymbols = [Fun.xor, Fun.zero] := rfl
 
 /-- The split attacker gives the xor symbols the theory deconstructions, and no symbol the union
 deconstruction. -/
-example : SplitAttacker.theorySymbols interpretation = builtinSymbols ∧
-    SplitAttacker.unionSymbols interpretation = [] := by decide +kernel
+example : SplitAttacker.theorySymbols images = builtinSymbols ∧
+    SplitAttacker.unionSymbols images = [] := by decide +kernel
 
 /-- The registry is the split attacker, followed by the five protocol rules. -/
 theorem registry_rules :
-    registry.rules = SplitAttacker.attackerRules interpretation ++ protocolRules :=
+    registry.rules = SplitAttacker.attackerRules images ++ protocolRules :=
   rfl
 
 end LAK06
