@@ -95,7 +95,7 @@ theorem attack_needs_xor :
 /-! ## The four lemmas -/
 
 /-- The formula of `lemma executable`, as a `TraceFormula` (see the module doc). -/
-@[expose] def executableFormula : TraceFormula protocolSig :=
+@[expose] def executableFormula : TraceFormula modelSig :=
   .and
     (.exT ⟨0⟩ (.action (.ProtoAction .FinTag []) ⟨0⟩))
     (.allM .msg ⟨0⟩ <| .allT ⟨1⟩ <| .allT ⟨2⟩ <|
@@ -116,8 +116,8 @@ modulo the model's equations. -/
   model.Holds (tamarinFormula
     All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j))
 
-/-- The formula of `lemma noninjectiveagreementTAG`, on which its proof runs
-(`AgreementTag.lean`). -/
+/-- The formula of `lemma noninjectiveagreementTAG` over the numbered twin, on which its proof
+runs (`AgreementTag.lean`). -/
 abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
   tamarinFormula
     All t #i.
@@ -127,7 +127,10 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 /-- `lemma noninjectiveagreementTAG[use_induction]:
   "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
 @[expose] def noninjectiveagreementTAG : Prop :=
-  model.Holds noninjectiveagreementTAGFormula
+  model.Holds (tamarinFormula
+    All t #i.
+      Commit(⟨"T", ⟨"R", t⟩⟩) @ #i
+        ==> (Ex #j. Running(⟨"T", ⟨"R", t⟩⟩) @ #j))
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as

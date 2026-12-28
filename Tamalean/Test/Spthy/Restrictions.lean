@@ -55,7 +55,7 @@ example : ∃ φ, Lemmas.auth = model.Holds φ := ⟨_, rfl⟩
 
 example : ∃ φ, Lemmas.accepted = model.Sat φ := ⟨_, rfl⟩
 
-example : model.restrictions = restrictions := rfl
+example : model.restrictions = modelRestrictions := rfl
 
 /-- The model's bridges take them to the statements the tactics prove, over the textbook registry
 under the restrictions. -/

@@ -1,9 +1,11 @@
 module
 
 public import Lean.Elab.Command
+public import Lean.Elab.Tactic.Basic
 public import Tamalean.Engine.Proof.Checker.RegistryAlong
 public import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Lean.Elab.Command
+public meta import Lean.Elab.Tactic.Basic
 public meta import Tamalean.Engine.Proof.Checker.RegistryAlong
 public meta import Tamalean.Engine.Tactics.RegistryRecord
 
@@ -95,5 +97,12 @@ elab "kernel_registry " r:ident : command => liftTermElabM do
   if ((← getOptions).get `tamalean.timing "" : String) != "" then
     logInfo m!"kernel_registry {n}: written in {t₁ - t₀} ms, checked in {t₂ - t₁} ms, its \
       equation in {t₃ - t₂} ms"
+
+/-- `kernel_rfl` closes `a = b` by `rfl`, which the kernel alone checks: the elaborator does not
+evaluate the two sides. -/
+elab "kernel_rfl" : tactic => Elab.Tactic.liftMetaTactic fun g => do
+  let some (_, a, b) := (← whnfR (← g.getType)).eq? | throwError "kernel_rfl: not an equation"
+  g.assign (← mkExpectedTypeHint (← mkEqRefl a) (← mkEq a b))
+  return []
 
 end Tamalean.Engine.KernelRegistry

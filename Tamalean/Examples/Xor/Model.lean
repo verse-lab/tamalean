@@ -132,20 +132,19 @@ open Tamalean.Metatheory Tamalean.Engine
 /-! ## Pinning the generated model down -/
 
 /-- The protocol rules, in source order. -/
-def protocolRules : List (GLawfulProtocolRule protocolSig) :=
-  [setup, initiatereader, tag1, acceptreader, accepttag]
+example : protocolRules = [setup, initiatereader, tag1, acceptreader, accepttag] := rfl
 
 /-- The builtin's symbols, at which the attacker has theory-deconstruction rules. -/
 theorem builtinSymbols_eq : builtinSymbols = [Fun.xor, Fun.zero] := rfl
 
 /-- The split attacker gives the xor symbols the theory deconstructions, and no symbol the union
 deconstruction. -/
-example : SplitAttacker.theorySymbols (.embed theories FA) = builtinSymbols ∧
-    SplitAttacker.unionSymbols (.embed theories FA) = [] := by decide +kernel
+example : SplitAttacker.theorySymbols interpretation = builtinSymbols ∧
+    SplitAttacker.unionSymbols interpretation = [] := by decide +kernel
 
 /-- The registry is the split attacker, followed by the five protocol rules. -/
 theorem registry_rules :
-    registry.rules = SplitAttacker.attackerRules (.embed theories FA) ++ protocolRules :=
+    registry.rules = SplitAttacker.attackerRules interpretation ++ protocolRules :=
   rfl
 
 end LAK06

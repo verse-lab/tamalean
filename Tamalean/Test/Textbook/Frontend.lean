@@ -360,13 +360,11 @@ open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The reader states the model's statement, for a lemma over every trace and for an exists-trace
 lemma. -/
-example : Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
-    Tamalean.Test.Spthy.MinimalExample.model.Holds
-      (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy) := rfl
+example : ∃ φ, Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
+    Tamalean.Test.Spthy.MinimalExample.model.Holds φ := ⟨_, rfl⟩
 
-example : Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
-    Tamalean.Test.Spthy.MinimalExample.model.Sat
-      (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.executable) := rfl
+example : ∃ φ, Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
+    Tamalean.Test.Spthy.MinimalExample.model.Sat φ := ⟨_, rfl⟩
 
 end Statements
 
@@ -601,7 +599,8 @@ example : [Test.Frontend.DHModel.niAgreementInitFormula,
 
 /-- LAK06's lemmas are the model's statements, against the textbook attacker. -/
 example : Xor.Properties.noninjectiveagreementTAG =
-    Xor.LAK06.model.Holds Xor.Properties.noninjectiveagreementTAGFormula := rfl
+    Xor.LAK06.model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered Xor.LAK06.symbols)
+      Xor.Properties.noninjectiveagreementTAGFormula) := by kernel_rfl
 example : Xor.Properties.executable =
     Xor.LAK06.model.Sat Xor.Properties.executableFormula := rfl
 

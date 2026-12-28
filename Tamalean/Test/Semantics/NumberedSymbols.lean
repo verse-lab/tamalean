@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.SymbolRenaming.Numbered
-public meta import Lean.Elab.Tactic
+public import Tamalean.Engine.Tactics.KernelRegistry
 
 /-!
 # A model and its numbered twin have the same lemmas
@@ -63,15 +63,10 @@ def secrecy : TraceFormula Sig :=
 
 /-! ## The numbered twin -/
 
-open Lean Elab Tactic Meta in
-/-- Close `a = b` by `rfl`, checked by the kernel alone (the elaborator does not evaluate a
-model's list of symbols). -/
-elab "kernel_rfl" : tactic => liftMetaTactic fun g => do
-  let some (_, a, b) := (← whnfR (← g.getType)).eq? | throwError "kernel_rfl: not an equation"
-  g.assign (← mkExpectedTypeHint (← mkEqRefl a) (← mkEq a b))
-  return []
+abbrev NSig : GProtocolSignature := numberedSig Sig Sig.funSymbols
 
-abbrev NSig : GProtocolSignature := numberedSig Sig
+abbrev toNum : SigMap Sig NSig := toNumbered Sig.funSymbols Sig.funSymbols_complete
+abbrev ofNum : SigMap NSig Sig := ofNumbered Sig.funSymbols
 
 theorem length_funSymbols : Sig.funSymbols.length = 11 := by decide +kernel
 
@@ -100,19 +95,20 @@ def nSecrecy : TraceFormula NSig :=
     (.neg (.exT ⟨1⟩ (.action (.K (u 0)) ⟨1⟩)))))
 
 /-- A symbol's position is its first place among the model's declarations. -/
-example : (toNumbered.fn pk).val = 7 := by decide +kernel
+example : (toNum.fn pk).val = 7 := by decide +kernel
 
 /-- The twin renamed back is the model: its rules, equations and lemma. -/
 theorem rules_eq : model.rules =
-    withRules Sig (([] : List (GLawfulProtocolRule NSig)).map (·.rename ofNumbered)) ++
-      nRules.map (·.rename ofNumbered) := rfl
-theorem equations_eq : model.equations = nEquations.rename ofNumbered.fn := by kernel_rfl
-theorem secrecy_eq : secrecy = formula ofNumbered nSecrecy := rfl
+    withRules Sig (([] : List (GLawfulProtocolRule NSig)).map (·.rename ofNum)) ++
+      nRules.map (·.rename ofNum) := rfl
+theorem equations_eq : model.equations = nEquations.rename ofNum.fn := by kernel_rfl
+theorem secrecy_eq : secrecy = formula ofNum nSecrecy := rfl
 
 /-- **The model's lemma holds iff the numbered lemma holds of the twin.** -/
 theorem holds_iff : model.Holds secrecy ↔ Holds (withRules NSig [] ++ nRules) nEquations [] nSecrecy := by
   rw [holds_model, rules_eq, equations_eq, secrecy_eq]
-  exact (iso_of ofNumbered (toNumbered_ofNumbered (nodup_funSymbols_sig _ _)) ofNumbered_toNumbered
+  exact (iso_of ofNum (toNumbered_ofNumbered Sig.funSymbols_complete (nodup_funSymbols_sig _ _))
+    (ofNumbered_toNumbered Sig.funSymbols_complete)
     [] nRules nEquations []).holds_iff nSecrecy
 
 end Tamalean.Test.Semantics.NumberedSymbols

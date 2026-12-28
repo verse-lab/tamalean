@@ -39,11 +39,11 @@ tamarin_theory_file "../Spthy/spthy/guard_mult.spthy"
 
 namespace GuardMult
 
-/-- The trace formula a lemma's proposition holds of. -/
-abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+/-- The numbered trace formula a lemma's proposition holds of. -/
+abbrev holdsFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Holds φ) :
     TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 abbrev guardMult : TraceFormula protocolSig := holdsFormula _ (P := Lemmas.guard_mult) rfl
 

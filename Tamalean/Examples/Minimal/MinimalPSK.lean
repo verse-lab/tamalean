@@ -116,8 +116,8 @@ def sencT (m k : Term) : Term := .func Fun.senc [m, k]
 def pairT (x y : Term) : Term := .func Fun.pair [x, y]
 
 /-- The protocol-specific steps, in registry order — the tail of `registry.rules`. -/
-def protocolRules : List (GLawfulProtocolRule protocolSig) :=
-  [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
+example : protocolRules =
+    [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive] := rfl
 
 end MinimalPSK
 

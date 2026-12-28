@@ -48,11 +48,12 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean
   Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
-/-- The formula of an all-traces lemma of the file, read off its statement by unification. -/
-abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+/-- The numbered formula of an all-traces lemma of the file, read off its statement by
+unification. -/
+abbrev holdsFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Holds φ) :
     TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- The formula of `lemma key_unit`. -/
 abbrev keyUnitFormula : TraceFormula protocolSig := holdsFormula _ (P := Lemmas.key_unit) rfl

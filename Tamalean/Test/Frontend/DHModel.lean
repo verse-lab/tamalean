@@ -15,8 +15,8 @@ meta import Tamalean.Metatheory.Theories.DHGroup.LeafAttr
 What the frontend generates for `dh.spthy` (`Tamalean/Examples/DH/Model.lean`): the registry, the
 layers of its carrier, the attacker's axioms and the rules' validity; the equations the
 model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`); and the formulas of the file's
-lemmas, written out for the tests that state them over another set of traces, each the formula
-the reader states.
+lemmas, written out over the numbered twin for the tests that state them over another set of
+traces, each the formula the reader states, renamed to positions.
 -/
 
 public section
@@ -131,7 +131,8 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_init =
-    model.Holds niAgreementInitFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      niAgreementInitFormula) := by kernel_rfl
 
 /-- The formula of `lemma i_agreement_init`. -/
 abbrev iAgreementInitFormula : TraceFormula protocolSig :=
@@ -144,7 +145,8 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_init =
-    model.Holds iAgreementInitFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      iAgreementInitFormula) := by kernel_rfl
 
 /-- The formula of `lemma ni_agreement_resp`. -/
 abbrev niAgreementRespFormula : TraceFormula protocolSig :=
@@ -156,7 +158,8 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_resp =
-    model.Holds niAgreementRespFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      niAgreementRespFormula) := by kernel_rfl
 
 /-- The formula of `lemma i_agreement_resp`. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -169,7 +172,8 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_resp =
-    model.Holds iAgreementRespFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      iAgreementRespFormula) := by kernel_rfl
 
 /-- The formula of `lemma forward_secrecy`, with the message variables bound first. -/
 abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
@@ -191,7 +195,9 @@ abbrev execFormula : TraceFormula protocolSig :=
         [.const "I", .const "R", .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨1⟩)
 
-example : Lemmas.exec = model.Sat execFormula := rfl
+example : Lemmas.exec =
+    model.Sat (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      execFormula) := by kernel_rfl
 
 end Formulas
 

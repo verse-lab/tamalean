@@ -598,6 +598,13 @@ def symRef (f : String) : GenM String := do
   modify fun t => { t with usedSyms := t.usedSyms.push f }
   return (← get).symSrc f
 
+/-- Run `k` with the symbols named as the model's constants, `ModelFun.«f»`: for the model's
+rules, restrictions and lemmas, over its own signature (`modelSig`). -/
+def asModel {α : Type} (k : GenM α) : GenM α := do
+  let t ← get
+  set { t with symSrc := fun f => s!"ModelFun.{ctorId f}" }
+  try k finally modify fun t' => { t' with symSrc := t.symSrc }
+
 def noteFun (name : String) (arity : Nat) : GenM Unit := do
   let t ← get
   unless t.funArity.contains name do
@@ -753,12 +760,12 @@ def suppliedTheory : String := "with_theories"
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
 /-- The interpretation of the model's theories that its split attacker is over, as generated code
-names it: the model's own (`Interpretation.embed`). -/
-def modelInterp : String := "(Tamalean.Engine.Interpretation.embed theories FA)"
+names it: the model's own renamed to positions (`emitNumbered`). -/
+def modelInterp : String := "interpretation"
 
 /-- The model's split registry, as generated code names it. -/
 def splitRegistry : String :=
-  s!"Tamalean.Metatheory.SplitAttacker.registry {modelInterp} model.protocolRules"
+  s!"Tamalean.Metatheory.SplitAttacker.registry {modelInterp} protocolRules"
 
 /-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
 gives their slices one by one (`emitTheoryParts`). -/
@@ -1037,9 +1044,11 @@ def genAction (letMap : LetMap) (vars : Std.HashMap String Nat)
   noteAct name args.size stx[0]
   return s!".ProtoAction .{ctorId name} [{String.intercalate ", " argStrs.toList}]"
 
-/-- Generate the two `def`s for one rule: `(identifier, ruleDef, lawfulDef)`.  Child layout
-(optional `let` block occupies slot 3): prems @5, acts @7 (action rules), concls @10/@8. -/
-def genRule (stx : Syntax) : GenM (String × String × String) := do
+/-- Generate the `def`s for one rule: its identifier, the rule and the lawful rule over the
+positions (`protocolSig`, which the engine runs on), and the model's two (`modelSig`, in the
+namespace `ModelRule`).  Child layout (optional `let` block occupies slot 3): prems @5, acts @7
+(action rules), concls @10/@8. -/
+def genRule (stx : Syntax) : GenM (String × Array String × Array String) := do
   let isAct := stx.getKind == ``ruleActStx
   let name := idName stx[1]
   -- the `let` bindings, inlined as Tamarin applies them (`LetMap`)
@@ -1081,9 +1090,9 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
       in an action or a conclusion of the rule, and in none of its premises)"
   let (order, vars, sorts) := orderVars consts letMap allTerms
   for p in prems do warnFrTerm name letMap p
-  let premStrs ← prems.mapM (genFact letMap vars false ·)
-  let actStrs  ← acts.mapM (genAction letMap vars ·)
-  let conclStrs ← concls.mapM (genFact letMap vars true ·)
+  let gen : GenM (Array String × Array String × Array String) := do
+    return (← prems.mapM (genFact letMap vars false ·), ← acts.mapM (genAction letMap vars ·),
+      ← concls.mapM (genFact letMap vars true ·))
   let params := String.intercalate ", " ((List.range order.size).map (fun k => s!"⟨{k}⟩"))
   let mut sideConds : Array String := #[]
   for name in order, k in [0:order.size] do
@@ -1092,7 +1101,9 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
     | some .pub   => sideConds := sideConds.push s!".isConst (.metaVar ⟨{k}⟩)"
     | _ => pure ()
   -- quoted, as every name: a rule `5G_R` is `«5G_R»`, its rule `«5G_RRule»`
-  let ruleDef := s!"def {ctorId (name ++ "Rule")} : GProtocolRule protocolSig where\n" ++
+  let ruleDef (ns sig : String) (strs : Array String × Array String × Array String) :=
+    let (premStrs, actStrs, conclStrs) := strs
+    s!"def {ns}{ctorId (name ++ "Rule")} : GProtocolRule {sig} where\n" ++
     s!"  name := {name.quote}\n" ++
     s!"  params := [{params}]\n" ++
     s!"  premises := [{String.intercalate ", " premStrs.toList}]\n" ++
@@ -1107,10 +1118,11 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   -- rule with deeply nested messages took it past Lean's `maxRecDepth` (ARPKI's `Reg_Ver_A2`,
   -- `Tamalean/Test/Spthy/DeepRule.lean`).  The kernel evaluates the same closed Boolean without
   -- that limit; the statement and its axioms are the same.
-  let lawfulDef :=
-    s!"def {ctorId name} : GLawfulProtocolRule protocolSig := \
-      ⟨{ctorId (name ++ "Rule")}, .protocol, by decide +kernel⟩"
-  return (ctorId name, ruleDef, lawfulDef)
+  let lawfulDef (ns sig : String) :=
+    s!"def {ns}{ctorId name} : GLawfulProtocolRule {sig} := \
+      ⟨{ns}{ctorId (name ++ "Rule")}, .protocol, by decide +kernel⟩"
+  return (ctorId name, #[ruleDef "" "protocolSig" (← gen), lawfulDef "" "protocolSig"],
+    #[ruleDef "ModelRule." "modelSig" (← asModel gen), lawfulDef "ModelRule." "modelSig"])
 
 /-- The two representable kinds of equation. -/
 inductive EqKind where
@@ -1433,27 +1445,26 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   | _ => none
 
 /-- **The model's bridges**, after its registry: the theorems that take a lemma of the model
-(`model.Holds φ`, `model.Sat ψ`) to the statement the tactics prove, over the textbook registry of
-its split registry (`registry.textbook`), under the model's restrictions (`HoldsUnder`,
-`SatUnder`) where the theory has any, for a closed formula.  They are
-`SplitAttacker.holds_iff` and `sat_iff` (or their forms without restrictions) at the model: its
-restrictions are closed (by the kernel).  The tactics rewrite a lemma of the model with them first
-(`ModelBridge.lean`). -/
+(`model.Holds φ`, `model.Sat ψ`) to the numbered statement the tactics prove, over the textbook
+registry of the twin's split registry (`registry.textbook`), under the twin's restrictions
+(`HoldsUnder`, `SatUnder`) where the theory has any, for a closed formula.  They are
+`SplitAttacker.holds_iff_numbered` and `sat_iff_numbered` at the model: its restrictions are closed
+(by the kernel).  The tactics rewrite a lemma of the model with them first (`ModelBridge.lean`). -/
 def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
-  let (holds, sat, bridge, hyp) := if restricted then
-      ("Tamalean.Engine.ModuloTheory.HoldsUnder (Tamalean.Engine.GRuleRegistry.textbook registry) \
-          restrictions",
-        "Tamalean.Engine.ModuloTheory.SatUnder (Tamalean.Engine.GRuleRegistry.textbook registry) \
-          restrictions", "", "(by decide +kernel)")
-    else ("Tamalean.Engine.ModuloTheory.Holds (Tamalean.Engine.GRuleRegistry.textbook registry)",
-      "Tamalean.Engine.ModuloTheory.Sat (Tamalean.Engine.GRuleRegistry.textbook registry)",
-      "_of_nil", "rfl")
-  for (name, stmt, lhs, thm) in [("model_holds_iff", holds, "Holds", "holds_iff"),
-      ("model_sat_iff", sat, "Sat", "sat_iff")] do
-    emitCmd (s!"theorem {name} \{φ : Tamalean.Spec.TraceFormula protocolSig}\n" ++
-      "    (hφ : (φ.toNNF true).closed = true) :\n" ++
-      s!"    model.{lhs} φ ↔ {stmt} φ :=\n" ++
-      s!"  Tamalean.Metatheory.SplitAttacker.{thm}{bridge} model {hyp} hφ")
+  let textbook := "(Tamalean.Engine.GRuleRegistry.textbook registry)"
+  for (name, lhs, thm, under) in [("model_holds_iff", "Holds", "holds_iff_numbered", "holdsUnder_iff"),
+      ("model_sat_iff", "Sat", "sat_iff_numbered", "satUnder_iff")] do
+    let (stmt, args, nil) := if restricted then
+        (s!"Tamalean.Engine.ModuloTheory.{lhs}Under {textbook} restrictions",
+          "restrictions_eq (by decide +kernel)", "")
+      else (s!"Tamalean.Engine.ModuloTheory.{lhs} {textbook}",
+        "(Φ := []) rfl (by simp)",
+        s!" |>.trans (Tamalean.Engine.ModuloTheory.{under} [] _)")
+    emitCmd (s!"theorem {name} \{φ : Tamalean.Spec.TraceFormula modelSig}\n" ++
+      "    (hφ : ((Tamalean.Metatheory.SymbolRenaming.formula numbering φ).toNNF true).closed = \
+        true) :\n" ++
+      s!"    model.{lhs} φ ↔ {stmt} (Tamalean.Metatheory.SymbolRenaming.formula numbering φ) :=\n" ++
+      s!"  Tamalean.Metatheory.SplitAttacker.{thm} model symbols_eq protocolRules_eq {args} hφ{nil}")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations.  Over
@@ -2060,7 +2071,7 @@ def emitRegistryFacts (registry ps thys : String) : CommandElabM Unit := do
   emitCmd (s!"theorem {split} :\n" ++
     s!"    Tamalean.Engine.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
     s!"      (Tamalean.Metatheory.SplitAttacker.unionSymbols {modelInterp}) :=\n" ++
-    s!"  Tamalean.Metatheory.SplitAttacker.protocolSplit {modelInterp} model.protocol_wf " ++
+    s!"  Tamalean.Metatheory.SplitAttacker.protocolSplit {modelInterp} protocol_wf " ++
       "(by decide +kernel)")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Metatheory.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
@@ -3092,7 +3103,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     | _, _, _ => pure "Or.inl (by decide +kernel)"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"instance {registry}Textbook : Tamalean.Metatheory.TextbookRequirements {registry} where\n" ++
-    s!"  ok := Tamalean.Metatheory.SplitAttacker.okB_registry {modelInterp} model.protocol_wf\n" ++
+    s!"  ok := Tamalean.Metatheory.SplitAttacker.okB_registry {modelInterp} protocol_wf\n" ++
     s!"  unions := {unions}\n" ++
     s!"  requirements := {registry}DestructorConstructions")
   unless ok do
@@ -3100,26 +3111,63 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
       from the textbook attacker: the check of its rules (`TextbookAttacker.okB`) or its union \
       laws (`TextbookAttacker.UnionLaws`)"
 
+/-- **The twin the engine runs on**: the model's symbols in the order of its signature's list
+(`symbols`, which the kernel checks against it), the signature over their positions
+(`protocolSig`), the renaming to positions (`numbering`) and the model's interpretation of its
+theories renamed by it (`interpretation`).  `Fun` is the type of the positions and `Fun.«f»` the
+position of `f`. -/
+def emitNumbered : CommandElabM Unit := do
+  let names ← liftTermElabM do
+    evalStrings (← elabGenerated "modelSig.funSymbols.map modelSig.funName")
+  emitCmd ("def symbols : List ModelFun := [" ++
+    ", ".intercalate (names.map (s!"ModelFun.{ctorId ·}")) ++ "]")
+  emitCmd "theorem symbols_eq : symbols = modelSig.funSymbols := by kernel_rfl"
+  emitCmd "abbrev protocolSig : GProtocolSignature := Tamalean.Engine.numberedSig modelSig symbols"
+  emitCmd ("abbrev numbering : SigMap modelSig protocolSig :=\n" ++
+    "  Tamalean.Metatheory.SymbolRenaming.toNumbered symbols\n" ++
+    "    (Tamalean.Metatheory.SymbolRenaming.mem_of_eq_funSymbols symbols_eq)")
+  emitCmd ("abbrev interpretation : Tamalean.Engine.Interpretation theories protocolSig :=\n" ++
+    "  (Tamalean.Engine.Interpretation.embed theories FA).rename numbering")
+  emitCmd "abbrev Fun : Type := protocolSig.FunSym"
+  emitCmd "namespace Fun"
+  for f in names, k in [0:names.length] do
+    emitCmd s!"abbrev {ctorId f} : Fun := Fin.mk {k} (by decide)"
+  emitCmd "end Fun"
+
 /-- **The model.**  `model` is what the theory states: its theories (`theories`), its protocol
 rules and its restrictions, against the Dolev–Yao attacker (`DYModel`), with its well-formedness
 decided by the kernel.  It is reducible, so that the instances over `protocolSig` serve the split
-attacker's statements over `Model.sig model.theories FA`.  `model_wellKinded` is the kernel's check
+attacker's statements over the twin of `Model.sig model.theories FA`.  The twin's rules
+(`protocolRules`) and restrictions rename back to the model's (`protocolRules_eq`,
+`restrictions_eq`, by the kernel).  `model_wellKinded` is the kernel's check
 that every equation of a layer is a destructor equation or a ground one.  The registry, emitted
-later, is the model's split attacker, `SplitAttacker.registry` at the model's interpretation of its
-theories and its protocol rules: the default attacker's rules
+later, is the twin's split attacker, `SplitAttacker.registry` at the model's interpretation of its
+theories renamed to positions and the twin's rules: the default attacker's rules
 for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
 with its flag that every rule is constructor-only: the engine's check of the model's rules against
 the destructors it infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which
 rule validity does not ask. -/
-def emitModel (ruleNames : String) (restricted : Bool) : CommandElabM Unit := do
+def emitModel (ruleNames : Array String) (restricted : Bool) : CommandElabM Unit := do
+  let names (ns : String) := ", ".intercalate (ruleNames.toList.map (ns ++ ·))
   emitCmd ("@[reducible] def model : Tamalean.Spec.DYModel FA where\n" ++
     "  theories := theories\n" ++
-    s!"  protocolRules := [{ruleNames}]\n" ++
-    (if restricted then "  restrictions := restrictions\n" else "") ++
+    s!"  protocolRules := [{names "ModelRule."}]\n" ++
+    (if restricted then "  restrictions := modelRestrictions\n" else "") ++
     "  signature_wf := by decide +kernel\n" ++
     "  equations_wf := by decide +kernel\n" ++
     "  restrictions_wf := by decide +kernel\n" ++
     "  protocol_wf := by decide +kernel")
+  -- the twin's rules and restrictions, which rename back to the model's (by the kernel)
+  let ofNumbered := "(Tamalean.Metatheory.SymbolRenaming.ofNumbered symbols)"
+  emitCmd s!"def protocolRules : List (GLawfulProtocolRule protocolSig) := [{names ""}]"
+  emitCmd ("theorem protocolRules_eq :\n" ++
+    s!"    model.protocolRules = protocolRules.map (·.rename {ofNumbered}) := by kernel_rfl")
+  if restricted then
+    emitCmd ("theorem restrictions_eq : model.restrictions =\n" ++
+      s!"    restrictions.map (Tamalean.Metatheory.SymbolRenaming.formula {ofNumbered}) := \
+        by kernel_rfl")
+  emitCmd ("theorem protocol_wf : protocolRules.all (fun lr => decide (lr.role = .protocol)) = \
+    true :=\n  Tamalean.Metatheory.SplitAttacker.protocol_wf_numbered model protocolRules_eq")
   emitCmd ("theorem model_wellKinded : " ++
     s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelInterp} = true := by decide +kernel")
 
@@ -3279,7 +3327,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     (theories : Array Syntax := #[]) :
     CommandElabM Tables := do
   let supplied ← theories.mapM readSupplied
-  let gen : GenM (Array (String × String × String) × Array (String × String) ×
+  let gen : GenM (Array (String × Array String × Array String) × Array (String × String) ×
       Array (String × String) × Array String) := do
     -- **The theory list**: pairing, which every model has, as in Tamarin; the theories the model
     -- supplies and its builtins, each once; then its own `functions:` and `equations:`.  A theory's
@@ -3324,7 +3372,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
           declareFun f (fd[2].isNatLit?.getD 0) fd[0]
           unless (← get).ownDecls.contains f do
             modify fun t => { t with ownDecls := t.ownDecls.push f }
-    let mut ruleDefs : Array (String × String × String) := #[]
+    let mut ruleDefs : Array (String × Array String × Array String) := #[]
     for it in items do
       if it.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it[0])
     let mut axiomDefs : Array (String × String) := #[]
@@ -3392,16 +3440,20 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitCmd s!"inductive Action {sanitizeCtors tables.actOrder} deriving DecidableEq"
   emitCmd (genFA tables)
   -- **The theories and the signature**: a function symbol is a declaration of the model's
-  -- theories, with a proof (`Model.sig`); `Fun` is their type and `Fun.«f»` the symbol `f`.
+  -- theories, with a proof (`Model.sig`); `ModelFun` is their type and `ModelFun.«f»` the symbol
+  -- `f`.  The engine runs on the twin over their positions (`emitNumbered`).
   emitCmd ("def theories : List Tamalean.Spec.Theory :=\n  [" ++
     ",\n    ".intercalate tables.theoryList.toList ++ "]")
-  emitCmd "abbrev protocolSig : GProtocolSignature := Tamalean.Spec.Model.sig theories FA"
-  emitCmd "abbrev Fun : Type := protocolSig.FunSym"
-  emitCmd "namespace Fun"
+  emitCmd "abbrev modelSig : GProtocolSignature := Tamalean.Spec.Model.sig theories FA"
+  emitCmd "abbrev ModelFun : Type := modelSig.FunSym"
+  emitCmd "namespace ModelFun"
   for f in tables.funOrder do
-    emitCmd s!"abbrev {ctorId f} : Fun := ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, by decide⟩"
-  emitCmd "end Fun"
-  for (_, ruleDef, lawfulDef) in ruleDefs do emitCmd ruleDef; emitCmd lawfulDef
+    emitCmd s!"abbrev {ctorId f} : ModelFun := ⟨⟨{f.quote}, {tables.funArity.getD f 0}⟩, by decide⟩"
+  emitCmd "end ModelFun"
+  emitNumbered
+  for (_, twin, own) in ruleDefs do
+    for c in own do emitCmd c
+    for c in twin do emitCmd c
   -- **The destructors, from the theory.**  The model's destructor equations and their layer
   -- (`destructors`), an instance, from which the engine reads the destructors (`Destructors`,
   -- `DestructorRules.instDestructors`): the heads of the layer's equations
@@ -3418,6 +3470,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let lawfulAxioms := String.intercalate ", " (axiomDefs.toList.map fun (n, _) => s!"⟨{n}, rfl⟩")
   emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{lawfulAxioms}]"
   let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
+  let ruleIds := ruleDefs.map (·.1)
   -- **The base theory's symbols reach the attacker.**  Under a base theory with cancellation
   -- (`diffie-hellman`, `xor`) the default attacker also gets the theory-deconstruction rules
   -- `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(…)]` for its symbols (`AttackerRules.kdTheoryRule`:
@@ -3436,7 +3489,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- union, and one certificate covers it.  Pairing guarantees that there are destructor
   -- equations.  The theory's restrictions, then the model.
   let restricted ← restrictions tables
-  emitModel ruleNames restricted
+  emitModel ruleIds restricted
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
     emitGroundModel tables groundDefs ruleNames restricted
