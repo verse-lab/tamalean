@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Theory
+public import Tamalean.Metatheory.Theories.Builtins
 import Tamalean.Metatheory
 
 /-!
@@ -11,7 +11,7 @@ The carrier a model gets is the layer of its destructor equations on the builtin
 destructor `sdec(senc(x, y), y) = x`.
 
 * The destructor rule is foreign to the theory, by `decide` (`D_disjoint`), and the theory is
-  composable (`DHModule.rtheory_composable`), so the layer exists.
+  composable (`NormalizedEquationalTheory.composable`), so the layer exists.
 * Keys are matched modulo the theory: a ciphertext under `g^(x+y)` decrypts with `g^x · g^y`, one
   under `(g^x · k^y)^z` with `g^(x*z) · k^(y*z)`, one under `(g^x)^y` with `(g^y)^x`.
 * The product of the shares is not the Diffie–Hellman key: `g^x · g^y` does not decrypt a
@@ -24,8 +24,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleLayer
 
-open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
-  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Metatheory Tamalean.Metatheory.Theories Tamalean.Engine
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
   Tamalean.Engine.Theories.DHModule
 open Tamalean.Spec.Theories.DHModule
 
@@ -64,12 +64,14 @@ def sdecRule : GRewriteRule sig :=
 
 /-- The destructor rule is foreign to the theory: its head is no symbol of the theory, and its
 argument patterns and right-hand side are constructor patterns.  All three by `decide`. -/
-theorem D_disjoint : D.DisjointFrom (rtheory syms) := ⟨by decide, by decide, by decide⟩
+theorem D_disjoint : D.DisjointFrom (NormalizedEquationalTheory.rtheory syms) :=
+  ⟨by decide, by decide, by decide⟩
 
 /-- **The model's theory**: the builtin's rewrite theory with the layer of the destructor
 equation. -/
 abbrev R : RTheory sig :=
-  RTheory.withDestructors (rtheory syms) D (rtheory_composable syms) D_disjoint
+  RTheory.withDestructors (NormalizedEquationalTheory.rtheory syms) D
+    (NormalizedEquationalTheory.composable syms) D_disjoint
 
 abbrev T : Type := GTerm sig
 

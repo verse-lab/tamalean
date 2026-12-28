@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Steps
+public import Tamalean.Metatheory.Theories.DHModule.NormalForm
 public import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 import Tamalean.Metatheory.Theories.ExpRing.RingLaws
 import Mathlib.Tactic.Ring
@@ -14,24 +14,18 @@ open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
-# The module: its denotation in the free module, and faithfulness
+# The module: its denotation in the free module
 
-`NormalizerCert.equations_agree` for `DHModule.top` (`top_equations_agree`).
-
-* **The ring's equations**: both sides normalize to polynomial normal forms of the ring over this
-  constructor (`isPoly_norm`), whose denotations in `MvPolynomial` (`ExpRing.den`) agree by `ring`.
-* **The other equations** (exponentiation and the module's): both sides normalize to group normal
-  forms (`isGrp_norm`), read in the free module `GTerm →₀ MvPolynomial GTerm ℤ` (`gden`): a factor
-  over the base `b` with exponent `p` denotes `p` at `b`, a group normal form the sum of its
-  factors.  `top` computes the module's operations on denotations: `gmult` is the sum
-  (`gden_gmultTop`), `exp` the scalar action of the exponent's polynomial (`gden_expTop`), and
-  `DH-neutral` is zero.  So each equation is an identity of modules, closed by `module`.
-* **Group normal forms are determined by their denotation** (`gden_injective`): a factor's exponent
-  is the coefficient at its base, which is nonzero; factors over distinct bases are read back one by
-  one, and a sorted list is determined by its elements.
+A group normal form (`IsGrp`) is read in the free module `GTerm →₀ MvPolynomial GTerm ℤ` (`gden`):
+a factor over the base `b` with exponent `p` denotes `p` at `b`, a group normal form the sum of its
+factors.  `top` computes the module's operations on denotations: `gmult` is the sum
+(`gden_gmultTop`), `exp` the scalar action of the exponent's polynomial (`gden_expTop`), and
+`DH-neutral` is zero.  Group normal forms are determined by their denotation (`gden_injective`): a
+factor's exponent is the coefficient at its base, which is nonzero; factors over distinct bases are
+read back one by one, and a sorted list is determined by its elements.
 
 Importing this module puts Mathlib's `MvPolynomial` notation in scope, as `ExpRing.Polynomial`
-does, so it is imported privately (`NormalizeSpec.lean`).
+does.
 -/
 
 namespace Tamalean.Metatheory.Theories.DHModule
@@ -207,9 +201,9 @@ theorem gden_injective {s t : GTerm TSig} (hs : IsGrp S s) (ht : IsGrp S t)
 
 end Denotation
 
-/-! ## `NormalizerCert.equations_agree` -/
+/-! ## The denotations of normal forms -/
 
-section Agree
+section Norm
 
 variable (S : Symbols TSig)
 
@@ -248,105 +242,6 @@ theorem gden_norm_exp (b e : GTerm TSig) :
 
 theorem gden_norm_neutral : gden S (norm (top S) (.func S.neutral [])) = 0 := gden_neutral
 
-/-- Every equation is one of the ring's, or one of AC for `gmult`, exponentiation's or the
-module's. -/
-theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ EquationalTheory.equations S) :
-    e ∈ ExpRing.eqs S.toRing ∨ e ∈ (AC.acSpec₁ S.gmult).equations ++ DHRing.expRules S.toDHRing ++
-      modRules S := by
-  simp only [eqs_eq, eqsWithoutAC, DHRing.eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil, List.mem_append] at h
-  simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil, List.mem_append]
-  rcases h with (h | h | h) | (h | h) | h
-  · exact Or.inl (Or.inl (Or.inl h))
-  · exact Or.inl (Or.inl (Or.inr h))
-  · exact Or.inr (Or.inl (Or.inl h))
-  · exact Or.inl (Or.inr h)
-  · exact Or.inr (Or.inl (Or.inr h))
-  · exact Or.inr (Or.inr h)
-
-/-- **The ring's equations agree**: by the ring's denotation. -/
-theorem ring_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ ExpRing.eqs S.toRing →
-      ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
-  intro lhs rhs hmem tv
-  refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
-  rw [ExpRing.eqs, AC.equations_eq_swapEq, AC.equations_eq_swapEq, ExpRing.eqsWithoutAC] at hmem
-  simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
-    Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-  · simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-      Symbols.toRing_add, Symbols.toRing_neg, Symbols.toRing_zero, Symbols.toRing_mult,
-      Symbols.toRing_one, den_norm_add, den_norm_neg, den_norm_mult, den_norm_zero, den_norm_one]
-    ring
-
-/-- **The equations of the group elements agree**: AC for `gmult`, exponentiation's and the
-module's, by the denotation in the free module. -/
-theorem module_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ (AC.acSpec₁ S.gmult).equations ++ DHRing.expRules S.toDHRing ++
-      modRules S → ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
-  intro lhs rhs hmem tv
-  refine gden_injective (isGrp_norm S _) (isGrp_norm S _) ?_
-  rw [AC.acSpec₁_equations, AC.equations_eq_swapEq] at hmem
-  simp only [Spine.swapEq, DHRing.expRules, modRules, List.cons_append, List.nil_append,
-    List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-  · simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-      gden_norm_gmult, gden_norm_exp, gden_norm_neutral, den_norm_add,
-      den_norm_mult, den_norm_zero, den_norm_one]
-    module
-
-/-- **`NormalizerCert.equations_agree`**. -/
-theorem top_equations_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ EquationalTheory.equations S →
-      ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
-  intro lhs rhs hmem tv
-  rcases mem_eqs S hmem with h | h
-  · exact ring_agree S lhs rhs h tv
-  · exact module_agree S lhs rhs h tv
-
-/-! ### The additive group -/
-
-/-- **The law of the additive group**: the normal forms of `a + neg(a)` and `zero`, of
-`(a + neg(b)) + b` and `a`, of `zero + a` and `a`, of `a + b` and `b + a`, and of `(a + b) + c` and
-`a + (b + c)` agree, by their denotations. -/
-theorem addGroup_law : (addGroup S).Law (norm (top S)) := by
-  have hd : ∀ {s t : GTerm TSig},
-      den S.toRing (norm (top S) s) = den S.toRing (norm (top S) t) →
-        norm (top S) s = norm (top S) t :=
-    fun h => ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) h
-  refine ⟨fun a => hd ?_, fun a b => hd ?_, fun a => hd ?_, fun a b => hd ?_,
-    fun a b c => hd ?_⟩ <;>
-  · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, addGroup, den_norm_add,
-      den_norm_neg, den_norm_zero]
-    ring
-
-/-- **The additive group is torsion-free**: the denotation of `n + 1` copies of `a` is `n + 1`
-times that of `a`, which is `0` only where that of `a` is (no zero divisors). -/
-theorem addGroup_torsionFree : (addGroup S).TorsionFree (norm (top S)) := by
-  have hpow : ∀ (a : GTerm TSig) (n : Nat),
-      den S.toRing (norm (top S) ((addGroup S).powT a n)) =
-        MvPolynomial.C (n : ℤ) * den S.toRing (norm (top S) a) := by
-    intro a n
-    induction n with
-    | zero =>
-        simp only [SymbolGroup.powT, SymbolGroup.unitT, addGroup, den_norm_zero, Nat.cast_zero,
-          MvPolynomial.C_0, zero_mul]
-    | succ n ih =>
-        simp only [SymbolGroup.powT, SymbolGroup.mulT, addGroup, den_norm_add] at ih ⊢
-        rw [ih, Nat.cast_succ, map_add, MvPolynomial.C_1]
-        ring
-  intro n a h
-  have h' := congrArg (den S.toRing) h
-  rw [hpow] at h'
-  simp only [SymbolGroup.unitT, addGroup, den_norm_zero] at h'
-  have h0 : den S.toRing (norm (top S) a) = 0 :=
-    (mul_eq_zero.mp h').resolve_left (MvPolynomial.C_ne_zero.mpr (by omega))
-  exact ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) (by
-    simp only [SymbolGroup.unitT, addGroup, den_norm_zero, h0])
-
-end Agree
+end Norm
 
 end Tamalean.Metatheory.Theories.DHModule

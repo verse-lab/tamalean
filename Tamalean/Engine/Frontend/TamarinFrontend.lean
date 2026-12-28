@@ -104,9 +104,9 @@ Surface conventions:
   - `multiset` — `Tamalean.Metatheory.Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`);
   - `diffie-hellman-additive` — Diffie–Hellman with addition in the exponent (no Tamarin builtin)
     and a product of group elements: the module of group elements over the ring of exponents,
-    without inverses of exponents, `Tamalean.Metatheory.Theories.DHModule.theory` (symbols `add/2`, `neg/1`,
-    `DH_zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a` or
-    `neg(a)`, `DH_zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
+    without inverses of exponents, `Tamalean.Spec.Theories.DHModule.theory` (symbols `add/2`,
+    `neg/1`, `DH_zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface
+    `add(a, b)`, `-a` or `neg(a)`, `DH_zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
     and `a · b` or `gmult(a, b)` for the product of group elements).  The addition of exponents
     has no infix operator: `+` is multiset union only, and an error without `builtins: multiset`,
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
@@ -762,6 +762,11 @@ def suppliedTheory : String := "with_theories"
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
+/-- Whether the base theory's rewrite theory and laws are named through `suppliedClass` at the
+model's symbols: the module's (`diffie-hellman-additive`), and a theory the model supplies. -/
+def classTheory (theory : Option String) : Bool :=
+  theory == some "diffie-hellman-additive" || theory == some suppliedTheory
+
 /-- The model's interpretation of its theories renamed to positions, as generated code names it
 (`emitNumbered`). -/
 def modelInterp : String := "interpretation"
@@ -1386,7 +1391,8 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   discard <| tryEmitCmd "kernel_registry registry"
 
 /-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
-`equations:` are layered on top of by `RTheory.withDestructors`.  The AC-only carriers go
+`equations:` are layered on top of by `RTheory.withDestructors`.  The module's and a supplied
+theory's are their table's, through `suppliedClass` (`classTheory`).  The AC-only carriers go
 through `RTheory.ofAC`, whose normalizer is definitionally the AC normalizer
 (`GTheory.ofRTheory_ofAC_normTerm`). -/
 def builtinRTheory : Option String → String × String
@@ -1402,10 +1408,7 @@ def builtinRTheory : Option String → String × String
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ Fun.mun)", "AC.ofAC_composable _")
   | some b =>
-      if b == "diffie-hellman-additive" then
-        ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
-         "Tamalean.Metatheory.Theories.DHModule.rtheory_composable theorySymbols")
-      else if b == suppliedTheory then
+      if classTheory (some b) then
         (s!"{suppliedClass}.rtheory theorySymbols", s!"{suppliedClass}.composable theorySymbols")
       else ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
   | none => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
@@ -1829,8 +1832,7 @@ that keeps argument-wise roots, which the module's does not; normal construction
 hold for its carrier, and the frontend declares them for the bridge from the textbook attacker
 alone, `emitTextbook`), so the frontend does not try them, and says so in an info rather than an
 error.  The model's lemmas are proved over every trace.  The info also says what the module's
-carrier lacks for the search: tables of variants at its symbols
-(`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
+carrier lacks for the search: tables of variants at its symbols (its table records none). -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
   if theory == some "diffie-hellman-additive" then
     some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, for which no \
@@ -2753,18 +2755,16 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
 /-- **The theory a model's source of fresh names over every trace rests on**, with its layer-atom
 law (`LayerAtomsClosed`), the one law of the carrier the source's certificate reads
 (`Exposure.graphSource_extendsOn_theoryNorm`): Diffie–Hellman's and xor's (`normalTheory`), the
-module's (`DHModule.rtheory_layerAtomsClosed`), and the empty theory of a model without an
-equational builtin (`AC.ofAC_layerAtomsClosed`), each as `builtinRTheory` writes it.  A model over
+module's and a supplied theory's (`NormalizedEquationalTheory.layerAtomsClosed`), and the empty
+theory of a model without an equational builtin (`AC.ofAC_layerAtomsClosed`), each as
+`builtinRTheory` writes it.  A model over
 `multiset` gets the analysis with its union instead (`exposureProofs`). -/
 def exposureTheory : Option String → Option (String × String)
   | none => some ("RTheory.ofAC (AC.ACSpec.empty _)",
       "Tamalean.Metatheory.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
   | some "multiset" => none
   | theory =>
-      if theory == some "diffie-hellman-additive" then
-        some ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
-          "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
-      else if theory == some suppliedTheory then
+      if classTheory theory then
         some (s!"{suppliedClass}.rtheory theorySymbols",
           s!"{suppliedClass}.layerAtomsClosed theorySymbols")
       else normalTheory theory
@@ -3027,10 +3027,8 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some "xor", ground => swapAt "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _" ground
   | some "diffie-hellman", ground =>
       swapAt "_root_.Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _" ground
-  | some "diffie-hellman-additive", ground =>
-      swapAt "_root_.Tamalean.Metatheory.Theories.DHModule.rtheory_composable _" ground
   | some other, ground =>
-      if other == suppliedTheory then
+      if classTheory (some other) then
         cancel (if ground then
             s!"{suppliedClass}.destructorNormal_addGround theorySymbols destructors groundRules \
               _ _ _\n    {opacityProof} (by decide) (by decide)"
@@ -3056,8 +3054,7 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
     | return (match destructorLawProofs theory ground registry with
         | .error why => some why
         | .ok _ => some "no proofs")
-  let cancels := theory == some "xor" || theory == some "diffie-hellman" ||
-    theory == some "diffie-hellman-additive" || theory == some suppliedTheory
+  let cancels := theory == some "xor" || theory == some "diffie-hellman" || classTheory theory
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
     let what := if theory == some suppliedTheory then "a theory it supplies"
@@ -3116,7 +3113,7 @@ evidence comes with them; the origin of the attacker's knowledge reads it, so it
 on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
-  if theory == some "diffie-hellman-additive" || theory == some suppliedTheory then
+  if classTheory theory then
     if let some (base, law) := exposureTheory theory then
       unless (← getEnv).contains ((← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName) do
         discard <| emitNormalConstruction registry (normalProofsOf base law ground)

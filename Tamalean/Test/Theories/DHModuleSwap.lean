@@ -29,6 +29,6 @@ example : registry.theory.DestructorNormal destructors :=
   GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
     (by exact Tamalean.Spec.GTermSignature.forall_of_funSymbols (by decide +kernel))
     (by decide) (by decide)
-    (Tamalean.Metatheory.Theories.DHModule.rtheory_composable _).swapAtEach
+    (Tamalean.Metatheory.Theories.NormalizedEquationalTheory.composable _).swapAtEach
 
 end Tamalean.Test.Theories.DHModuleSwap

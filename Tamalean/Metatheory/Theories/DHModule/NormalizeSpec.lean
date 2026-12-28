@@ -1,8 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Steps
-import Tamalean.Metatheory.Theories.DHModule.Polynomial
-import Tamalean.Metatheory.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 @[expose] public section
 
@@ -10,47 +9,48 @@ open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
-# The module, against the specification
+# The engine's normalizer of the module, against the specification
 
-`top_cert : NormalizerCert (eqs S) (top S)`: the normalizer decides equality modulo the ring, the
-equations of exponentiation and those of the module (`modNorm_isNormalizingFor`), from the
-distinctness of the eight symbols alone.  The three conditions:
-
-* `stays_equal` — every step of `top` is an equation of the theory (`top_stays_equal`,
-  `Steps.lean`);
-* `output_normal` — `top` sends canonical arguments to a canonical result (`top_output_normal`,
-  `NormalForm.lean`);
-* `equations_agree` — both sides of every equation normalize alike (`top_equations_agree`,
-  `Polynomial.lean`, imported privately: it brings Mathlib's `MvPolynomial` notation).
+`modNorm S` normalizes as the table does (`norm_eq`), so it decides equality modulo the module's
+equations by the table's certificate (`modNorm_isNormalizingFor`).  The unit laws break the strong
+freshness law for the carrier of the table's rewrite theory (`not_freshSafe`, `exp(~n, one)` at
+`~n`): only the weak law holds.
 -/
 
 namespace Tamalean.Metatheory.Theories.DHModule
-open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
-
 open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
-variable {TSig : GTermSignature}
-
-section Cert
-
-variable (S : Symbols TSig)
-
-/-- **`top` is a certified normalizing constructor for the module**: sound and faithful to AC for
-`add`, `mult` and `gmult`, the ring's four rules, the four rules of exponentiation and the module's
-three, from the distinctness of the eight symbols alone. -/
-theorem top_cert : NormalizerCert (EquationalTheory.equations S) (top S) where
-  equations_agree := top_equations_agree S
-  stays_equal := top_stays_equal S
-  output_normal := top_output_normal S
+variable {TSig : GTermSignature} (S : Symbols TSig)
 
 /-- **Equality of normal forms is equality modulo the theory.** -/
-theorem modNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (modNorm S) :=
-  isNormalizingFor (top_cert S)
+theorem modNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (modNorm S) := by
+  rw [show modNorm S = norm (perSymbol S).top from funext (norm_eq S)]
+  exact isNormalizingFor (SymbolNormalizer.cert (laws S))
 
-theorem modNorm_idempotent (t : GTerm TSig) : modNorm S (modNorm S t) = modNorm S t :=
-  norm_idempotent (top_cert S).toSoundNormalizer t
+section Fresh
 
-end Cert
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (S : Symbols Sig.toGTermSignature)
+
+/-- The witness against the strong freshness law: `exp(~n, one)` normalizes to `~n`. -/
+theorem normTerm_exp_one (n : Nat) :
+    (GTheory.ofRTheory (SymbolNormalizer.rtheory (perSymbol S) _ _ (laws S))).normTerm
+      (.func S.exp [.fresh n, .func S.one []]) = .fresh n := by
+  show norm (perSymbol S).top _ = _
+  rw [← norm_eq, norm_func]
+  simp only [List.map_cons, List.map_nil, norm_fresh, norm_func, top_nil, top_exp]
+  have h1 : (.func S.one [] : GTerm Sig.toGTermSignature) ≠ .func S.zero [] :=
+    fun h => S.zero_ne_one (GTerm.func.inj h).1.symm
+  rw [expTop_atom (ACU.isAtom_fresh n) h1, DHRing.expTop_of_ne S.toDHRing h1,
+    DHMonoid.expTop_one]
+
+/-- **The module's carrier is not `FreshSafe`**: only the weak freshness law holds. -/
+theorem not_freshSafe :
+    ¬ (GTheory.ofRTheory (SymbolNormalizer.rtheory (perSymbol S) _ _ (laws S))).FreshSafe := by
+  intro h
+  exact h S.exp [.fresh 0, .func S.one []] (by rw [normTerm_exp_one]; trivial)
+
+end Fresh
 
 end Tamalean.Metatheory.Theories.DHModule

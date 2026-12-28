@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theory.DestructorAlienHead
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.Xor.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
 import Tamalean.Metatheory.Theory.ACComposable
@@ -61,16 +62,17 @@ example {TSig : GTermSignature} (S : Tamalean.Engine.Theories.DHGroup.Symbols TS
             (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable S) hd).isOpaque f) :=
   withDestructors_opaque_occurs _ _ _ _
 
+open Tamalean.Metatheory.Theories (NormalizedEquationalTheory) in
 /-- The module over the exponent ring plus the model's destructors. -/
 example {TSig : GTermSignature} (S : Tamalean.Engine.Theories.DHModule.Symbols TSig)
     (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (Tamalean.Metatheory.Theories.DHModule.rtheory S)) :
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
     NormOpaqueOccurs
-        (RTheory.withDestructors (Tamalean.Metatheory.Theories.DHModule.rtheory S) D
-          (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S) hd).rNorm
+        (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
+          (NormalizedEquationalTheory.composable S) hd).rNorm
         (fun f =>
-          !(RTheory.withDestructors (Tamalean.Metatheory.Theories.DHModule.rtheory S) D
-            (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S) hd).isOpaque f) :=
+          !(RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
+            (NormalizedEquationalTheory.composable S) hd).isOpaque f) :=
   withDestructors_opaque_occurs _ _ _ _
 
 end Tamalean.Test.Theories.AlienHeadSanity

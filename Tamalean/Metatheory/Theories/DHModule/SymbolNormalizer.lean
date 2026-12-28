@@ -1,10 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.NormalizeSpec
-public import Tamalean.Metatheory.Theories.DHModule.Atoms
+public import Tamalean.Metatheory.Theories.DHModule.NormalForm
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
--- Privately: it brings Mathlib's `MvPolynomial` notation (see `NormalizeSpec`).
-import Tamalean.Metatheory.Theories.DHModule.Polynomial
 
 /-!
 # The module, described per symbol
@@ -22,9 +19,10 @@ The engine's `top S` is the table's on normal arguments (`top_eq_of_canon`).  At
 inserts the factors of one argument into those of the other, and the table inserts all of them
 into none; both are sorted lists of factors over distinct bases with the same sums of exponents,
 so they are equal (`gmultTop_eq`, by the merge's laws on the engine's normal forms,
-`linearLaws`).  Hence both have the same normal forms (`canon_iff`) and normalize alike
-(`norm_eq`).  The table's laws (`laws`) are its primitives' (`symbol_normalizer_laws`), with the
-ring's symbols distinct and their arities.
+`linearLaws`, from the table's laws and the module's rules).  Hence both have the same normal
+forms (`canon_iff`) and normalize alike (`norm_eq`), which carries the engine's description of the
+normal forms (`NormalForm.lean`) to the table the search runs.  The table's laws (`laws`) are its
+primitives' (`symbol_normalizer_laws`), with the ring's symbols distinct and their arities.
 -/
 
 @[expose] public section
@@ -130,9 +128,6 @@ theorem isOpaque_eq : opaqueGate S = (perSymbol S).isOpaque := by
   simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
     Bool.or_false, beq_eq, Bool.not_or]
   simp only [eq_comm (a := f), Bool.and_assoc]
-
-theorem layer_eq : layer (perSymbol S) = modLayer S := by
-  funext f; simp [layer, modLayer, isOpaque_eq]
 
 theorem acSpec_eq : acSpec S = (perSymbol S).acSpec := rfl
 
@@ -313,15 +308,53 @@ theorem isFactor_of_atom {a : GTerm TSig} (ha : Canon (top S) a)
   | [v], hL, _ => exact hL v (by simp)
   | _ :: _ :: _, _, hat => exact absurd (isApp_encode S (by simp)) hat.1
 
+/-- **The module's facts per symbol**, from its table. -/
+theorem laws :
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
+  symbol_normalizer_laws [perSymbol, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules, modRules,
+    ExpRing.eqsWithoutAC, Symbols.toDHRing, DHRing.Symbols.toRing]
+    using S.toRing.distinct, S.toRing.arities
+
+private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWithoutAC S)
+    (tv : TermValuation TSig) :
+    EquationalEq (EquationalTheory.equations S) (lhs.eval tv) (rhs.eval tv) :=
+  .equation (by rw [eqs_eq]; exact List.mem_append_right _ h) tv
+
+/-- `gmult(exp(x, y), exp(x, z)) = exp(x, y + z)`. -/
+theorem eq_gmult_exp (x y z : GTerm TSig) :
+    EquationalEq (EquationalTheory.equations S)
+      (.func S.gmult [.func S.exp [x, y], .func S.exp [x, z]])
+      (.func S.exp [x, .func S.add [y, z]]) := by
+  simpa using eq_rule S
+    (lhs := .func S.gmult [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func S.exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩]])
+    (rhs := .func S.exp [.metaVar ⟨0⟩, .func S.add [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
+    (by simp [eqsWithoutAC, modRules])
+    (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
+
+/-- `exp(x, one) = x`. -/
+theorem eq_exp_one (x : GTerm TSig) :
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.one []]) x := by
+  simpa using eq_rule S (lhs := .func S.exp [.metaVar ⟨0⟩, .func S.one []]) (rhs := .metaVar ⟨0⟩)
+    (by simp [eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules]) (fun _ => x)
+
+/-- The table's rule at `exp`, the action, with its laws. -/
+theorem rootLaws_exp : RootLaws (perSymbol S) (EquationalTheory.equations S) S.exp
+    ((RootForm.action (exps S) S.neutral (some S.gmult)).rewrite S.exp) :=
+  (laws S).symbols S.exp _ (lookup_exp S)
+
 /-- **What the merge at `gmult` needs**, on the engine's normal forms. -/
 theorem linearLaws : LinearLaws (perSymbol S) (EquationalTheory.equations S) (Canon (top S))
     S.gmult S.neutral S.exp 2 1 S.add S.zero (some S.one) where
   sum := sumLaws_groupOf (lookup_add S) (lookup_neg S) (lookup_zero S)
-    (hasGroup_of_mem (fun _ he => ringEqs_subset S ((ExpRing.hasACU_add S.toRing).ac he))
-      fun _ he => ringEqs_subset S (by
-        simp only [SymbolNorm.groupEquations, SymbolNorm.unitEquation, List.mem_cons,
-          List.not_mem_nil, or_false] at he
-        rcases he with rfl | rfl <;> simp [ExpRing.eqs, ExpRing.eqsWithoutAC]))
+    (hasGroup_of_mem
+      (fun e he => by
+        simp only [AC.acSpec₁, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+          List.append_nil] at he
+        simp only [eqs_eq, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+          List.append_nil, List.mem_append]
+        exact Or.inl (Or.inl he))
+      ((laws S).symbols S.add _ (lookup_add S)).2.2.1)
     (top_add S) (top_neg S) (top_nil S S.zero)
   sub _ h := canon_args h
   linear k a b hk := by
@@ -330,11 +363,17 @@ theorem linearLaws : LinearLaws (perSymbol S) (EquationalTheory.equations S) (Ca
   one_eq o ho t := by cases ho; exact (eq_exp_one S t).symm
   one_canon o ho := by cases ho; exact canon_func.mpr ⟨by simp, rfl⟩
   one_layer o ho := by cases ho; exact layer_of_lookup (lookup_one S)
-  equal args := by rw [baseTop_exp]; exact top_stays_equal S S.exp args
+  equal args := by
+    rw [baseTop_of_lookup (lookup_exp S)]
+    match args with
+    | [b, e] => exact (rootLaws_exp S).equal [b, e] _ rfl
+    | [] | [_] | _ :: _ :: _ :: _ => exact .refl _
   atoms args v hv := by
-    rw [baseTop_exp, layer_eq] at hv
-    rw [layer_eq]
-    exact top_layerAtomsClosed S S.exp (by simp [modLayer, opaqueGate]) args v hv
+    rw [baseTop_of_lookup (lookup_exp S)] at hv
+    match args with
+    | [b, e] => exact (rootLaws_exp S).layer [b, e] _ rfl v hv
+    | [] | [_] | _ :: _ :: _ :: _ =>
+        exact (mem_layerAtoms_func_in (layer_of_lookup (lookup_exp S))).mp hv
   g_layer := layer_of_lookup (lookup_exp S)
   readback a k v ha hs := by
     rw [linSplit_eq] at hs
@@ -403,14 +442,5 @@ theorem canon_eq : Canon (top S) = Canon (perSymbol S).top :=
 /-- **The engine and the table normalize alike.** -/
 theorem norm_eq (t : GTerm TSig) : norm (top S) t = norm (perSymbol S).top t :=
   norm_eq_of_agree (top_eq_of_canon S) (top_topCanon S) t
-
-/-! ## The facts per symbol -/
-
-/-- **The module's facts per symbol**, from its table. -/
-theorem laws :
-    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  symbol_normalizer_laws [perSymbol, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules, modRules,
-    ExpRing.eqsWithoutAC, Symbols.toDHRing, DHRing.Symbols.toRing]
-    using S.toRing.distinct, S.toRing.arities
 
 end Tamalean.Metatheory.Theories.DHModule

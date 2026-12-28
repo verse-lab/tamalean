@@ -9,8 +9,9 @@ public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
 # The builtins' theories with their tables
 
 Each equational builtin is a `NormalizedEquationalTheory`, as a theory a model supplies is: its
-table and the table's laws.  A model over a builtin alone still runs the builtin's own rewrite
-theory (`DHGroup.rtheory`, …), which the frontend names.
+table and the table's laws.  A model over the module runs its table's rewrite theory, as one over
+a supplied theory does; one over another builtin alone still runs the builtin's own rewrite theory
+(`DHGroup.rtheory`, …), which the frontend names.
 -/
 
 @[expose] public section

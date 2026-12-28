@@ -183,7 +183,6 @@ public import Tamalean.Test.Theories.DestructorConservative
 public import Tamalean.Test.Theories.ExpRing
 public import Tamalean.Test.Theories.KeptArgs
 public import Tamalean.Test.Theories.KeptHeads
-public import Tamalean.Test.Theories.DHRing
 public import Tamalean.Test.Theories.DHModule
 public import Tamalean.Test.Theories.DHModuleLayer
 public import Tamalean.Test.Theories.ExpRingZMod

@@ -154,8 +154,9 @@ exponentiation's and the module's), the destructor equations and the ground equa
 abbrev dhmE : Equations protocolSig.toGTermSignature := rtheory.equations
 
 /-- They are the module's, then the model's own. -/
-example : dhmE = (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++
-    equationRules.equations := rfl
+example : dhmE =
+    (Tamalean.Metatheory.Theories.NormalizedEquationalTheory.rtheory theorySymbols).equations ++
+      equationRules.equations := rfl
 
 /-- **The registry's carrier is faithful to them**: two terms have the same normal form exactly
 when they are equal modulo `dhmE`. -/

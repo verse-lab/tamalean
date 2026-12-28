@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
-public import Tamalean.Engine.Theory.Groups
 public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
@@ -55,6 +54,8 @@ node:
 
 Structural recursion only (`xflat`, `List.foldr`, `List.map`, `insertAll`, `norm`), so the kernel
 evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Metatheory/Theories/DHModule/`.
+The search runs the module's table (`DHModule.perSymbol`), which normalizes as `top` does
+(`DHModule.norm_eq`); `top` describes the normal forms that proofs about the module read.
 -/
 
 namespace Tamalean.Engine.Theories.DHModule
@@ -152,19 +153,5 @@ def modNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.zero) && !decide (f = S.mult) &&
     !decide (f = S.one) && !decide (f = S.exp) && !decide (f = S.neutral) && !decide (f = S.gmult)
-
-/-- Shape-preserving heads: everything but `add`, `neg`, `mult`, `exp` and `gmult` (`zero`, `one`
-and `DH-neutral` are never rewritten). -/
-@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp) &&
-    !decide (f = S.gmult)
-
-/-- The additive group of exponents: `add`, `neg` and `zero`, whose atoms are the monomials
-(`RTheory.groups`). -/
-def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.zero⟩
-
-/-- The torsion-free groups: the additive group, the theory's only one
-(`RTheory.torsionFree`). -/
-@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Engine.Theories.DHModule
