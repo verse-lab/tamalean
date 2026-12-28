@@ -294,7 +294,7 @@ rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
 /--
-error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-additive`, and the model's equations are layered on it, over symbols outside it
+error: tamarin_theory: `gmult` is a symbol of builtin `diffie-hellman-additive` and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
 -/
 #guard_msgs in
 tamarin_theory FbErrEq

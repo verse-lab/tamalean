@@ -203,7 +203,7 @@ rule R: [ Fr(~k) ] --> [ Out(f(~k)) ]
 end
 
 /--
-error: tamarin_theory: `verify` heads both a destructor equation and a ground equation; a ground equation's head must be a constructor
+error: tamarin_theory: two equations for `verify` in the model's own theory; the destructor layer takes one equation per head symbol
 -/
 #guard_msgs in
 tamarin_theory GrErrBoth

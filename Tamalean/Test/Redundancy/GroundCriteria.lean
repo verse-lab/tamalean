@@ -356,7 +356,8 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
       exact absurd hg (by decide)
     · rw [h] at hku
       simp only [equationRules, DestructorRules.addGround, destructors, groundRules,
-        List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+        SplitAttacker.destructorsOf, SplitAttacker.groundRulesOf, List.mem_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hr
       rcases hr with (rfl | rfl) | rfl
       · -- a destructor equation's head is a destructor, and `g` is none
         rw [← hrg] at hg
