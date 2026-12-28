@@ -40,16 +40,16 @@ namespace LetOrder
 rule. -/
 example : ForwardRule =
     { name := "Forward", params := [⟨0⟩]
-      premises := [.In (.func .h [.metaVar ⟨0⟩])]
-      actions := [.ProtoAction .A [.func .h [.metaVar ⟨0⟩]]]
+      premises := [.In (.func Fun.h [.metaVar ⟨0⟩])]
+      actions := [.ProtoAction .A [.func Fun.h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
 /-- `let x = h(x) in [ In(x) ] --[ B(x) ]-> [ ]`: `x` in its own term is a variable of the rule. -/
 example : SelfRule =
     { name := "Self", params := [⟨0⟩]
-      premises := [.In (.func .h [.metaVar ⟨0⟩])]
-      actions := [.ProtoAction .B [.func .h [.metaVar ⟨0⟩]]]
+      premises := [.In (.func Fun.h [.metaVar ⟨0⟩])]
+      actions := [.ProtoAction .B [.func Fun.h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
@@ -57,7 +57,7 @@ example : SelfRule =
 example : ShadowRule =
     { name := "Shadow", params := []
       premises := []
-      actions := [.ProtoAction .C [.func .h [.const "a"]]]
+      actions := [.ProtoAction .C [.func Fun.h [.const "a"]]]
       conclusions := []
       sideConditions := [] } := rfl
 
@@ -83,22 +83,22 @@ namespace EmbeddedLet
 
 example : ForwardRule =
     { name := "Forward", params := [⟨0⟩]
-      premises := [.In (.func .h [.metaVar ⟨0⟩])]
-      actions := [.ProtoAction .A [.func .h [.metaVar ⟨0⟩]]]
+      premises := [.In (.func Fun.h [.metaVar ⟨0⟩])]
+      actions := [.ProtoAction .A [.func Fun.h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
 example : SelfRule =
     { name := "Self", params := [⟨0⟩]
-      premises := [.In (.func .h [.metaVar ⟨0⟩])]
-      actions := [.ProtoAction .B [.func .h [.metaVar ⟨0⟩]]]
+      premises := [.In (.func Fun.h [.metaVar ⟨0⟩])]
+      actions := [.ProtoAction .B [.func Fun.h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
 example : ShadowRule =
     { name := "Shadow", params := []
       premises := []
-      actions := [.ProtoAction .C [.func .h [.const "a"]]]
+      actions := [.ProtoAction .C [.func Fun.h [.const "a"]]]
       conclusions := []
       sideConditions := [] } := rfl
 

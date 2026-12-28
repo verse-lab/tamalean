@@ -153,7 +153,7 @@ example : Lemmas.mult_guard_negation_neutral := by certify
 
 /-- **`B(a*one)` is `B(a)` modulo the equations**, by the equation `x * one = x`. -/
 theorem b_mult_one (a : S.GTerm) :
-    (Quot.mk (GAction.EqModE E) (.ProtoAction .B [.func .mult [a, .func .one []]]) : QAction E) =
+    (Quot.mk (GAction.EqModE E) (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]]) : QAction E) =
       Quot.mk _ (.ProtoAction .B [a]) := by
   apply Quot.sound
   refine .ProtoAction _ (.cons ?_ .nil)
@@ -167,9 +167,9 @@ theorem mult_guard_holds : Lemmas.mult_guard := (model_holds_iff (by decide +ker
   intro dt _ _
   simp only [TraceFormula.evalE]
   intro a _ k hB
-  refine ⟨a, trivial, .func .one [], trivial, k, ?_⟩
+  refine ⟨a, trivial, .func Fun.one [], trivial, k, ?_⟩
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
   rw [b_mult_one]
   exact hB
 
@@ -178,8 +178,8 @@ holds at `#i`. -/
 theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := fun h => by
   obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
-  refine hno ⟨a, trivial, .func .one [], trivial, k, ?_⟩
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k
+  refine hno ⟨a, trivial, .func Fun.one [], trivial, k, ?_⟩
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
   rw [b_mult_one]
   exact hB
 
@@ -189,7 +189,7 @@ theorem mult_guard_negation_neutral_false : ¬ Lemmas.mult_guard_negation_neutra
   obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
   refine hno ⟨a, trivial, k, ?_⟩
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
   rw [b_mult_one]
   exact hB
 

@@ -191,7 +191,7 @@ private def paired : Ctx S :=
 #guard (provenanceMoves registry D paired).isEmpty
 
 /-- The path's bookkeeping, as the search has it when it has chased the received pair once. -/
-private def chased : Memo S := { chased := [.In (.func .pair [mv 0, mv 1])] }
+private def chased : Memo S := { chased := [.In (.func Fun.pair [mv 0, mv 1])] }
 
 private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
   | 0, ctx, _ => ([], leafCloses registry ctx)

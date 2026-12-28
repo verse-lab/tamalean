@@ -63,9 +63,9 @@ abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def invP (a : Pat) : Pat := .func .inv [a]
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def invP (a : Pat) : Pat := .func Fun.inv [a]
 
 /-- `?k` is a fresh name. -/
 def isFresh (k : Nat) : Constraint protocolSig := .termCondition (.isFresh (mv k))
@@ -135,7 +135,7 @@ example : (casesIn otherProduct, casesIn bare, casesIn onMetavariable) = (none, 
 def cancelling : protocolSig.TermValuation := fun m =>
   match m.val with
   | 0 => .fresh 0
-  | 1 => .func .inv [.fresh 0]
+  | 1 => .func Fun.inv [.fresh 0]
   | _ => .const "g"
 
 /-- **Why it must decline there**: under `cancelling` the context's condition and definition hold,

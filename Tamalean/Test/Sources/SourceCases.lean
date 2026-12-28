@@ -248,7 +248,7 @@ abbrev D : CriteriaData S := criteria.checkerData
 abbrev DAll : CriteriaData S :=
   (RedundancyCriteria.none (registry := registry)).checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-- A context, printed. -/
 private def render (ctx : Ctx S) : List String :=

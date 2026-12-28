@@ -83,10 +83,10 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
-private def hP (a : Pat) : Pat := .func .h [a]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
+private def hP (a : Pat) : Pat := .func Fun.h [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
@@ -163,9 +163,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
-private def hP (a : Pat) : Pat := .func .h [a]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
+private def hP (a : Pat) : Pat := .func Fun.h [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def fresh (ks : List Nat) : Ctx S := ks.map (isFresh ∘ mv)

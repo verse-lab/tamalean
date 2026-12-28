@@ -60,7 +60,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 
 /-- The goal's pattern: `sign(?0, ?1)`. -/
-def signP : S.GTermPattern := .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def signP : S.GTermPattern := .func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- `lemma types [sources]` of `dh.spthy`, proved by `certify by_induction` over the traces the
 criteria keep (`Types.types`), ready to be seeded over them: the unfolding below takes it

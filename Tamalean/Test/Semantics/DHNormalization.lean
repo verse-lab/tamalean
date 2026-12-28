@@ -36,8 +36,8 @@ private def g : T := .const "g"
 private def x : T := .fresh 0
 private def y : T := .fresh 1
 private def z : T := .fresh 2
-private def e (a b : T) : T := .func .exp [a, b]
-private def m (a b : T) : T := .func .mult [a, b]
+private def e (a b : T) : T := .func Fun.exp [a, b]
+private def m (a b : T) : T := .func Fun.mult [a, b]
 
 /-- The normal form of the shared key: base `g`, exponent the product `~0*~1`. -/
 private def canonicalKey : T := e g (m x y)

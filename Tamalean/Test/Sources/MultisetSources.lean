@@ -106,8 +106,9 @@ equation the open table closes, of which this model has none… -/
 example : registry_exposureArgwise =
     groundArgwise (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors registry.theory.argwise := rfl
 
-example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f := by
-  intro f; cases f <;> decide
+example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f :=
+  GTermSignature.forall_of_funSymbols
+    (p := fun f => registry_exposureArgwise f = registry.theory.argwise f) (by decide +kernel)
 
 /-- …with the law the analysis takes at them. -/
 example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=

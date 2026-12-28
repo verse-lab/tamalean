@@ -22,9 +22,9 @@ open Tamalean.Spec
 namespace Tamalean.Test.Frontend.NonCancellingCriteria
 
 open Tamalean.Metatheory Tamalean.Engine
-open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.normalized)
+open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.theory)
 
-tamarin_theory_file "../Spthy/spthy/msum_secret.spthy" with_theories [MSum.normalized]
+tamarin_theory_file "../Spthy/spthy/msum_secret.spthy" with_theories [MSum.theory]
 
 /-- The frontend declares the requirements of the criteria for the registry. -/
 example : Theories.NonCancelling.Requirements MSumSecret.registry := MSumSecret.registryNonCancelling

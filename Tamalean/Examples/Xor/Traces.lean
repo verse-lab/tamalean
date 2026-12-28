@@ -48,9 +48,9 @@ private def kT : Term := .fresh 0
 private def r0T : Term := .fresh 1
 private def r1T : Term := .fresh 2
 private def cT : Term := .const "c"
-private def xorT (a b : Term) : Term := .func .xor [a, b]
-private def hT (a : Term) : Term := .func .h [a]
-private def pairT (a b : Term) : Term := .func .pair [a, b]
+private def xorT (a b : Term) : Term := .func Fun.xor [a, b]
+private def hT (a : Term) : Term := .func Fun.h [a]
+private def pairT (a b : Term) : Term := .func Fun.pair [a, b]
 
 /-! ## The READER attack (Tamarin: `noninjectiveagreementREADER` falsified, 13 steps) -/
 

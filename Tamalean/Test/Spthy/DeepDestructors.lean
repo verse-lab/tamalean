@@ -57,7 +57,7 @@ def vals (ts : List Term) : protocolSig.TermValuation :=
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 def kdDecEnc : GLawfulProtocolRule protocolSig :=
   ⟨AttackerRules.kdRule protocolSig decAxiom.rhs
-      { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
+      { name := "kd_0_0_dec_enc", carrier := .func Fun.g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
 
@@ -67,7 +67,7 @@ def attack : List (GLawfulProtocolRule protocolSig × protocolSig.TermValuation)
   [(TextbookAttacker.fr protocolSig, vals [s]),
    (TextbookAttacker.fr protocolSig, vals [k]),
    (Setup, vals [s, k]),
-   (AttackerRules.irecv protocolSig, vals [.func .g [s]]),
+   (AttackerRules.irecv protocolSig, vals [.func Fun.g [s]]),
    (AttackerRules.irecv protocolSig, vals [k]),
    (AttackerRules.coerce protocolSig, vals [k]),
    (kdDecEnc, vals [s, k]),

@@ -74,7 +74,7 @@ private def nowhere : GTheory S :=
 /-- MinimalPSK's theory: `fst(<x, y>) = x`, `snd(<x, y>) = y` and `sdec(senc(m, k), k) = m`. -/
 private def psk : GTheory S := registry.theory
 
-private def sdecP (c k : TermPattern) : TermPattern := .func .sdec [c, k]
+private def sdecP (c k : TermPattern) : TermPattern := .func Fun.sdec [c, k]
 
 /-- Nothing found yet. -/
 private def nothing : Unified S := ([], [])
@@ -84,7 +84,7 @@ private def nothing : Unified S := ([], [])
 example : S.funSymbols.filter free.splitsAt = S.funSymbols := by decide +kernel
 example : S.funSymbols.filter nowhere.splitsAt = [] := by decide +kernel
 /-- Under a theory with destructor equations: at the constructors. -/
-example : S.funSymbols.filter psk.splitsAt = [.h, .senc, .pair] := by decide +kernel
+example : S.funSymbols.filter psk.splitsAt = [Fun.h, Fun.senc, Fun.pair] := by decide +kernel
 
 section DiffieHellman
 open Tamalean.Examples.DH
@@ -92,7 +92,7 @@ open Tamalean.Examples.DH
 /-- Modulo Diffie-Hellman, with the model's other equations: at `sign`, `pk`, `format` and
 `pair` only, and at no symbol of the group, `exp` among them. -/
 example : (Dh.protocolSig.funSymbols.filter Dh.registry.theory.splitsAt).map
-    Dh.protocolSig.funName = ["sign", "pk", "format", "pair"] := by decide +kernel
+    Dh.protocolSig.funName = ["pair", "sign", "pk", "format"] := by decide +kernel
 
 end DiffieHellman
 
@@ -194,7 +194,7 @@ open Tamalean.Examples.DH
 
 abbrev G := Dh.protocolSig
 private def gv (n : Nat) : G.GTermPattern := .metaVar ⟨n⟩
-private def expP (b e : G.GTermPattern) : G.GTermPattern := .func .exp [b, e]
+private def expP (b e : G.GTermPattern) : G.GTermPattern := .func Dh.Fun.exp [b, e]
 private def g : G.GTermPattern := .const "g"
 
 /-- **Modulo Diffie-Hellman, `exp(?0, ?1) = exp('g', ?5)` does not give `?0 = 'g'`**: with
@@ -204,8 +204,8 @@ example : unifyTerm Dh.registry.theory [] (expP (gv 0) (gv 1)) (expP g (gv 5)) (
     some ([], [(expP (gv 0) (gv 1), expP g (gv 5))]) := by decide +kernel
 
 /-- A pair is decomposed there, down to the exponentiation in it. -/
-example : unifyTerm Dh.registry.theory [] (.func .pair [gv 0, expP (gv 1) (gv 2)])
-    (.func .pair [gv 5, expP g (gv 6)]) ([], []) =
+example : unifyTerm Dh.registry.theory [] (.func Dh.Fun.pair [gv 0, expP (gv 1) (gv 2)])
+    (.func Dh.Fun.pair [gv 5, expP g (gv 6)]) ([], []) =
     some ([(⟨0⟩, gv 5)], [(expP (gv 1) (gv 2), expP g (gv 6))]) := by decide +kernel
 
 end DiffieHellman
@@ -238,12 +238,12 @@ Two applications of one symbol with different numbers of arguments are not equal
 carrier normalizes argument-wise at the symbol: no case.  Where it does not, their equation is
 kept, as any other. -/
 
-example : unifyTerm free [] (.func .senc [mv 0]) (.func .senc [constP "m", mv 5]) nothing =
+example : unifyTerm free [] (.func Fun.senc [mv 0]) (.func Fun.senc [constP "m", mv 5]) nothing =
     none := by decide +kernel
-example : unifyTerm free [] (.func .senc [mv 0, mv 1, mv 2]) (.func .senc [constP "m", mv 5])
+example : unifyTerm free [] (.func Fun.senc [mv 0, mv 1, mv 2]) (.func Fun.senc [constP "m", mv 5])
     nothing = none := by decide +kernel
-example : unifyTerm nowhere [] (.func .senc [mv 0]) (.func .senc [constP "m", mv 5]) nothing =
-    some ([], [(.func .senc [mv 0], .func .senc [constP "m", mv 5])]) := by decide +kernel
+example : unifyTerm nowhere [] (.func Fun.senc [mv 0]) (.func Fun.senc [constP "m", mv 5]) nothing =
+    some ([], [(.func Fun.senc [mv 0], .func Fun.senc [constP "m", mv 5])]) := by decide +kernel
 
 /-! ## Facts and actions
 

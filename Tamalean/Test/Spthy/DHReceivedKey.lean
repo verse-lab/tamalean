@@ -52,7 +52,7 @@ open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 abbrev Pat := protocolSig.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
 
 /-- `KU(?0^?1)` logged at `#0`, with `?1` a fresh name. -/
 private def keyCtx : Ctx protocolSig :=

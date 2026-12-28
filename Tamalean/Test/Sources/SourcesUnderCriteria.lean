@@ -307,13 +307,13 @@ deconstruction before construction. -/
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 def c : S.GTerm := .const "c"
-def hc : S.GTerm := .func .h [c]
-def hcPat : S.GTermPattern := .func .h [c.toPattern]
+def hc : S.GTerm := .func Fun.h [c]
+def hcPat : S.GTermPattern := .func Fun.h [c.toPattern]
 
 /-- `All #i. K(h('c')) @ #i ==> Ex #j. KU('c') @ #j`: the attacker who sends `h('c')` knows
 `'c'`.  (A formula term: the property DSL asks for a message variable in the `All` prefix.) -/
 abbrev sentHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.const "c"])) ⟨0⟩)
+  .allT ⟨0⟩ (.imp (.action (.K (.func Fun.h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.action (.KU (.const "c")) ⟨1⟩)))
 
 /-! ## The lemma, with the sources certified over every trace
@@ -342,7 +342,7 @@ example : ModuloTheory.HoldsNonRedundant registry sentHc := by
 /-- The steps the source keeps at the goal: those that log a `KU` of an application of `h`, the
 construction `ku_h`. -/
 def keepH (_ : GLawfulProtocolRule S) : S.GTermPattern → Bool
-  | .func .h _ => true
+  | .func Fun.h _ => true
   | _ => false
 
 /-- **A logged `KU(h('c'))` was logged by its construction**: the goal `KU(h('c'))` logged at
@@ -355,7 +355,7 @@ def hcByConstruction : GraphSource S where
 
 /-- The model's one such step is `ku_h`, logging `KU(h(?0))`. -/
 example : (goalSteps registry keepH).map (fun st => (st.1.rule.name, st.2)) =
-    [("ku_h", .func .h [.metaVar ⟨0⟩])] := by decide
+    [("ku_h", .func Fun.h [.metaVar ⟨0⟩])] := by decide
 
 /-! ## Its certificate over the traces the criteria keep -/
 
@@ -427,7 +427,7 @@ theorem hcByConstruction_goalCoversOn :
     ⟨.KU p, registryEvidence.kuConcluded_sound rfl _ hmem p hp,
       by rw [hT, evalT_KU, hpv, hcPat_eval]⟩
   have hR := hc_constructed hv.1 hn hi hmem hcon
-  have hpH : p = .func .h [.metaVar ⟨0⟩] := by
+  have hpH : p = .func Fun.h [.metaVar ⟨0⟩] := by
     rw [hR] at hp
     simpa [AttackerRules.kuApplyRule, show S.funArity Fun.h = 1 from rfl] using hp
   subst hpH
@@ -436,7 +436,7 @@ theorem hcByConstruction_goalCoversOn :
     (R := (dt[i]'hi).lawfulRule) (off := 0) (base := 1) (tv := (dt[i]'hi).valuation)
     (iv := fun x => iv (u.slotOf x)) (by decide) hi hiv rfl hT hside hp
     (by rw [hpv, hcPat_eval, hcPat_eval]) (fun x _ => by simp only [Nat.zero_add])
-  refine ⟨_, List.mem_map.mpr ⟨((dt[i]'hi).lawfulRule, .func .h [.metaVar ⟨0⟩]),
+  refine ⟨_, List.mem_map.mpr ⟨((dt[i]'hi).lawfulRule, .func Fun.h [.metaVar ⟨0⟩]),
     List.mem_flatMap.mpr ⟨_, hmem, List.mem_filterMap.mpr ⟨_, hp, rfl⟩⟩, rfl⟩,
     (dt[i]'hi).valuation, iv', fun m hm => ?_, fun x hx => ?_, hholds⟩
   · -- the goal has no metavariable
@@ -490,8 +490,8 @@ abbrev allData : CriteriaData S :=
 the goal's `h('c')`, and `KU('c')` logged nowhere. -/
 private def refutedLeaf : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.kuApply S .h (by decide), [.metaVar ⟨0⟩]⟩,
-    .observed (.KU (.func .h [.metaVar ⟨0⟩])) ⟨0⟩, .observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩,
-    .ltIdx ⟨2⟩ ⟨0⟩, .eqTerm hcPat (.func .h [.metaVar ⟨0⟩])] ++ refutedCtx
+    .observed (.KU (.func Fun.h [.metaVar ⟨0⟩])) ⟨0⟩, .observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩,
+    .ltIdx ⟨2⟩ ⟨0⟩, .eqTerm hcPat (.func Fun.h [.metaVar ⟨0⟩])] ++ refutedCtx
 
 /-- The plan checker over every trace accepts the plan against the source, with that leaf… -/
 private theorem refutation_checks :
@@ -667,7 +667,7 @@ section, without the source).  The kernel checks the trace, and the model's crit
 
 /-- `All #i. K(h('c')) @ #i ==> F`: the attacker never sends `h('c')`.  False. -/
 abbrev neverSent : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.const "c"])) ⟨0⟩) .ff)
+  .allT ⟨0⟩ (.imp (.action (.K (.func Fun.h [.const "c"])) ⟨0⟩) .ff)
 
 /--
 error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
@@ -687,7 +687,7 @@ theorem neverSent_fails : ¬ ModuloTheory.HoldsNonRedundant registry neverSent :
   certify using [hcByConstruction]
 
 theorem sends_hc : ModuloTheory.SatNonRedundant registry
-    (.exT ⟨0⟩ (.action (.K (.func .h [.const "c"])) ⟨0⟩)) := by
+    (.exT ⟨0⟩ (.action (.K (.func Fun.h [.const "c"])) ⟨0⟩)) := by
   certify using [hcByConstruction]
 
 end Registered

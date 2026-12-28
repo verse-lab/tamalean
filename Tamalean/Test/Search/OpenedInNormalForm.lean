@@ -60,8 +60,8 @@ abbrev Pat := S.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def oneP : Pat := .func .one []
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def oneP : Pat := .func Fun.one []
 def got (t : Pat) : GActionPattern S := .ProtoAction .Got [t]
 
 /-- `∃x. Got(x) @ #0 ∧ Got(exp(exp('g', x), one)) @ #0`, guarded by `Got(x)`. -/

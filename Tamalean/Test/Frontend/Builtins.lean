@@ -74,7 +74,7 @@ example : FbDHG.axioms.map (·.rule) = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 and its groups' operations are no destructors, and the destructors' heads are destructors. -/
 example : FbDHG.registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 
 section
 open FbDHG
@@ -106,9 +106,9 @@ end
 section
 open FbPrec
 example : P1Rule.conclusions =
-    [.Out (.func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
+    [.Out (.func Fun.exp [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
 example : P2Rule.conclusions =
-    [.Out (.func .mult [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
+    [.Out (.func Fun.mult [.func Fun.exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
 end
 
 /-! ## `xor` -/
@@ -134,7 +134,7 @@ example : FbXor.rtheory.equations =
 and its groups' operations are no destructors, and the destructors' heads are destructors. -/
 example : FbXor.registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 
 section
 open FbXor
@@ -166,7 +166,7 @@ example : FbMset.rtheory.equations =
 and its groups' operations are no destructors, and the destructors' heads are destructors. -/
 example : FbMset.registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel)) (by decide) (by decide)
 
 section
 open FbMset
@@ -179,7 +179,7 @@ end
 /-! ## Rejections -/
 
 /--
-error: tamarin_theory: builtin `xor` cannot be combined with `diffie-hellman`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: builtin `xor` cannot be combined with `builtins: diffie-hellman`: at most one equational theory per model (combining their certificates is future work)
 -/
 #guard_msgs in
 tamarin_theory FbErrTwo

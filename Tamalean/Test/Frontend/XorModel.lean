@@ -60,9 +60,9 @@ example : Properties.helpingSecrecy = model.Holds
 example : Properties.noninjectiveagreementREADER =
     model.Holds
     (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
-      .imp (.action (.ProtoAction .Commit [.func .pair [.const "R",
-              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨0⟩)
-           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func .pair [.const "R",
-              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
+      .imp (.action (.ProtoAction .Commit [.func Fun.pair [.const "R",
+              .func Fun.pair [.const "T", .metaVar ⟨0⟩]]]) ⟨0⟩)
+           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func Fun.pair [.const "R",
+              .func Fun.pair [.const "T", .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
 
 end Tamalean.Test.Frontend.XorModel

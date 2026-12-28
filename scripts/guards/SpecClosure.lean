@@ -28,10 +28,11 @@ as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (
 trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
 rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
-on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model's builtin
-carries its theory (`Model.Builtin`), so the three reach no theory; the theories of the
-specification's builtins (`Theories.DHGroup.theory`, the other three equational ones,
-the five subterm-convergent ones and pairing's) are roots too.
+on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model lists its
+theories (`Model.theories`), so the three reach no theory; the theories of the specification's
+builtins (`Theories.DHGroup.theory`, the other three equational ones, the five
+subterm-convergent ones and pairing's) and of a model's own declarations and equations
+(`Theories.ConstructorSystem.theory`) are roots too.
 
 **The engine's names.**  The engine's split attacker is not part of the specification, and the
 model's statements do not read it.  Three of its names stay in the engine: `GRuleRegistry` (a
@@ -51,8 +52,8 @@ model's module, say, to see what the lemma reaches.
 names instead: every statement a module declares in a namespace `….Lemmas` as a definition of
 `model.Holds φ` or `model.Sat ψ` (each lemma `NAME.Lemmas.l` the `.spthy` reader states against
 the textbook attacker).  Each lemma is a root on its own, and its closure may reach the
-specification, the module that declares it, where its model is, and the modules of the
-`EquationalTheory` instances it reaches (a theory the model supplies, `with_theories`), and nothing
+specification, the module that declares it, where its model is, and the modules of the theories
+it reaches (constants of type `Theory`: a theory the model supplies, `with_theories`), and nothing
 else of `Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
 constants it leaves through, and fails (exit code 1) if there is one or if a module has no such
 lemma (unless `--allow-empty`).  `scripts/guards/spec-closure-lemmas` runs it over the examples'
@@ -83,7 +84,8 @@ def roots : Array Name := #[
   `Tamalean.Spec.Theories.AsymmetricEncryption.theory,
   `Tamalean.Spec.Theories.Signing.theory,
   `Tamalean.Spec.Theories.RevealingSigning.theory,
-  `Tamalean.Spec.Theories.Pairing.theory]
+  `Tamalean.Spec.Theories.Pairing.theory,
+  `Tamalean.Spec.Theories.ConstructorSystem.theory]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/
@@ -232,12 +234,11 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
       total := total + 1
       let (reached, _) ← (closure #[l]).run' {} {} |>.toIO
         { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
-      -- the modules of the theories' data the lemma reads (not of a class's projection to it)
+      -- the modules of the theories the lemma reads
       let mut theories : NameSet := {}
       for n in reached do
         if let (some ci, some mn) := (env.find? n, moduleOf env n) then
-          if ci.type.getForallBody.isAppOf `Tamalean.Spec.EquationalTheory &&
-              !env.isProjectionFn n then
+          if ci.type.isConstOf `Tamalean.Spec.Theory then
             theories := theories.insert mn
       let inside := fun (mn : Name) => specFolder.isPrefixOf mn || mn == m || theories.contains mn
       let mut outside : NameSet := {}

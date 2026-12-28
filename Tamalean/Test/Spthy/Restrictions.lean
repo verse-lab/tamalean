@@ -127,15 +127,15 @@ namespace Embedded
 /-- Tamarin: `Got( x ), Restr_R_1( x, y, x, h(w) ), Restr_R_2( x ), Restr_R_3( <x, y> )`. -/
 example : RRule.actions =
     [.ProtoAction .Got [.metaVar ⟨0⟩],
-     .ProtoAction .Restr_R_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨0⟩, .func .h [.metaVar ⟨2⟩]],
+     .ProtoAction .Restr_R_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨0⟩, .func Fun.h [.metaVar ⟨2⟩]],
      .ProtoAction .Restr_R_2 [.metaVar ⟨0⟩],
-     .ProtoAction .Restr_R_3 [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]] := rfl
+     .ProtoAction .Restr_R_3 [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]] := rfl
 
 /-- Tamarin: `Accept( m ), Restr_Recv_1( t, h(<k, m>) )`. -/
 example : RecvRule.actions =
     [.ProtoAction .Accept [.metaVar ⟨1⟩],
      .ProtoAction .Restr_Recv_1
-       [.metaVar ⟨2⟩, .func .h [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]]] := rfl
+       [.metaVar ⟨2⟩, .func Fun.h [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]]] := rfl
 
 example : restrictions = [Restrictions.Restr_R_1, Restrictions.Restr_R_2, Restrictions.Restr_R_3,
     Restrictions.Restr_Recv_1] := rfl
@@ -161,8 +161,8 @@ example : Restrictions.Restr_R_3 =
     .allM .msg ⟨0⟩ (.allT ⟨0⟩
       (.imp (.action (.ProtoAction .Restr_R_3 [.metaVar ⟨0⟩]) ⟨0⟩)
         (.allM .msg ⟨1⟩ (.allT ⟨1⟩
-          (.imp (.action (.ProtoAction .B [.func .pair [.metaVar ⟨1⟩, .metaVar ⟨0⟩]]) ⟨1⟩)
-            (.mEq (.metaVar ⟨1⟩) (.func .c []))))))) := rfl
+          (.imp (.action (.ProtoAction .B [.func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨0⟩]]) ⟨1⟩)
+            (.mEq (.metaVar ⟨1⟩) (.func Fun.c []))))))) := rfl
 
 /-- Tamarin: `∀ x #NOW x.1. (Restr_Recv_1( x, x.1 ) @ #NOW) ⇒ (x = x.1)`. -/
 example : Restrictions.Restr_Recv_1 =

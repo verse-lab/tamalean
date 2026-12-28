@@ -65,7 +65,7 @@ example :
     model.Holds
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
-        (.exT ⟨1⟩ (.action (.K (.func .pair [.metaVar ⟨0⟩,
-          .func .senc [.metaVar ⟨2⟩, .func .h [.metaVar ⟨1⟩]]])) ⟨1⟩))))))) := rfl
+        (.exT ⟨1⟩ (.action (.K (.func Fun.pair [.metaVar ⟨0⟩,
+          .func Fun.senc [.metaVar ⟨2⟩, .func Fun.h [.metaVar ⟨1⟩]]])) ⟨1⟩))))))) := rfl
 
 end Tamalean.Test.Frontend.DSLArities

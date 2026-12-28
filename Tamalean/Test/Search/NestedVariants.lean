@@ -68,11 +68,11 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def fr (k : Nat) : Pat := .fresh k
-private def expP (a b : Pat) : Pat := .func .exp [a, b]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
-private def hP (a : Pat) : Pat := .func .h [a]
+private def expP (a b : Pat) : Pat := .func Fun.exp [a, b]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
+private def hP (a : Pat) : Pat := .func Fun.h [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def irr (t : Pat) : Constraint S := .irreducible t
@@ -204,7 +204,7 @@ example : atomConflict registry (irr e :: prodFresh) = true := by decide +kernel
 
 /-- `?0·?0 = DH_neutral`: no solution (every atom of `?0·?0` counts an even number of times). -/
 private def neutralSquare : Ctx S :=
-  [eq (norm (multP (mv 0) (mv 0))) (.func .DH_neutral []), .last ⟨0⟩]
+  [eq (norm (multP (mv 0) (mv 0))) (.func Fun.DH_neutral []), .last ⟨0⟩]
 /-- `?0·?1 = <?0, ?1>`: no solution (the pair would be an atom of the value of `?0` or `?1`,
 which it contains). -/
 private def productPair : Ctx S :=

@@ -73,9 +73,9 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
@@ -85,7 +85,7 @@ private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
 /-- The carrier records the group of exponents, `mult` with `inv` and `one`, through the
 destructor layer of implicit pairing. -/
 example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.mult, some .inv, .one)] := by decide +kernel
+    [(Fun.mult, some Fun.inv, Fun.one)] := by decide +kernel
 
 /-- A carrier without an equational theory records none. -/
 example : Plain.registry.theory.groups.length = 0 := by decide +kernel
@@ -158,8 +158,8 @@ example : checkReduction registry [eq (multP (mv 0) (expP g (mv 0))) (mv 1)]
 
 /-- **Rejected: a carrier without groups.**  `Plain`'s free theory records none. -/
 example : checkReduction Plain.registry
-    [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
-    (.solveFor (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
+    [Constraint.eqTerm (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
+    (.solveFor (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
 
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
@@ -220,7 +220,7 @@ private def asSolution :
 #guard (Search.groupSolveMove? registry [eq (multP (mv 0) (mv 0)) (mv 1)]).isNone
 -- nor under a carrier without groups
 #guard (Search.groupSolveMove? Plain.registry
-  [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
+  [Constraint.eqTerm (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
 #guard ((Search.acceptedMoves registry {} keys.tail {}).map asSolution).map (·.isSome) == [true]

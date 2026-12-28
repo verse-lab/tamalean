@@ -6,15 +6,17 @@ meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# Frontend: the search compares the generated symbols by compiled code
+# Frontend: the search compares the generated facts and actions by compiled code
 
-The frontend gives a model's signature the derived instances of its symbols, which the kernel
-and every check read; the search runs over a copy whose equalities are compiled closures
-(`enumBoxed`, `Tamalean/Engine/Syntax/EnumDecEq.lean`).  On MinimalPSK:
+A model's function symbols are its theories' declarations, which compiled code compares by the
+specification's equality; its facts and actions are the model's own enums, with derived
+instances, which the kernel and every check read.  The search runs over a copy of the facts and
+actions whose equalities are compiled closures (`enumBoxedFA`,
+`Tamalean/Engine/Syntax/EnumDecEq.lean`).  On MinimalPSK:
 
-* the signature has the derived instances, and the copy is the signature to the kernel (`rfl`);
-* the copy's closures agree with the derived instances on every pair of symbols (`#guard`
-  evaluates both as compiled code does, the closures from the engine's precompiled library);
+* the facts and actions have the derived instances, and the copy is them to the kernel (`rfl`);
+* the copy's closures agree with the derived instances on every pair (`#guard` evaluates both as
+  compiled code does, the closures from the engine's precompiled library);
 * the search tactics evaluate the search over the copy (`SearchCompiled.boxSymbols`);
 * `certify` finds the plan it found before (pinned statistics).
 -/
@@ -28,12 +30,11 @@ namespace Tamalean.Test.Frontend.SymbolEquality
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
   Tamalean.Engine.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
 
-/-! ## The signature has the derived instances, and the copy is the signature -/
+/-! ## The facts and actions have the derived instances, and the copy is them -/
 
-example : protocolSig.deqFun = instDecidableEqFun := rfl
 example : protocolSig.deqFact = instDecidableEqFact := rfl
 example : protocolSig.deqAction = instDecidableEqAction := rfl
-example : enumBoxed protocolSig = protocolSig := rfl
+example : enumBoxedFA FA = FA := rfl
 
 /-! ## The copy's closures agree with the derived instances -/
 
@@ -41,21 +42,18 @@ example : enumBoxed protocolSig = protocolSig := rfl
 def agreeOn {α : Type} (deq inst : DecidableEq α) (xs : List α) : Bool :=
   xs.all fun a => xs.all fun b => @decide (a = b) (deq a b) == @decide (a = b) (inst a b)
 
--- every constructor: 6 function symbols, 7 fact symbols, 8 action symbols
-#guard protocolSig.funSymbols.length == 6
-#guard agreeOn (enumBoxed protocolSig).deqFun instDecidableEqFun protocolSig.funSymbols
+-- every constructor: 7 fact symbols, 8 action symbols
 #guard (factSyms registry).length == 7
-#guard agreeOn (α := Fact) (enumBoxed protocolSig).deqFact instDecidableEqFact
-  (factSyms registry)
+#guard agreeOn (α := Fact) (enumBoxedFA FA).deqFact instDecidableEqFact (factSyms registry)
 #guard (actionSyms registry).length == 8
-#guard agreeOn (α := Action) (enumBoxed protocolSig).deqAction instDecidableEqAction
+#guard agreeOn (α := Action) (enumBoxedFA FA).deqAction instDecidableEqAction
   (actionSyms registry)
 
 /-! ## The search runs over the copy -/
 
 open Lean Meta in
 /--
-info: Tamalean.Engine.enumBoxed Tamalean.Examples.Minimal.MinimalPSK.protocolSig
+info: Tamalean.Spec.Model.sig Tamalean.Examples.Minimal.MinimalPSK.theories (Tamalean.Engine.enumBoxedFA Tamalean.Examples.Minimal.MinimalPSK.FA)
 -/
 #guard_msgs in
 run_meta do

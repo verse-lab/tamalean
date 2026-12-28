@@ -111,7 +111,7 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 
 -- the cases, per entry
 #guard table.map (·.entry.cases.length) == [3, 2, 3]
-#guard tableAll.map (·.entry.cases.length) == [3, 2, 3, 3]
+#guard tableAll.map (·.entry.cases.length) == [3, 3, 2, 3]
 
 -- the fuel of the bounded search drops no branch of this model
 #guard [1, 2, 3].all fun fuel =>
@@ -153,17 +153,17 @@ info: [("forbidden pattern 8", 4), ("forbidden pattern 7", 4), ("sortedClash", 2
 /-! **Over every trace.** -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
+info: KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
+  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
+  KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(senc(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
   KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases, 10 closed at once, 0 dropped by the search, plan of 30 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
-  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
-  KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
@@ -207,7 +207,7 @@ abbrev D : CriteriaData protocolSig :=
 -- entries, which the search dropped before the unfolding took the simplification first
 #guard (unfoldTable registry D).map (fun u => (u.entry.cases.length, u.dropped)) == [(2, 0), (2, 0)]
 #guard (unfoldTable registry {}).map (fun u => (u.entry.cases.length, u.dropped)) ==
-  [(3, 0), (2, 0), (3, 0)]
+  [(2, 0), (3, 0), (3, 0)]
 
 /-! **With the criteria**: Tamarin's `KU(~t)` has the cases `Setup` and `fresh`. -/
 
@@ -225,13 +225,13 @@ KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
 /-! **Over every trace** the branch stays, with its chain. -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 6 closed at once, 0 dropped by the search, plan of 15 nodes
+info: KU(pair(?0, ?1)): 2 cases, 6 closed at once, 0 dropped by the search, plan of 14 nodes
+  KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(senc(?0, ?1)): 3 cases, 6 closed at once, 0 dropped by the search, plan of 15 nodes
   KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 2 cases, 6 closed at once, 0 dropped by the search, plan of 14 nodes
-  KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases, 7 closed at once, 0 dropped by the search, plan of 16 nodes
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by coerce | Wrap sends Out(senc(?2, ~?3)) | premises from Setup | chain kd_sdec | open KU: ~?3 | KU that is no goal: ?2 | chain left: (#7, 0) ~~> (#0, 0) waits at ?2

@@ -41,7 +41,7 @@ abbrev T : GTheory S := registry.theory
 example : T.unions = [.mun] := rfl
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def mun (a b : Pat) : Pat := .func .mun [a, b]
+private def mun (a b : Pat) : Pat := .func Fun.mun [a, b]
 private def fresh : List TermMetaId := [⟨2⟩, ⟨3⟩, ⟨4⟩, ⟨5⟩]
 private def pub : List TermMetaId := [⟨7⟩]
 
@@ -111,6 +111,6 @@ private def checkerCasesPub : List (Ctx S) :=
 
 /- 7. A union is never a name. -/
 #guard neverAtom T (mun (mv 0) (mv 1))
-#guard !neverAtom T (.func .mun [mv 0])
+#guard !neverAtom T (.func Fun.mun [mv 0])
 
 end Tamalean.Test.Checker.UnionSplit
