@@ -20,7 +20,6 @@ import Tamalean.Metatheory.Search.Invariant.Shape
 import Tamalean.Metatheory.Search.Invariant.Unifiers
 import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Metatheory.Search.EdgeMoves
-import Tamalean.Metatheory.Search.CoveredSlots
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
 public import Tamalean.Metatheory.Textbook.Layers
 public import Tamalean.Metatheory.Search.SearchConcrete
@@ -37,7 +36,6 @@ public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
 import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import Tamalean.Metatheory.Search.Invariant.SeedRealized
-public import Tamalean.Metatheory.Search.Invariant.NoLast
 public import Tamalean.Metatheory.Search.Invariant.ChainStarts
 public import Tamalean.Metatheory.Search.Invariant.ChainsAtKD
 public import Tamalean.Metatheory.Search.FormulasHold
@@ -61,7 +59,6 @@ import Tamalean.Metatheory.Search.PairProgress
 import Tamalean.Metatheory.Search.VariableWalk
 import Tamalean.Metatheory.Search.OpeningMoves
 import Tamalean.Metatheory.Search.SeedSound
-import Tamalean.Metatheory.Search.GuardedSeed
 public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrderFree
@@ -95,13 +92,13 @@ from them, and a fourth, of what `certify` gets, from the third:
   (`Witness.check`), and it is a valid trace that realizes the leaf, but its last position, which
   only the step case of an induction has and the trace need not end at; so the lemma is false over
   every trace, and, where the bridge applies, over the traces any criteria keep
-  (`SearchReachable.not_holds_of_solved_anyCriteria`).  Where the search runs with the built-in criteria
+  (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`).  Where the search runs with the built-in criteria
   (`SearchReachable.attack_of_solved`, on `Scope`), the trace also passes the checks of the
   criteria's data (`Witness.nonRedundantB`), the conjunction the kernel evaluates before
   `certify` reports an attack over criteria it decides; and where the built-in criteria's theory has no
   symbols (`NoTheorySymbols`), the strong form: the built-in criteria keep the trace
   (`Builtin.nonRedundant_of_nonRedundantB`), so the lemma is false over
-  those traces, whatever its formula (`SearchReachable.not_holds_of_solved`).  Over
+  those traces, whatever its formula (`Witness.not_holdsNonRedundant_of_check`).  Over
   Diffie-Hellman and xor, the general form.
 * **Progress** (`SearchReachable.move_of_unsolved`).  At an open leaf that fails the solved
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
@@ -109,9 +106,7 @@ from them, and a fourth, of what `certify` gets, from the third:
   finds a plan, or fails at leaves, at least one, each of which it stopped at for want of fuel
   (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack, its last position
   aside (`AttackAtButLast`): every leaf it stopped at for want of a move does
-  (`synthPlanE_stuck_attack`).  From a seed without a last position, as `certify`'s seed of a
-  lemma is, and with graph sources whose cases have none, the attack realizes the whole leaf
-  (`AttackAt`, `synthPlanE_stuck_attackAt`).
+  (`synthPlanE_stuck_attack`).
 * **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
   `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
   (`leafPlanData`), which hands no leaf to Lean's context (`leafPlanOf_leanLeaves_nil`: every
@@ -201,9 +196,9 @@ pending ordering has its move on every carrier (`movesAt_unordered`): a
 `coerce` the checker writes in normal form reads as the move's pattern, which the definitions
 leave alone where the search has no other move.  So has a `KD` of a message variable
 (`movesAt_kdOfVariable`), where normalization invents no name.  That the contexts the checker
-reaches keep the invariant, have no last position and realize the seed is proved for every carrier whose tables of
+reaches keep the invariant and realize the seed is proved for every carrier whose tables of
 variants have their laws
-(`TableLaws.invariantOnReached`, `TableLaws.noLastOnReached`, `TableLaws.seedRealizedOnReached`):
+(`TableLaws.invariantOnReached`, `TableLaws.seedRealizedOnReached`):
 the checker writes what it adds in normal form, and the invariant is kept so
 (`Invariant.respells`).  A carrier without an equational builtin (structural, argument-wise
 at every constructor, no table of variants, no group) has the certificate from the proofs
@@ -1579,7 +1574,7 @@ whose data `D` the search runs with that include the built-in ones (`BuiltinIncl
 others on top of them.  The invariant holds on it (`Reached.invariant`), and so does that a solved
 leaf yields a trace that refutes the lemma over every trace, and over the traces any criteria
 keep where the bridge applies (`SearchReachable.attack_of_solved_anyCriteria`,
-`SearchReachable.not_holds_of_solved_anyCriteria`). -/
+`Witness.not_holdsNonRedundant_of_check_of_bridgeable`). -/
 structure AnyCriteriaScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop where
   model : ModelScope registry D
@@ -1626,7 +1621,7 @@ Diffie–Hellman, `TermFacts.constructorsNormal` and `TermFacts.argwise`
 are false (the certificate's gaps, `CarrierGaps`, name the counterexamples). -/
 structure CarrierFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- What the invariant reads: the tables of variants say what an application is.  Read by
-  `Reached.invariantOn`, `Reached.noLast` and `Reached.holds_seed_withoutLast`. -/
+  `Reached.invariantOn` and `Reached.holds_seed_withoutLast`. -/
   tables : TableLaws registry
   /-- What the search reads: the carrier's shape law, so that its moves supply data that pass the
   shape tests.  Read by `SearchNamesUnprimed.of_scope`. -/
@@ -1855,7 +1850,7 @@ with `TODO (completeness gap):` and says which change discharges it and the coun
 WireGuard's carrier, to the fact its proof reads today; the kernel checks each counterexample
 there.  What the proofs read of the contexts the checker reaches is no gap: it follows from the
 laws of the tables for every carrier (`CarrierCertificate.invariant`,
-`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`). -/
+`CarrierCertificate.seedRealized`). -/
 
 /-- **The seeded lemmas hold on every valid trace of the model**: the precondition the statements
 take for the lemmas `certify` seeds into the context it searches from, which the solved check
@@ -2736,12 +2731,6 @@ certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
 theorem CarrierCertificate.invariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (C : CarrierCertificate registry) : InvariantOnReached registry :=
   C.tables.invariantOnReached
-
-/-- **No context the checker reaches from a seed without a last position has one**, over the
-certificate's carrier (`TableLaws.noLastOnReached`): no gap. -/
-theorem CarrierCertificate.noLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (C : CarrierCertificate registry) : NoLastOnReached registry :=
-  C.tables.noLastOnReached
 
 /-- **Every context the checker reaches from a seed without records keeps the invariant of the
 records**, over the certificate's carrier (`TableLaws.solvedOnReached`): no gap. -/
@@ -3980,7 +3969,7 @@ solved check, the construction builds a trace and its realization (`SolvedForm.b
 kernel evaluates before `certify` reports an attack over criteria `Witness.nonRedundantB` does
 not decide (`Wanted.accepts`); and it is a valid trace that realizes the leaf.  So the lemma is
 false over every trace (`Witness.not_holds_of_check`), and, where the bridge applies, over the
-traces any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`).
+traces any criteria keep (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`).
 
 The general form: the scope asks of the criteria the search runs with only that they include
 the built-in ones and no union elements (`AnyCriteriaScope`, `BuiltinIncluded`), so it is the
@@ -4050,10 +4039,10 @@ valid trace that realizes the leaf; and where the theory has no symbols (`NoTheo
 built-in criteria keep it.
 
 That is the strong form, which needs no bridge: the lemma is false over the traces the built-in criteria
-keep whatever its formula (`SearchReachable.not_holds_of_solved`).  Over Diffie-Hellman and xor,
+keep whatever its formula (`Witness.not_holdsNonRedundant_of_check`).  Over Diffie-Hellman and xor,
 `Witness.nonRedundantB` does not decide normal construction, normal deduction or the commutative
 criterion: there the trace refutes the lemma over every trace, and the bridge the rest (the
-general form, `SearchReachable.not_holds_of_solved_anyCriteria`).
+general form, `SearchReachable.attack_of_solved_anyCriteria`).
 
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gap of the evaluator (`EvaluatorGap`); that the construction runs on every leaf is proved
@@ -4086,51 +4075,6 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig} [Registr
       hc.transparent hc.kuUnique hc.kdUnique hc.freshNames hc.kdBeforeKu hn,
     C.builtRealized S.toAnyCriteriaScope hlem hB⟩
   simp [check, hreplay, hfresh, hB.violates C S.toAnyCriteriaScope hlem eval, hn]
-
-/-- **The lemma is false over the traces any criteria keep, where the bridge applies**, at a
-solved leaf of its search (`SearchReachable.attack_of_solved_anyCriteria`): the built trace
-refutes the lemma over every trace (`Witness.not_holds_of_check`), and, its formula bridgeable
-(`TraceFormula.bridgeableB`), over the traces any criteria `R` keep
-(`RedundancyCriteria.not_holds_iff`, `Witness.not_holdsNonRedundant_of_check_of_bridgeable`),
-whether they keep the built trace or not.  The general form, for criteria
-`Witness.nonRedundantB` does not decide; for the built-in criteria without theory symbols the strong form,
-`SearchReachable.not_holds_of_solved`, needs no bridge. -/
-theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry]
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    (C : CarrierCertificate registry) (S : AnyCriteriaScope registry D ctx₀)
-    (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
-    (hopen : searchCloses registry D l.next l.ctx = false)
-    (hsolved : leafFailure registry D lemmas l = .ok none) (hb : φ.bridgeableB = true) :
-    ∀ R : RedundancyCriteria registry, ¬ φ.HoldsNonRedundant registry R := by
-  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved_anyCriteria C S hlem eval hopen hsolved
-  exact fun _ => Witness.not_holdsNonRedundant_of_check_of_bridgeable hc hb
-
-/-- **The lemma is false over the traces the built-in criteria keep**, at a solved leaf of its search,
-whatever its formula, where the theory has no symbols: the strong form
-(`SearchReachable.attack_of_solved`): the built trace refutes the lemma, and the built-in criteria keep it
-(`Witness.not_holdsNonRedundant_of_check`).  Over Diffie-Hellman and xor, the general form,
-`SearchReachable.not_holds_of_solved_anyCriteria`, takes the bridge. -/
-theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry]
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (C : CarrierCertificate registry) (S : Search.Scope registry D ctx₀ heads R F)
-    (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
-    (hopen : searchCloses registry D l.next l.ctx = false)
-    (hsolved : leafFailure registry D lemmas l = .ok none) (hT : NoTheorySymbols R) :
-    ¬ φ.HoldsNonRedundant registry (Builtin.criteria registry heads R F) := by
-  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved C S hlem eval hopen hsolved
-  have hs := S.criteria
-  simp only [Bool.and_eq_true] at hc
-  exact Witness.not_holdsNonRedundant_of_check hc.1
-    (Builtin.nonRedundant_of_nonRedundantB hT.1 hT.2 hs.transparent
-      hs.kuUnique hs.kdUnique hs.freshNames hs.kdBeforeKu hc.2)
 
 end Tamalean.Engine.Refutation.Search
 
@@ -4890,9 +4834,7 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} [RegistryCarrier regist
 
 /-- **Every sort condition of the leaf that the closers by argument-wise heads do not judge is
 closed by another closer**: over a carrier argument-wise at every constructor there is none
-(`sortsClosed_of_argwise`); over a carrier with ground equations, the closers at the ground heads
-close it (`leafCloses_of_groundSortUndecided`, in `GroundProgress.lean`), and the base's at its
-own heads (`sortsClosed_of_ground`). -/
+(`sortsClosed_of_argwise`). -/
 @[expose] def SortsClosed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : Prop :=
   ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
@@ -9255,27 +9197,13 @@ variable {sorted : List TermMetaId}
 
 /-! ## Where the search ends -/
 
-/-- **An attack from the leaf**: the construction builds a trace and its realization from it
-(`SolvedForm.build`, `buildRealized`), the trace passes the witness check against `φ`'s negation
-and the checks of the criteria's data, the conjunction the kernel evaluates before `certify`
-reports an attack, and it is a valid trace that realizes the leaf, which the built-in criteria keep where
-its theory has no symbols (`NoTheorySymbols`). -/
-def AttackAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
-    (R : DeductionOrder.Requirements registry heads)
-    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (l : OpenLeaf Sig) :
-    Prop :=
-  ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
-    (check registry φ.neg w && nonRedundantB registry D w) = true ∧
-    ∃ dt, registry.ValidTrace dt ∧
-      (NoTheorySymbols R →
-        (Builtin.criteria registry heads R F).NonRedundant dt) ∧
-      CtxRealized registry dt l.ctx
-
-/-- **An attack from the leaf, its last position aside**: as `AttackAt`, but the trace realizes
-the leaf without its last position (`Ctx.withoutLast`), which only the step case of an induction
-has, and which the trace read off the leaf need not end at.  On a leaf without one it is
-`AttackAt` (`AttackAtButLast.attackAt`). -/
+/-- **An attack from the leaf, its last position aside**: the construction builds a trace and its
+realization from it (`SolvedForm.build`, `buildRealized`), the trace passes the witness check
+against `φ`'s negation and the checks of the criteria's data, the conjunction the kernel evaluates
+before `certify` reports an attack, and it is a valid trace, which the built-in criteria keep where
+its theory has no symbols (`NoTheorySymbols`), that realizes the leaf without its last position
+(`Ctx.withoutLast`), which only the step case of an induction has, and which the trace read off
+the leaf need not end at. -/
 def AttackAtButLast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
@@ -9288,30 +9216,10 @@ def AttackAtButLast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         (Builtin.criteria registry heads R F).NonRedundant dt) ∧
       CtxRealized registry dt l.ctx.withoutLast
 
-/-- **A context without a last position is itself without its last positions.** -/
-theorem _root_.Tamalean.Engine.Refutation.Checker.Ctx.withoutLast_eq_self {ctx : Ctx Sig}
-    (h : ∀ s, Constraint.last s ∉ ctx) : ctx.withoutLast = ctx :=
-  List.filter_eq_self.mpr fun c hc => by
-    cases c with
-    | last s => exact absurd hc (h s)
-    | _ => rfl
-
-/-- **On a leaf without a last position, an attack its last position aside is an attack.** -/
-theorem AttackAtButLast.attackAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {φ : TraceFormula Sig} {heads : List (TransparentHead registry)}
-    {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {l : OpenLeaf Sig}
-    (h : AttackAtButLast registry D φ heads R F l)
-    (hl : ∀ s, Constraint.last s ∉ l.ctx) : AttackAt registry D φ heads R F l := by
-  obtain ⟨w, rz, hb, hbr, hc, dt, hv, hn, hr⟩ := h
-  exact ⟨w, rz, hb, hbr, hc, dt, hv, hn, Ctx.withoutLast_eq_self hl ▸ hr⟩
-
 /-- **A leaf the search stops at for want of a move gives an attack.**  On a model and a seed of
 the scope, with any fuel, every leaf the search from the seed `ctx₀` of the negation of the lemma
 `φ` (`synthPlanE`) fails with, and that it did not stop at for want of fuel (`fuelOut` is false),
-gives an attack, its last position aside (`AttackAtButLast`; an attack, `AttackAt`, on a leaf
-without one, `AttackAtButLast.attackAt`).
+gives an attack, its last position aside (`AttackAtButLast`).
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move, where `fuelOut` is false, or a move that costs fuel, where it is true
@@ -9343,33 +9251,11 @@ theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig} [RegistryCarrier 
   · rw [hf] at hout
     cases hout
 
-/-- **A leaf the search from a seed without a last position stops at for want of a move gives an
-attack** (`AttackAt`), where the cases of the data's graph sources have no last position either:
-the leaf has none (`CarrierCertificate.noLast`, `Reached.noLast`), so the attack its last
-position aside
-(`synthPlanE_stuck_attack`) is one (`AttackAtButLast.attackAt`).  The seed `certify` searches
-from for a lemma has none (`Seed.isLast_of_mem_seedOf`); only the step case of an induction has
-one. -/
-theorem synthPlanE_stuck_attackAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (C : CarrierCertificate registry) (S : Scope registry D ctx₀ heads R F)
-    (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    (h₀ : NoLast ctx₀) (hsrc : ∀ g ∈ D.graphSources, g.CasesNoLast)
-    {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
-    {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
-    AttackAt registry D φ heads R F l := by
-  obtain ⟨hreach, -⟩ := (synthPlanE_leaves h).2 l hl
-  have hr := hreach.reached (SearchNamesUnprimed.of_scope C.invariant C.search S.toAnyCriteriaScope)
-  exact (synthPlanE_stuck_attack C S hlem eval h hl hf).attackAt (C.noLast _ hsrc h₀ hr)
-
 /-- **The search `certify` runs is never stuck.**  On a model and a seed of the scope, with any
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
 plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
 it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), or the leaf
-gives an attack, its last position aside (`AttackAtButLast`; `AttackAt` on a leaf without one).
+gives an attack, its last position aside (`AttackAtButLast`).
 Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
@@ -9682,33 +9568,6 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier
   exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
     (fun _ h => nomatch h)
 
-/-- **A plan `certify` gets where it asks for no attack refutes the seed**, as
-`certifyData_plan_refutes` says of the plans `certifyData` returns: there the search stops at the
-first leaf with no move (`allTracesData`), and a plan it returns is the plan search's
-(`allTracesData_plan`). -/
-theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (S : Scope registry D ctx₀ heads R F)
-    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
-    {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
-    {heuristic : Heuristic Sig} {hypotheses : List (NNFFormula Sig)}
-    (hD : D = ((R.checkerData.withGraphSources G).withHeuristic heuristic).withHypotheses
-      hypotheses)
-    {seeded : List (ReusableLemma registry)} {fuel : Nat} {raise : String}
-    {probablyFalse : List String} {d : LeafPlanData}
-    (h : allTracesData registry D seeded fuel ctx₀ raise probablyFalse = .plan d)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
-    ¬ CtxRealized registry dt ctx₀ := by
-  obtain ⟨p, hp, hd⟩ := allTracesData_plan h
-  obtain ⟨lp, acc, hlp, -, -, hchk⟩ := leafPlanData_accepted hd
-  rw [leafPlanOf_leanLeaves_nil hlp] at hchk
-  subst hD
-  rw [checkLeafPlan_withSearch] at hchk
-  exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
-    (fun _ h => nomatch h)
-
 /-! ## The statement about the lemma
 
 `certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into
@@ -9829,10 +9688,8 @@ a lemma `φ` with reused lemmas `lemmas`, each condition on them a Boolean the k
   guard them, and so on in every subformula.  Tamarin refuses an unguarded lemma when it loads it.
   `All #i #j. A()@#i & not (B()@#j) ==> F` is outside (`#j`), and so is
   `All #i. A()@#i | B()@#i ==> C()@#i`, whose antecedent is no conjunction of guards.  The
-  statement does not read this condition: the seed of such a lemma covers its slots
-  (`SlotsCovered.of_certifySeed`), which a negated action at a slot nothing guards needed, until
-  the construction gave a class with neither a node nor an action a dummy `fr` of its own, on
-  which the negated action holds.
+  statement does not read this condition: the construction gives a class with neither a node nor
+  an action a dummy `fr` of its own, on which a negated action at a slot nothing guards holds.
 
 Tamarin's guardedness implies none of the other conditions: a lemma's closedness is another of
 Tamarin's checks; the witness evaluator reads a variable of an action at an argument-wise position

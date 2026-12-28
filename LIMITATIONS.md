@@ -1146,7 +1146,7 @@ criteria `Witness.nonRedundantB` does not decide (normal deduction, normal const
 commutative deconstruction) once their carriers are in the scope. In the strong form
 (`SearchReachable.attack_of_solved`, on `Scope`), with the built-in criteria and a theory without
 symbols (`NoTheorySymbols`), the built-in criteria also keep the trace, so the lemma is false over
-the non-redundant traces (`SearchReachable.not_holds_of_solved`).
+the non-redundant traces (`Witness.not_holdsNonRedundant_of_check`).
 
 **The search is never stuck** (`synthPlanE_never_stuck`): with any fuel it finds a plan or fails
 at leaves, each of which has a move that costs fuel or gives an attack. No bound withholds a
@@ -1362,8 +1362,8 @@ carrier (Diffie–Hellman, destructor equations, and one ground equation at `ver
 `dh.spthy`'s carrier has the same shape and residual cases (`Examples/DH/Completeness.lean`).
 
 **What is not a gap**, on every carrier with the certificate's laws: that the contexts the checker
-reaches keep the invariant, gain no last position and realize the seed
-(`CarrierCertificate.invariant`, `CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`);
+reaches keep the invariant and realize the seed
+(`CarrierCertificate.invariant`, `CarrierCertificate.seedRealized`);
 and a move or a closer at a pending ordering of a `KD` before a `KU` (`movesAt_unordered`), at a
 fresh name that nodes of two classes take (`movesAt_freshTwice`), at a formula the leaf has not
 opened (`movesAt_unopened`), at a reducible normal-form condition outside the residual cases of

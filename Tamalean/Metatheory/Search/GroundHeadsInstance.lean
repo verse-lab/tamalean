@@ -11,8 +11,8 @@ import Tamalean.Metatheory.Theory.NormalizationSpecSound
 /-!
 # The layer with ground equations has what the progress cases read
 
-The progress cases at the heads of ground equations (`GroundProgress.lean`,
-`GroundNormalForms.lean`) read a carrier through `GroundHeads`.  The frontend's carrier for a
+The progress cases at the heads of ground equations (`GroundProgress.lean`) read a carrier
+through `GroundHeads`.  The frontend's carrier for a
 model with ground equations is the layer of its destructor equations `D` and its ground
 equations `G` over a theory `R` (`RTheory.withDestructors R (D.addGround G _)`): free
 constructors for `builtins: signing`, the Diffie–Hellman group for WireGuard.  This file proves

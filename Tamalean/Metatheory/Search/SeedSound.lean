@@ -1045,4 +1045,57 @@ theorem holds_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry
     φ.Holds registry := fun dt htr hfu =>
   Classical.byContradiction fun hne => h dt htr hfu ((seedOf_spec hc htr).mp hne)
 
+/-! ## The lemmas seeded in front of the seed -/
+
+/-- A free slot of a formula with its variables renamed is the renaming of a free slot of the
+formula. -/
+theorem mem_freeTimeMetas_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ (φ : NNFFormula Sig) (s : TimeMetaId), s ∈ (φ.mapVars f g).freeTimeMetas →
+      ∃ t ∈ φ.freeTimeMetas, s = g t
+  | .tt, _, h | .ff, _, h => by simp [NNFFormula.mapVars, NNFFormula.freeTimeMetas] at h
+  | .atom _ a, s, h => by
+      cases a <;>
+        simp only [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.freeTimeMetas,
+          FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
+          or_false] at h ⊢ <;>
+        aesop
+  | .and a b, s, h | .or a b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      rcases h with h | h
+      · obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g a s h
+        exact ⟨t, .inl ht, rfl⟩
+      · obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g b s h
+        exact ⟨t, .inr ht, rfl⟩
+  | .allM _ _ b, s, h | .exM _ _ b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_mapVars f g b s h
+  | .allT i b, s, h | .exT i b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, List.mem_filter,
+        decide_eq_true_eq] at h ⊢
+      obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g b _ h.1
+      exact ⟨t, ⟨ht, fun hti => h.2 (hti ▸ rfl)⟩, rfl⟩
+
+/-- **The lemmas seeded into a context are formulas in front of it**, each a reused lemma with its
+variables moved up. -/
+theorem seedLemmas_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
+    ∀ (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig), ∃ X,
+      seedLemmas lemmas ctx = X ++ ctx ∧
+        ∀ c ∈ X, ∃ L ∈ lemmas, ∃ a b, c = .formula (L.seeded a b)
+  | [], ctx => ⟨[], rfl, by simp⟩
+  | L :: lemmas, ctx => by
+      unfold seedLemmas
+      rw [List.foldl_cons]
+      split
+      · obtain ⟨X, hX, hXm⟩ := seedLemmas_eq lemmas ctx
+        exact ⟨X, hX, fun c hc => let ⟨L', hL', h⟩ := hXm c hc;
+          ⟨L', List.mem_cons_of_mem _ hL', h⟩⟩
+      · obtain ⟨X, hX, hXm⟩ := seedLemmas_eq lemmas
+          (.formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx)) :: ctx)
+        refine ⟨X ++ [.formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx))], ?_, fun c hc => ?_⟩
+        · exact hX.trans (by simp)
+        · rcases List.mem_append.mp hc with hc | hc
+          · obtain ⟨L', hL', h⟩ := hXm c hc
+            exact ⟨L', List.mem_cons_of_mem _ hL', h⟩
+          · exact ⟨L, List.mem_cons_self, _, _, List.mem_singleton.mp hc⟩
+
 end Tamalean.Metatheory.Refutation.Seed
