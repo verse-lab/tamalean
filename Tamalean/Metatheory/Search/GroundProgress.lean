@@ -598,11 +598,8 @@ an irreducible pattern denotes only modulo the theory (`CoveredModulo`, a hook o
 equation of the leaf that fails and is one of these.
 
 * **`split`**: the search split the equation by the variants of its side `l` on the path already
-  (`Memo.variantSplit`), so it does not split it again.  The leaf has the case the path took,
-  substituted as the path substituted the context (`SplitsHeld`, which holds at every leaf the
-  search reaches where the substitution and the replacements keep it,
-  `SearchReachable.splitsHeld`), which the proof here does not read yet: the gap of a path
-  invariant, not of a move.
+  (`Memo.variantSplit`), so it does not split it again.  The proof here does not read the case
+  the path took: the gap of a path invariant, not of a move.
 * **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
   search does not split: `R` is an application of a head without a table, or an irreducible
   pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
