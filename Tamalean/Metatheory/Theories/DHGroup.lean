@@ -5,7 +5,6 @@ public import Tamalean.Metatheory.Theories.DHGroup.Signed
 public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
 public import Tamalean.Metatheory.Theories.DHGroup.Theory
-public import Tamalean.Metatheory.Theories.DHGroup.Conservative
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.RenamingKeeps
 public import Tamalean.Metatheory.Theories.DHGroup.FreshSubterm

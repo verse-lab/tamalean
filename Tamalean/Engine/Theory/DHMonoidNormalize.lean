@@ -20,10 +20,7 @@ The four of them that do not mention `inv` are
 
 and this module is that **inverse-free fragment**, `eqs S`: AC for `mult` (as the
 engine's one-declaration spec `AC.acSpec₁ mult` states it) followed by those four rules,
-in that order.  The full DH theory identifies two `inv`-free terms exactly when this one
-does: that is proved as `Tamalean.Metatheory.Theories.DHGroup.conservative` (DHGroup/Conservative.lean),
-together with the syntactic coincidence of the two normal forms on `inv`-free terms
-(`dhgNorm_eq_dhmNorm`).
+in that order.
 
 The four symbols are bundled with their distinctness (`Symbols`), which a concrete
 signature discharges by `decide`.  `one` and `DH-neutral` are **0-ary function
