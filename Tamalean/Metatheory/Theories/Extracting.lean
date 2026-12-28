@@ -35,7 +35,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.Extracting
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.StandardRegistry
+  Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]

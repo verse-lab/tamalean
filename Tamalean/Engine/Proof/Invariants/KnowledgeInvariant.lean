@@ -1,6 +1,5 @@
 module
 
-import Tamalean.Engine.Normalized.StandardRegistry
 import Tamalean.Engine.Proof.Matching.CertCheck
 import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Proof.Matching.MatchSound
@@ -24,7 +23,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Engine Tamalean.Engine.StandardRegistry
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

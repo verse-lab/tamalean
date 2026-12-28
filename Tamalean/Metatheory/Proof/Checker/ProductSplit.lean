@@ -50,7 +50,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn ku_mem_iff kuConcludedIn_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]

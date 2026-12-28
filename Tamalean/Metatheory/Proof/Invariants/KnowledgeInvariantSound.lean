@@ -8,7 +8,7 @@ import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Normalized.FreshnessSound
 public import Tamalean.Metatheory.Theory.DestructorLayerSound
 public import Tamalean.Metatheory.Normalized.Semantics
-public import Tamalean.Engine.Normalized.StandardRegistry
+public import Tamalean.Engine.Normalized.Freshness
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -66,7 +66,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -96,7 +96,7 @@ end Tamalean.Metatheory.KnowledgeInvariant
 
 namespace Tamalean.Engine.KnowledgeInvariant
 open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant
-open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ProtocolSplit
@@ -143,7 +143,7 @@ end Tamalean.Engine.KnowledgeInvariant
 
 namespace Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
-open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Evaluating one fact or action pattern -/
@@ -446,7 +446,7 @@ def Below (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (G : Nat → Prop) (p : Nat) : Prop :=
   ∀ q, q < p → ∀ T, P T → KnownAt registry dt q T → G p
 
-/-- **Strong induction over attacker knowledge.**  For a standard registry split as the
+/-- **Strong induction over attacker knowledge.**  For a registry whose fresh rules carry fresh payloads, split as the
 default attacker for `axioms`, theory symbols `thys` and union symbols `unions` followed by
 protocol rules `ps`, a term predicate `P` and a goal `G` monotone in the position: if every way
 a `KU`/`KD` fact about a `P`-term can arise yields the goal — given that every `P`-term known
@@ -490,7 +490,7 @@ The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p
 the construction of a term or the receipt of an honest output. -/
 theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {thys unions : List Sig.FunSym}
-    (hstd : registry.StandardWith thys unions)
+    (hfp : registry.freshPayloadCheck = true)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hs : ProtocolSplit registry axioms ps thys unions)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -573,7 +573,7 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrie
         (by rw [h]; rfl) hconcl
       have hFr : GFact.Fr T ∈ s0 := htrans.premise_avail _
         (Multiset.mem_filter.mp (AttackerRules.genFresh_consumes_fresh hq h hconcl)).1
-      exact hatom p q hq hqp T hP (.inr (reachable_Fr_isFresh registry hstd.1 hpre0 hFr)) hlab
+      exact hatom p q hq hqp T hP (.inr (reachable_Fr_isFresh registry hfp hpre0 hFr)) hlab
     · -- `kuApply f`: every argument was known after `q` steps
       have hlab := ku_label_of_conclusion (by rw [h]; rfl) (by rw [h]; rfl) hconcl
       set as : List Sig.GTerm :=
@@ -709,7 +709,7 @@ lists the cases), for an instance that needs neither the rule of a construction 
 receipt of an output. -/
 theorem knowledge_induction {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {thys unions : List Sig.FunSym}
-    (hstd : registry.StandardWith thys unions)
+    (hfp : registry.freshPayloadCheck = true)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hs : ProtocolSplit registry axioms ps thys unions)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -753,7 +753,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} [RegistryCarrier regi
       KDAt registry dt q (registry.theory.normTerm (.func u [a, b])) →
       P (registry.theory.normTerm a) → G p) :
     ∀ p T, P T → KnownAt registry dt p T → G p :=
-  knowledge_induction_steps hstd hs htr P G hmono hatom
+  knowledge_induction_steps hfp hs htr P G hmono hatom
     (fun p below q hq hqp f as hnd hargs hlab hP _ _ =>
       hctor p below q hq hqp f as hnd hargs hlab hP)
     (fun p below r hr hrp hmem hside hpre T hOut hP _ =>

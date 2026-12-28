@@ -552,7 +552,7 @@ include htr hfu S in
 `H = h(X)` forces the matching `Running`. -/
 theorem tag_invariant : ∀ p T, (Hc kn rn r0).IsSubterm T → KnownAt registry dt p T →
     RunGoal dt kn rn r0 := by
-  refine knowledge_induction registry_standard registry_split htr _ (fun _ => RunGoal dt kn rn r0)
+  refine knowledge_induction registry_freshPayload registry_split htr _ (fun _ => RunGoal dt kn rn r0)
     (fun _ _ _ h => h) ?_ ?_ (tag_case_out htr hfu S) ?_ ?_ (kdPath_vacuous (by decide))
     (by simp)
   · -- atoms

@@ -75,7 +75,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -95,7 +94,6 @@ end Tamalean.Metatheory
 namespace Tamalean.Engine
 open Tamalean.Metatheory
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The layer-atom law of a carrier**, for the theory symbols `inT`: at a theory symbol, every
@@ -208,7 +206,6 @@ end Tamalean.Engine
 namespace Tamalean.Metatheory
 open Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Construction steps -/

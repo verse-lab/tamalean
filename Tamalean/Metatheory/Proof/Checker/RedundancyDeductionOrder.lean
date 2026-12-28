@@ -80,7 +80,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff destruction?_spec readsKD readsKD_of_mem concludesKU walkFuel KUShape kuArg?_eq_some kdArg?_eq_some)
 open Tamalean.Engine.DeconstructionFirst (destruction? concludesKD kuArg? kdArg?)
 

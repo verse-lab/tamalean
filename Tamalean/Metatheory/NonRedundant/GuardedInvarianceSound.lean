@@ -7,8 +7,9 @@ public import Tamalean.Metatheory.Normalized.TraceFormula
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: the proofs
 
-That a guarded formula's value depends only on a trace's labels without `KU` actions (Tamarin's
-Lemma 19, `TraceFormula.evalT_congr_kuFreeLabels`), which the bridge to non-redundant traces rests
+The lemmas behind Tamarin's Lemma 19, that a guarded formula's value depends only on a trace's
+labels without `KU` actions (`TraceFormula.evalT_congr_kuFreeLabels`, proved with the invariance
+under a renaming in `RenamingInvarianceSound.lean`), which the bridge to non-redundant traces rests
 on, and that `bridgeableB` decides the side condition.  The code they are about is in
 `GuardedInvariance.lean`.
 
@@ -202,48 +203,6 @@ theorem getElem?_kuFreeLabels_visibleRank {k : Nat} (hk : k < dt.length)
     (l := dt.map GStep.kuFreeLabel) (k := k) (by simpa using hk) (by simpa using hv)
   simpa using this
 
-/-- **A visible position of one trace has a counterpart in every trace with the same
-`kuFreeLabels`.** -/
-theorem exists_corresponding (h : dt.kuFreeLabels = dt'.kuFreeLabels) {k : Nat}
-    (hv : dt.Visible k) : ∃ k', dt.Corresponding dt' k k' := by
-  obtain ⟨hk, hne⟩ := hv
-  have hget := getElem?_kuFreeLabels_visibleRank hk hne
-  have hlt : dt.visibleRank k < ((dt'.map GStep.kuFreeLabel).filter (· ≠ 0)).length := by
-    rw [← kuFreeLabels_eq, ← h]
-    exact (List.getElem?_eq_some_iff.mp hget).1
-  obtain ⟨k', hk', hp, hr⟩ := exists_rank_eq (fun l : ActionLabel Sig => decide (l ≠ 0)) hlt
-  refine ⟨k', hk, by simpa using hk', hne, by simpa using hp, ?_⟩
-  exact hr.symm
-
-theorem exists_corresponding_left (h : dt.kuFreeLabels = dt'.kuFreeLabels) {k' : Nat}
-    (hv : dt'.Visible k') : ∃ k, dt.Corresponding dt' k k' :=
-  let ⟨k, hk⟩ := exists_corresponding h.symm hv
-  ⟨k, hk.symm⟩
-
-/-- Corresponding positions carry the same label, once `KU` actions are dropped. -/
-theorem Corresponding.kuFreeLabel_eq (h : dt.kuFreeLabels = dt'.kuFreeLabels) {k k' : Nat}
-    (hc : dt.Corresponding dt' k k') :
-    ∃ (hk : k < dt.length) (hk' : k' < dt'.length), dt[k].kuFreeLabel = dt'[k'].kuFreeLabel := by
-  obtain ⟨hk, hk', h₁, h₂, hr⟩ := hc
-  refine ⟨hk, hk', ?_⟩
-  have e₁ := getElem?_kuFreeLabels_visibleRank hk h₁
-  have e₂ := getElem?_kuFreeLabels_visibleRank hk' h₂
-  rw [h, hr, e₂] at e₁
-  exact (Option.some.inj e₁).symm
-
-/-- Corresponding positions have the same actions other than `KU`. -/
-theorem Corresponding.actionAtIdx_iff (h : dt.kuFreeLabels = dt'.kuFreeLabels) {k k' : Nat}
-    (hc : dt.Corresponding dt' k k') {a : GAction Sig} (ha : a.isKU = false) :
-    dt.actionAtIdx a k ↔ dt'.actionAtIdx a k' := by
-  obtain ⟨hk, hk', heq⟩ := hc.kuFreeLabel_eq h
-  have key : ∀ st : GStep Sig, a ∈ st.label ↔ a ∈ st.kuFreeLabel := fun st => by
-    simp [GStep.kuFreeLabel, Multiset.mem_filter, ha]
-  constructor
-  · rintro ⟨_, hm⟩
-    exact ⟨hk', (key _).mpr (heq ▸ (key _).mp hm)⟩
-  · rintro ⟨_, hm⟩
-    exact ⟨hk, (key _).mpr (heq.symm ▸ (key _).mp hm)⟩
-
 /-- Corresponding positions are in the same order. -/
 theorem Corresponding.lt_iff {k₁ k₁' k₂ k₂' : Nat} (h₁ : dt.Corresponding dt' k₁ k₁')
     (h₂ : dt.Corresponding dt' k₂ k₂') : k₁ < k₂ ↔ k₁' < k₂' := by
@@ -332,7 +291,7 @@ variable {T : GTheory Sig} {dt : GDetailedTrace Sig}
 A guarded quantifier ranges only over the positions its guard marks.  The lemmas below hold for
 every predicate `V` on positions that the actions passing a test `ok` mark (`Marks`), of a formula
 whose actions all pass it (`actionsOk`).  Two instances read them: the visible positions, marked
-by every action but `KU` (Lemma 19, below), and the positions of a prefix of a trace, marked by
+by every action but `KU` (Lemma 19), and the positions of a prefix of a trace, marked by
 every action of the prefix (Tamarin's induction, `Prefixes.lean`). -/
 
 /-- **Every action that passes `ok` marks a position `V`**, on the trace `dt`. -/
@@ -673,91 +632,6 @@ theorem corresponding_set {dt' : GDetailedTrace Sig} {vars : List TimeMetaId} {i
   · simpa [TimeValuation.set, hji] using hk
   · simpa [TimeValuation.set, hji] using hC j (List.mem_filter.mpr ⟨hj, by simpa using hji⟩)
 
-/-- **Tamarin's Lemma 19, for formulas in negation normal form.**  A formula without `KU`
-atoms whose time quantifiers are guarded reads a trace only through its `kuFreeLabels`: on two
-traces with the same `kuFreeLabels`, it has the same value under valuations whose free time
-variables are at corresponding positions.  The formula may continue a block of quantifiers
-(`timeGuardedIn`): the free time points are at corresponding positions all the same. -/
-theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
-    (h : dt.kuFreeLabels = dt'.kuFreeLabels) :
-    ∀ (ψ : NNFFormula Sig) {blockA blockE : List TimeMetaId} {tv : Sig.TermValuation}
-      {iv iv' : TimeValuation},
-      ψ.kuFree = true → ψ.timeGuardedIn blockA blockE = true →
-      (∀ j ∈ ψ.freeTimeMetas, dt.Corresponding dt' (iv j) (iv' j)) →
-      (ψ.evalT T dt tv iv ↔ ψ.evalT T dt' tv iv') := by
-  intro ψ
-  induction ψ with
-  | tt | ff => intros; exact Iff.rfl
-  | atom b a =>
-      intro _ _ tv iv iv' hK _ hC
-      cases a with
-      | action A j =>
-          have hc := hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
-          have hA : (A.evalT T tv).isKU = false := by simpa [kuFree] using hK
-          have e := hc.actionAtIdx_iff h hA
-          cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
-      | tLt i j =>
-          have e := (hC i (by simp [freeTimeMetas, FormulaAtom.toTrace,
-            TraceFormula.timeMetas])).lt_iff
-            (hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]))
-          cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
-      | tEq i j =>
-          have e := (hC i (by simp [freeTimeMetas, FormulaAtom.toTrace,
-            TraceFormula.timeMetas])).eq_iff
-            (hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]))
-          cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
-      | mEq _ _ => cases b <;> exact Iff.rfl
-  | and a c iha ihc | or a c iha ihc =>
-      intro _ _ tv iv iv' hK hG hC
-      simp only [kuFree, timeGuardedIn, Bool.and_eq_true] at hK hG
-      have ea := iha (tv := tv) hK.1 hG.1 fun j hj => hC j (by simp [freeTimeMetas, hj])
-      have ec := ihc (tv := tv) hK.2 hG.2 fun j hj => hC j (by simp [freeTimeMetas, hj])
-      simp only [NNFFormula.evalT, ea, ec]
-  | allM s x body ih | exM s x body ih =>
-      intro _ _ tv iv iv' hK hG hC
-      simp only [kuFree, timeGuardedIn] at hK hG
-      simp only [NNFFormula.evalT]
-      first
-        | exact forall_congr' fun t => imp_congr_right fun _ => ih hK hG hC
-        | exact exists_congr fun t => and_congr_right fun _ => ih hK hG hC
-  | allT i body ih =>
-      intro _ _ tv iv iv' hK hG hC
-      simp only [kuFree] at hK
-      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
-      -- the free time points of `∀ #i. body` are visible on both traces
-      have hv₁ := fun x hx => (hC x hx).visible
-      have hv₂ := fun x hx => (hC x hx).symm.visible
-      simp only [freeTimeMetas] at hC
-      simp only [NNFFormula.evalT]
-      constructor
-      · intro hall k'
-        by_cases hv : dt'.Visible k'
-        · obtain ⟨k, hk⟩ := GDetailedTrace.exists_corresponding_left h hv
-          exact (ih hK hG.2 (corresponding_set hC hk)).mp (hall k)
-        · exact evalT_of_allT_guarded hK hG.1 hv₂ hv
-      · intro hall k
-        by_cases hv : dt.Visible k
-        · obtain ⟨k', hk⟩ := GDetailedTrace.exists_corresponding h hv
-          exact (ih hK hG.2 (corresponding_set hC hk)).mpr (hall k')
-        · exact evalT_of_allT_guarded hK hG.1 hv₁ hv
-  | exT i body ih =>
-      intro _ _ tv iv iv' hK hG hC
-      simp only [kuFree] at hK
-      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
-      have hv₁ := fun x hx => (hC x hx).visible
-      have hv₂ := fun x hx => (hC x hx).symm.visible
-      simp only [freeTimeMetas] at hC
-      simp only [NNFFormula.evalT]
-      constructor
-      · rintro ⟨k, hk⟩
-        obtain ⟨k', hc⟩ :=
-          GDetailedTrace.exists_corresponding h (visible_of_exT_guarded hK hG.1 hv₁ hk)
-        exact ⟨k', (ih hK hG.2 (corresponding_set hC hc)).mp hk⟩
-      · rintro ⟨k', hk'⟩
-        obtain ⟨k, hc⟩ :=
-          GDetailedTrace.exists_corresponding_left h (visible_of_exT_guarded hK hG.1 hv₂ hk')
-        exact ⟨k, (ih hK hG.2 (corresponding_set hC hc)).mpr hk'⟩
-
 end NNFFormula
 
 end Tamalean.Engine
@@ -767,23 +641,6 @@ namespace Tamalean.Spec
 open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
-
-/-- **Tamarin's Lemma 19** (CSF'12, extended version, Lemma 19): a bridgeable formula has the
-same value on any two traces with the same labels once `KU` actions and silent steps are
-dropped, whatever the valuations. -/
-theorem TraceFormula.evalT_congr_kuFreeLabels {φ : TraceFormula Sig}
-    (hb : φ.bridgeableB = true) {T : GTheory Sig} {dt dt' : GDetailedTrace Sig}
-    (h : dt.kuFreeLabels = dt'.kuFreeLabels) (tv : Sig.TermValuation) (iv iv' : TimeValuation) :
-    φ.evalT T dt tv iv ↔ φ.evalT T dt' tv iv' := by
-  simp only [bridgeableB, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hb
-  obtain ⟨⟨hK, hG⟩, hC⟩ := hb
-  have h₁ := φ.toNNF_evalT T true dt tv iv
-  have h₂ := φ.toNNF_evalT T true dt' tv iv'
-  simp only [↓reduceIte] at h₁ h₂
-  rw [← h₁, ← h₂]
-  refine NNFFormula.evalT_congr_kuFreeLabels h _ (kuFree_toNNF hK true) hG fun j hj => ?_
-  simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hC
-  simp [hC.2] at hj
 
 /-! ## Negation keeps a formula bridgeable -/
 

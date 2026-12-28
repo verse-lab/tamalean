@@ -39,7 +39,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.KnowledgeInvariant
 open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

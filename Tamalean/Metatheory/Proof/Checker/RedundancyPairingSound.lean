@@ -27,7 +27,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -45,7 +44,6 @@ end Tamalean.Metatheory
 namespace Tamalean.Engine
 open Tamalean.Metatheory
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TransparentHead
@@ -91,7 +89,6 @@ end Tamalean.Engine
 namespace Tamalean.Metatheory
 open Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The criterion -/

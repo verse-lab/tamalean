@@ -14,9 +14,9 @@ meta import Tamalean.Metatheory.Theories
 
 Facts about the generated registry that every proof file uses.
 
-* **Discipline**: the registry is standard for the builtin's symbols, and every `Fr` fact is
-  fresh-payload (`registry_standard`, `registry_frFromFresh`), each by `decide`; that it is split
-  as the default attacker followed by the five protocol rules is the frontend's `registry_split`.
+* **Discipline**: every `Fr` fact is fresh-payload (`registry_freshPayload`,
+  `registry_frFromFresh`), each by `decide`; that it is split as the default attacker followed
+  by the five protocol rules is the frontend's `registry_split`.
 * **Carrier**: `nrm`, the registry's normalizer, is xor's normalizer with the two projections
   layered on top.  It is argument-wise at `h` and `pair` (`nrm_h`, `nrm_pair`), and at the
   xor symbols it is xor's `top` on normalized arguments (`nrm_theory`).  Every
@@ -37,10 +37,9 @@ namespace Tamalean.Examples.Xor.LAK06
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
   Tamalean.Engine.KnowledgeInvariant Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
-/-! ## The registry is standard -/
+/-! ## The registry's discipline -/
 
-theorem registry_standard : registry.StandardWith builtinSymbols :=
-  ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
+theorem registry_freshPayload : registry.freshPayloadCheck = true := by decide
 
 theorem registry_frFromFresh : registry.frFromFresh :=
   GRuleRegistry.frFromFresh_of_B (by decide)

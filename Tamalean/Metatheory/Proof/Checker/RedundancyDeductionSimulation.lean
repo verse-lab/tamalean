@@ -52,7 +52,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
 open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 
@@ -189,7 +188,6 @@ namespace Tamalean.Spec
 
 open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
 open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -242,7 +240,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
 open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]

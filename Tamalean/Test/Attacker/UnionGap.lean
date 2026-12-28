@@ -373,8 +373,7 @@ stated for. -/
 example : registry.Grounded :=
   GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide) (by decide)
 example : registry.frFromFreshB = true := by decide
-example : registry.StandardWith [] unionSymbols :=
-  ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
+example : registry.freshPayloadCheck = true := by decide
 example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :=
   ⟨rfl, by decide⟩
 

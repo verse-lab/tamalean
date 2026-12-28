@@ -27,7 +27,7 @@ The proof puts the two simulations together (`Simulation.lean`, and `Unions.lean
 a union, which has to meet the union laws, `TextbookAttacker.UnionLaws`): each side's traces are
 matched by traces of the other with the same labels once `KU` actions and silent steps are dropped
 (`GDetailedTrace.kuFreeLabels`), and such a formula, as well as fresh-name uniqueness, reads only
-those labels (`TraceFormula.evalT_congr_kuFreeLabels`,
+those labels (`TraceFormula.corresponds_of_kuFreeLabels`, `TraceFormula.evalT_congr_kuFreeLabels`,
 `GDetailedTrace.freshUnique_iff_kuFreeLabels`).
 
 The class keeps each of its clauses for a reason.  A formula with a `KU` action tells the two apart:
@@ -55,50 +55,44 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory
     [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature} {φ : TraceFormula Sig}
 
-/-- Two traces with the same labels once `KU` actions and silent steps are dropped are both
-fresh-unique or neither is. -/
-private theorem freshUnique_congr {dt dt' : GDetailedTrace Sig}
-    (h : dt.kuFreeLabels = dt'.kuFreeLabels) : dt.FreshUnique ↔ dt'.FreshUnique := by
-  rw [GDetailedTrace.freshUnique_iff_kuFreeLabels, GDetailedTrace.freshUnique_iff_kuFreeLabels, h]
+/-- **Traces with the same labels once `KU` actions and silent steps are dropped correspond** for
+a bridgeable formula (Lemma 19), over the same carrier. -/
+theorem corresponds_of_kuFreeLabels {registry registry' : GRuleRegistry Sig}
+    [RegistryCarrier registry] [RegistryCarrier registry'] (hb : φ.bridgeableB = true)
+    (hsim : ∀ {dt}, registry.DetailedTraces dt →
+      ∃ dt', registry'.DetailedTraces dt' ∧ dt'.kuFreeLabels = dt.kuFreeLabels)
+    (hT : registry'.theory = registry.theory := by rfl) :
+    φ.Corresponds registry registry' := fun _ htr hfu =>
+  let ⟨dt', htr', hlab⟩ := hsim htr
+  ⟨dt', htr', GDetailedTrace.freshUnique_of_kuFreeLabels hlab hfu,
+    by rw [hT]; exact (evalT_congr_kuFreeLabels hb hlab _ _ _).symm⟩
 
 /-- **A bridgeable lemma that holds against the textbook attacker holds against the split attacker
 with destructor constructions**, for every model that meets the requirement, over a union too. -/
 theorem holds_of_holds_textbook (hok : TextbookAttacker.Ok registry E)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true)
-    (h : φ.Holds registry.textbook) : φ.Holds registry.withDestructorConstructions := by
-  intro dt htr hfu
-  obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_full hok hE htr
-  exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
-    (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
+    (h : φ.Holds registry.textbook) : φ.Holds registry.withDestructorConstructions :=
+  (corresponds_of_kuFreeLabels hb (TextbookAttacker.simulate_full hok hE)).holds h
 
 /-- **The bridge for lemmas over every trace**: a bridgeable lemma holds against the textbook
 attacker exactly when it holds against the split attacker with destructor constructions. -/
 theorem holds_textbook_iff (hok : TextbookAttacker.Ok registry E)
     (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
-    φ.Holds registry.textbook ↔ φ.Holds registry.withDestructorConstructions := by
-  constructor
-  · exact holds_of_holds_textbook hok hE hb
-  · intro h dt htr hfu
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook_of_laws hok hu htr
-    exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
-      (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
+    φ.Holds registry.textbook ↔ φ.Holds registry.withDestructorConstructions :=
+  Corresponds.holds_iff
+    (corresponds_of_kuFreeLabels hb (TextbookAttacker.simulate_textbook_of_laws hok hu))
+    (corresponds_of_kuFreeLabels hb (TextbookAttacker.simulate_full hok hE))
 
 /-- **The bridge for exists-trace lemmas**: a bridgeable formula has a witness against the textbook
 attacker exactly when it has one against the split attacker with destructor constructions. -/
 theorem sat_textbook_iff (hok : TextbookAttacker.Ok registry E)
     (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
-    φ.Sat registry.textbook ↔ φ.Sat registry.withDestructorConstructions := by
-  constructor
-  · rintro ⟨dt, htr, hfu, hev⟩
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook_of_laws hok hu htr
-    exact ⟨dt', htr', (freshUnique_congr hlab).mpr hfu,
-      (evalT_congr_kuFreeLabels hb hlab _ _ _).mpr hev⟩
-  · rintro ⟨dt, htr, hfu, hev⟩
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_full hok hE htr
-    exact ⟨dt', htr', (freshUnique_congr hlab).mpr hfu,
-      (evalT_congr_kuFreeLabels hb hlab _ _ _).mpr hev⟩
+    φ.Sat registry.textbook ↔ φ.Sat registry.withDestructorConstructions :=
+  Corresponds.sat_iff
+    (corresponds_of_kuFreeLabels hb (TextbookAttacker.simulate_textbook_of_laws hok hu))
+    (corresponds_of_kuFreeLabels hb (TextbookAttacker.simulate_full hok hE))
 
 end TraceFormula
 

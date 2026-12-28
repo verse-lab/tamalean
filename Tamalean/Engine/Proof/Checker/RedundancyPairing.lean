@@ -8,7 +8,6 @@ public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Normalized.StandardRegistry
 
 /-!
 # Pairing: the redundancy criterion of transparent constructors
@@ -65,7 +64,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine
 
-open Tamalean.Engine.KnowledgeInvariant Tamalean.Engine.StandardRegistry
+open Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

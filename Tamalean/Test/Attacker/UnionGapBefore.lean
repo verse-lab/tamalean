@@ -56,8 +56,7 @@ instance : LawfulCarrier registry₀ :=
   LawfulCarrier.ofCarrier registry₀ _ rfl
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) (fun _ => rfl) (fun _ => rfl)
 
-theorem standard₀ : registry₀.Standard :=
-  ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
+theorem freshPayload₀ : registry₀.freshPayloadCheck = true := by decide
 
 theorem split₀ : ProtocolSplit registry₀ axioms [R] := ⟨rfl, by decide⟩
 
@@ -141,7 +140,7 @@ theorem Generated.mono {n p p' : Nat} (hle : p ≤ p') (h : Generated dt n p) :
 theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
     ∀ p T, Reach n T → KnownAt registry₀ dt p T →
       Generated dt n p ∨ LoggedBefore dt (.fresh n) p := by
-  refine knowledge_induction standard₀ split₀ htr _
+  refine knowledge_induction freshPayload₀ split₀ htr _
     (fun p => Generated dt n p ∨ LoggedBefore dt (.fresh n) p)
     (fun p p' hle h => h.imp (Generated.mono hle) (LoggedBefore.mono hle))
     ?_ ?_ ?_ ?_ (by simp) (kdPath_vacuous (by decide)) (by simp)
@@ -213,7 +212,7 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
   have hFr : GFact.Fr (N s) ∈ (dt[i]'hi).premise := by
     rw [GStep.mem_premise, hR]
     exact ⟨.Fr (.metaVar ⟨0⟩), by simp [R, RRule], by simp [hthi, hmemS]⟩
-  have hfresh := reachable_Fr_isFresh registry₀ standard₀.1 hpreS (hpremS _ hFr)
+  have hfresh := reachable_Fr_isFresh registry₀ freshPayload₀ hpreS (hpremS _ hFr)
   obtain ⟨n, hn⟩ : ∃ n, N s = .fresh n := by
     cases h : N s with
     | metaVar e => exact e.elim
