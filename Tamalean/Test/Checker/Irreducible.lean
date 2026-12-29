@@ -1013,10 +1013,12 @@ info: 'Tamalean.Metatheory.Refutation.Checker.checkIrreducibleEqReduction_sound'
 #print axioms checkIrreducibleEqReduction_sound
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHGroup.top_expVariants' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.actionTable_coverIn' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.DHGroup.top_expVariants
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.actionTable_coverIn
 
 /--
 info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -17,8 +17,8 @@ specification's axioms too, which are its own equations (`laws_spec`), so the th
 the axioms prove the same equalities (`equationalEq_iff_spec`): the engine implements the
 specification's Diffie–Hellman (`impl`).  The engine's own normalizer `top S` is the table's on
 every term (`top_eq`), and its gates and AC declaration are the table's, so the rewrite theory
-(`rtheory`) takes its laws, its group of exponents and its tower head from the table, and adds the
-variants of exponentiation, which the search splits on.
+(`rtheory`) takes its laws, its group of exponents, its tower head and its variants of
+exponentiation, which the search splits on, from the table.
 -/
 
 @[expose] public section
@@ -172,21 +172,30 @@ instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
       by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
   equations_symbolsIn _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
 
-/-- **The DH group as a rewrite theory modulo AC**: the table's laws, group of exponents and tower
-head `exp`, run by the engine's own `top S` and gates, with the variants of exponentiation
-(`expVariants`), which the search reads. -/
+/-- **The DH group as a rewrite theory modulo AC**: the table's laws, group of exponents, tower
+head `exp` and variants of exponentiation, run by the engine's own `top S` and gates. -/
 def rtheory : RTheory TSig :=
-  { SymbolNormalizer.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
-      (opaqueGate S) (isOpaque_eq S) (shapeGate S) (shapeSafe_eq S) with
-    variants := [expVariants S]
-    variants_sound _ h := by
-      rw [List.mem_singleton] at h
-      subst h
-      exact ⟨SymbolVariants.CoverIn.cover (top_expVariants S) (normalClosed S _),
-        top_expVariants S,
-        by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
-          variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
-          patInTheoryList, opaqueGate], expVariants_rewrites S⟩ }
+  SymbolNormalizer.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
+    (opaqueGate S) (isOpaque_eq S) (shapeGate S) (shapeSafe_eq S)
+
+/-- Its one table of variants is exponentiation's. -/
+theorem rtheory_variants : (rtheory S).variants = [expVariants S] := by
+  have hg : (perSymbol S).groupAtB S.mult S.inv S.one = true := by
+    simp [Engine.SymbolNormalizer.groupAtB, lookup_mult, lookup_inv, lookup_one]
+  have hn : (perSymbol S).keepsArgs S.neutral = true := by
+    simp [Engine.SymbolNormalizer.keepsArgs, perSymbol]
+  have hin : (expVariants S).inTheory (perSymbol S).isOpaque = true := by
+    rw [← isOpaque_eq]
+    simp [SymbolVariants.inTheory, expVariants, Engine.SymbolNormalizer.actionTable,
+      Engine.SymbolNormalizer.actionUnitExponent, Engine.SymbolNormalizer.actionNeutralBase,
+      Engine.SymbolNormalizer.actionCollapse, Engine.SymbolNormalizer.actionTower,
+      Engine.SymbolNormalizer.actionIrreducible, Variant.patterns, patInTheory, patInTheoryList,
+      opaqueGate]
+  show (perSymbol S).variants ++ (perSymbol S).actionVariants = _
+  rw [Engine.SymbolNormalizer.variants, Engine.SymbolNormalizer.actionVariants]
+  simp only [perSymbol, List.filterMap_cons, List.filterMap_nil]
+  simp only [perSymbol] at hg hn hin
+  simp [hg, hn, hin]
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 
