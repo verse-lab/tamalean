@@ -12,9 +12,12 @@ import Tamalean.Metatheory.Theory.FreshSubstSound
 Given constructor sharing and each layer's own check (`ConstructorSharing`, `LayersOk`,
 `Tamalean/Engine/SplitAttacker/Sharing.lean`), the destructor and ground equations of the model's
 theories, renamed into a signature along a map with a left inverse (a generated model's numbered
-twin), form the destructor layer (`destructorsOf`, `groundRulesOf`, `heads_of_layers`), and a base
-rewrite theory that moves only base theories' symbols leaves it alone (`disjointFrom_of_layers`).
-A model checks sharing and its own theory's layer; the builtins' layers are checked once each.
+twin), form the destructor layer (`destructorsOf`, `groundRulesOf`, `heads_of_layers`), each of
+them is a destructor equation or a ground one (`wellKinded_of_layers`), and a base rewrite theory
+that moves only base theories' symbols leaves the layer alone (`disjointFrom_of_layers`).  A model
+decides only the pairs and the checks that involve a theory other than a builtin
+(`constructorSharing_of_coded`, `layersOk_of_coded`), and that its base moves only base theories'
+symbols (`movesOnlyBaseB`).
 -/
 
 @[expose] public section
@@ -119,6 +122,41 @@ theorem ruleOf?_eq_some {e : GTermPattern TSig × GTermPattern TSig} {r : GRewri
   cases l <;> simp [ruleOf?] at h
   cases h; rfl
 
+theorem constructorOnly_of_symbols [Destructors TSig] (p : GTermPattern TSig)
+    (h : ∀ g ∈ symbolsOf p, TSig.isDestructor g = false) : p.constructorOnly = true := by
+  induction p using GTerm.induction with
+  | metaVar x => rfl
+  | fresh n => rfl
+  | const s => rfl
+  | func f args ih =>
+    simp only [symbolsOf_func, List.mem_cons, List.mem_flatMap, forall_eq_or_imp] at h
+    simp only [GTermPattern.constructorOnly_func, h.1, Bool.not_false, Bool.true_and,
+      List.all_eq_true]
+    exact fun a ha => ih a ha fun g hg => h.2 g ⟨a, ha, hg⟩
+
+theorem occursIn_metaVar {x} {p : GTermPattern TSig} (h : x ∈ p.metas) :
+    (GTerm.metaVar x : GTermPattern TSig).occursIn p = true := by
+  induction p using GTerm.induction with
+  | metaVar y =>
+    simp only [GTermPattern.metas_metaVar, List.mem_singleton] at h
+    subst h
+    simp [GTermPattern.occursIn]
+  | fresh n => simp [GTerm.metas] at h
+  | const s => simp [GTerm.metas] at h
+  | func f args ih =>
+    simp only [GTermPattern.metas_func, List.mem_flatMap] at h
+    obtain ⟨a, ha, hx⟩ := h
+    have hl : ∀ ps : List (GTermPattern TSig), a ∈ ps →
+        GTermPattern.occursInList (.metaVar x) ps = true := by
+      intro ps hps
+      induction ps with
+      | nil => cases hps
+      | cons p ps ihps =>
+        rcases List.mem_cons.mp hps with rfl | hps
+        · simp [GTermPattern.occursInList, ih a ha hx]
+        · simp [GTermPattern.occursInList, ihps hps]
+    simp [GTermPattern.occursIn, hl args ha]
+
 end Rename
 
 /-! ## A layer on its own -/
@@ -134,7 +172,7 @@ theorem theoryRules_facts (hL : isLayer T = true) (hok : layerOk T = true)
     r.head.1 ∈ definedDecls T ∧ ∀ g ∈ symbolsOfList r.args ++ symbolsOf r.rhs,
       g.1 ∈ sharingDecls T ∧ g.1 ∉ definedDecls T := by
   simp only [layerOk, Bool.and_eq_true, List.all_eq_true] at hok
-  obtain ⟨-, havoid⟩ := hok
+  obtain ⟨⟨-, havoid⟩, -⟩ := hok
   refine ⟨by simp only [definedDecls, hL, ↓reduceIte]; exact List.mem_map.mpr ⟨r, hr, rfl⟩, ?_⟩
   intro g hg
   obtain ⟨e, he, hre⟩ := List.mem_filterMap.mp hr
@@ -251,7 +289,7 @@ theorem layerRules_rhsAdmitted (hts : images ((Interpretation.embed theories FA)
   have hok := hl T hT hL
   simp only [layerOk, Bool.and_eq_true, List.all_eq_true] at hok
   rw [rhsAdmitted_rename]
-  exact hok.1.1.1 r₀ hr₀
+  exact hok.1.1.1.1 r₀ hr₀
 
 theorem layerRules_freshFree (hts : images ((Interpretation.embed theories FA).rename m) = ts)
     (hl : LayersOk theories) : ∀ r ∈ layerRules ts, GTerm.freshFreeList r.args = true := by
@@ -260,7 +298,19 @@ theorem layerRules_freshFree (hts : images ((Interpretation.embed theories FA).r
   have hok := hl T hT hL
   simp only [layerOk, Bool.and_eq_true, List.all_eq_true] at hok
   rw [freshFreeList_rename]
-  exact hok.1.2 r₀ hr₀
+  exact hok.1.1.2 r₀ hr₀
+
+theorem layerRules_wellFormed (hts : images ((Interpretation.embed theories FA).rename m) = ts)
+    (hl : LayersOk theories) :
+    ∀ r ∈ layerRules ts, (GTerm.func r.head r.args : GTermPattern _).wellFormed = true := by
+  intro r hr
+  obtain ⟨T, hT, hL, r₀, hr₀, rfl⟩ := mem_layerRules hts hr
+  have hok := hl T hT hL
+  simp only [layerOk, Bool.and_eq_true, List.all_eq_true] at hok
+  have h := GTerm.wellFormed_rename _ (m.comp (Theory.embed FA hT)).fn_arity
+    (GTerm.func r₀.head r₀.args : GTermPattern _)
+  simp only [GTerm.rename_func] at h
+  simpa only [renameRule, GTerm.renameList_eq, h] using hok.2 r₀ hr₀
 
 /-- A theory's symbol renamed into the signature and back is its declaration. -/
 theorem back_comp (hm : m'.LeftInv m) {T : Theory} (hT : T ∈ theories)
@@ -279,7 +329,7 @@ theorem layerRules_heads (hts : images ((Interpretation.embed theories FA).renam
     · have hok := hl T hT hL
       simp only [layerOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hok
       simp only [hL, ↓reduceIte, List.pairwise_map]
-      refine hok.1.1.2.imp ?_
+      refine hok.1.1.1.2.imp ?_
       intro a b hne heq
       exact hne (Subtype.ext ((back_comp hm hT a.head).symm.trans
         ((congrArg (fun g => (m'.fn g).1) heq).trans (back_comp hm hT b.head))))
@@ -304,6 +354,23 @@ theorem layerRules_heads (hts : images ((Interpretation.embed theories FA).renam
     obtain ⟨hL', hb⟩ := mem hT' hb
     rw [← heq] at hb
     exact not_mem_of_definesNoneOf hxy.1 ha (definedDecls_sub hL' hb)
+
+/-- A symbol of a theory of the list that the theory does not define heads no layer rule. -/
+theorem head_ne_of_layers (hts : images ((Interpretation.embed theories FA).rename m) = ts)
+    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    {T : Theory} (hT : T ∈ theories) {g : (Model.sig theories FA).FunSym}
+    (hs₁ : g.1 ∈ sharingDecls T) (hs₂ : g.1 ∉ definedDecls T)
+    {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ layerRules ts) : r.head ≠ m.fn g := by
+  intro hhead
+  obtain ⟨T', hT', hL', r₀, hr₀, rfl⟩ := mem_layerRules hts hr
+  have hd := (theoryRules_facts hL' (hl T' hT' hL') hr₀).1
+  have hg : r₀.head.1 = g.1 :=
+    (back_comp hm hT' r₀.head).symm.trans (congrArg (fun f => (m'.fn f).1) hhead |>.trans
+      (congrArg Subtype.val (hm.fn g)))
+  rw [hg] at hd
+  have := eq_of_sharing hs hT' hT hd hs₁
+  subst this
+  exact hs₂ hd
 
 /-! ## The destructor layer of the theories -/
 
@@ -382,6 +449,12 @@ theorem destructorsOf_sub {hts : images ((Interpretation.embed theories FA).rena
     ∀ r ∈ (destructorsOf hts hm hs hl ds hd).rules, r ∈ layerRules ts :=
   fun _ h => (destructorRules_sub hd).subset h
 
+theorem destructorsOf_rules {hts : images ((Interpretation.embed theories FA).rename m) = ts}
+    {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
+    {ds : List (GRewriteRule Sig.toGTermSignature)}
+    {hd : ds = (destructorEquations ts).filterMap ruleOf?} :
+    (destructorsOf hts hm hs hl ds hd).rules = (destructorEquations ts).filterMap ruleOf? := hd
+
 theorem addGround_sub {hts : images ((Interpretation.embed theories FA).rename m) = ts}
     {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
     {ds gs : List (GRewriteRule Sig.toGTermSignature)}
@@ -392,6 +465,87 @@ theorem addGround_sub {hts : images ((Interpretation.embed theories FA).rename m
   fun _ h => (List.mem_append.mp h).elim
     (fun h => (destructorRules_sub hd).subset h) (fun h => (groundRules_sub hg).subset h)
 
+/-! ## Every layer equation is of a kind the split attacker represents -/
+
+/-- A layer equation of the theories is a layer's equation, renamed into the signature. -/
+theorem mem_layerEquations (hts : images ((Interpretation.embed theories FA).rename m) = ts)
+    {e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature}
+    (he : e ∈ layerEquations ts) :
+    ∃ T, ∃ hT : T ∈ theories, isLayer T = true ∧ ∃ e₀ ∈ T.equations,
+      e = (e₀.1.rename (m.comp (Theory.embed FA hT)).fn,
+        e₀.2.rename (m.comp (Theory.embed FA hT)).fn) := by
+  subst hts
+  simp only [layerEquations, images, List.flatMap_map, List.mem_flatMap] at he
+  obtain ⟨⟨T, hT⟩, -, he⟩ := he
+  by_cases hL : isLayer T = true
+  · simp only [hL, ↓reduceIte, Equations.rename, List.mem_map] at he
+    obtain ⟨e₀, he₀, rfl⟩ := he
+    exact ⟨T, hT, hL, e₀, he₀, rfl⟩
+  · simp [hL] at he
+
+/-- **Every layer equation is a destructor equation or a ground one** (`wellKinded`), for the
+destructors of the theories' destructor equations: by the layers' checks and sharing. -/
+theorem wellKinded_of_layers (hts : images ((Interpretation.embed theories FA).rename m) = ts)
+    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    [D : DestructorRules Sig.toGTermSignature]
+    (hD : D.rules = (destructorEquations ts).filterMap ruleOf?) : wellKinded ts = true := by
+  rw [wellKinded, List.all_eq_true]
+  intro e he
+  obtain ⟨T, hT, hL, ⟨l, r⟩, he₀, rfl⟩ := mem_layerEquations hts he
+  have hkind := List.all_eq_true.mp hL (l, r) he₀
+  -- a ground equation stays one
+  by_cases hg : isGround (l, r) = true
+  · refine Bool.or_eq_true_iff.mpr (.inr ?_)
+    revert hg
+    rcases l with _ | _ | _ | ⟨f, args⟩ <;> rcases r with _ | _ | _ | ⟨c, _ | _⟩ <;>
+      simp [isGround, GTerm.rename_func]
+  simp only [hg, Bool.or_false] at hkind
+  -- a destructor equation `f(args) = x`
+  rcases l with _ | _ | _ | ⟨f, args⟩ <;> rcases r with x | _ | _ | _ <;>
+    simp only [isDestructorShape, Bool.false_eq_true] at hkind
+  refine Bool.or_eq_true_iff.mpr (.inl ?_)
+  let ρ := (m.comp (Theory.embed FA hT)).fn
+  have hr₀ : (⟨f, args, .metaVar x⟩ : GRewriteRule _) ∈ rewriteRulesOf T :=
+    List.mem_filterMap.mpr ⟨_, he₀, rfl⟩
+  let rr := renameRule ρ ⟨f, args, .metaVar x⟩
+  have hrr : ruleOf? ((GTerm.func f args).rename ρ, (GTerm.metaVar x).rename ρ) = some rr :=
+    ruleOf?_rename ρ (GTerm.func f args, GTerm.metaVar x)
+  have hrrL : rr ∈ layerRules ts := List.mem_filterMap.mpr ⟨_, he, hrr⟩
+  have hrrD : rr ∈ D.rules := by
+    rw [hD]
+    exact List.mem_filterMap.mpr ⟨_, List.mem_filter.mpr ⟨he, rfl⟩, hrr⟩
+  have hDL : ∀ r' ∈ D.rules, r' ∈ layerRules ts := fun r' h =>
+    (destructorRules_sub hD).subset h
+  have hArg : rr.rhsIsArgVar = true := by
+    have h := layerRules_rhsAdmitted hts hl rr hrrL
+    simpa [GRewriteRule.rhsAdmitted, GRewriteRule.publicGround, rr, renameRule] using h
+  have hwf := layerRules_wellFormed hts hl rr hrrL
+  simp only [GTermPattern.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at hwf
+  have hsyms := (theoryRules_facts hL (hl T hT hL) hr₀).2
+  have hvalid : rr.valid = true := by
+    simp only [GRewriteRule.valid, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true]
+    refine ⟨⟨⟨⟨⟨⟨?_, hwf.1⟩, ?_⟩, hwf.2⟩, rfl⟩, rfl⟩, .inl ?_⟩
+    · exact List.any_eq_true.mpr ⟨rr, hrrD, by simp [hArg]⟩
+    · refine List.all_eq_true.mpr fun a ha => constructorOnly_of_symbols a fun g hg => ?_
+      have hg' : g ∈ symbolsOfList rr.args ++ symbolsOf rr.rhs := by
+        rw [symbolsOfList_eq]
+        exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨a, ha, hg⟩)
+      rw [symbols_renameRule, List.mem_map] at hg'
+      obtain ⟨g₀, hg₀, rfl⟩ := hg'
+      refine Bool.of_not_eq_true fun hd => ?_
+      obtain ⟨r', hr', hhead⟩ := List.any_eq_true.mp hd
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hhead
+      exact head_ne_of_layers hts hm hs hl hT (g := (Theory.embed FA hT).fn g₀)
+        (hsyms g₀ hg₀).1 (hsyms g₀ hg₀).2 (hDL r' hr') hhead.1
+    · have hx : x ∈ GTerm.metasList rr.args := of_decide_eq_true hArg
+      rw [GTermPattern.metasList_eq, List.mem_flatMap] at hx
+      obtain ⟨a, ha, hx⟩ := hx
+      exact List.any_eq_true.mpr ⟨a, ha, occursIn_metaVar hx⟩
+  change (destructorRule? (.func (ρ f) (GTerm.renameList ρ args), .metaVar x)).isSome = true
+  have hv : (⟨ρ f, GTerm.renameList ρ args, .metaVar x⟩ : GRewriteRule _).valid = true :=
+    hvalid
+  simp only [destructorRule?, hv, dite_true, Option.isSome_some]
+
 /-! ## The base theory leaves the layers alone -/
 
 variable (m) in
@@ -400,17 +554,18 @@ def MovesOnlyBase (R : RTheory Sig.toGTermSignature) : Prop :=
   ∀ f : (Model.sig theories FA).FunSym, R.isOpaque (m.fn f) = false →
     ∃ T ∈ theories, isLayer T = false ∧ f.1 ∈ T.decls
 
-variable (m) in
-/-- The check of `MovesOnlyBase`, over the model's declarations. -/
+variable (m') in
+/-- The check of `MovesOnlyBase`, over the signature's symbols: each one the rewrite theory moves
+is, read back along `m'`, a base theory's declaration. -/
 def movesOnlyBaseB (R : RTheory Sig.toGTermSignature) : Bool :=
-  (Model.decls theories).attach.all fun d =>
-    R.isOpaque (m.fn d) || (baseTheories theories).any (·.decls.contains d.1)
+  Sig.funSymbols.all fun g =>
+    R.isOpaque g || (baseTheories theories).any (·.decls.contains (m'.fn g).1)
 
-theorem movesOnlyBase_of_check {R : RTheory Sig.toGTermSignature}
-    (h : movesOnlyBaseB m R = true) : MovesOnlyBase m R := by
+theorem movesOnlyBase_of_check (hm : m'.LeftInv m) {R : RTheory Sig.toGTermSignature}
+    (h : movesOnlyBaseB m' R = true) : MovesOnlyBase m R := by
   intro f hf
-  have := List.all_eq_true.mp h f (List.mem_attach _ f)
-  simp only [hf, Bool.false_or, List.any_eq_true, List.contains_iff_mem] at this
+  have := List.all_eq_true.mp h (m.fn f) (Sig.funSymbols_complete _)
+  simp only [hf, Bool.false_or, List.any_eq_true, List.contains_iff_mem, hm.fn f] at this
   obtain ⟨T, hT, hd⟩ := this
   simp only [baseTheories, List.mem_filter, Bool.not_eq_eq_eq_not, Bool.not_true] at hT
   exact ⟨T, hT.1, hT.2, hd⟩
@@ -440,15 +595,7 @@ theorem disjointFrom_of_layers (hts : images ((Interpretation.embed theories FA)
       | some r' =>
       exfalso
       obtain ⟨hr'D, hhead⟩ := DestructorRules.ruleFor_some D hr'
-      obtain ⟨T', hT', hL', r₀, hr₀, rfl⟩ := mem_layerRules hts (hD r' hr'D)
-      have hd := (theoryRules_facts hL' (hl T' hT' hL') hr₀).1
-      have hg : r₀.head.1 = g.1 :=
-        (back_comp hm hT' r₀.head).symm.trans (congrArg (fun f => (m'.fn f).1) hhead |>.trans
-          (congrArg Subtype.val (hm.fn g)))
-      rw [hg] at hd
-      have := eq_of_sharing hs hT' hT hd hs₁
-      subst this
-      exact hs₂ hd
+      exact head_ne_of_layers hts hm hs hl hT hs₁ hs₂ (hD r' hr'D) hhead
   have cons : ∀ r ∈ D.rules, ∀ p, (∀ g ∈ symbolsOf p, g ∈ symbolsOfList r.args ++ symbolsOf r.rhs) →
       patConstructor R.isOpaque (fun g => (D.ruleFor g).isSome) p = true := by
     intro r hr p hp

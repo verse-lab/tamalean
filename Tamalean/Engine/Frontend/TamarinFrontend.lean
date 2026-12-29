@@ -14,6 +14,7 @@ public import Tamalean.Engine.Tactics.RegistryRecord
 public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Proof.Invariants.ExposureKernelForm
 public import Tamalean.Engine.Frontend.TheorySummary
+public import Tamalean.Engine.SplitAttacker.Sharing
 public import Tamalean.Spec.Model
 public meta import Tamalean.Engine.Frontend.TheorySummary
 public meta import Tamalean.Spec.Model
@@ -3181,18 +3182,16 @@ def delabTwinPosition : Delab := do
   unless (← getEnv).contains fc do failure
   return mkIdent (← unresolveNameGlobal fc)
 
-/-- The proof that each theory of the list passes its own check (`SplitAttacker.LayersOk`): a
-builtin's theorem (`SplitAttacker.Theories.*.layerOk`), otherwise the kernel's evaluation. -/
-def layersOkProof (theoryList : Array String) : CommandElabM String := do
-  let env ← getEnv
-  let pre := "Tamalean.Spec.Theories."
-  let suf := ".theory"
-  let one (t : String) : String :=
-    let fact := s!"Tamalean.Engine.SplitAttacker.Theories.\
-      {(t.drop pre.length).dropEnd suf.length}.layerOk"
-    if t.startsWith pre && t.endsWith suf && env.contains fact.toName then fact
-    else "(by decide +kernel)"
-  return theoryList.foldr (fun t acc => s!"(.cons {one t} {acc})") ".nil"
+/-- The codes of the theories of the list (`SplitAttacker.Coded`): a builtin's position in
+`SplitAttacker.builtins`, read off its definition, or `none`. -/
+def theoryCodes (theoryList : Array String) : CommandElabM String := do
+  let some v := ((← getEnv).find? ``Tamalean.Engine.SplitAttacker.builtins).bind (·.value?)
+    | throwError "tamarin_theory: `SplitAttacker.builtins` has no definition"
+  let order := ((v.listLit?.map (·.2)).getD []).filterMap (·.constName?) |>.map toString
+  let code (t : String) : String := match order.idxOf? t with
+    | some i => s!"some {i}"
+    | none => "none"
+  return "[" ++ ", ".intercalate (theoryList.toList.map code) ++ "]"
 
 /-- **The model.**  `model` is what the theory states: its theories (`theories`), its protocol
 rules and its restrictions, against the Dolev–Yao attacker (`DYModel`), with its well-formedness
@@ -3201,8 +3200,10 @@ attacker's statements over the twin of `Model.sig model.theories FA`.  The twin'
 (`protocolRules`) and restrictions rename back to the model's (`protocolRules_eq`,
 `restrictions_eq`, by the kernel).  `images` are the images under `interpretation`
 (`images_interpretation`).  `model_sharing` and `model_layersOk` are the conditions under which
-its equations form the destructor layer (`emitDestructors`). -/
-def emitModel (ruleNames : Array String) (restricted : Bool) (layersOk : String) :
+its equations form the destructor layer (`emitDestructors`): from the theories' `codes`
+(`model_codes`), the kernel decides the pairs and the checks that involve a theory other than a
+builtin. -/
+def emitModel (ruleNames : Array String) (restricted : Bool) (codes : String) :
     CommandElabM Unit := do
   let names (ns : String) := ", ".intercalate (ruleNames.toList.map (ns ++ ·))
   emitCmd ("@[reducible] def model : Tamalean.Spec.DYModel FA where\n" ++
@@ -3227,9 +3228,13 @@ def emitModel (ruleNames : Array String) (restricted : Bool) (layersOk : String)
   emitCmd ("theorem images_interpretation : " ++
     s!"Tamalean.Metatheory.SplitAttacker.images {modelInterp} = {modelImages} :=\n" ++
     "  Tamalean.Metatheory.SplitAttacker.images_numberedInterp model symbols_eq images_eq")
-  emitCmd ("theorem model_sharing : Tamalean.Engine.SplitAttacker.ConstructorSharing theories := " ++
-    "by decide +kernel")
-  emitCmd s!"theorem model_layersOk : Tamalean.Engine.SplitAttacker.LayersOk theories :=\n  {layersOk}"
+  emitCmd ("theorem model_codes : (theories.zip " ++ codes ++ ").map " ++
+    "Tamalean.Engine.SplitAttacker.Coded.theory = theories := by kernel_rfl")
+  emitCmd ("theorem model_sharing :\n" ++
+    "    Tamalean.Engine.SplitAttacker.ConstructorSharing theories :=\n" ++
+    "  Tamalean.Engine.SplitAttacker.constructorSharing_of_coded model_codes (by decide +kernel)")
+  emitCmd ("theorem model_layersOk : Tamalean.Engine.SplitAttacker.LayersOk theories :=\n" ++
+    "  Tamalean.Engine.SplitAttacker.layersOk_of_coded model_codes (by decide +kernel)")
 
 /-- The arguments under which the model's layers come from sharing
 (`SplitAttacker.destructorsOf`): its images, the numbering's left inverse, and the conditions. -/
@@ -3242,13 +3247,13 @@ def sharingArgs : String :=
 which the engine reads the destructors (`Destructors`, `DestructorRules.instDestructors`): the
 heads of the layer's equations.  The signature does not name them.  The equations are valid rewrite
 rules for these destructors (`GRewriteRule.valid`, by `rfl`), and the attacker's deconstruction
-rules are theirs (`axioms`).  `model_wellKinded` is the kernel's check that every equation of a
-layer is a destructor equation or a ground one.  The registry, emitted later, is the twin's split
-attacker, `SplitAttacker.registry` at `images` and the twin's rules: the default attacker's rules
-for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
-with its flag that every rule is constructor-only: the engine's check of the model's rules against
-the destructors it infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which
-rule validity does not ask. -/
+rules are theirs (`axioms`).  Every equation of a layer is a destructor equation or a ground one
+(`model_wellKinded`), by sharing and the layers' checks.  The registry, emitted later, is the
+twin's split attacker, `SplitAttacker.registry` at `images` and the twin's rules: the default
+attacker's rules for the model's destructor equations, theory symbols and union symbols, then the
+protocol rules, with its flag that every rule is constructor-only: the engine's check of the
+model's rules against the destructors it infers from the model's theory
+(`SplitAttacker.protocolConstructorOnly`), which rule validity does not ask. -/
 def emitDestructors (axiomDefs : Array (String × String)) : CommandElabM Unit := do
   for (_, axDef) in axiomDefs do emitCmd axDef
   let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
@@ -3257,15 +3262,18 @@ def emitDestructors (axiomDefs : Array (String × String)) : CommandElabM Unit :
   let lawfulAxioms := String.intercalate ", " (axiomDefs.toList.map fun (n, _) => s!"⟨{n}, rfl⟩")
   emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{lawfulAxioms}]"
   emitCmd ("theorem model_wellKinded : " ++
-    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelImages} = true := by decide +kernel")
+    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelImages} = true :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.wellKinded_of_layers {sharingArgs}\n" ++
+    "    Tamalean.Metatheory.SplitAttacker.destructorsOf_rules")
 
 /-- The proof that the layer `sub` names leaves the base rewrite theory alone (`DisjointFrom`):
-from sharing and the layers' checks, given the kernel's check that the base moves only base
-theories' symbols. -/
+from sharing and the layers' checks, given the kernel's check over the twin's symbols that the
+base moves only base theories' symbols. -/
 def disjointProof (sub : String) : String :=
   s!"(Tamalean.Metatheory.SplitAttacker.disjointFrom_of_layers {sharingArgs}\n" ++
     s!"      Tamalean.Metatheory.SplitAttacker.{sub}\n" ++
-    "      (Tamalean.Metatheory.SplitAttacker.movesOnlyBase_of_check (by decide +kernel)))"
+    "      (Tamalean.Metatheory.SplitAttacker.movesOnlyBase_of_check\n" ++
+    "        (Tamalean.Metatheory.SymbolRenaming.ofNumbered_toNumbered _) (by decide +kernel)))"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -3590,7 +3598,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- union, and one certificate covers it.  Pairing guarantees that there are destructor
   -- equations.  The theory's restrictions, then the model.
   let restricted ← restrictions tables
-  emitModel ruleIds restricted (← layersOkProof tables.theoryList)
+  emitModel ruleIds restricted (← theoryCodes tables.theoryList)
   emitDestructors axiomDefs
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do

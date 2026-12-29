@@ -68,14 +68,15 @@ instance (ts : List Theory) : Decidable (ConstructorSharing ts) :=
   inferInstanceAs (Decidable (List.Pairwise _ ts))
 
 /-- **A layer's equations are rules of the destructor layer on their own**: right-hand sides
-admitted, one rule per head, no fresh name in an argument, and no head in an argument or a
-right-hand side. -/
+admitted, one rule per head, no fresh name in an argument, no head in an argument or a right-hand
+side, and each symbol applied to its arity. -/
 def layerOk (T : Theory) : Bool :=
   let rs := rewriteRulesOf T
   let isHead := fun g => rs.any (·.head == g)
   rs.all (·.rhsAdmitted) && decide (rs.Pairwise fun a b => a.head ≠ b.head) &&
     rs.all (fun r => GTerm.freshFreeList r.args) &&
-    rs.all (fun r => patAvoidsList isHead r.args && patAvoids isHead r.rhs)
+    rs.all (fun r => patAvoidsList isHead r.args && patAvoids isHead r.rhs) &&
+    rs.all (fun r => (GTerm.func r.head r.args : GTermPattern _).wellFormed)
 
 /-- A theory's own check: a layer passes `layerOk`. -/
 def LayerOk (T : Theory) : Prop := isLayer T = true → layerOk T = true
@@ -117,22 +118,95 @@ def layerProblems (ts : List Theory) : List String :=
         below.map (s!"below {·.head.1.name} {i}")
       if named.isEmpty then [s!"rule {i}"] else named
 
-/-! ## The builtins' own checks, once each -/
+/-! ## The builtins, checked once
 
-namespace Theories
-open Tamalean.Spec.Theories
+A model's checks take each builtin of its list by its position in `builtins` (`Coded`): two
+builtins share only constructors by one decided table (`builtins_compatible`), and each passes its
+own check (`builtins_layerOk`).  The kernel evaluates only the pairs and the checks that involve
+another theory, such as the model's own. -/
 
-theorem Pairing.layerOk : LayerOk Pairing.theory := by decide
-theorem Hashing.layerOk : LayerOk Hashing.theory := by decide
-theorem SymmetricEncryption.layerOk : LayerOk SymmetricEncryption.theory := by decide
-theorem AsymmetricEncryption.layerOk : LayerOk AsymmetricEncryption.theory := by decide
-theorem Signing.layerOk : LayerOk Signing.theory := by decide
-theorem RevealingSigning.layerOk : LayerOk RevealingSigning.theory := by decide
-theorem DHGroup.layerOk : LayerOk DHGroup.theory := by decide
-theorem Xor.layerOk : LayerOk Xor.theory := by decide
-theorem Multiset.layerOk : LayerOk Multiset.theory := by decide
-theorem DHModule.layerOk : LayerOk DHModule.theory := by decide
+open Tamalean.Spec.Theories in
+/-- The builtin theories, implicit pairing first. -/
+def builtins : List Theory :=
+  [Pairing.theory, Hashing.theory, SymmetricEncryption.theory, AsymmetricEncryption.theory,
+    Signing.theory, RevealingSigning.theory, DHGroup.theory, Xor.theory, Multiset.theory,
+    DHModule.theory]
 
-end Theories
+/-- Neither theory defines a symbol of the other. -/
+def compatible (T T' : Theory) : Bool := definesNoneOf T T' && definesNoneOf T' T
+
+/-- The pairs of builtins, by position, that are not `compatible`: the two Diffie–Hellman
+theories. -/
+def builtinClashes : List (Nat × Nat) := [(6, 9)]
+
+/-- Two distinct builtins, by position, that `builtinClashes` does not list. -/
+def builtinsCompatible (i j : Nat) : Bool :=
+  i != j && i < builtins.length && j < builtins.length &&
+    !builtinClashes.contains (i, j) && !builtinClashes.contains (j, i)
+
+theorem builtins_compatible : ∀ i (hi : i < builtins.length) j (hj : j < builtins.length),
+    builtinsCompatible i j = true → compatible builtins[i] builtins[j] = true := by
+  decide +kernel
+
+theorem builtins_layerOk : ∀ T ∈ builtins, LayerOk T := by decide +kernel
+
+/-- **A theory of a model's list, with a code**: `some i` when it is the builtin at position `i`,
+`none` otherwise. -/
+abbrev Coded := Theory × Option Nat
+
+/-- The theory a code stands for: the builtin at its position, if there is one. -/
+def Coded.theory : Coded → Theory
+  | (T, some i) => builtins.getD i T
+  | (T, none) => T
+
+/-- Two coded theories are `compatible`: two builtins by the table, others by evaluation. -/
+def Coded.compatible : Coded → Coded → Bool
+  | (_, some i), (_, some j) => builtinsCompatible i j
+  | a, b => SplitAttacker.compatible a.theory b.theory
+
+/-- A coded theory passes its own check: a builtin by `builtins_layerOk`, others by evaluation. -/
+def Coded.layerOk : Coded → Bool
+  | (_, some i) => decide (i < builtins.length)
+  | (T, none) => decide (LayerOk T)
+
+theorem Coded.compatible_sound {a b : Coded} (h : a.compatible b = true) :
+    definesNoneOf a.theory b.theory = true ∧ definesNoneOf b.theory a.theory = true := by
+  have hc : SplitAttacker.compatible a.theory b.theory = true := by
+    rcases a with ⟨T, _ | i⟩ <;> rcases b with ⟨T', _ | j⟩ <;> try exact h
+    simp only [Coded.compatible, builtinsCompatible, Bool.and_eq_true, bne_iff_ne, ne_eq,
+      decide_eq_true_eq] at h
+    simp only [Coded.theory, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h.1.1.1.2,
+      List.getElem?_eq_getElem h.1.1.2, Option.getD_some]
+    exact builtins_compatible i h.1.1.1.2 j h.1.1.2 (by
+      simp only [builtinsCompatible, Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq]
+      exact h)
+  simpa only [SplitAttacker.compatible, Bool.and_eq_true] using hc
+
+theorem Coded.layerOk_sound {a : Coded} (h : a.layerOk = true) : LayerOk a.theory := by
+  rcases a with ⟨T, _ | i⟩
+  · exact of_decide_eq_true h
+  · have hi : i < builtins.length := of_decide_eq_true h
+    simp only [Coded.theory, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+      Option.getD_some]
+    exact builtins_layerOk _ (List.getElem_mem hi)
+
+/-- **Constructor sharing from codes**: the theories `ts`, which the codes `cs` stand for, share
+only constructors when each pair is `Coded.compatible`. -/
+theorem constructorSharing_of_coded {ts : List Theory} {cs : List (Option Nat)}
+    (hcs : (ts.zip cs).map Coded.theory = ts)
+    (h : (ts.zip cs).Pairwise fun a b => Coded.compatible a b = true) :
+    ConstructorSharing ts := by
+  rw [← hcs]
+  exact List.pairwise_map.mpr (h.imp Coded.compatible_sound)
+
+/-- **The layers' checks from codes**: each theory of `ts`, which the codes `cs` stand for, passes
+its own check when it passes `Coded.layerOk`. -/
+theorem layersOk_of_coded {ts : List Theory} {cs : List (Option Nat)}
+    (hcs : (ts.zip cs).map Coded.theory = ts) (h : (ts.zip cs).all Coded.layerOk = true) :
+    LayersOk ts := by
+  rw [← hcs]
+  intro T hT
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hT
+  exact Coded.layerOk_sound (List.all_eq_true.mp h a ha)
 
 end Tamalean.Engine.SplitAttacker
