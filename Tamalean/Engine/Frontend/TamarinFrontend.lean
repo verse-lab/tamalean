@@ -1945,6 +1945,8 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let layer := layerRules ground
   let carrier := s!"({theoryClass}.tableCarrier theorySymbols {layer} _)"
   let T := s!"{registry}Table"
+  -- the layer test as the engine's closure, which the search runs natively
+  let layerTest := "Tamalean.Engine.SymbolNormalizer.inLayer"
   let heads := s!"[{registry}PairingHead]"
   let split := s!"⟨_, _, _, {registry}_split⟩"
   -- with ground equations, a ground rule's head is not argument-wise
@@ -1962,7 +1964,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let mut k := 0
   for (names, kind) in parts do
     let sel := s!"{registry}Part{k}"
-    let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
+    let part := s!"({layerTest} ({ps}.restrict {T} {sel}))"
     let law := if whole then s!"{theoryClass}.tableLayer theorySymbols {layer} _"
       else s!"{carrier}.partLayer {sel} (by decide +kernel)"
     let slice := match kind with
@@ -1972,7 +1974,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
       | .cancelling op u =>
           "Tamalean.Metatheory.Theories.Xor.slice " ++
             "(Tamalean.Metatheory.Theories.Xor.PatternLocal.ofCheck\n" ++
-            s!"    (registry := {registry}) (inJ := {ps}.layer {T})\n" ++
+            s!"    (registry := {registry}) (inJ := {layerTest} {T})\n" ++
             s!"    ({theoryClass}.cancelCarrier theorySymbols {layer} _ \
               (op := Fun.{ctorId op}) (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) {roots}\n" ++
@@ -1988,11 +1990,11 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
           s!"Tamalean.Metatheory.Theories.Extracting.slice (registry := {registry})\n" ++
             s!"    ({carrier}.partExtracting {sel} (by decide +kernel) Fun.{ctorId d} \
               (by decide +kernel))\n" ++
-            s!"    (by decide) (by decide +kernel) {split} (inJ := {ps}.layer {T})\n" ++
+            s!"    (by decide) (by decide +kernel) {split} (inJ := {layerTest} {T})\n" ++
             s!"    (fun _ h => {ps}.layer_restrict h) {roots} {heads}"
       | .exempt =>
           s!"Tamalean.Metatheory.Theories.Exempt.slice (registry := {registry})\n" ++
-            s!"    (inE := {if whole then s!"{ps}.layer {T}" else part}) (by decide +kernel) \
+            s!"    (inE := {if whole then s!"{layerTest} {T}" else part}) (by decide +kernel) \
               {split} {commName}\n" ++
             s!"    ({ps}.layerAtomsLaw_of_check ({law}) (by decide +kernel)) {heads}"
     cmds := cmds ++ #[
