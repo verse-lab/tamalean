@@ -2381,47 +2381,44 @@ def rcloseCore (usingStx? : Option Syntax) : TacticM Unit := do
             (`grind_leaf` tries Lean's automation on it)"
     replaceMainGoal []
 
-/-- **A plan by hand, with its leaves as goals**: enter the goal over non-redundant traces as
-`certify` does, reflect it into its seed, write the seed in normal form (`normalSeed?`), give the
+/-- **A plan by hand, with its leaves as goals**: enter the goal by its seed over non-redundant
+traces, as `certify` does (`enterSeed`), write the seed in normal form (`normalSeed?`), give the
 plan (`planStx?`; none: the plan of one leaf, `.close .contra`) an explicit leaf for every case
 (`Search.leafPlanData` with open leaves: a leaf no test of the search closes is a leaf in Lean's
 context too), close the goal by it (`leafPlanProof`), and return the goals of its leaves in
-Lean's context, which the caller closes or hands on.  The leaf goals have `hnonredundant` in
-scope. -/
+Lean's context, which the caller closes or hands on.  The plan names the lemma's variables as the
+seed does (`seedOf`'s order).  The leaf goals have `hnonredundant` in scope. -/
 def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Option Syntax)
     (entry : AllTracesEntry := .refuse) : TacticM (Array LeafGoal) := do
-  let g ← getMainGoal
   let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
-  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g entry
-  g2.withContext do
-    let obsPats ← match plan? with
-      | some plan => collectObsPatterns plan
-      | none => pure #[]
-    let s ← reflectSeed tactic g2 fvars hAnd obsPats
-    let some (R, hn) ← nonRedundantHyp? fvars
-      | throwError "{tactic}: no `NonRedundant` hypothesis in scope"
+  enterSeed tactic entry
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, seed) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let (R, hn) ← recoverNonRedundantHyp
     let planExpr ← match plan? with
       | some plan => instantiateMVars plan
-      | none => mkAppOptM ``Plan.close #[some s.sig, some (mkConst ``Closer.contra)]
+      | none => mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)]
     -- the plan starts from the seed in normal form, as `certify`'s search does
-    let (seed, toSeed) ← match ← normalSeed? s.registry s.seed with
+    let (seedN, toSeed) ← match ← normalSeed? registry seed with
       | some (seedN, toNormal) => pure (seedN, toNormal)
-      | none => pure (s.seed, pure)
+      | none => pure (seed, pure)
     -- the registry's graph sources, as `certify` reads them, with the handwritten ones of a
     -- `using` clause in front
-    let L ← leafData tactic s.registry (some R) (← elabUsing s.sig usingStx?)
+    let L ← leafData tactic registry (some R) (← elabUsing sig usingStx?)
     let data ← match ← evalLeafPlan (← mkAppM ``Search.leafPlanData
-        #[s.registry, L.D, seed, planExpr, toExpr true]) with
+        #[registry, L.D, seedN, planExpr, toExpr true]) with
       | .ok d => pure d
       | .error e => throwError "{tactic}: {e}"
-    let (proof, goals) ← leafPlanProof tactic s.sig s.registry s.dt seed s.htr s.hfu
+    let (proof, goals) ← leafPlanProof tactic sig registry dt seedN htr hfu
       (some (R, hn)) data L.graph?
-    -- by contradiction, as `certify`: the leaf goals are made outside it, so they do not capture
-    -- the negated goal
-    s.close fun real => return mkApp proof (← toSeed real)
+    let realized ← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[registry, dt, seed]
+    g.assign (← withLocalDeclD `h realized fun h => do
+      mkLambdaFVars #[h] (mkApp proof (← toSeed h)))
     return goals
 
-/-- Enter interactive refutation mode: reflect the goal into its seed context, over
+/-- Enter interactive refutation mode: the goal entered by its seed (`enterSeed`), over
 non-redundant traces, with the hypothesis `hnonredundant`.  A seed the search judges closed is
 closed at once, by the reflected closer of the test that closes it; otherwise it is the goal.  A
 lemma over every trace that the bridge does not take there is refused, as `tactic`'s goal, or, as

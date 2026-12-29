@@ -1113,8 +1113,9 @@ under `⊕` or `^`) and names a quantifier it does not decide (invariants and `K
 
 **Other limitations.** The completeness statements of §6.1 say that `certify` proves the lemma in
 their scope (`certify_proves`), not that its search ends. Plans refer to exact syntactic formulas
-and patterns, so a change in reflection order, binder numbering or normalization can break a written
-plan; the order of source branches fixes the order of a plan's children. The plan-taking tactics
+and patterns, numbered as the lemma's seed numbers them (`Seed.seedOf`: the universal message
+variables in the order they are quantified), so a change in that numbering or in normalization can
+break a written plan; the order of source branches fixes the order of a plan's children. The plan-taking tactics
 expect concrete, reducible list or tree syntax, not an opaque definition.
 
 None of these is a soundness gap: an accepted plan is lifted to a kernel-checked proof. The option

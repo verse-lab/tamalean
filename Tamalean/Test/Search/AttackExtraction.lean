@@ -322,9 +322,8 @@ example : TraceFormula.Sat registry
 /-! ### A formula named by a definition
 
 A lemma's formula may be a definition (`def`, which `simp` and `whnfR` do not unfold) rather
-than a literal or an `abbrev`, and its patterns may be definitions too.  `certify` unfolds them
-before it reads the goal (`unfoldFormulaDefinitions`), for an exists-trace lemma and for a lemma
-over every trace alike. -/
+than a literal or an `abbrev`, and its patterns may be definitions too.  `certify` reads the lemma
+through them, for an exists-trace lemma and for a lemma over every trace alike. -/
 
 /-- The nonce of `startedFormula`, a named pattern. -/
 def startedNonce : protocolSig.GTermPattern := .metaVar ⟨0⟩
