@@ -36,8 +36,8 @@ nothing.
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: their redundancy criteria stop at deconstruction at
   the first argument of a commutative symbol (its table passes none of the kernel's checks for the
-  rest); the carrier has no tables of variants at the module's symbols, and there is no source
-  table over every trace
+  rest); the carrier has a table of variants at `mult` alone, and there is no source table over
+  every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
@@ -1684,7 +1684,8 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the module's symbols, and its carrier with the model's destructor and ground equations on top
   (`RTheory.withDestructors`), with the `ModuloTheory` instance;
 - the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
-- the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
+- the laws of the carrier the completeness proofs read (`emitCarrierLaws`), except its tables'
+  laws (§7.4);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the layer-atom law of the module's table
   (`NormalizedEquationalTheory.layerAtomsClosed`);
@@ -1704,9 +1705,9 @@ What it does not get:
   their own, not with the criteria.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
-- **Tables of variants at its symbols.** The carrier records none (its table's action is over
-  `gmult`, and the table gives no variants there). The search splits no
-  equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
+- **Tables of variants at its symbols** but `mult`'s (§7.4). The carrier records none at `exp` and
+  `gmult` (its table's action is over `gmult`, and the table gives no variants there). The search
+  splits no equation at `add`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
   it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
@@ -1754,6 +1755,13 @@ proof written by hand):
   reads an irreducible sum as written, so a split of a sum equal to a name may leave the case of two
   atoms out of order open. The frontend proves no `{registry}_tableLaws`, `{registry}_tableHeads` or
   `{registry}_tableHeadsTabled` for a model with such a table.
+- **A ring's product** gets a table (`SymbolNormalizer.ringTable?`): the cases of a sum at the
+  product and the ring's unit, and those of the zero, a sum and a negation as an argument, with the
+  same bound on the split. It covers every application, so the search is complete modulo
+  termination, and it does not terminate in general: a ring's equations include Diophantine
+  equations, which no procedure decides. On `f(?0, n)` equal to a name `m`, a sum for `?0`
+  distributes, and each part's product is split again. Nor does the frontend prove those three
+  laws of the tables for a model with this table.
 - The theory's equations besides AC must be ones the table agrees on, syntactically: those its
   entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
   order of its symbol's arguments (`linPats`).

@@ -31,7 +31,9 @@ no common instance (`apart`), so the rule that matches first rewrites.
 A sum with a unit gets a table that splits off one part at a time (`acTable?`), with its laws
 in `Tamalean/Metatheory/Theories/SymbolNormalizer/SumVariants.lean`.  A sum that never cancels gets
 a second table, for sort conditions (`sortTable?`).  A sum gets either its group's moves or tables:
-one at which the table records a group gets none (`grouped`).
+one at which the table records a group gets none (`grouped`).  A ring's product gets the cases of a
+sum and those of the zero, a sum and a negation as an argument (`ringTable?`), with its laws in
+`Tamalean/Metatheory/Theories/SymbolNormalizer/RingVariants.lean`.
 
 A group's action over no symbol (`RootForm.action`) gives its symbol Tamarin's variants of
 exponentiation (`actionTable`, `actionVariants`), whose laws are proved once for every table too
@@ -272,14 +274,67 @@ def sortTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (Symbo
         forSorts := true }
     if V.inTheory P.isOpaque then some V else none
 
+/-! ## A ring's product, one part at a time
+
+A normal product at a commutative ring's `f` with the unit `o`, over the group `a` with the
+inverse `ng` and the unit `z`, is a monomial: its atoms, sorted and nested to the left, as a sum
+that never merges.  The table of `f(x, y)` has the cases of a sum at `f` and `o`, and where an
+argument is the zero, a sum at `a` or a negation, the case that absorbs or distributes over it,
+taking one part of the sum at a time.
+
+The table covers every application, so the search is complete modulo termination; it does not
+terminate in general.  Equations in a commutative ring include Diophantine equations, which no
+procedure decides: on `f(?0, n)` equal to a name `m`, a sum for `?0` distributes, and each part's
+product is split again. -/
+
+/-- The zero on the right: `f(?0, z) ↦ z`. -/
+def zeroRight (z : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, .func z []], result := .func z [] }
+
+/-- The zero on the left: `f(z, ?0) ↦ z`. -/
+def zeroLeft (z : TSig.FunSym) : Variant TSig :=
+  { args := [.func z [], pv 0], result := .func z [] }
+
+/-- A sum on the right, distributed: `f(?0, a(?1, ?2)) ↦ a(f(?0, ?1), f(?0, ?2))`. -/
+def distRight (f a : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, .func a [pv 1, pv 2]], normal := [.func a [pv 1, pv 2]],
+    result := .func a [.func f [pv 0, pv 1], .func f [pv 0, pv 2]] }
+
+/-- A sum on the left, distributed: `f(a(?0, ?1), ?2) ↦ a(f(?0, ?2), f(?1, ?2))`. -/
+def distLeft (f a : TSig.FunSym) : Variant TSig :=
+  { args := [.func a [pv 0, pv 1], pv 2], normal := [.func a [pv 0, pv 1]],
+    result := .func a [.func f [pv 0, pv 2], .func f [pv 1, pv 2]] }
+
+/-- A negation on the right: `f(?0, ng(?1)) ↦ ng(f(?0, ?1))`. -/
+def negRight (f ng : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, .func ng [pv 1]], normal := [.func ng [pv 1]],
+    result := .func ng [.func f [pv 0, pv 1]] }
+
+/-- A negation on the left: `f(ng(?0), ?1) ↦ ng(f(?0, ?1))`. -/
+def negLeft (f ng : TSig.FunSym) : Variant TSig :=
+  { args := [.func ng [pv 0], pv 1], normal := [.func ng [pv 0]],
+    result := .func ng [.func f [pv 0, pv 1]] }
+
+/-- **The cases of a ring's product**: a sum's at `f` and `o`, then the zero, a sum at `a` and a
+negation on either side. -/
+def ringCases (f a ng z o : TSig.FunSym) : List (Variant TSig) :=
+  sumCases f o ++
+    [zeroRight z, zeroLeft z, distRight f a, distLeft f a, negRight f ng, negLeft f ng]
+
+/-- **The table of a ring's product**, where it mentions only the theory's symbols. -/
+def ringTable? (f a ng z o : TSig.FunSym) : Option (SymbolVariants TSig) :=
+  let V : SymbolVariants TSig := { sym := f, arity := 2, cases := ringCases f a ng z o }
+  if V.inTheory P.isOpaque then some V else none
+
 /-- **A sum gets either its group's moves or tables**: the table records a group at `f` (`groups`:
 equal atoms that cancel with the unit kept, as xor, or a group without a merge), whose moves cover
 `f`, and `f` gets no table of variants. -/
 def grouped (f : TSig.FunSym) : Bool := P.groups.any fun G => decide (G.op = f)
 
 /-- **The tables of variants of a table**: one per symbol with rules at the root that passes the
-checks (`rootTable?`), and one per sum with a unit and no group (`grouped`) whose merge has cases
-(`acTable?`), followed by its table for sort conditions where it never cancels (`sortTable?`). -/
+checks (`rootTable?`), one per sum with a unit and no group (`grouped`) whose merge has cases
+(`acTable?`), followed by its table for sort conditions where it never cancels (`sortTable?`), and
+one per ring's product (`ringTable?`). -/
 def variants : List (SymbolVariants TSig) :=
   P.entries.flatMap fun e => match e.2 with
     | .root (.rules rs) => (rootTable? P e.1 rs).toList
@@ -288,6 +343,7 @@ def variants : List (SymbolVariants TSig) :=
       match acTable? P e.1 u m with
       | some V => V :: (sortTable? P e.1 u m).toList
       | none => []
+    | .ring a ng z o => (ringTable? P e.1 a ng z o).toList
     | _ => []
 
 section Action
