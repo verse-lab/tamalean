@@ -378,9 +378,9 @@ info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_iff' depend
 #print axioms checkSolveForReduction_iff
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHGroup.expGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.group_law' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.DHGroup.expGroup_law
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.group_law
 
 end Tamalean.Test.Checker.SolveFor

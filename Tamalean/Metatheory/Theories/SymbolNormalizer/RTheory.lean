@@ -536,6 +536,181 @@ theorem fresh_occurs : NormFreshOccurs (norm P.top) := by
   · rw [top_of_isOpaque hf] at he
     cases he
 
+/-! ## The groups -/
+
+theorem groupAt_of_check {op i u : TSig.FunSym} (hg : P.groupAtB op i u = true) :
+    P.lookup op = some (.group i u none) ∧ P.lookup i = some (.inverse op u) ∧
+      P.lookup u = some .kept := by
+  unfold SymbolNormalizer.groupAtB at hg
+  simp only [Bool.and_eq_true] at hg
+  obtain ⟨⟨h1, h2⟩, h3⟩ := hg
+  refine ⟨?_, ?_, ?_⟩
+  · split at h1
+    · next i' u' hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h1
+        rw [hl, h1.1, h1.2]
+    · cases h1
+  · split at h2
+    · next m u' hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
+        rw [hl, h2.1, h2.2]
+    · cases h2
+  · split at h3
+    · assumption
+    · cases h3
+
+theorem mem_groups {G : SymbolGroup TSig} (hG : G ∈ P.groups) :
+    ∃ op i u, P.groupAtB op i u = true ∧ G = ⟨op, some i, u⟩ := by
+  obtain ⟨⟨op, k⟩, -, he⟩ := List.mem_filterMap.mp hG
+  dsimp only at he
+  split at he
+  · split at he
+    · next hg => cases he; exact ⟨_, _, _, hg, rfl⟩
+    · cases he
+  · cases he
+
+section Group
+
+variable {op i u : TSig.FunSym} (hg : P.groupAtB op i u = true)
+
+include hg in
+theorem norm_groupOp (a b : GTerm TSig) :
+    norm P.top (.func op [a, b]) = Theories.DHGroup.gmul op i u (norm P.top a) (norm P.top b) := by
+  rw [norm_func]; exact top_group (groupAt_of_check hg).1 _ _
+
+include hg in
+theorem norm_groupInv (a : GTerm TSig) :
+    norm P.top (.func i [a]) = Theories.DHGroup.ginv op i u (norm P.top a) := by
+  rw [norm_func]; exact top_inverse (groupAt_of_check hg).2.1 (groupAt_of_check hg).1 _
+
+include hg in
+theorem norm_groupUnit : norm P.top (.func u []) = .func u [] := by
+  rw [norm_func]; exact top_kept (groupAt_of_check hg).2.2 _
+
+include h hg in
+/-- **The law of a table's group**: the normal forms of `a·a⁻¹` and `u`, of `(a·b⁻¹)·b` and `a`,
+of `u·a` and `a`, of `a·b` and `b·a`, and of `(a·b)·c` and `a·(b·c)` agree, by their coefficients
+(`canon_ext_coef`). -/
+theorem group_law : (⟨op, some i, u⟩ : SymbolGroup TSig).Law (norm P.top) := by
+  obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
+  have tm : ∀ a b, P.top op [a, b] = Theories.DHGroup.gmul op i u a b := top_group hop
+  have ti : ∀ a, P.top i [a] = Theories.DHGroup.ginv op i u a := top_inverse hi hop
+  have tu : P.top u [] = .func u [] := top_kept hu []
+  have hc := canon_norm' h
+  have hm := norm_groupOp hg
+  have hv := norm_groupInv hg
+  have ho := norm_groupUnit hg
+  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_, fun a b => ?_, fun a b c => ?_⟩
+  · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, hm, hv, ho]
+    exact canon_ext_coef tm ti (canon_gmul tm ti tu (hc a) (canon_ginv tm ti tu (hc a)))
+      (canon_groupUnit tu) fun x => by
+        simp only [DHGroup.coef_gmul, DHGroup.coef_ginv, DHGroup.coef_one]; omega
+  · simp only [SymbolGroup.mulT, SymbolGroup.invT, hm, hv]
+    refine canon_ext_coef tm ti (canon_gmul tm ti tu (canon_gmul tm ti tu (hc a)
+      (canon_ginv tm ti tu (hc b))) (hc b)) (hc a) fun x => ?_
+    simp only [DHGroup.coef_gmul, DHGroup.coef_ginv]
+    omega
+  · simp only [SymbolGroup.mulT, SymbolGroup.unitT, hm, ho]
+    exact gmul_one_left_of_canon tm ti (hc a)
+  · simp only [SymbolGroup.mulT, hm]
+    exact canon_ext_coef tm ti (canon_gmul tm ti tu (hc a) (hc b))
+      (canon_gmul tm ti tu (hc b) (hc a)) fun x => by simp only [DHGroup.coef_gmul]; omega
+  · simp only [SymbolGroup.mulT, hm]
+    exact canon_ext_coef tm ti (canon_gmul tm ti tu (canon_gmul tm ti tu (hc a) (hc b)) (hc c))
+      (canon_gmul tm ti tu (hc a) (canon_gmul tm ti tu (hc b) (hc c))) fun x => by
+        simp only [DHGroup.coef_gmul]; omega
+
+include hg in
+/-- **The degree law of a table's group** (`degreeLaw_of_ops`). -/
+theorem group_degreeLaw : (⟨op, some i, u⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) :=
+  DHGroup.degreeLaw_of_ops (norm_groupOp hg) (norm_groupInv hg) (norm_groupUnit hg)
+
+include h hg in
+/-- **A table's group is torsion-free**: the coefficients of `aⁿ⁺¹` are `n + 1` times those of
+`a`, so where they are all `0`, those of `a` are, and `a` is the unit. -/
+theorem group_torsionFree : (⟨op, some i, u⟩ : SymbolGroup TSig).TorsionFree (norm P.top) := by
+  obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
+  have tm : ∀ a b, P.top op [a, b] = Theories.DHGroup.gmul op i u a b := top_group hop
+  have ti : ∀ a, P.top i [a] = Theories.DHGroup.ginv op i u a := top_inverse hi hop
+  have tu : P.top u [] = .func u [] := top_kept hu []
+  have hc := canon_norm' h
+  have hm := norm_groupOp hg
+  have ho := norm_groupUnit hg
+  have hpow : ∀ (a : GTerm TSig) (n : Nat),
+      Canon P.top (norm P.top ((⟨op, some i, u⟩ : SymbolGroup TSig).powT a n)) ∧
+      ∀ x, DHGroup.coef op i u x (norm P.top ((⟨op, some i, u⟩ : SymbolGroup TSig).powT a n)) =
+        n * DHGroup.coef op i u x (norm P.top a) := by
+    intro a n
+    induction n with
+    | zero =>
+        simp only [SymbolGroup.powT, SymbolGroup.unitT, ho]
+        exact ⟨canon_groupUnit tu, fun x => by simp [DHGroup.coef_one]⟩
+    | succ n ih =>
+        simp only [SymbolGroup.powT, SymbolGroup.mulT, hm] at ih ⊢
+        refine ⟨canon_gmul tm ti tu (hc a) ih.1, fun x => ?_⟩
+        have hn : ((n + 1 : Nat) : Int) = (n : Int) + 1 := by omega
+        rw [DHGroup.coef_gmul, ih.2 x, hn, Int.add_mul, Int.one_mul, Int.add_comm]
+  intro n a hn
+  simp only [SymbolGroup.unitT, ho] at hn ⊢
+  refine canon_ext_coef tm ti (hc a) (canon_groupUnit tu) fun x => ?_
+  have := (hpow a (n + 1)).2 x
+  rw [hn, DHGroup.coef_one] at this
+  rw [DHGroup.coef_one]
+  have hn' : ((n + 1 : Nat) : Int) ≠ 0 := by omega
+  exact (Int.mul_eq_zero.mp this.symm).resolve_left hn'
+
+end Group
+
+include h in
+/-- **The table's groups have their laws.** -/
+theorem groups_sound : ∀ G ∈ P.groups, G.Law (norm P.top) ∧ G.DegreeLaw (norm P.top) ∧
+    G.inTheory P.isOpaque = true := by
+  intro G hG
+  obtain ⟨op, i, u, hg, rfl⟩ := mem_groups hG
+  obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
+  refine ⟨group_law h hg, group_degreeLaw hg, ?_⟩
+  simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hi,
+    isOpaque_of_lookup hu]
+
+include h in
+/-- …and are torsion-free. -/
+theorem torsionFree_sound : ∀ G ∈ P.groups, G.hasInverse = true → G.TorsionFree (norm P.top) := by
+  intro G hG _
+  obtain ⟨op, i, u, hg, rfl⟩ := mem_groups hG
+  exact group_torsionFree h hg
+
+/-! ## The tower heads -/
+
+/-- **A group's action that distributes over no symbol is a tower head**: over an atom `a`,
+`f(a, e)` is `a` or `f(a, e)`, and `f(f(a, w), e)` is `f(a, w)`, `a` or `f(a, w·e)`. -/
+theorem towerHead_sound : ∀ f, P.towerHead f = true →
+    P.isOpaque f = false ∧ GTermPattern.TowerTop P.top f := by
+  intro f hf
+  unfold SymbolNormalizer.towerHead at hf
+  split at hf
+  · next m i o n hl =>
+      refine ⟨isOpaque_of_lookup hl, fun a ha w e => ?_⟩
+      have ht : ∀ b, P.top f [b, e] =
+          Theories.DHMonoid.expTop f o n (Theories.DHGroup.gmul m i o) b e := fun b => by
+        rw [top_root hl]; rfl
+      rw [ht, ht]
+      simp only [Theories.DHMonoid.expTop, GTermPattern.InTower]
+      refine ⟨?_, ?_⟩
+      · split
+        · exact .inl rfl
+        · split
+          · rename_i h; subst h; cases ha
+          · cases a with
+            | func _ _ => cases ha
+            | _ => exact .inr ⟨e, rfl⟩
+      · by_cases he : e = .func o []
+        · simp only [he, ↓reduceIte]; exact .inr ⟨w, rfl⟩
+        · simp only [he, ↓reduceIte, GTerm.func.injEq, List.cons_ne_nil, and_false]
+          split
+          · exact .inl rfl
+          · exact .inr ⟨_, rfl⟩
+  · cases hf
+
 /-! ## The rewrite theory -/
 
 /-- A kept symbol's application is its own normal form. -/
@@ -607,6 +782,12 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
     exact ⟨a, ha, hsub⟩
   variants := P.variants
   variants_sound _ hV := variants_sound h (topCanon h) hV
+  groups := P.groups
+  groups_sound := groups_sound h
+  torsionFree := SymbolGroup.hasInverse
+  torsionFree_sound := torsionFree_sound h
+  towerHead := P.towerHead
+  towerHead_sound := towerHead_sound
 
 theorem rtheory_equations : ∀ e, e ∈ (rtheory P E rules h).equations ↔ e ∈ E :=
   fun e => (h.equations e).symm
@@ -658,6 +839,12 @@ def rtheoryWith : RTheory TSig where
   acInTheory := by subst hac hop; exact (rtheory P E rules h).acInTheory
   unions := P.unions
   unions_sound := by subst hac htop hop; exact (rtheory P E rules h).unions_sound
+  groups := P.groups
+  groups_sound := by subst htop hop; exact groups_sound h
+  torsionFree := SymbolGroup.hasInverse
+  torsionFree_sound := by subst htop; exact torsionFree_sound h
+  towerHead := P.towerHead
+  towerHead_sound := by subst htop hop; exact towerHead_sound
 
 @[simp] theorem rtheoryWith_isOpaque :
     (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).isOpaque = isOpaque := rfl

@@ -17,8 +17,8 @@ specification's axioms too, which are its own equations (`laws_spec`), so the th
 the axioms prove the same equalities (`equationalEq_iff_spec`): the engine implements the
 specification's Diffie–Hellman (`impl`).  The engine's own normalizer `top S` is the table's on
 every term (`top_eq`), and its gates and AC declaration are the table's, so the rewrite theory
-(`rtheory`) takes its laws from the table, and adds the tables the search reads: the variants of
-exponentiation, the group of exponents and the tower head.
+(`rtheory`) takes its laws, its group of exponents and its tower head from the table, and adds the
+variants of exponentiation, which the search splits on.
 -/
 
 @[expose] public section
@@ -172,16 +172,12 @@ instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
       by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
   equations_symbolsIn _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
 
-/-- **The DH group as a rewrite theory modulo AC**: the table's laws, run by the engine's own
-`top S` and gates, with the variants of exponentiation (`expVariants`), the group of exponents
-(`expGroup`) and the tower head `exp` (`top_towerTop`), which the search reads. -/
+/-- **The DH group as a rewrite theory modulo AC**: the table's laws, group of exponents and tower
+head `exp`, run by the engine's own `top S` and gates, with the variants of exponentiation
+(`expVariants`), which the search reads. -/
 def rtheory : RTheory TSig :=
   { SymbolNormalizer.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
       (opaqueGate S) (isOpaque_eq S) (shapeGate S) (shapeSafe_eq S) with
-    towerHead := towerGate S
-    towerHead_sound f h := by
-      obtain rfl : f = S.exp := by simpa [towerGate] using h
-      exact ⟨by simp [opaqueGate], top_towerTop S⟩
     variants := [expVariants S]
     variants_sound _ h := by
       rw [List.mem_singleton] at h
@@ -190,18 +186,7 @@ def rtheory : RTheory TSig :=
         top_expVariants S,
         by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
           variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
-          patInTheoryList, opaqueGate], expVariants_rewrites S⟩
-    groups := [expGroup S]
-    groups_sound _ h := by
-      rw [List.mem_singleton] at h
-      subst h
-      exact ⟨expGroup_law S, expGroup_degreeLaw S,
-        by simp [SymbolGroup.inTheory, expGroup, opaqueGate]⟩
-    torsionFree := torsionFreeGate
-    torsionFree_sound _ h _ := by
-      rw [List.mem_singleton] at h
-      subst h
-      exact expGroup_torsionFree S }
+          patInTheoryList, opaqueGate], expVariants_rewrites S⟩ }
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 
