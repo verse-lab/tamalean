@@ -222,6 +222,27 @@ theorem forall_foldr_ins {P : GTerm TSig → Prop}
       exact forall_ins hmerge (hL b (by simp))
         (forall_foldr_ins hmerge hR (fun w hw => hL w (by simp [hw])))
 
+/-- **Inserting atoms whose merges are marked**: when no atom of the result is marked, nothing
+merged, and the result has an atom for each one inserted. -/
+theorem length_foldr_ins_of_marked {P Mk : GTerm TSig → Prop}
+    (hmk : ∀ g f, P g → P f → Mergeable M g f → ∃ h, M.combine g f = some h ∧ Mk h)
+    (hP : ∀ g f h, P g → P f → Mergeable M g f → M.combine g f = some h → P h)
+    {R : List (GTerm TSig)} (hR : ∀ v ∈ R, P v) :
+    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, P v) → (∀ v ∈ L.foldr M.ins R, ¬ Mk v) →
+      (L.foldr M.ins R).length = R.length + L.length
+  | [], _, _ => rfl
+  | b :: L, hL, hoff => by
+      rw [List.foldr_cons] at hoff ⊢
+      have hR' := forall_foldr_ins (P := P) hP hR (L := L) fun w hw => hL w (by simp [hw])
+      rcases ins_cases (M := M) b (L.foldr M.ins R) with ⟨l₁, g, l₂, hRe, -, hm, hi⟩ | ⟨-, hi⟩
+      · exfalso
+        obtain ⟨h, hc, hh⟩ := hmk g b (hR' g (by rw [hRe]; simp)) (hL b (by simp)) hm
+        exact hoff h (by rw [hi, hc]; simp) hh
+      · rw [hi] at hoff ⊢
+        have ih := length_foldr_ins_of_marked hmk hP hR (L := L) (fun w hw => hL w (by simp [hw]))
+          (fun v hv => hoff v (List.mem_append_left _ hv))
+        simp [ih, Nat.add_assoc]
+
 /-- The atoms of `Q` stay atoms of `Q` when inserted. -/
 theorem forall_foldr_ins_Q (hM : MergeLaws M E op u inT Q) {R : List (GTerm TSig)}
     (hR : ∀ v ∈ R, Q v) {L : List (GTerm TSig)} (hL : ∀ v ∈ L, Q v) :

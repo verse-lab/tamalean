@@ -142,9 +142,10 @@ def sortVariantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
 
 /-- **The `sortVariants c` reduction**: the context has the sort condition `c`, on a term that
 resolves to an application `f(args)` of a symbol with a table of variants in the carrier
-(`GTheory.variants`): one case per variant that is not pruned (`variantPruned`), the context with
-the condition replaced by the case of the variant (`sortVariantBranch`).  The new metavariables
-are from the context's supply, and above the resolved application's. -/
+(`GTheory.variants`), its table for sort conditions where it has one (`sortTableOf`): one case per
+variant that is not pruned (`variantPruned`), the context with the condition replaced by the case
+of the variant (`sortVariantBranch`).  The new metavariables are from the context's supply, and
+above the resolved application's. -/
 def checkSortVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Option (List (Supply × Ctx Sig)) :=
@@ -154,7 +155,7 @@ def checkSortVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier r
     let n := defs.length + 1
     match resolveN defs n t with
     | .func f args =>
-        match variantsOf registry.theory f args.length with
+        match sortTableOf registry.theory f args.length with
         | some V =>
             let atoms := closeUnderDefs defs n (atomMetas ctx)
             let k := max next.term (metaCeil (args.flatMap (·.metas) ++ t.metas))

@@ -83,6 +83,14 @@ def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
     Option (SymbolVariants Sig.toGTermSignature) :=
   T.variants.find? fun V => decide (V.sym = f) && V.arity == n
 
+/-- **The carrier's table for a sort condition on `f` applied to `n` arguments**: its table for
+sort conditions (`SymbolVariants.forSorts`), else the first (`variantsOf`). -/
+def sortTableOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
+    Option (SymbolVariants Sig.toGTermSignature) :=
+  match T.variants.find? fun V => V.forSorts && decide (V.sym = f) && V.arity == n with
+  | some V => some V
+  | none => variantsOf T f n
+
 /-- **The head the normal form of a variant's argument pattern has**, when it surely has one: the
 pattern's own head when the carrier normalizes argument-wise there or the pattern is a
 normal-form pattern of the variant, and the head of its normal form when it is closed.  A name

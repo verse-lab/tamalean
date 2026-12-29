@@ -384,6 +384,7 @@ inductive Reduction (Sig : GProtocolSignature) where
   resolves to an application `f(args)` of a symbol with a table of variants in the carrier.  One
   case per variant, as `variants` splits an equation, with the condition on the variant's result;
   and **without the condition**, which the case replaces (`Checker.checkSortVariantsReduction`).
+  The table is the symbol's table for sort conditions where it has one (`Checker.sortTableOf`).
   For a sort condition on an application, which a source case leaves where it instantiates a
   rule's fresh or public parameter with one.  The cases cover every solution by the table's law
   (`SymbolVariants.Cover`).  Sound on every trace, for every carrier and every table it records

@@ -166,7 +166,8 @@ theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registr
       (condPattern c) = .func g as)
     (hsplit : (splitVariantsOf registry.theory g as.length).isSome = true)
     (hun : GTermPattern.func g as ∉ (irreducibles ctx).map
-      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1))) :
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     Reduction.sortVariants c ∈ evaluationMoves registry ctx := by
   have hvar : registry.theory.variants.isEmpty = false := by
     cases hv : registry.theory.variants with
@@ -177,9 +178,9 @@ theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registr
   refine List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_filter.mpr
     ⟨List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hc, rfl⟩), ?_⟩, rfl⟩)
   rw [hp] at hres ⊢
-  simp only [hres, hsplit, Bool.true_and, Bool.not_eq_true', List.elem_eq_mem,
-    decide_eq_false_iff_not]
-  exact hun
+  simp only [hres, hsplit, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and, Bool.and_true,
+    Bool.not_eq_true', List.elem_eq_mem, decide_eq_false_iff_not, Bool.or_eq_true]
+  exact .inl hun
 
 /-- **The checker accepts the evaluation of a sort condition** (`checkSortVariantsReduction`) on a
 term that resolves to an application of a symbol with a table. -/
@@ -194,7 +195,7 @@ theorem checkSortVariantsReduction_isSome {registry : GRuleRegistry Sig} [Regist
   unfold checkSortVariantsReduction
   have hcon : ctx.contains (Constraint.termCondition c) = true := List.contains_iff_mem.mpr hc
   simp only [hcon, ↓reduceIte, hres]
-  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp htab
+  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp (sortTableOf_isSome htab)
   simp [hV]
 
 /-- A symbol with a table the search splits on has a table. -/
@@ -223,12 +224,13 @@ theorem acceptedMoves_ne_nil_of_sortVariants {registry : GRuleRegistry Sig}
       (condPattern c) = .func g as)
     (hsplit : (splitVariantsOf registry.theory g as.length).isSome = true)
     (hun : GTermPattern.func g as ∉ (irreducibles ctx).map
-      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1))) :
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro hr
   have hnone := prunedCases_eq_none_of_evaluationMove? (evaluationMove?_eq_none_of_rankedMoves hr)
-    _ (sortVariants_mem_evaluationMoves hc hp hres hsplit hun)
+    _ (sortVariants_mem_evaluationMoves hc hp hres hsplit hun hk)
   have hck := checkSortVariantsReduction_isSome (next := next) hc hres
     (isSome_variantsOf_of_split hsplit)
   obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hck
@@ -248,7 +250,8 @@ theorem defVariants_mem_evaluationMoves_of_sorted {registry : GRuleRegistry Sig}
     (hsplit : (splitVariantsOf registry.theory g bs.length).isSome = true)
     (hun : GTermPattern.func g bs ∉ (irreducibles ctx).map
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
-    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) :
+    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     Reduction.defVariants m (.func h as) ∈ evaluationMoves registry ctx := by
   have hvar : registry.theory.variants.isEmpty = false := by
     cases hv : registry.theory.variants with
@@ -268,7 +271,8 @@ theorem defVariants_mem_evaluationMoves_of_sorted {registry : GRuleRegistry Sig}
   obtain ⟨c, hc, hce⟩ := heq
   have hany : ctx.any (isEquationOf (.func h as) (.metaVar m)) = true :=
     List.any_eq_true.mpr ⟨c, hc, hce⟩
-  simp only [hres', hsplit, hany, Bool.true_and, Bool.and_true, ite_eq_left_iff,
+  simp only [hres', hsplit, hany, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and,
+    Bool.and_true, ite_eq_left_iff,
     List.elem_eq_mem, decide_eq_true_eq, Bool.and_eq_true,
     Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
   intro hn
@@ -290,12 +294,13 @@ theorem acceptedMoves_ne_nil_of_sortedDef {registry : GRuleRegistry Sig} [Regist
     (hsplit : (splitVariantsOf registry.theory g bs.length).isSome = true)
     (hun : GTermPattern.func g bs ∉ (irreducibles ctx).map
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
-    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) :
+    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro hr
   have hnone := prunedCases_eq_none_of_evaluationMove? (evaluationMove?_eq_none_of_rankedMoves hr)
-    _ (defVariants_mem_evaluationMoves_of_sorted hx hd hres hsplit hun heq)
+    _ (defVariants_mem_evaluationMoves_of_sorted hx hd hres hsplit hun heq hk)
   have hres' : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
       (.func h as) = .func g bs := by
     rw [← hd, ← resolveN_metaVar_eq (ctxDefs_acyclic _ _), hres]

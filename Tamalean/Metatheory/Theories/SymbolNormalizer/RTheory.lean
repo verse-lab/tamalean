@@ -5,7 +5,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Variants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.SumVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
@@ -20,8 +20,9 @@ From `LawfulSymbolNormalizer` alone: `SymbolNormalizer.top` is canonical on cano
 symbols are unions (`RTheory.unions`: the search matches an equation at one), and
 `NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads
 (`NormalizedEquationalTheory.lean`).  It records the
-tables of variants of the symbols with rules at the root (`SymbolNormalizer.variants`) and of its
-groups' actions (`SymbolNormalizer.actionVariants`), on which the search splits.
+tables of variants of the symbols with rules at the root and of the sums
+(`SymbolNormalizer.variants`) and of its groups' actions (`SymbolNormalizer.actionVariants`), on
+which the search splits.
 -/
 
 @[expose] public section
@@ -43,8 +44,6 @@ section AC
 variable {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
 
 include h hf
-
-theorem ac_unit : P.top u [] = .func u [] := (h.symbols f _ hf).1.1
 
 theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b :=
   top_ac hf a b
@@ -953,7 +952,7 @@ theorem actionTable_rewrites (hn : P.keepsArgs n = true) :
       · intro h
         simp only [GTerm.func.injEq, List.cons.injEq, true_and] at h
         exact ne_func_left _ _ _ h.1
-  intro c hc hk σ hroot
+  intro c hc hk _ σ hroot
   simp only [actionTable, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl
   · -- the exponent is the unit: the base
