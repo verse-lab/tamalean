@@ -1086,9 +1086,8 @@ stopped at for want of a move (never one out of fuel) whose trace the kernel acc
 (`Witness.check`, plus `Witness.nonRedundantB` under the built-in criteria). An open variable
 becomes an attacker-fresh name or a public name `A'`, `B'`, … (a prime, which no quoted Tamarin name
 contains). Where the trace is invalid, the report names the step that cannot fire, the fresh name
-generated twice or the redundant step. Under other criteria, `certify` runs the trace through their
-redundancy elimination (`Search.eliminateWitness`), and notes where that changes the trace or
-removes the violation (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
+generated twice or the redundant step. Under other criteria, `certify` reports the trace as built,
+which they need not keep (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
 
 - **xor.** No attack found on `Tamalean/Test/Attacker/XorGap.lean` (receive `<~s, ~t> ⊕ ~m` and
   `~m`, cancel, project; 11 steps): out of fuel on a `KU` of an xor sum that grows each round. None
@@ -2073,7 +2072,9 @@ argument of the construction that built the union); and Tamarin's chain conditio
 **A model's own criteria.** A model may add criteria (`RedundancyCriteria.extend` with a
 `RedundancyStep`), proving only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones and the labels that are not `KU` actions
-(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). **The
+(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). The
+elimination is a proof that such a trace exists (`RedundancyStep.Pass.exists` gives one from a
+function), and nothing runs it. **The
 soundness of a lemma over every trace never depends on the criteria**; they only affect search.
 
 **Patterns and evidence in the checker.** The checker over non-redundant traces (`checkPlanR`)

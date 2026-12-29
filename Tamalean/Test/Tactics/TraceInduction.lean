@@ -205,8 +205,7 @@ example : ModuloTheory.Holds registry.textbook
 with no proof that they keep the prefixes of the traces they keep. -/
 def ownCriteria : RedundancyCriteria registry where
   NonRedundant _ := True
-  eliminate := id
-  eliminate_spec _ hv := ⟨hv, trivial, rfl⟩
+  eliminate dt hv := ⟨dt, hv, trivial, rfl⟩
 
 -- a step case is a prefix of a trace the criteria keep, which they must keep too
 /--

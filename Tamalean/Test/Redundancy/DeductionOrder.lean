@@ -23,14 +23,14 @@ reads a `KD` the attacker built first is answered by the group's block
 * **the requirements**, which the frontend emits (`registryDeductionOrder`), for the models
   below and for two of the repository's; the criteria they keep, and the checker's evidence,
   which orders a deconstruction before a construction;
-* **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
-  and the criterion, on
+* **traces the criterion does not keep**:
   - an exponentiation the attacker built, echoed by the protocol, received and deconstructed
-    with a name of his own (`Echo.echoed`): the reception is dropped, and the deconstruction
-    becomes `ku_mult` and `ku_exp`;
-  - the same with a key the attacker received, the inverse of a pair (`Echo.hidden`): the
-    merged exponent has the pair as an atom, which the criterion's own elimination rebuilds
-    from its components, projected from `d_inv_0` of the inverse, and never coerces;
+    with a name of his own (`Echo.echoed`), and that the criteria keep a trace with its labels
+    (`RedundancyCriteria.eliminate`);
+  - the same with a key the attacker received, the inverse of a pair (`Echo.hidden`), with the
+    criterion's own elimination, by `decide +kernel` (its steps, that they replay, their labels
+    and the criterion): the merged exponent has the pair as an atom, which it rebuilds from its
+    components, projected from `d_inv_0` of the inverse, and never coerces;
 * **a forbidden chain closed** (`Chains`): the secrecy of a name sent under `'g'^·` to a protocol
   that echoes what it receives; the chain from the echo ends at a message the attacker sent, so
   its `KD` comes after its `KU` (Tamarin's `hasForbiddenChain`);
@@ -128,27 +128,14 @@ example : (registry.replayFrom initialState echoed).isSome = true ∧
     normalDeduction registryNormalDeduction.tests echoed ∧
     ¬ DeconstructionFirst transparent registry.theory.argwise echoed := by decide +kernel
 
-/-- **The reception is dropped, and the deconstruction becomes constructions**: `'g'^~a` was
-built by `ku_exp('g', ~a)`, so `ku_mult(~a, ~b)` and `ku_exp('g', ~a*~b)` conclude what
-`d_exp_0` did, as `KU`; the `coerce` of it is left out. -/
-example : names (criteria.eliminate echoed) = ["fr", "gen_fresh", "pub", "ku_exp", "isend", "Echo", "fr", "gen_fresh", "ku_mult",
-      "ku_exp", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate echoed)).isSome = true ∧
-    (criteria.eliminate echoed).kuFreeLabels = echoed.kuFreeLabels ∧
-    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate echoed) := by
-  decide +kernel
-
 private theorem echoed_valid : registry.ValidTrace echoed :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_echoed : registry.ValidTrace (criteria.eliminate echoed) ∧
-    criteria.NonRedundant (criteria.eliminate echoed) ∧
-    (criteria.eliminate echoed).kuFreeLabels = echoed.kuFreeLabels :=
-  criteria.eliminate_spec echoed echoed_valid
+/-- The criteria keep a valid trace with the labels of `echoed`. -/
+theorem eliminate_echoed : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = echoed.kuFreeLabels :=
+  criteria.eliminate echoed echoed_valid
 
 /-! ### An atom of the exponent the attacker knows only inside an inverse of a pair -/
 
@@ -177,23 +164,33 @@ example : (registry.replayFrom initialState hidden).isSome = true ∧
     MergedBy GFact.isKD hidden ∧
     ¬ DeconstructionFirst transparent registry.theory.argwise hidden := by decide +kernel
 
+/-- The criterion's elimination with the group's block (`orderBlock`), from which its closure is
+built: the requirements' `eliminate` reads the block the closure's statement chooses, which the
+kernel does not evaluate. -/
+def eliminated (dt : GDetailedTrace S) : GDetailedTrace S :=
+  DeconstructionFirst.coerceKnown transparent
+    (DeductionOrder.simulateWith registry false registryNormalDeduction.tests.inT
+      registryNormalDeduction.tests.notFollows registryDeductionOrder.closure.forbidden
+      (Tamalean.Metatheory.Theories.DHGroup.orderBlock registry [registryPairingHead]
+        registryNormalDeduction.constructors) dt)
+
 /-- **The criterion's own elimination rebuilds the pair, and coerces none**: `d_inv_0` of the
 received inverse gives `KD(<~n, ~m>)`, both projections and a `coerce` of each name give the
 components, `ku_pair` rebuilds it; `ku_mult` builds the merged exponent (its inverse of the
 pair is known), and `ku_exp('g', ·)` concludes what `d_exp_0` did.  The reception of `'g'^~d`
 and the `coerce` of the result are left out. -/
-example : names (registryDeductionOrder.eliminate hidden) =
+example : names (eliminated hidden) =
     ["fr", "fr", "Hide", "irecv", "coerce", "fr", "gen_fresh", "pub", "ku_exp", "isend", "Echo",
       "d_inv_0", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "ku_mult", "ku_exp",
       "isend"] := by decide +kernel
 
-example : (registry.replayFrom initialState (registryDeductionOrder.eliminate hidden)).isSome =
+example : (registry.replayFrom initialState (eliminated hidden)).isSome =
       true ∧
-    (registryDeductionOrder.eliminate hidden).kuFreeLabels = hidden.kuFreeLabels ∧
+    (eliminated hidden).kuFreeLabels = hidden.kuFreeLabels ∧
     DeconstructionFirst transparent registry.theory.argwise
-      (registryDeductionOrder.eliminate hidden) ∧
-    normalDeduction registryNormalDeduction.tests (registryDeductionOrder.eliminate hidden) ∧
-    (registryDeductionOrder.eliminate hidden).all
+      (eliminated hidden) ∧
+    normalDeduction registryNormalDeduction.tests (eliminated hidden) ∧
+    (eliminated hidden).all
       (fun st => !transparentCoerce registry [registryPairingHead] st) = true := by
   decide +kernel
 

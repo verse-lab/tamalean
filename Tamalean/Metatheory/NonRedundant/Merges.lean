@@ -230,11 +230,12 @@ def mergeStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] (P : GFa
     (hPre : ∀ {dt dt' : GDetailedTrace Sig}, List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre where
   criterion := MergedBy P
-  eliminate := mergeEliminate P
-  valid _ hv _ := mergeEliminate_valid P hP hv
-  establishes dt _ _ := mergeEliminate_mergedBy P dt
-  preserves dt _ h := hPre (mergeEliminate_sublist P dt) h
-  labels dt _ _ := kuFreeLabels_mergeEliminate P dt
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := mergeEliminate P
+      valid _ hv _ := mergeEliminate_valid P hP hv
+      establishes dt _ _ := mergeEliminate_mergedBy P dt
+      preserves dt _ h := hPre (mergeEliminate_sublist P dt) h
+      labels dt _ _ := kuFreeLabels_mergeEliminate P dt }
 
 /-- **Tamarin's normal-form condition N5↑**: no step derives a `KU t` that an earlier step
 concluded. -/
