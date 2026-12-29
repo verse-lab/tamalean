@@ -39,7 +39,7 @@ open Tamalean.Engine
 
 open Tamalean.Metatheory.TextbookAttacker Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
-open Tamalean.Engine.SplitAttacker (isLayer)
+open Tamalean.Engine.SplitAttacker (inDestructorLayer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -332,7 +332,8 @@ theorem mem_baseEquations_of_eq {theories : List Theory} (ι : Interpretation th
     (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
     e ∈ baseEquations (images ι) ↔
       e ∈ T.equations.rename (ι.map (mem_of_baseTheories_eq hb)).fn := by
-  have hmem : ∀ T', T' ∈ theories → isLayer T' = false → T' = T := fun T' h hl => by
+  have hmem : ∀ T', T' ∈ theories → inDestructorLayer T' = false → T' = T :=
+    fun T' h hl => by
     have : T' ∈ baseTheories theories := List.mem_filter.2 ⟨h, by simp [hl]⟩
     rw [hb] at this
     exact List.mem_singleton.1 this
@@ -340,12 +341,12 @@ theorem mem_baseEquations_of_eq {theories : List Theory} (ι : Interpretation th
     Subtype.exists]
   constructor
   · rintro ⟨T', hT', he⟩
-    cases hl : isLayer T'
+    cases hl : inDestructorLayer T'
     · obtain rfl := hmem T' hT' hl
       simpa [hl] using he
     · simp [hl] at he
   · intro he
-    have hl : isLayer T = false := by
+    have hl : inDestructorLayer T = false := by
       have : T ∈ baseTheories theories := by rw [hb]; exact List.mem_singleton_self T
       simpa using (List.mem_filter.1 this).2
     exact ⟨T, mem_of_baseTheories_eq hb, by simpa [hl] using he⟩

@@ -14,6 +14,7 @@ public import Tamalean.Engine.Tactics.RegistryRecord
 public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Proof.Invariants.ExposureKernelForm
 public import Tamalean.Engine.Frontend.TheorySummary
+public import Tamalean.Engine.SplitAttacker.Sharing
 public import Tamalean.Spec.Model
 public meta import Tamalean.Engine.Frontend.TheorySummary
 public meta import Tamalean.Spec.Model
@@ -169,7 +170,9 @@ Surface conventions:
   An equation that restates one already in the theory (the same equation up to renaming of
   its variables, e.g. a builtin's) is accepted and not repeated, as Tamarin accepts it.  A
   second, different equation for the same head is an error: the layer takes one equation per
-  head;
+  head.  Theories share constructors only: a symbol that one theory defines (a head of its
+  equations, or any symbol of an equational builtin) occurs in no other theory's equations
+  (`SplitAttacker.SharesOnlyConstructors`);
 * **implicit pairing.**  As in Tamarin, every model has `pair/2`, `fst/1`, `snd/1` and the
   equations `fst(<x, y>) = x`, `snd(<x, y>) = y`, without declaring them: pairing
   (`Theories.Pairing.theory`) is the first of its theories, so its symbols, its equations and the
@@ -183,7 +186,9 @@ Surface conventions:
   pairing), with its
   arity: an undeclared symbol would otherwise enter the signature with no equations, and so
   silently weaken the attacker (`senc` without `sdec`).  A declared nullary function (`true`,
-  `c/0`) written as a bare identifier is that constant, never a rule variable, as in Tamarin;
+  `c/0`) written as a bare identifier is that constant, never a rule variable, as in Tamarin.
+  In an equation, a bare identifier spelled like a symbol of non-zero arity is a variable, as
+  in Tamarin, with a warning;
 * **wellformedness.**  Several of the rule checks of Tamarin's wellformedness check are
   errors here: a fact or action used with two arities, a fact used both persistent and
   linear, a variable used with two sorts in one rule (`n` and `~n` are two variables in
@@ -546,6 +551,8 @@ structure Tables where
   builtins : Array String := #[]
   /-- the model's theories, as the generated code names them, in the order of its theory list -/
   theoryList : Array String := #[]
+  /-- per theory of the list: how messages name it, and whether it is a layer -/
+  theoryLabels : Array (String × Bool) := #[]
   /-- the (at most one) base theory: a builtin's name (`diffie-hellman`, `xor`, `multiset`,
   `diffie-hellman-additive`), or the constant of a theory the model supplies -/
   theory : Option String := none
@@ -896,11 +903,6 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
     if reservedBuiltinNames.contains f then
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a reserved function name for \
         builtins, which Tamarin rejects in an equation"
-    -- The base theory's symbols: the model's equations are layered on it, which needs them over
-    -- symbols outside it (`RDisjoint`, `RTheory.withDestructors`).
-    if (← get).baseDecls.contains f then
-      throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of \
-        {(← get).baseName}, and the model's equations are layered on it, over symbols outside it"
   for k in ((equationalBuiltins.flatMap (·.operators)).map (·.1)).eraseDups.erase ``negT do
     if let some n := (collectKind k stx)[0]? then
       let (sym, op, _) := infixInfo k
@@ -909,6 +911,16 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
   if let some n := (collectKind ``negT stx)[0]? then
     throwErrorAt n[0] "tamarin_theory: `-` in an equation: `neg` is a builtin's symbol, which an \
       equation does not mention"
+
+/-- Warn about a bare identifier in an equation spelled like a function symbol of non-zero arity.
+It is a variable, as in Tamarin, since an application needs parentheses. -/
+def warnSymbolAsVariable (stx : Syntax) : GenM Unit := do
+  for n in collectKind ``varT stx do
+    let f := idName n[0]
+    if let some k := (← get).funArity.get? f then
+      if k > 0 then
+        logWarningAt n[0] m!"tamarin_theory: `{f}` in an equation is read as a variable, but \
+          `{f}/{k}` is a function symbol; rename the variable, or apply the symbol as `{f}(…)`"
 
 partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
@@ -1223,6 +1235,7 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
     if let some n := (collectKind ``indexedT side)[0]? then rejectIndexed n
     rejectSortedEquationVars side
     rejectBuiltinInEquation side
+    warnSymbolAsVariable side
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := idName lhs[0]
@@ -3169,20 +3182,29 @@ def delabTwinPosition : Delab := do
   unless (← getEnv).contains fc do failure
   return mkIdent (← unresolveNameGlobal fc)
 
+/-- The codes of the theories of the list (`SplitAttacker.Coded`): a builtin's position in
+`SplitAttacker.builtins`, read off its definition, or `none`. -/
+def theoryCodes (theoryList : Array String) : CommandElabM String := do
+  let some v := ((← getEnv).find? ``Tamalean.Engine.SplitAttacker.builtins).bind (·.value?)
+    | throwError "tamarin_theory: `SplitAttacker.builtins` has no definition"
+  let order := ((v.listLit?.map (·.2)).getD []).filterMap (·.constName?) |>.map toString
+  let code (t : String) : String := match order.idxOf? t with
+    | some i => s!"some {i}"
+    | none => "none"
+  return "[" ++ ", ".intercalate (theoryList.toList.map code) ++ "]"
+
 /-- **The model.**  `model` is what the theory states: its theories (`theories`), its protocol
 rules and its restrictions, against the Dolev–Yao attacker (`DYModel`), with its well-formedness
 decided by the kernel.  It is reducible, so that the instances over `protocolSig` serve the split
 attacker's statements over the twin of `Model.sig model.theories FA`.  The twin's rules
 (`protocolRules`) and restrictions rename back to the model's (`protocolRules_eq`,
-`restrictions_eq`, by the kernel).  `model_wellKinded` is the kernel's check
-that every equation of a layer is a destructor equation or a ground one.  `images` are the images
-under `interpretation` (`images_interpretation`).  The registry, emitted later, is the twin's
-split attacker, `SplitAttacker.registry` at `images` and the twin's rules: the default attacker's
-rules for the model's destructor equations, theory symbols and union symbols, then the protocol rules,
-with its flag that every rule is constructor-only: the engine's check of the model's rules against
-the destructors it infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which
-rule validity does not ask. -/
-def emitModel (ruleNames : Array String) (restricted : Bool) : CommandElabM Unit := do
+`restrictions_eq`, by the kernel).  `images` are the images under `interpretation`
+(`images_interpretation`).  `model_sharing` and `model_layersOk` are the conditions under which
+its equations form the destructor layer (`emitDestructors`): from the theories' `codes`
+(`model_codes`), the kernel decides the pairs and the checks that involve a theory other than a
+builtin. -/
+def emitModel (ruleNames : Array String) (restricted : Bool) (codes : String) :
+    CommandElabM Unit := do
   let names (ns : String) := ", ".intercalate (ruleNames.toList.map (ns ++ ·))
   emitCmd ("@[reducible] def model : Tamalean.Spec.DYModel FA where\n" ++
     "  theories := theories\n" ++
@@ -3203,11 +3225,56 @@ def emitModel (ruleNames : Array String) (restricted : Bool) : CommandElabM Unit
         by kernel_rfl")
   emitCmd ("theorem protocol_wf : protocolRules.all (fun lr => decide (lr.role = .protocol)) = \
     true :=\n  Tamalean.Metatheory.SplitAttacker.protocol_wf_numbered model protocolRules_eq")
-  emitCmd ("theorem model_wellKinded : " ++
-    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelImages} = true := by decide +kernel")
   emitCmd ("theorem images_interpretation : " ++
     s!"Tamalean.Metatheory.SplitAttacker.images {modelInterp} = {modelImages} :=\n" ++
     "  Tamalean.Metatheory.SplitAttacker.images_numberedInterp model symbols_eq images_eq")
+  emitCmd ("theorem model_codes : (theories.zip " ++ codes ++ ").map " ++
+    "Tamalean.Engine.SplitAttacker.Coded.theory = theories := by kernel_rfl")
+  emitCmd ("theorem model_sharing :\n" ++
+    "    Tamalean.Engine.SplitAttacker.SharesOnlyConstructors theories :=\n" ++
+    "  Tamalean.Engine.SplitAttacker.sharesOnlyConstructors_of_coded model_codes\n" ++
+    "    (by decide +kernel)")
+  emitCmd ("theorem model_layersOk : Tamalean.Engine.SplitAttacker.LayersOk theories :=\n" ++
+    "  Tamalean.Engine.SplitAttacker.layersOk_of_coded model_codes (by decide +kernel)")
+
+/-- The arguments under which the model's layers come from sharing
+(`SplitAttacker.destructorsOf`): its images, the numbering's left inverse, and the conditions. -/
+def sharingArgs : String :=
+  "images_interpretation (Tamalean.Metatheory.SymbolRenaming.ofNumbered_toNumbered _) " ++
+    "model_sharing model_layersOk"
+
+/-- **The destructors, from the theory.**  The model's destructor equations and their layer
+(`destructors`, from the theories' images by `SplitAttacker.destructorsOf`), an instance, from
+which the engine reads the destructors (`Destructors`, `DestructorRules.instDestructors`): the
+heads of the layer's equations.  The signature does not name them.  The equations are valid rewrite
+rules for these destructors (`GRewriteRule.valid`, by `rfl`), and the attacker's deconstruction
+rules are theirs (`axioms`).  Every equation of a layer is a destructor equation or a ground one
+(`model_wellKinded`), by sharing and the layers' checks.  The registry, emitted later, is the
+twin's split attacker, `SplitAttacker.registry` at `images` and the twin's rules: the default
+attacker's rules for the model's destructor equations, theory symbols and union symbols, then the
+protocol rules, with its flag that every rule is constructor-only: the engine's check of the
+model's rules against the destructors it infers from the model's theory
+(`SplitAttacker.protocolConstructorOnly`), which rule validity does not ask. -/
+def emitDestructors (axiomDefs : Array (String × String)) : CommandElabM Unit := do
+  for (_, axDef) in axiomDefs do emitCmd axDef
+  let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
+  emitCmd ("instance destructors : DestructorRules protocolSig.toGTermSignature :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.destructorsOf {sharingArgs} [{axiomNames}]")
+  let lawfulAxioms := String.intercalate ", " (axiomDefs.toList.map fun (n, _) => s!"⟨{n}, rfl⟩")
+  emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{lawfulAxioms}]"
+  emitCmd ("theorem model_wellKinded : " ++
+    s!"Tamalean.Metatheory.SplitAttacker.wellKinded {modelImages} = true :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.wellKinded_of_layers {sharingArgs}\n" ++
+    "    Tamalean.Metatheory.SplitAttacker.destructorsOf_rules")
+
+/-- The proof that the layer `sub` names leaves the base rewrite theory alone (`DisjointFrom`):
+from sharing and the layers' checks, given the kernel's check over the twin's symbols that the
+base moves only base theories' symbols. -/
+def disjointProof (sub : String) : String :=
+  s!"(Tamalean.Metatheory.SplitAttacker.disjointFrom_of_layers {sharingArgs}\n" ++
+    s!"      Tamalean.Metatheory.SplitAttacker.{sub}\n" ++
+    "      (Tamalean.Metatheory.SplitAttacker.movesOnlyBase_of_check\n" ++
+    "        (Tamalean.Metatheory.SymbolRenaming.ofNumbered_toNumbered _) (by decide +kernel)))"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -3228,21 +3295,19 @@ model without the ground equations, as Tamarin has one theory with all of a mode
 The registry gets its `ModuloTheory`, `RegistryEvidence` and `HasRedundancyCriteria` instances.
 The ground equations are neither destructors nor `axioms` (so they give no destruction rule), and
 their symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
-re-checked by `decide`. -/
+given by sharing and the layers' checks. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (ruleNames : String) (restricted : Bool) : CommandElabM Unit := do
   for (_, axDef) in groundDefs do emitCmd axDef
-  emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
-    "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
-    "  rhs_ground := by decide\n" ++
-    "  heads_nodup := by decide\n" ++
-    "  args_freshFree := by decide")
+  emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature :=\n" ++
+    s!"  Tamalean.Metatheory.SplitAttacker.groundRulesOf {sharingArgs} [" ++
+    String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]")
   let (base, composable) := baseRTheory tables.theory
   emitCmd ("abbrev equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
-    "  destructors.addGround groundRules (by decide)")
+    "  destructors.addGround groundRules Tamalean.Metatheory.SplitAttacker.heads_of_layers")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-    s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
-      ⟨by decide, by decide, by decide⟩")
+    s!"  RTheory.withDestructors ({base}) equationRules ({composable})\n    " ++
+    disjointProof "addGround_sub")
   emitCmd s!"abbrev registry : GRuleRegistry protocolSig := {splitRegistry}"
   emitModelTheory "GTheory.ofRTheory rtheory" tables.baseConst
   let thys := theorySymbolsName tables
@@ -3353,6 +3418,31 @@ def emitTheorySymbols (c : String) : CommandElabM Unit := do
   emitCmd (s!"def theorySymbols : {S} protocolSig.toGTermSignature :=\n  \{ {src} with " ++
     ", ".intercalate (fields.map fun (f, n) => s!"{f} := Fun.{ctorId n}") ++ " }")
 
+/-- **Constructor sharing and the layers' own checks** (`SplitAttacker.SharesOnlyConstructors`,
+`SplitAttacker.LayersOk`), which the model's proofs decide: evaluated on the theory list, for a
+message that names the symbol and the theories. -/
+def checkSharing : GenM Unit := do
+  let t ← get
+  let ts := "[" ++ ", ".intercalate t.theoryList.toList ++ "]"
+  let eval (fn : String) : GenM (List String) := liftTermElabM do
+    evalStrings (← elabGenerated s!"Tamalean.Engine.SplitAttacker.{fn} {ts}")
+  let label (i : String) : String × Bool := t.theoryLabels.getD i.toNat! ("a theory", true)
+  if let [f, i, j] := ((← eval "sharingClashes").headD "").splitOn " " then
+    let (li, layerI) := label i
+    let (lj, layerJ) := label j
+    let defined := if layerI then s!"heads an equation of {li}" else s!"is a symbol of {li}"
+    let occurs := if layerJ then s!"occurs in an equation of {lj}" else s!"is a symbol of {lj}"
+    throwError "tamarin_theory: `{f}` {defined} and {occurs}; theories may share constructors, \
+      but not a symbol that one of them defines"
+  match ((← eval "layerProblems").headD "").splitOn " " with
+  | ["twice", f, i] => throwError "tamarin_theory: two equations for `{f}` in {(label i).1}; \
+      the destructor layer takes one equation per head symbol"
+  | ["below", f, i] => throwError "tamarin_theory: `{f}` heads an equation of {(label i).1} and \
+      occurs below the root of one of its equations"
+  | ["rule", i] => throwError "tamarin_theory: the equations of {(label i).1} are not rules of the \
+      destructor layer"
+  | _ => pure ()
+
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: its facts and
 actions, its theory list and signature, one constant per function symbol, one
 `GLawfulProtocolRule` per rule, the equations, the model (`emitModel`), then the registry and what
@@ -3392,7 +3482,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
           supplied := S?.map fun S => { theory := c, symbols := S, info }
           baseDecls := info.decls.map (·.1)
           deconstructed := info.deconstructed }
-      modify fun t => { t with theoryList := t.theoryList.push c.toString }
+      modify fun t => { t with theoryList := t.theoryList.push c.toString
+                               theoryLabels := t.theoryLabels.push (label, info.layer) }
     addTheory "pairing" pairingTheory.1 (.ofLines (theorySummary pairingTheory.2)) .missing ""
     for T in theories, (c, info, S?) in supplied do
       if (← get).theoryList.contains c.toString then continue
@@ -3420,28 +3511,17 @@ def elabTheory (nm : Name) (items : Array Syntax)
     let mut groundDefs : Array (String × String) := #[]
     -- the model's own equations, each once, as its own theory lists them
     let mut own : Array String := #[]
-    -- per head: the kind and the text of its equation, to recognize restatements
-    let mut seen : Std.HashMap String (EqKind × String) := {}
+    -- per head: the text of its equations, to recognize restatements
+    let mut seen : Std.HashMap String (Array String) := {}
     let layerCount := (← get).builtinEqs.size
     let eqs ← theoryEquations items
     for eq in eqs, idx in [0:eqs.size] do
       modify fun t => { t with usedSyms := #[] }
       let (kind, axName, axDef, pair) ← genEq eq[0] eq[2]
       let f := idName eq[0][0]
-      if let some (k, d) := seen.get? f then
-        -- the same equation again (up to renaming its variables): Tamarin accepts it
-        if d == axDef then continue
-        -- A ground equation's head must stay a constructor: it cannot also head a
-        -- destructor equation.  (Everything else the layer needs is re-checked by `decide`.)
-        if k != kind then
-          throwErrorAt eq "tamarin_theory: `{f}` heads both a destructor equation and a ground \
-            equation; a ground equation's head must be a constructor"
-        if kind == .ground then
-          throwErrorAt eq "tamarin_theory: a second ground equation for `{f}` — at most \
-            one ground equation per head symbol is supported"
-        throwErrorAt eq "tamarin_theory: a second, different equation for the destructor \
-          `{f}` — the destructor layer takes one equation per destructor"
-      seen := seen.insert f (kind, axDef)
+      -- the same equation again (up to renaming its variables): Tamarin accepts it
+      if (seen.getD f #[]).contains axDef then continue
+      seen := seen.insert f ((seen.getD f #[]).push axDef)
       if idx ≥ layerCount then
         own := own.push pair
         -- the symbols of the model's own equations are its own theory's too
@@ -3471,7 +3551,9 @@ def elabTheory (nm : Name) (items : Array Syntax)
         (t.ownDecls.toList.map fun f => s!"⟨{f.quote}, {t.funArity.getD f 0}⟩")
       let ownTheory := s!"Tamalean.Spec.Theories.ConstructorSystem.theory [{decls}]\n      [" ++
         ", ".intercalate own.toList ++ "]"
-      set { t with theoryList := t.theoryList.push ownTheory }
+      set { t with theoryList := t.theoryList.push ownTheory
+                   theoryLabels := t.theoryLabels.push ("the model's own theory", true) }
+    checkSharing
     return (ruleDefs, axiomDefs, groundDefs, own)
   let ((ruleDefs, axiomDefs, groundDefs, _), tables) ←
     try gen.run { warnAt } catch ex => throw (← relocate ex)
@@ -3497,21 +3579,6 @@ def elabTheory (nm : Name) (items : Array Syntax)
   for (_, twin, own) in ruleDefs do
     for c in own do emitCmd c
     for c in twin do emitCmd c
-  -- **The destructors, from the theory.**  The model's destructor equations and their layer
-  -- (`destructors`), an instance, from which the engine reads the destructors (`Destructors`,
-  -- `DestructorRules.instDestructors`): the heads of the layer's equations
-  -- (`DestructorRules.isDestructor`).  The signature does not name them.  The equations are valid
-  -- rewrite rules for these destructors (`GRewriteRule.valid`, by `rfl`), and the attacker's
-  -- deconstruction rules are theirs (`axioms`).
-  for (_, axDef) in axiomDefs do emitCmd axDef
-  let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
-  emitCmd ("instance destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
-    s!"  rules := [{axiomNames}]\n" ++
-    "  rhs_admitted := by decide\n" ++
-    "  heads_nodup := by decide\n" ++
-    "  args_freshFree := by decide")
-  let lawfulAxioms := String.intercalate ", " (axiomDefs.toList.map fun (n, _) => s!"⟨{n}, rfl⟩")
-  emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{lawfulAxioms}]"
   let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
   let ruleIds := ruleDefs.map (·.1)
   -- **The base theory's symbols reach the attacker.**  Under a base theory with cancellation
@@ -3532,7 +3599,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- union, and one certificate covers it.  Pairing guarantees that there are destructor
   -- equations.  The theory's restrictions, then the model.
   let restricted ← restrictions tables
-  emitModel ruleIds restricted
+  emitModel ruleIds restricted (← theoryCodes tables.theoryList)
+  emitDestructors axiomDefs
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
     emitGroundModel tables groundDefs ruleNames restricted
@@ -3540,8 +3608,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     return tables
   let (base, composable) := baseRTheory tables.theory
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-    s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-      ⟨by decide, by decide, by decide⟩")
+    s!"  RTheory.withDestructors ({base}) destructors ({composable})\n    " ++
+    disjointProof "destructorsOf_sub")
   -- With no base theory the combined normalizer is *structural*: it fixes the atoms and is
   -- argument-wise at every non-destructor symbol.  That is what keeps the checker's reduction
   -- gates sharp (`ConstructorLaws.lean`).  Over a base theory the base is deliberately

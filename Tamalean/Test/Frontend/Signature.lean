@@ -228,12 +228,41 @@ rule R: [ Fr(~k) ] --> [ Out(~k) ]
 end
 
 /--
-error: tamarin_theory: a second, different equation for the destructor `fst` — the destructor layer takes one equation per destructor
+error: tamarin_theory: `fst` heads an equation of pairing and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
 -/
 #guard_msgs in
 tamarin_theory FsErrPairEq
 equations: fst(<x, y>) = y
 rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+/--
+error: tamarin_theory: `sdec` heads an equation of builtin `symmetric-encryption` and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
+-/
+#guard_msgs in
+tamarin_theory FsErrHeadInArg
+builtins: symmetric-encryption
+functions: f/1
+equations: f(sdec(x, y)) = x
+rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+/--
+error: tamarin_theory: `g` heads an equation of the model's own theory and occurs below the root of one of its equations
+-/
+#guard_msgs in
+tamarin_theory FsErrOwnNested
+functions: f/1, g/1
+equations: f(g(x)) = x, g(y) = y
+rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+-- a constructor of a builtin (`pk`) in the model's own equation
+tamarin_theory FsSharePk
+builtins: asymmetric-encryption
+functions: sg/2, ver/2
+equations: ver(sg(m, sk), pk(sk)) = m
+rule R: [ Fr(~k) ] --> [ Out(pk(~k)) ]
 end
 
 /--

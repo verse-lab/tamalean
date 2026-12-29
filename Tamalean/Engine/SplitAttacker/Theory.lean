@@ -7,8 +7,8 @@ public import Tamalean.Spec.Model.Theory
 
 The split attacker reads a theory by the shape of its equations and rules, never by its name.  A
 theory whose equations all have the shape `f(args) = x`, with `x` a variable, or `f(args) = c`,
-with `c` a nullary symbol, is a *layer* (`isLayer`): its equations lie on top of the others.
-Every other theory is a *base* theory.  Its symbols get the theory deconstructions
+with `c` a nullary symbol, is a *layer* (`inDestructorLayer`): its equations lie on top of the
+others.  Every other theory is a *base* theory.  Its symbols get the theory deconstructions
 (`deconstructed`), except its union symbols: those its attacker rules take apart, read off the
 rules' shape `[K(f(x, y))] --> [K(x)]` (`takeApartSymbol?`).  The split attacker
 (`Tamalean/Metatheory/SplitAttacker/Model.lean`) and the frontend read these.
@@ -33,7 +33,7 @@ def isDestructorShape {TSig : GTermSignature} : GTermPattern TSig × GTermPatter
 
 /-- **A layer**: a theory whose equations all have the shape of a destructor equation or of a
 ground one. -/
-def isLayer (T : Theory) : Bool :=
+def inDestructorLayer (T : Theory) : Bool :=
   T.equations.all fun e => isDestructorShape e || isGround e
 
 /-- **The union a rule takes apart**: `f`, when the rule is `[K(f(x, y))] --> [K(x)]`, with `x` and
@@ -52,6 +52,6 @@ def unionSymbolsOf (T : Theory) : List (Decl.tsig T.decls).FunSym :=
 /-- The symbols of a theory that get the theory deconstructions (`d_exp`, `d_xor`), in its order
 (plans name rules by position): none for a layer, else its symbols but its union symbols. -/
 def deconstructed (T : Theory) : List (Decl.tsig T.decls).FunSym :=
-  if isLayer T then [] else (Decl.tsig T.decls).funSymbols.removeAll (unionSymbolsOf T)
+  if inDestructorLayer T then [] else (Decl.tsig T.decls).funSymbols.removeAll (unionSymbolsOf T)
 
 end Tamalean.Engine.SplitAttacker

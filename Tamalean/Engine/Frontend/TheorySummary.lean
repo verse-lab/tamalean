@@ -42,7 +42,7 @@ end
 (`SplitAttacker.deconstructed`), and `rule NAME` per attacker rule. -/
 def theorySummary (T : Theory) : List String :=
   T.decls.map (fun d => s!"decl {d.name} {d.arity}") ++
-  (if SplitAttacker.isLayer T then ["layer"] else []) ++
+  (if SplitAttacker.inDestructorLayer T then ["layer"] else []) ++
   T.equations.map (fun e => s!"eq {patternSurface e.1} = {patternSurface e.2}") ++
   (SplitAttacker.deconstructed T).map (fun f => s!"deconstructed {f.1.name}") ++
   T.attackerRules.map (fun r => s!"rule {r.rule.name}")

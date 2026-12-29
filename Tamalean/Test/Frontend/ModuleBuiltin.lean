@@ -294,13 +294,26 @@ rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
 /--
-error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-additive`, and the model's equations are layered on it, over symbols outside it
+error: tamarin_theory: `gmult` is a symbol of builtin `diffie-hellman-additive` and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
 -/
 #guard_msgs in
 tamarin_theory FbErrEq
 builtins: diffie-hellman-additive
 functions: f/1
 equations: f(gmult(x, y)) = x
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+warning: tamarin_theory: `gmult` in an equation is read as a variable, but `gmult/2` is a function symbol; rename the variable, or apply the symbol as `gmult(…)`
+---
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+-/
+#guard_msgs in
+tamarin_theory FbWarnBareSymbol
+builtins: diffie-hellman-additive
+functions: f/2
+equations: f(gmult, y) = y
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
