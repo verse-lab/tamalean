@@ -372,9 +372,17 @@ inductive EqsFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx
       (l, r) ∈ ctxEqPairs registry.theory ctx →
       unionSplit registry.theory fresh pub (afterDefs registry.theory ctx l)
         (afterDefs registry.theory ctx r) = some Es → E ∈ Es → EqsFrom registry ctx true E
-  /-- Pairs of metavariables (`splitEq`, `splitAtoms`). -/
+  /-- Pairs of metavariables (`splitEq`). -/
   | names {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       (∀ e ∈ E, (∃ x, e.1 = .metaVar x) ∧ ∃ y, e.2 = .metaVar y) → EqsFrom registry ctx b E
+  /-- Pairs of atoms of the context's equation `l = r` after its definitions, each a metavariable
+  or a name of its sides (`splitAtoms`). -/
+  | atoms {b : Bool} {l r : Sig.GTermPattern} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (l, r) ∈ ctxEqPairs registry.theory ctx →
+      (∀ e ∈ E, ∀ x ∈ [e.1, e.2], (∃ y, x = .metaVar y) ∨
+        x ∈ patNames (afterDefs registry.theory ctx l) ++
+          patNames (afterDefs registry.theory ctx r)) →
+      EqsFrom registry ctx b E
   /-- The arguments at one position of the premises of two nodes of the context
   (`injectiveMono`, at a constant position of an injective fact). -/
   | premiseArgs {i j : TimeMetaId} {l l' p : Nat} {n m : Node Sig} {P Q : GFactPattern Sig}

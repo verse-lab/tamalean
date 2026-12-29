@@ -2423,7 +2423,7 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_generic :
 " ++
-    s!"    Tamalean.Metatheory.Normalization.Generic ({registry}).theory.normTerm :=
+    s!"    Tamalean.Engine.Normalization.Generic ({registry}).theory.normTerm :=
 " ++
     s!"  Tamalean.Engine.ModuloTheory.generic {registry} (by decide +kernel)")
   let namesKept := s!"set_option Elab.async false in

@@ -830,22 +830,28 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier regis
     rw [resolveN_sound registry.theory tv hdefs n, resolveN_sound registry.theory tv hdefs n]
     exact hpair
   have hfresh := freshMetasR_sound registry hview hdefs n
+  have hpubs := pubMetasR_sound registry hview hdefs n
   split at hred
-  · rename_i As hfa
+  · rename_i tbl As hfa
     simp only [Option.some.injEq] at hred
     subst hred
     obtain ⟨A, hA, hApairs, hAreps⟩ := fittingAssignments_sound registry.theory tv hdefs n
-      (negEqs_sound registry henv) hfresh hres hfa
-    refine ⟨assignmentBranch registry.theory next ctx A, List.mem_map_of_mem hA,
+      (negEqs_sound registry henv) hfresh hpubs hres hfa
+    refine ⟨assignmentBranch registry.theory next ctx tbl A, List.mem_map_of_mem hA,
       .append hnext henv fun c hc => ?_⟩
-    simp only [List.mem_append, List.mem_map, List.mem_filter, List.mem_flatMap,
-      ] at hc
-    rcases hc with ⟨q, ⟨hq, -⟩, rfl⟩ | ⟨a, ha, b, ⟨hb, hlt⟩, rfl⟩
-    · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-        GTheory.TermEq] using hApairs q hq
+    simp only [List.mem_append, List.mem_map, List.mem_filter, List.mem_flatMap] at hc
+    rcases hc with ⟨q, ⟨hq, -⟩, rfl⟩ | ⟨a, ⟨ha, hpa⟩, b, ⟨hb, hlt⟩, rfl⟩
+    · have hpq := hApairs q hq
+      unfold atomEq
+      split
+      · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+          GTheory.TermEq] using hpq.symm
+      · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+          GTheory.TermEq] using hpq
     · have hne : a ≠ b := by
         intro h; subst h; simp at hlt
       have := hAreps a (mem_repsOf.mp ha) b (mem_repsOf.mp hb) hne
+      rw [nameOf_of_any_false (by simpa using hpa)] at this
       simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
   · obtain ⟨Es, hEs, rfl⟩ := Option.map_eq_some_iff.mp hred
     obtain ⟨E, hE, hEeq⟩ :=

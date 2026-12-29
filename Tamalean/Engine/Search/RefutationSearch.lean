@@ -3392,9 +3392,13 @@ beyond this the binary `splitEq` takes over). -/
 def maxSplitAtoms : Nat := 6
 
 /-- `splitAtoms l r` for each equation of the context whose sides, after substituting the
-definitions, still differ under the open comparison and are over fresh-sorted metavariables only
-(at most `maxSplitAtoms`), or are split at a union with at most `maxSplitAtoms` elements on the
-side that is distributed (`unionSide?`). -/
+definitions, still differ under the open comparison and are over metavariables sorted fresh, or
+fresh and public where the carrier is generic and the sides apply no destructor, with at most
+`maxSplitAtoms` of them and of the names that may join them (`nameTable`); or are split at a union
+with at most `maxSplitAtoms` elements on the side that is distributed (`unionSide?`).  Where a
+group heads a side, the equation is split here only over fresh-sorted metavariables and no name:
+the split of two of its atoms (`groupAtomMoves`) separates the rest.  The splits that join a
+public metavariable or a name are offered only where no other is. -/
 def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -3402,17 +3406,29 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
-  let eqs := (ctxEqPairs registry.theory ctx).filter fun (l, r) =>
+  let pub := pubMetasR defs n ctx
+  -- `some true` for a split over fresh-sorted metavariables and no name, or at a union;
+  -- `some false` for one that joins public metavariables or names; `none` for no split
+  let rank : Sig.GTermPattern × Sig.GTermPattern → Option Bool := fun (l, r) =>
     let l' := resolveN defs n l
     let r' := resolveN defs n r
     let ms := (l'.metas ++ r'.metas).eraseDups
-    !openEq registry.theory l' r' &&
-      (!(!(ms.all (fresh.contains ·)) || decide (maxSplitAtoms < ms.length)
-          || l'.freshCeil != 0 || r'.freshCeil != 0)
-        || match unionSide? registry.theory fresh (pubMetasR defs n ctx) l' r' with
-          | some (u, _, r) => decide ((unionParts u r).length ≤ maxSplitAtoms)
-          | none => false)
-  eqs.eraseDups.map fun (l, r) => .splitAtoms l r
+    let sp := splitsPublic fresh l' r'
+    let tbl := nameTable sp l' r'
+    let grouped := registry.theory.groups.any fun G => G.headed l' || G.headed r'
+    if openEq registry.theory l' r' then none
+    else if ms.all (fun m => fresh.contains m || pub.contains m)
+        && (!sp || (l'.constructorOnly && r'.constructorOnly && registry.theory.generic))
+        && (!grouped || (!sp && tbl.isEmpty))
+        && decide (ms.length + tbl.length ≤ maxSplitAtoms) then some (!sp && tbl.isEmpty)
+    else match unionSide? registry.theory fresh pub l' r' with
+      | some (u, _, r) => if decide ((unionParts u r).length ≤ maxSplitAtoms) then some true
+          else none
+      | none => none
+  let eqs := (ctxEqPairs registry.theory ctx).eraseDups
+  let plain := eqs.filter (rank · == some true)
+  (if plain.isEmpty then eqs.filter (rank · == some false) else plain).map fun (l, r) =>
+    .splitAtoms l r
 
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families

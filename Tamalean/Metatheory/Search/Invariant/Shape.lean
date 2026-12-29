@@ -1527,6 +1527,20 @@ theorem unionOf_passes {u : Sig.FunSym} (happ : P.app u 2 = true) :
       simp [GTermPattern.passes_func, happ, h p List.mem_cons_self, hq]
 
 omit [RegistryEvidence registry] in
+/-- A name of a pattern that passes the test passes it. -/
+theorem GTermPattern.passes_of_mem_patNames {p x : Sig.GTermPattern} (hp : p.passes P = true)
+    (hx : x ∈ patNames p) : x.passes P = true := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => simp [patNames] at hx
+  | fresh n => simp only [patNames, List.mem_singleton] at hx; subst hx; exact hp
+  | const c => simp only [patNames, List.mem_singleton] at hx; subst hx; exact hp
+  | func f args ih =>
+      rw [patNames_func, List.mem_flatMap] at hx
+      obtain ⟨a, ha, hx⟩ := hx
+      simp only [GTermPattern.passes, Bool.and_eq_true, GTermPattern.passesList_eq,
+        List.all_eq_true] at hp
+      exact ih a ha (hp.2 a ha) hx
+
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
 two ends of a chain, after the definitions too, the equations of a variant's case, where the
@@ -1558,6 +1572,20 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
       obtain ⟨⟨x, hx⟩, ⟨y, hy⟩⟩ := hE e he
       rw [hx, hy]
       exact ⟨rfl, rfl⟩
+  | @atoms _ l r _ hp hE =>
+      have hb := ctxEqPairs_passes registry.theory hctx _ hp
+      have hl := hctx.afterDefs registry.theory hb.1
+      have hr := hctx.afterDefs registry.theory hb.2
+      have hx : ∀ x : Sig.GTermPattern, ((∃ y, x = .metaVar y) ∨
+          x ∈ patNames (afterDefs registry.theory ctx l) ++
+            patNames (afterDefs registry.theory ctx r)) → x.passes P = true := by
+        rintro x (⟨y, rfl⟩ | hx)
+        · rfl
+        · rcases List.mem_append.mp hx with hx | hx
+          · exact GTermPattern.passes_of_mem_patNames hl hx
+          · exact GTermPattern.passes_of_mem_patNames hr hx
+      intro e he
+      exact ⟨hx _ (hE e he _ (by simp)), hx _ (hE e he _ (by simp))⟩
   | premiseArgs hn hP hm hQ hs ht =>
       intro e he
       simp only [List.mem_singleton] at he

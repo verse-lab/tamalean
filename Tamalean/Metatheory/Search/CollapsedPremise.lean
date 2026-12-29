@@ -52,7 +52,7 @@ namespace Tamalean.Metatheory.Normalization
 open Tamalean.Engine Tamalean.Engine.Normalization
 
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 

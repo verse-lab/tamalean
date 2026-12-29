@@ -229,12 +229,6 @@ def certificate (_registry : GRuleRegistry Sig) [RegistryCarrier _registry]
 
 /-! ## The valuation -/
 
-/-- The public names of a term. -/
-def termConsts {TSig : GTermSignature} : GTerm TSig → List String
-  | .fresh _ => []
-  | .const c => [c]
-  | .func _ args => args.attach.flatMap fun ⟨a, _⟩ => termConsts a
-
 /-- The public names of a pattern. -/
 def patConsts {TSig : GTermSignature} : GTermPattern TSig → List String
   | .metaVar _ | .fresh _ => []
