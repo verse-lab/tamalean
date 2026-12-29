@@ -300,7 +300,7 @@ example : ModuloTheory.HoldsNonRedundant registry
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
 theorem attacker_name_not_sent :
-    ¬ (ModuloTheory.Holds registry
+    ¬ (TraceFormula.Holds registry
       (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify
 
@@ -310,7 +310,7 @@ theorem initiator_alone :
   certify
 
 /-- Some initiator generates a nonce: `exists-trace "Ex n #i. Fresh(n) @ i"`. -/
-theorem initiator_starts : ModuloTheory.Sat registry
+theorem initiator_starts : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
 
@@ -332,14 +332,14 @@ def startedNonce : protocolSig.GTermPattern := .metaVar ⟨0⟩
 def startedFormula : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [startedNonce]) ⟨0⟩))
 
-theorem initiator_starts_named : ModuloTheory.Sat registry startedFormula := by
+theorem initiator_starts_named : TraceFormula.Sat registry startedFormula := by
   certify
 
 /-- `running_implies_fresh`'s formula, named. -/
 def runningFreshFormula : TraceFormula protocolSig :=
   tamarinFormula All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j
 
-theorem running_implies_fresh_named : ModuloTheory.Holds registry runningFreshFormula := by
+theorem running_implies_fresh_named : TraceFormula.Holds registry runningFreshFormula := by
   certify
 
 /--
@@ -475,7 +475,7 @@ can be supplied with `witness w`.
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
-example : ¬ (ModuloTheory.Holds registry
+example : ¬ (TraceFormula.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   certify
 
@@ -507,7 +507,7 @@ example : ModuloTheory.SatNonRedundant registry
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
 theorem ku_logged_twice :
-    ¬ (ModuloTheory.Holds registry
+    ¬ (TraceFormula.Holds registry
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
@@ -523,7 +523,7 @@ example : ¬ model.Holds (tamarinFormula All A B k #i. Register(A, B, k) @ #i
 error: certify: no trace satisfies the formula: the search found a proof of its negation
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry
+example : TraceFormula.Sat registry
     (.exT ⟨0⟩ (.and (.action (.ProtoAction .Finish []) ⟨0⟩)
       (.neg (.action (.ProtoAction .Finish []) ⟨0⟩)))) := by
   certify
@@ -580,7 +580,7 @@ constraints: (∃#0. Finish() @ #0); ⊤
 (supply the trace by hand with `witness w`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+example : TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify 2
 
 /-! ## Two steps that take one fresh name
@@ -630,7 +630,7 @@ theorem nonce_not_secret_without_escape :
 the responder's input leads back to the initiator's send: the two `registerPsk` steps, and then
 the two `i1Send` steps, are identified, and the leaf gives the happy path. -/
 theorem executable :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+    TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
 /--

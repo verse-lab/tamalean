@@ -335,7 +335,7 @@ example : XorPairGap.secret_s := by
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
-note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
+note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ TraceFormula.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (41 steps):
   1. open the witness of (∃#1. K(~?14) @ #1) → K(~?14) @ #2
   2. `origin K` — the step that emitted K(~?14) → isend at #2
@@ -471,7 +471,7 @@ example : model.Holds
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
-note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
+note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ TraceFormula.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (11 steps):
   1. `origin KU` — the step that emitted KU(pair($1, ~?8)) → case 1 of 2: kd_sdec at #11
   2. substitute senc(pair($1, ~?8), ~?7) for ?3, which the context defines so
@@ -538,7 +538,7 @@ open MinimalPSK in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify_all_traces
 

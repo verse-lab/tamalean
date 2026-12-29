@@ -254,8 +254,7 @@ example : ModuloTheory.HoldsNonRedundant registry kuPair := by
 
 /-- **Over every trace the lemma is false**: on the concrete trace the attacker logs
 `KU(<'1', ~n>)` at `#8`, and `KU(~n)` nowhere. -/
-theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
-  rw [ModuloTheory.holds_iff registry kuPair]
+theorem ku_pair_component_fails : ¬ TraceFormula.Holds registry kuPair := by
   intro h
   have hφ := h dt dt_valid.1 dt_valid.2
   have hku : ∀ j (hj : j < dt.length), GAction.KU n ∉ dt[j].label := by decide +kernel
@@ -280,7 +279,7 @@ alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal
 construction and normal deduction at the symbols of a theory (a model over Diffie-Hellman or xor),
 which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which
 needs no such proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
 -/
@@ -470,8 +469,7 @@ example : ModuloTheory.HoldsNonRedundant registry kuPair := by
 
 /-- **Over every trace the lemma is false**: the attacker logs `KU(<'1', ~n>)` at `#7`, and
 `KU(~n)` nowhere. -/
-theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
-  rw [ModuloTheory.holds_iff registry kuPair]
+theorem ku_pair_component_fails : ¬ TraceFormula.Holds registry kuPair := by
   intro h
   have hφ := h dt dt_valid.1 dt_valid.2
   have hku : ∀ j (hj : j < dt.length), GAction.KU n ∉ dt[j].label := by decide +kernel
@@ -565,7 +563,7 @@ info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConfli
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-theorem dh_secret : ModuloTheory.Holds DhSecret.registry
+theorem dh_secret : TraceFormula.Holds DhSecret.registry
     (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 
@@ -576,7 +574,7 @@ info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConfli
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-theorem xor_secret : ModuloTheory.Holds XorSecret.registry
+theorem xor_secret : TraceFormula.Holds XorSecret.registry
     (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 

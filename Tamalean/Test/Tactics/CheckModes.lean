@@ -81,7 +81,7 @@ warning: declaration uses `sorry`
 set_option tamalean.check "none" in
 /-- The trace of an exists-trace lemma, checked by nobody. -/
 example :
-    ModuloTheory.Sat registry.textbook
+    TraceFormula.Sat registry
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 

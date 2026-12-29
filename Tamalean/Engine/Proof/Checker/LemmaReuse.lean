@@ -14,7 +14,7 @@ side, and one both sides of which are fixed must hold in the branch
 (`Refutation.Search.guardedOf`, `Refutation.Search.matchEqGuards`).  Here a proved
 trace-formula lemma becomes a `ReusableLemma`: its closed NNF.  Its certificate,
 `ReusableLemma.Holds`, is that it holds on every valid trace; a lemma made from a proof
-(`ReusableLemma.ofHolds`, `ofModuloHolds`) has it (`ofHolds_holds`, `ofModuloHolds_holds`), which
+(`ReusableLemma.ofHolds`) has it (`ofHolds_holds`), which
 the tactics take; another lemma registers it as an instance of `CertifiedLemma`.  Seeding a lemma (`ReusableLemma.seed`,
 which takes the certificate) adds it to a refutation's context as a formula constraint, with its variables moved above the context's (`shiftM`/`shiftT`), so that
 instantiating it (`Reduction.instantiate`) can substitute the context's terms under its binders
@@ -34,7 +34,7 @@ not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 
 A lemma proved under restrictions holds only on the traces they admit: it is not seeded, but
 added to the restrictions of a goal whose restrictions contain its own
-(`ReusableLemma.ofHoldsUnder`, `ofTextbookUnder`, `Metatheory/NonRedundant/RestrictedReuse.lean`),
+(`ReusableLemma.ofHoldsRestricted`, `Metatheory/NonRedundant/RestrictedReuse.lean`),
 by `certify` and `certify_all_traces` on the statement, before they enter it.
 
 The proofs about these definitions are in `LemmaReuseSound.lean`.

@@ -85,7 +85,7 @@ info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify
 
@@ -98,7 +98,7 @@ info: certify: census: solveAction 4, substitute 3, substituteSlot 2, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .searchOrder
 
@@ -110,7 +110,7 @@ info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .oldestFirst
 
@@ -122,7 +122,7 @@ info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .fewestCases
 
@@ -134,7 +134,7 @@ info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .reverse
 
@@ -147,7 +147,7 @@ info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by (.tamarinSmart registry)
 
@@ -178,7 +178,7 @@ read as one. -/
   "Tamarin's smart ranking, loop breakers not delayed"
 
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by (.tamarinS registry)
 
@@ -202,7 +202,7 @@ info: certify: census: solveAction 4, substitute 3, substituteSlot 2, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify
 

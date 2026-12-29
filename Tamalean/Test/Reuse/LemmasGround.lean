@@ -53,22 +53,22 @@ abbrev someKeyFormula : TraceFormula protocolSig :=
 abbrev keyOnceFormula : TraceFormula protocolSig :=
   tamarinFormula All k #i #j. Gen(k) @ #i & Gen(k) @ #j ==> #i = #j
 
-theorem keyOnce : ModuloTheory.Holds registry keyOnceFormula := by
+theorem keyOnce : TraceFormula.Holds registry keyOnceFormula := by
   certify
 
 theorem keyOnce_nonRedundant : ModuloTheory.HoldsNonRedundant registry keyOnceFormula := by
   certify
 
-/-- The same lemma against the textbook attacker, a registry of its own. -/
-theorem keyOnce_textbook :
-    ModuloTheory.Holds registry.textbook keyOnceFormula := by
-  certify
+/-- The same lemma over the textbook registry's normalized traces, a registry of its own, by the
+bridge from the textbook attacker. -/
+theorem keyOnce_textbook : TraceFormula.Holds registry.textbook keyOnceFormula :=
+  (TextbookAttacker.holdsNormalized_iff (by decide)).mpr keyOnce
 
 /-! ## Lemmas over the model: seeded -/
 
 /-- Both clauses at once, each with the lemma over `registry`. -/
-theorem someKey : ModuloTheory.Sat registry someKeyFormula := by
-  certify with [ReusableLemma.ofModuloHolds keyOnce]
+theorem someKey : TraceFormula.Sat registry someKeyFormula := by
+  certify with [ReusableLemma.ofHolds keyOnce]
     with_nonredundant [ReusableLemma.ofHoldsNonRedundant keyOnce_nonRedundant]
 
 /-! ## A lemma over another registry: refused -/
@@ -81,8 +81,8 @@ and are seeded into a refutation over
 A lemma is seeded only into a refutation over the registry it is stated over: state and prove the lemmas over `registry`.
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry someKeyFormula := by
-  certify with [ReusableLemma.ofModuloHolds keyOnce_textbook]
+example : TraceFormula.Sat registry someKeyFormula := by
+  certify with [ReusableLemma.ofHolds keyOnce_textbook]
 
 /-! ## Another error in a clause -/
 
@@ -90,14 +90,14 @@ example : ModuloTheory.Sat registry someKeyFormula := by
 error: Application type mismatch: The argument
   keyOnce
 has type
-  ModuloTheory.Holds registry keyOnceFormula
+  TraceFormula.Holds registry keyOnceFormula
 of sort `Prop` but is expected to have type
   Refutation.Checker.GraphSource protocolSig
 of sort `Type` in the application
   List.cons keyOnce
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry someKeyFormula := by
+example : TraceFormula.Sat registry someKeyFormula := by
   certify using [keyOnce]
 
 end GroundLemmas

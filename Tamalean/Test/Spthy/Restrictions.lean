@@ -77,7 +77,7 @@ example : model.Holds (.exT ⟨0⟩ (.action (.ProtoAction .Accept [.metaVar ⟨
 theorem auth : Lemmas.auth := by certify
 
 theorem auth_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i) := by
   certify
 
@@ -86,14 +86,14 @@ theorem auth_every_trace : Lemmas.auth := by certify_all_traces
 theorem one_gen : Lemmas.one_gen := by certify
 
 theorem one_gen_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j) := by
   certify
 
 theorem pong_first : Lemmas.pong_first := by certify
 
 theorem pong_first_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j) := by
   certify
 
@@ -114,8 +114,8 @@ theorem accepted_nonRedundant :
   certify
 
 theorem one_gen_normalized :
-    TraceFormula.HoldsUnder registry restrictions
-      (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j) := by
+    TraceFormula.Holds registry (TraceFormula.restricted restrictions
+      (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j)) := by
   certify_all_traces
 
 end Restricted

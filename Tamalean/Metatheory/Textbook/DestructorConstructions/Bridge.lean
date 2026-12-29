@@ -17,10 +17,8 @@ fails, but not for the lemmas Tamarin accepts:
 * **a stuck-invariant lemma holds against the split attacker with destructor constructions exactly
   when it holds against the registry's** (`TraceFormula.holds_withDestructorConstructions_iff`), and
 * **a stuck-invariant exists-trace lemma has a witness against the one exactly when it has one
-  against the other** (`TraceFormula.sat_withDestructorConstructions_iff`);
+  against the other** (`TraceFormula.sat_withDestructorConstructions_iff`).
 
-and the same modulo the registry's equations (`ModuloTheory.holds_withDestructorConstructions_iff`,
-`ModuloTheory.sat_withDestructorConstructions_iff`), the statements the frontend's lemmas make.
 Stuck-invariant (`TraceFormula.stuckInvariantB`, decided by the kernel): no `KU` action, time
 quantifiers guarded, closed, every term pattern constructor-only, no message quantifier
 over public names.  Tamarin's wellformedness check asks the last two of every lemma.
@@ -147,62 +145,3 @@ theorem sat_withDestructorConstructions_iff
 end TraceFormula
 
 end Tamalean.Spec
-
-namespace Tamalean.Metatheory
-open Tamalean.Engine
-
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-! ## The bridge, modulo the equations -/
-
-end Tamalean.Metatheory
-
-namespace Tamalean.Engine
-open Tamalean.Metatheory
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-namespace ModuloTheory
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
-    [LawfulCarrier registry] {φ : TraceFormula Sig}
-
-/-- **The bridge for lemmas over every trace, modulo the registry's equations**: a stuck-invariant
-lemma holds against the split attacker with destructor constructions exactly when it holds against
-the registry's. -/
-theorem holds_withDestructorConstructions_iff
-    (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
-    Holds registry.withDestructorConstructions φ ↔ Holds registry φ :=
-  (holds_iff registry.withDestructorConstructions φ).trans
-    ((TraceFormula.holds_withDestructorConstructions_iff hr hφ).trans (holds_iff registry φ).symm)
-
-/-- **The bridge for exists-trace lemmas, modulo the registry's equations.** -/
-theorem sat_withDestructorConstructions_iff
-    (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
-    Sat registry.withDestructorConstructions φ ↔ Sat registry φ :=
-  (sat_iff registry.withDestructorConstructions φ).trans
-    ((TraceFormula.sat_withDestructorConstructions_iff hr hφ).trans (sat_iff registry φ).symm)
-
-/-- A stuck-invariant lemma proved against the registry's attacker holds against the split attacker
-with destructor constructions, modulo the equations. -/
-theorem holds_withDestructorConstructions_of_holds
-    (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
-    (h : Holds registry φ) : Holds registry.withDestructorConstructions φ :=
-  (holds_withDestructorConstructions_iff hr hφ).mpr h
-
-/-- A witness against the split attacker with destructor constructions gives one against the
-registry's, modulo the equations. -/
-theorem sat_of_sat_withDestructorConstructions
-    (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
-    (h : Sat registry.withDestructorConstructions φ) : Sat registry φ :=
-  (sat_withDestructorConstructions_iff hr hφ).mp h
-
-/-- An attack on a stuck-invariant lemma against the split attacker with destructor constructions is
-an attack against the registry's. -/
-theorem not_holds_of_not_holds_withDestructorConstructions
-    (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
-    (h : ¬ Holds registry.withDestructorConstructions φ) : ¬ Holds registry φ :=
-  fun h' => h (holds_withDestructorConstructions_of_holds hr hφ h')
-
-end ModuloTheory
-
-end Tamalean.Engine

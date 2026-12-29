@@ -77,55 +77,51 @@ def requirements : DestructorConstructions.Requirements registry where
 against the registry's attacker, which the lemma as `CertifiedProofs` states it, against the
 textbook attacker, gives by the model's bridge. -/
 theorem nonce_secrecy_full :
-    ModuloTheory.Holds registry.withDestructorConstructions
+    TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp CertifiedProofs.nonce_secrecy))
+  TraceFormula.holds_withDestructorConstructions_of_holds requirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp CertifiedProofs.nonce_secrecy)
 
 /-- Injective agreement for the initiator, against the split attacker with destructor constructions.
 -/
 theorem injective_agreement_A_full :
-    ModuloTheory.Holds registry.withDestructorConstructions
+    TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.injective_agreement_A) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
-        CertifiedProofs.injective_agreement_A))
+  TraceFormula.holds_withDestructorConstructions_of_holds requirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+      CertifiedProofs.injective_agreement_A)
 
 /-- Non-injective agreement for the responder, against the split attacker with destructor
 constructions. -/
 theorem noninjective_agreement_B_full :
-    ModuloTheory.Holds registry.withDestructorConstructions
+    TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.noninjective_agreement_B) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
-        CertifiedProofs.noninjective_agreement_B))
+  TraceFormula.holds_withDestructorConstructions_of_holds requirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+      CertifiedProofs.noninjective_agreement_B)
 
 /-- A `Running` claim implies the protocol's `Fresh` action, against the split attacker with
 destructor constructions. -/
 theorem running_implies_fresh_full :
-    ModuloTheory.Holds registry.withDestructorConstructions
+    TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.running_implies_fresh) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
-        CertifiedProofs.running_implies_fresh))
+  TraceFormula.holds_withDestructorConstructions_of_holds requirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+      CertifiedProofs.running_implies_fresh)
 
 /-- Both directions at once: nonce secrecy holds against the split attacker with destructor
 constructions exactly when it holds against the registry's. -/
-example : ModuloTheory.Holds registry.withDestructorConstructions
+example : TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) ↔
-    ModuloTheory.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
-  ModuloTheory.holds_withDestructorConstructions_iff requirements (by decide)
+    TraceFormula.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
+  TraceFormula.holds_withDestructorConstructions_iff requirements (by decide)
 
 /-- **An exists-trace lemma**: a witness of `executable` against the split attacker with destructor
 constructions gives one against the registry's (the converse is the inclusion). -/
-example (h : ModuloTheory.Sat registry.withDestructorConstructions
+example (h : TraceFormula.Sat registry.withDestructorConstructions
     (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  ModuloTheory.sat_of_sat_withDestructorConstructions requirements (by decide) h
+    TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
+  TraceFormula.sat_of_sat_withDestructorConstructions requirements (by decide) h
 
 end MinimalPSK
 
@@ -147,23 +143,19 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the split attacker with destructor constructions. -/
 theorem spthy_nonce_secrecy_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% Lemmas.nonce_secrecy) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)
-          (by decide +kernel)).mp
-          Tamalean.Test.Spthy.MinimalExample.nonce_secrecy))
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% Lemmas.nonce_secrecy) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
+    ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+          Tamalean.Test.Spthy.MinimalExample.nonce_secrecy)
 
 /-- `minimal.spthy`'s `injective_agreement_A`, against the split attacker with destructor
 constructions. -/
 theorem spthy_injective_agreement_A_full :
-    ModuloTheory.Holds registry.withDestructorConstructions
+    TraceFormula.Holds registry.withDestructorConstructions
       (formula_of% Lemmas.injective_agreement_A) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)
-          (by decide +kernel)).mp
-          Tamalean.Test.Spthy.MinimalExample.injective_agreement_A))
+  TraceFormula.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
+    ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+          Tamalean.Test.Spthy.MinimalExample.injective_agreement_A)
 
 end Spthy
 
@@ -204,24 +196,24 @@ def sigRequirements : DestructorConstructions.Requirements registry where
 /-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge
 to be applied by hand below. -/
 theorem key_unique :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify
 
 /-- A message is signed under a key generated before, over the registry's attacker too. -/
 theorem signed_after_key :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
   certify
 
 /-- **Against the split attacker with destructor constructions**, through the bridge. -/
 theorem key_unique_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_unique) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds sigRequirements (by decide) key_unique
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% key_unique) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds sigRequirements (by decide) key_unique
 
 theorem signed_after_key_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% signed_after_key) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds sigRequirements (by decide)
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% signed_after_key) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds sigRequirements (by decide)
     signed_after_key
 
 /-- A model with a ground equation and a destructor equation of its own,

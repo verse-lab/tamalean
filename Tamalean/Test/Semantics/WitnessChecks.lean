@@ -190,7 +190,7 @@ example : check registry finish (StepD.named registry "Finish" [] :: happyRun) =
 check on it.  (The model's own proof of the lemma is `certify`'s, which builds the trace:
 `Tamalean/Examples/Minimal/CertifiedProofs.lean`.) -/
 
-example : ModuloTheory.Sat registry finish := by
+example : TraceFormula.Sat registry finish := by
   witness happyRun
 
 /-! ## The messages -/

@@ -18,10 +18,9 @@ A witness that passes `Witness.check registry φ` (`Witness.lean`) proves `φ` s
 * the fresh-name check gives `FreshUnique` (`freshUnique_of_freshUniqueB`);
 * the evaluator's verdict gives the formula (`TraceEval.evalT_of_evalG`).
 
-The corollaries are the statements the tactic `witness` proves: `ModuloTheory.sat_of_witness` for
-an exists-trace lemma and `ModuloTheory.not_holds_of_witness` for an attack on an all-traces lemma,
-modulo the registry's equations, and `sat_of_check` and `not_holds_of_check` in the checker's
-semantics.
+The corollaries are the statements the tactic `witness` proves, in the checker's semantics:
+`sat_of_check` for an exists-trace lemma and `not_holds_of_check` for an attack on an all-traces
+lemma.
 -/
 
 @[expose] public section
@@ -246,24 +245,3 @@ theorem not_holds_of_check {registry : GRuleRegistry Sig} [RegistryCarrier regis
   TraceFormula.not_Holds_of_Sat_neg (sat_of_check h)
 
 end Tamalean.Metatheory.Witness
-
-namespace Tamalean.Engine.ModuloTheory
-open Tamalean.Metatheory
-
-open Tamalean.Engine Tamalean.Metatheory.Witness Tamalean.Engine.Witness
-
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [ModuloTheory registry] [LawfulCarrier registry]
-
-/-- **An exists-trace lemma, modulo the equations, by a checked witness.** -/
-theorem sat_of_witness {φ : TraceFormula Sig} {w : List (StepD Sig)}
-    (h : check registry φ w = true) : ModuloTheory.Sat registry φ :=
-  ModuloTheory.sat_of_checker registry (sat_of_check h)
-
-/-- **An all-traces lemma, modulo the equations, refuted by a checked witness.** -/
-theorem not_holds_of_witness {φ : TraceFormula Sig} {w : List (StepD Sig)}
-    (h : check registry φ.neg w = true) : ¬ ModuloTheory.Holds registry φ :=
-  fun hh => not_holds_of_check h ((ModuloTheory.holds_iff registry φ).mp hh)
-
-end Tamalean.Engine.ModuloTheory

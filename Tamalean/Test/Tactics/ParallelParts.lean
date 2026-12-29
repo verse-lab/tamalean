@@ -186,7 +186,7 @@ info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic 
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.and startsA (.and startsB startsA)) := by
   certify by_induction
 
@@ -206,7 +206,7 @@ info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic 
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.and startsA (.and startsB startsA)) := by
   certify by_induction
 
@@ -290,7 +290,7 @@ info: certify_all_traces: plan of 2 nodes, 1 leaf, by a reflected closer: syntac
 info: certify_all_traces: census: chainUnique 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.and startsOnce (.and startsOnce startsOnce)) := by
   certify_all_traces
 
@@ -310,7 +310,7 @@ info: certify_all_traces: plan of 2 nodes, 1 leaf, by a reflected closer: syntac
 info: certify_all_traces: census: chainUnique 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.and startsOnce (.and startsOnce startsOnce)) := by
   certify_all_traces
 
@@ -347,7 +347,7 @@ certify: out of fuel: this path used up the fuel bound of 26 proof steps
 #guard_msgs (substring := true) in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
-example : ModuloTheory.Holds registry.textbook (.and startsOnce startsA) := by
+example : TraceFormula.Holds registry (.and startsOnce startsA) := by
   certify
 
 /--
@@ -361,26 +361,26 @@ certify: out of fuel: this path used up the fuel bound of 26 proof steps
 #guard_msgs (substring := true) in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
-example : ModuloTheory.Holds registry.textbook (.and startsOnce startsA) := by
+example : TraceFormula.Holds registry (.and startsOnce startsA) := by
   certify
 
 -- the second conjunct's entry is refused before any search: a formula about `KU`
 /--
 error: certify: conjunct 2 of 2:
-certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula mentions `KU`.
+certify: this lemma is stated over every trace, and the bridge to non-redundant traces does not apply to it: its formula mentions `KU`.
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.threads 1 in
-example : ModuloTheory.Holds registry.textbook (.and startsOnce knows) := by
+example : TraceFormula.Holds registry (.and startsOnce knows) := by
   certify
 
 /--
 error: certify: conjunct 2 of 2:
-certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula mentions `KU`.
+certify: this lemma is stated over every trace, and the bridge to non-redundant traces does not apply to it: its formula mentions `KU`.
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.threads 0 in
-example : ModuloTheory.Holds registry.textbook (.and startsOnce knows) := by
+example : TraceFormula.Holds registry (.and startsOnce knows) := by
   certify
 
 -- the second conjunct's entry is refused before any search, and the first is out of fuel: the
@@ -391,7 +391,7 @@ certify: out of fuel: this path used up the fuel bound of 26 proof steps
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.threads 1 in
-example : ModuloTheory.Holds registry.textbook (.and startsA knows) := by
+example : TraceFormula.Holds registry (.and startsA knows) := by
   certify
 
 /--
@@ -400,7 +400,7 @@ certify: out of fuel: this path used up the fuel bound of 26 proof steps
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.threads 0 in
-example : ModuloTheory.Holds registry.textbook (.and startsA knows) := by
+example : TraceFormula.Holds registry (.and startsA knows) := by
   certify
 
 /-- A false lemma: the first hand-over forth has no hand-over back before it. -/
@@ -424,7 +424,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
-example : ModuloTheory.Holds registry.textbook (.and startsA backBefore) := by
+example : TraceFormula.Holds registry (.and startsA backBefore) := by
   certify by_induction
 
 /--
@@ -442,7 +442,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
-example : ModuloTheory.Holds registry.textbook (.and startsA backBefore) := by
+example : TraceFormula.Holds registry (.and startsA backBefore) := by
   certify by_induction
 
 -- the first step case is false, and the second is proved
@@ -457,7 +457,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
-example : ModuloTheory.Holds registry.textbook (.and backBefore startsA) := by
+example : TraceFormula.Holds registry (.and backBefore startsA) := by
   certify by_induction
 
 /--
@@ -471,7 +471,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
-example : ModuloTheory.Holds registry.textbook (.and backBefore startsA) := by
+example : TraceFormula.Holds registry (.and backBefore startsA) := by
   certify by_induction
 
 /-! ## The cases of a move as tasks: the same plans, the same attack, the same failure

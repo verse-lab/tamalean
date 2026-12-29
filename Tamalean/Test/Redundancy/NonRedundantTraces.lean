@@ -237,7 +237,7 @@ import all Tamalean.Engine.Theory.XorNormalize
 # Redundancy criteria and non-redundant traces
 
 A lemma is stated over every trace (`model.Holds`, a `.spthy` file, or a hand-written
-`ModuloTheory.Holds`), or over the traces the model's redundancy criteria keep
+`TraceFormula.Holds`), or over the traces the model's redundancy criteria keep
 (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`).  The criteria rule out attacker
 derivations for which an equivalent derivation remains, and `certify` and the tactics that work
 by hand search and check over the traces they keep, and over no others: a lemma over every trace
@@ -366,18 +366,18 @@ run_meta do
 /-! ## Statements over non-redundant traces -/
 
 example {φ : TraceFormula S} (h : ModuloTheory.SatNonRedundant registry φ) :
-    ModuloTheory.Sat registry φ :=
-  ModuloTheory.sat_of_satNonRedundant h
+    TraceFormula.Sat registry φ :=
+  TraceFormula.sat_of_satNonRedundant h
 
 /-- A witness becomes a non-redundant one through the bridge for all criteria. -/
-example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : TraceFormula.Sat registry φ) :
     ModuloTheory.SatNonRedundant registry φ :=
-  (ModuloTheory.sat_iff_satNonRedundant hb).mp h
+  ((HasRedundancyCriteria.criteria (registry := registry)).sat_iff hb).mp h
 
 /-- An attack on a bridgeable lemma is an attack on the model's non-redundant traces. -/
-example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ ModuloTheory.Holds registry φ) :
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ TraceFormula.Holds registry φ) :
     ¬ ModuloTheory.HoldsNonRedundant registry φ :=
-  (ModuloTheory.not_holds_iff_not_holdsNonRedundant hb).mp h
+  mt ((HasRedundancyCriteria.criteria (registry := registry)).holds_iff hb).mpr h
 
 /-- A hand-written statement over the model's non-redundant traces. -/
 theorem running_implies_fresh_nonRedundant :
@@ -531,7 +531,7 @@ criteria keep it, and `certify` has one for the built-in criteria on a model wit
 alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the
 built-in ones.  Nor does the bridge to the traces any criteria keep apply, which needs no such
 proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
 -/
@@ -639,7 +639,7 @@ theorem running_implies_fresh_normalized :
 /-- A lemma of the Diffie-Hellman model, `ni_agreement_init` against the registry's attacker,
 entered by hand: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
-    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry
+    TraceFormula.Holds Tamalean.Examples.DH.Dh.registry
       Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
   refute_enter
   have _hn := hnonredundant
@@ -667,7 +667,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -- Stated against the textbook attacker, the tactics refuse it before any search
 -- (`Tamalean/Test/Textbook/Tactics.lean`).
 example :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify
@@ -681,7 +681,7 @@ and the sources certified over every trace.
 -- `refute_enter` does not refuse it: it enters it over every trace, where the steps prove it
 -- (`Tamalean/Test/Tactics/AllTracesByHand.lean`).
 example :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   refute_enter
@@ -705,7 +705,7 @@ guards.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry (.exT ⟨0⟩ .tt) := by
+example : TraceFormula.Holds registry (.exT ⟨0⟩ .tt) := by
   certify
 
 /--
@@ -716,7 +716,7 @@ not apply to it: its formula is not closed.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
+example : TraceFormula.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
   certify
 
 /-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
@@ -755,12 +755,12 @@ example : True := by
   -- A lemma on `KU`, stated explicitly against the registry's attacker, as above: against the
   -- textbook attacker the refusal would be the other bridge's.
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
           ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check (.close .contra)
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
           ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check_open_partial (.close .contra)
@@ -804,7 +804,7 @@ private meta def expectSound (thm : Name) (all : Bool) (expected : Bool) : MetaM
       checker's soundness (all: {all})"
 
 run_meta do
-  let bridge := ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant
+  let bridge := ``Tamalean.Metatheory.RedundancyCriteria.holds_iff
   -- `certify` proves a bridgeable lemma of the model through the model's bridge, then the one from
   -- the split attacker's traces to the non-redundant ones, by the checker over non-redundant
   -- traces, and not by the one over every trace
@@ -823,7 +823,6 @@ run_meta do
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
   expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
-  expectMention ``running_implies_fresh_normalized bridge false
   expectSound ``running_implies_fresh_normalized false true
   -- a statement over non-redundant traces needs no bridge, and is proved over them
   expectMention ``running_implies_fresh_nonRedundant bridge false
@@ -849,7 +848,7 @@ run_meta do
   expectMention ``no_fresh_fails_user ``Witness.not_holdsNonRedundant_of_check false
   -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged
-    ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant_of_nonRedundant false
+    ``Tamalean.Metatheory.RedundancyCriteria.holds_iff_of_nonRedundant false
 
 -- Lean's axioms only.
 run_meta do

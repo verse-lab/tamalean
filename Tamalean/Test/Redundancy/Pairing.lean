@@ -598,7 +598,7 @@ example : True := by
   -- `certify_all_traces` searches: against the textbook attacker the tactic would refuse it
   -- unsearched.
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
       certify_all_traces
   trivial
@@ -702,7 +702,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify
 

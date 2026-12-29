@@ -2103,7 +2103,7 @@ info: certify_all_traces: census: ; 0 substitute steps right after a source case
 #guard_msgs in
 /-- **`certify_all_traces` proves the lemma over the blind carrier**: the closer of distinct names
 closes `~5 = ~3` whatever the clash test says. -/
-example : ModuloTheory.Holds blindRegistry
+example : TraceFormula.Holds blindRegistry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by

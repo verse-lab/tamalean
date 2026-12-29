@@ -120,7 +120,7 @@ theorem stop_started_all_hidden : Lemmas.stop_started_all_hidden := by
 /--
 error: with: the statement
   True
-proved by `trivial`, is neither an all-traces lemma of a model (`model.Holds φ`), nor one against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`), nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the forms a list of statements takes: list a reusable lemma of `trivial` instead (`ReusableLemma`).
+proved by `trivial`, is no all-traces lemma of a model (`model.Holds φ`), the form a list of statements takes: list a reusable lemma of `trivial` instead (`ReusableLemma`).
 -/
 #guard_msgs in
 example : Lemmas.stop_started := by certify with [True]

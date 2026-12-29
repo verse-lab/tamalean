@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.SplitAttacker.Bridge
 public import Tamalean.Metatheory.Textbook.Layers
+import Tamalean.Metatheory.Normalized.QuotientTransfer
 public import Tamalean.Metatheory.SymbolRenaming.Numbered
 
 /-!
@@ -9,8 +10,9 @@ public import Tamalean.Metatheory.SymbolRenaming.Numbered
 
 The engine runs on a model's numbered twin: the signature over the positions of a list of the
 model's symbols (`numberedSig`), with the theories' images, protocol rules and restrictions over
-positions that rename back to the model's.  A lemma of the model is the numbered lemma over the
-textbook registry of the twin's split registry (`holds_iff_numbered`, `sat_iff_numbered`):
+positions that rename back to the model's.  A lemma of the model is the numbered formula under the
+twin's restrictions over the textbook registry of the twin's split registry, modulo the equations
+(`holds_iff_numbered`, `sat_iff_numbered`):
 renaming changes no lemma (`iso_of`), and the split bridge holds over any images.  The images
 under the model's interpretation renamed to positions are the twin's (`images_numberedInterp`).
 On a twin with the requirements of the bridge from the textbook attacker, a lemma of the model is
@@ -118,8 +120,8 @@ theorem iso_numbered
 
 variable [Destructors (numberedSig (Model.sig M.theories FA) syms).toGTermSignature]
 
-/-- **A lemma of the model is its numbered lemma over the twin's textbook registry**, under the
-twin's restrictions, for a closed formula under closed restrictions. -/
+/-- **A lemma of the model is its numbered formula under the twin's restrictions over the twin's
+textbook registry**, modulo the equations, for a closed formula under closed restrictions. -/
 theorem holds_iff_numbered
     (hts : images (Interpretation.embed M.theories FA) = ts.map (·.rename (ofNumbered syms)))
     (hps : M.protocolRules = ps.map (·.rename (ofNumbered syms)))
@@ -127,8 +129,8 @@ theorem holds_iff_numbered
     (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
     {φ : TraceFormula (Model.sig M.theories FA)}
     (hφ : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).toNNF true).closed = true) :
-    M.Holds φ ↔ ModuloTheory.HoldsUnder (registry ts ps).textbook Φ
-      (formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ) := by
+    M.Holds φ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).restricted Φ).HoldsE
+      (registry ts ps).textbook.rules (equations ts) := by
   have h := (iso_numbered M hs hts hps hΦ).holds_iff
     (formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ)
   rw [formula_leftInv _ (ofNumbered_toNumbered (mem_of_eq_funSymbols hs))] at h
@@ -137,8 +139,9 @@ theorem holds_iff_numbered
   rw [M.isDY]
   exact h.trans (holds_withRules_iff ts (protocol_wf_numbered M hps) hR hφ)
 
-/-- **An exists-trace lemma of the model is its numbered lemma over the twin's textbook
-registry**, under the same conditions. -/
+/-- **An exists-trace lemma of the model is its numbered formula on the traces the twin's
+restrictions admit over the twin's textbook registry**, modulo the equations, under the same
+conditions. -/
 theorem sat_iff_numbered
     (hts : images (Interpretation.embed M.theories FA) = ts.map (·.rename (ofNumbered syms)))
     (hps : M.protocolRules = ps.map (·.rename (ofNumbered syms)))
@@ -146,8 +149,8 @@ theorem sat_iff_numbered
     (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
     {ψ : TraceFormula (Model.sig M.theories FA)}
     (hψ : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).toNNF true).closed = true) :
-    M.Sat ψ ↔ ModuloTheory.SatUnder (registry ts ps).textbook Φ
-      (formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ) := by
+    M.Sat ψ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).admitted Φ).SatE
+      (registry ts ps).textbook.rules (equations ts) := by
   have h := (iso_numbered M hs hts hps hΦ).sat_iff
     (formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ)
   rw [formula_leftInv _ (ofNumbered_toNumbered (mem_of_eq_funSymbols hs))] at h
@@ -178,7 +181,11 @@ theorem holds_iff_normalized
     M.Holds φ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).restricted Φ).Holds
       (registry ts ps) :=
   (holds_iff_numbered M hs hts hps hΦ hR hφ).trans
-    ((ModuloTheory.holdsUnder_iff _ _).trans (TextbookAttacker.holds_iff hst))
+    (((TraceFormula.holds_iff_holdsE_of_registry (E := equations ts) (registry ts ps).textbook
+      (LawfulCarrier.normalizing (registry := (registry ts ps).textbook))
+      (LawfulCarrier.fresh_fixed (registry := (registry ts ps).textbook))
+      (LawfulCarrier.const_fixed (registry := (registry ts ps).textbook)) _).symm).trans
+      (TextbookAttacker.holdsNormalized_iff hst))
 
 /-- **The bridge for exists-trace lemmas**, under the same conditions. -/
 theorem sat_iff_normalized
@@ -193,7 +200,11 @@ theorem sat_iff_normalized
     M.Sat ψ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).admitted Φ).Sat
       (registry ts ps) :=
   (sat_iff_numbered M hs hts hps hΦ hR hψ).trans
-    ((ModuloTheory.satUnder_iff _ _).trans (TextbookAttacker.sat_iff hst))
+    (((TraceFormula.sat_iff_satE_of_registry (E := equations ts) (registry ts ps).textbook
+      (LawfulCarrier.normalizing (registry := (registry ts ps).textbook))
+      (LawfulCarrier.fresh_fixed (registry := (registry ts ps).textbook))
+      (LawfulCarrier.const_fixed (registry := (registry ts ps).textbook)) _).symm).trans
+      (TextbookAttacker.satNormalized_iff hst))
 
 end Normalized
 

@@ -93,18 +93,18 @@ tag's commitment is matched by the reader's run also when the attacker applies `
 terms that are no pairs.  The case study's own statement is this one
 (`Properties.noninjectiveagreementTAG`). -/
 theorem lak_noninjectiveagreementTAG_full :
-    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
+    TraceFormula.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds lakRequirements (by decide)
-    (ModuloTheory.holds_of_checker _ Tamalean.Examples.Xor.LAK06.noninjectiveagreementTAG_checker)
+  TraceFormula.holds_withDestructorConstructions_of_holds lakRequirements (by decide)
+    Tamalean.Examples.Xor.LAK06.noninjectiveagreementTAG_checker
 
 /-- Both directions: the lemma holds against the split attacker with destructor constructions
 exactly when it holds against the registry's. -/
-example : ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
+example : TraceFormula.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula ↔
-    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry
+    TraceFormula.Holds Tamalean.Examples.Xor.LAK06.registry
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
-  ModuloTheory.holds_withDestructorConstructions_iff lakRequirements (by decide)
+  TraceFormula.holds_withDestructorConstructions_iff lakRequirements (by decide)
 
 end Xor
 
@@ -147,14 +147,14 @@ def xorSigRequirements : DestructorConstructions.Requirements registry where
 /-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge
 to be applied by hand below. -/
 theorem xs_key_unique :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify_all_traces
 
 /-- **Against the split attacker with destructor constructions**, through the bridge. -/
 theorem xs_key_unique_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% xs_key_unique) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds xorSigRequirements (by decide)
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% xs_key_unique) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds xorSigRequirements (by decide)
     xs_key_unique
 
 /--
@@ -170,7 +170,7 @@ search splits the action's equation on `verify`'s two variants, the application 
 the one that does not, which the constant `true()` is not.  Without the ground equation the check
 never reduces, and the lemma would say nothing. -/
 theorem xs_accepted_signed :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (tamarinFormula All m #i. Accepted(m, true()) @ #i ==>
         Ex m2 k #j. Signed(m2, k) @ #j & #j < #i) := by
   certify

@@ -607,8 +607,7 @@ private theorem dtAgain_valid : registry.ValidTrace dtAgain :=
 
 /-- **Over every trace the lemma is false**: the second `KU(senc(~a, ~k))`, at `#10`, comes after
 the echo, at `#8`. -/
-theorem ku_before_echo_fails : ¬ ModuloTheory.Holds registry kuBeforeEcho := by
-  rw [ModuloTheory.holds_iff registry kuBeforeEcho]
+theorem ku_before_echo_fails : ¬ TraceFormula.Holds registry kuBeforeEcho := by
   intro h
   have hφ := h dtAgain dtAgain_valid.1 dtAgain_valid.2
   simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx, TimeValuation.set] at hφ

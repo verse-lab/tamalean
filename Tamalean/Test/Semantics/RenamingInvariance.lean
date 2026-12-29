@@ -241,9 +241,8 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 open Lean Elab Term Meta in
 /-- `formula_of% l`: the formula of the lemma `l`, a theorem or a statement that unfolds to
 a lemma of a model (`model.Holds φ`, `model.Sat φ`; its formula numbered, by the model's
-`numbering`), to `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ` (over
-`E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`), or to `TraceFormula.Holds registry φ`
-or `TraceFormula.Sat registry φ`. -/
+`numbering`), to `TraceFormula.Holds registry φ` or `TraceFormula.Sat registry φ`, or to
+`TraceFormula.HoldsE` or `TraceFormula.SatE` (over `E`-classes). -/
 elab "formula_of% " l:ident : term => do
   let n ← realizeGlobalConstNoOverloadWithInfo l
   let ci ← getConstInfo n

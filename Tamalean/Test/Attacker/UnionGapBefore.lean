@@ -249,8 +249,8 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
 
 /-- **`secret_s` is a theorem without the rule**: over the rules without the union
 deconstruction, modulo the model's equations, the lemma holds. -/
-theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
-  ModuloTheory.holds_of_checker registry₀ secret_s_checker
+theorem secret_s_before : TraceFormula.Holds registry₀ secretFormula :=
+  secret_s_checker
 
 /-- With the rule it is false (`UnionGap.secret_s_attack`): against the model's textbook attacker,
 as the reader states it, and so against the model's attacker, by the model's bridge. -/

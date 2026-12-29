@@ -42,16 +42,16 @@ abbrev trichotomyFormula : TraceFormula protocolSig :=
 
 /-- `realize` at the leaf the opening leaves: the record gets no hypothesis, and the comparisons
 are `h1`, `h2`, `h3`. -/
-theorem trichotomy_realize : ModuloTheory.Holds registry trichotomyFormula := by
-  rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
+theorem trichotomy_realize : TraceFormula.Holds registry trichotomyFormula := by
+  rw [RedundancyCriteria.holds_iff_none]
   refute_enter
   realize
   clear h0 h4 h5
   omega
 
 /-- At the same leaf, the step that splits the negated ordering; the closers close both cases. -/
-theorem trichotomy_split : ModuloTheory.Holds registry trichotomyFormula := by
-  rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
+theorem trichotomy_split : TraceFormula.Holds registry trichotomyFormula := by
+  rw [RedundancyCriteria.holds_iff_none]
   refute_enter
   rstep_raw (.splitNotBefore ⟨0⟩ ⟨2⟩)
 

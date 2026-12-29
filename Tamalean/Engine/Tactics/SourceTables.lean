@@ -111,8 +111,9 @@ premise goals is made over any registry: its entries follow protocol facts, and 
 **Seeds.**  A model's raw table is computed from bare goals: it seeds no lemma.  The entries of a
 refined table, of goals asked for or of every goal, are computed with the theorems of `with` seeded
 in front of each goal, in the order listed (`Search.goalSeeds`), each as the lemma its statement
-asks for (`theoremLemmas`: `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook` for a lemma over
-every trace, `ofHoldsNonRedundant` for one over the traces the criteria keep, a sources lemma about
+asks for (`theoremLemmas`: `ReusableLemma.ofHolds` for a lemma over every trace, a lemma of a
+model through its bridge, `ofHoldsNonRedundant` for one over the traces the criteria keep, a
+sources lemma about
 `KU`, say), so that the unfolding refines a partial deconstruction by their instances, as Tamarin
 refines its raw sources with its sources lemmas. The kernel checks such an entry's plan from the
 seeds and the goal, and its certificate cites each theorem.  The entries are certified over the
@@ -530,23 +531,20 @@ the table is for, the constructor that makes a lemma ready to be seeded of it, a
 holds on the traces the criteria keep only. -/
 private structure TheoremLemma where
   registry : Expr
-  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook`, `ofHoldsNonRedundant`, or for a
-  lemma under restrictions `ofHoldsRestricted`, `ofTextbookUnder`, `ofHoldsUnder`,
-  `ofHoldsUnderNormalized`, `ofHoldsNonRedundantUnder`. -/
+  /-- `ReusableLemma.ofHolds`, `ofHoldsNonRedundant`, or for a lemma under restrictions
+  `ofHoldsRestricted`, `ofHoldsNonRedundantUnder`. -/
   ctor : Name
   nonRedundant : Bool
   /-- For a lemma under restrictions: the restrictions, the formula, and the theorem that
   certifies the lemma over the traces of a table under restrictions that contain its own
-  (`ReusableLemma.ofTextbookUnder_holdsOnUnder` and the others). -/
+  (`ReusableLemma.ofHoldsRestricted_holdsOnUnder`, `ofHoldsNonRedundantUnder_holdsOnUnder`). -/
   under? : Option (Expr × Expr × Name) := none
 
 /-- Read a theorem's statement `ty` (`TheoremLemma`): a statement over every trace
-(`TraceFormula.Holds`, `ModuloTheory.Holds`, against the registry's attacker, or against its
-textbook attacker, `registry.textbook`, whose lemmas with a bridgeable formula
-do), or over the traces the criteria keep (`TraceFormula.HoldsNonRedundant`,
-`ModuloTheory.HoldsNonRedundant`), or one of these under restrictions
-(`ModuloTheory.HoldsUnder`, against the registry's attacker or its textbook attacker,
-`TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`,
+(`TraceFormula.Holds`, as a lemma of a model is through its bridge), or over the traces the
+criteria keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), or one of these
+under restrictions (`TraceFormula.Holds` of a formula under them,
+`TraceFormula.HoldsNonRedundantUnder`,
 `ModuloTheory.HoldsNonRedundantUnder`).  A definition that states one, such as a lemma
 `Lemmas.l` of a `.spthy` file, is unfolded, at most `fuel` times.  `none` for any other
 statement. -/
@@ -559,13 +557,6 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
   let lemma (ctor : Name) (nr : Bool) : Option TheoremLemma :=
     args[2]?.map fun r => { registry := r, ctor, nonRedundant := nr }
   match ty.getAppFn.constName? with
-  | some `Tamalean.Engine.ModuloTheory.Holds =>
-      let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
-        return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbook
-            nonRedundant := false }
-      return lemma `Tamalean.Engine.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Spec.TraceFormula.Holds =>
       -- a lemma of a model with restrictions, through its bridge: its formula under them
       let f := (args[4]?.getD ty).consumeMData
@@ -579,21 +570,6 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundant =>
       return lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant true
   -- under restrictions: the restrictions and the formula are the last two arguments
-  | some `Tamalean.Engine.ModuloTheory.HoldsUnder =>
-      let some (Rs, ψ) := underArgs? args | return none
-      let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
-        return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbookUnder
-            nonRedundant := false
-            under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
-      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnder false).map
-        ({ · with under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
-  | some `Tamalean.Spec.TraceFormula.HoldsUnder =>
-      let some (Rs, ψ) := underArgs? args | return none
-      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized false).map
-        ({ · with under? := some (Rs, ψ,
-          `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder =>
       let some (Rs, ψ) := underArgs? args | return none
       return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder true).map
@@ -630,19 +606,17 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
       let pf ← Term.elabTerm thm none
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars pf
-    -- a lemma of a model, through its bridge: the statement over the textbook registry
+    -- a lemma of a model, through its bridge: its formula over the registry's normalized traces
     let pf₀ := pf
     let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof "source_table" pf
     let bridged := !(pf == pf₀)
     let ty ← instantiateMVars (← inferType pf)
     let some st ← readStatement ty |
       throwErrorAt thm "source_table: `{thm}` states{indentExpr ty}\nwhich refines no table: \
-        a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the \
-        registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, \
-        or `TraceFormula.Holds`) or over the traces the criteria keep \
+        a table is refined by a lemma over every trace (a lemma `Lemmas.l` of a `.spthy` file, \
+        `model.Holds φ`, or `TraceFormula.Holds`) or over the traces the criteria keep \
         (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of \
-        these under restrictions (`ModuloTheory.HoldsUnder`, as a lemma of a `.spthy` file \
-        with restrictions states it, `TraceFormula.HoldsUnder`, \
+        these under restrictions (a lemma of a `.spthy` file with restrictions, \
         `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)"
     let registry ← match registry? with
       | none => pure st.registry
@@ -1002,21 +976,9 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
       let L := l.L
       match l.under?, criteria?, restrictions? with
       -- a lemma under restrictions, over the traces of the table under restrictions
-      | some (Rs, ψ, cert, pf, hc), some R, some RsT =>
+      | some (Rs, _, cert, pf, hc), some R, some RsT =>
           let hin ← inProof Rs RsT theorems[i]!
-          if cert == `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder then
-            -- the bridge under restrictions, for a formula stuck-invariant under them
-            let si ← mkAppM `Tamalean.Spec.TraceFormula.stuckInvariantB
-              #[← mkAppM `Tamalean.Spec.TraceFormula.restricted #[Rs, ψ]]
-            unless (← kernelWhnf si).isConstOf ``Bool.true do
-              throwErrorAt theorems[i]! "source_table: `{theorems[i]!}` is a lemma against the \
-                textbook attacker whose formula under its restrictions is not stuck-invariant \
-                (`TraceFormula.stuckInvariantB`), so the bridge does not take it to the \
-                registry's traces, which the table is certified over"
-            let hφ ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
-              (← mkEq si (mkConst ``Bool.true))
-            mkAppM cert #[pf, hc, hφ, R, hin]
-          else if cert == `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
+          if cert == `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
             mkAppM cert #[pf, hc, hin]
           else mkAppM cert #[pf, hc, R, hin]
       | some _, _, _ => throwError "source_table: the lemma{indentExpr L}\nholds on the traces \
@@ -1194,9 +1156,8 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
 ```
 
 * each theorem is made a lemma ready to be seeded as its statement asks: over every trace
-  (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma
-  `Lemmas.l` of a `.spthy` file states it, or `TraceFormula.Holds`;
-  `ReusableLemma.ofModuloHolds`, `ofTextbook`, `ofHolds`), or over the traces
+  (`TraceFormula.Holds`, as a lemma `Lemmas.l` of a `.spthy` file is through its model's bridge;
+  `ReusableLemma.ofHolds`), or over the traces
   the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`;
   `ReusableLemma.ofHoldsNonRedundant`), a sources lemma about `KU`, say; a statement given by a
   definition (`Lemmas.l`) is unfolded;
@@ -1229,8 +1190,8 @@ syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for 
 
 /-- `source_table_all_traces with [thm₁, …]` — `source_table with`, over every trace: the model's
 whole table computed with the data of no criteria, each entry refined by the theorems, which must
-hold on every trace (`ModuloTheory.Holds`, `TraceFormula.Holds`, against the registry's attacker,
-or its textbook attacker), certified over every trace, and registered as the model's sources over
+hold on every trace (`TraceFormula.Holds`, a lemma of a model through its bridge), certified over
+every trace, and registered as the model's sources over
 every trace (`DefaultGraphSources`, with `CertifiedGraphSources`), which `certify_all_traces` and
 the steps over every trace read, in place of the frontend's table over every trace and followed by
 its table of premise goals.  The table is `<registry>_refinedTableAll`, or `T` with

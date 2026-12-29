@@ -369,7 +369,7 @@ solve( !KU( sign(format('0', $?1, $?0, exp('g', ~?8), ?9), ~?7) ) @ #5 )
 -/
 #guard_msgs in
 set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   certify ranked_by (.tamarinSmart Dh.registry)
 
 /--
@@ -396,7 +396,7 @@ solve( !KU( sign(format('1', $?0, $?1, exp('g', ~?8), ?9), ~?7) ) @ #5 )
 -/
 #guard_msgs in
 set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds Dh.registry DHModel.niAgreementRespFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.niAgreementRespFormula := by
   certify ranked_by (.tamarinSmart Dh.registry)
 
 /-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking, the default, the
@@ -816,7 +816,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
 -/
 #guard_msgs in
 set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify ranked_by (.tamarinSmart Dh.registry)
 
 /-! `exec`, the exists-trace lemma, at the fuel `Examples/DH/Lemmas.lean` gives it: `certify` builds the

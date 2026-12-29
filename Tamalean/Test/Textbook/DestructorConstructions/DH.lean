@@ -85,12 +85,11 @@ constructions**, from the lemma against the registry's (which the case study's l
 the textbook attacker, gives by the model's bridge), through the bridge, with the
 requirements built by hand. -/
 theorem dh_ni_agreement_init_full :
-    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.withDestructorConstructions
+    TraceFormula.Holds Tamalean.Examples.DH.Dh.registry.withDestructorConstructions
       (formula_of% Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      ((Tamalean.Examples.DH.Dh.model_holds_iff (by decide +kernel) (by decide +kernel)).mp
-          Tamalean.Examples.DH.Proofs.ni_agreement_init))
+  TraceFormula.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
+    ((Tamalean.Examples.DH.Dh.model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+          Tamalean.Examples.DH.Proofs.ni_agreement_init)
 
 end DH
 

@@ -210,7 +210,7 @@ def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("isend", [m])]
 
 /-- `exists-trace "Ex m #i #j. Secret(m) @ i & K(m) @ j"`, by `attack`. -/
-theorem learns : ModuloTheory.Sat registry.textbook
+theorem learns : TraceFormula.Sat registry
     (.exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .and
       (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩) (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)) := by
   witness attack

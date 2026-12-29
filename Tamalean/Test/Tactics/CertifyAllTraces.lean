@@ -212,7 +212,7 @@ and without the model's criteria, its search runs with no criteria, and the kern
 with an explicit leaf for every case, with the data of no criteria (`checkTree_sound`); its leaves
 are closed in Lean's context.  It is there for a lemma the
 bridge does not apply to, such as one that mentions `KU`.  Such a lemma is stated explicitly against
-the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`): the bridge from the
+the registry's attacker (`TraceFormula.Holds registry (tamarinFormula …)`): the bridge from the
 textbook attacker, against which `model.Holds` states a lemma, does not take `KU` either.  What
 is checked here, on MinimalPSK:
 
@@ -246,7 +246,7 @@ abbrev S := protocolSig
 out of an initiator's first message.  Over every trace of the registry's attacker, modulo the
 equations. -/
 theorem first_payload_pair :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
@@ -298,7 +298,7 @@ run_meta do
     -- model's criteria
     unless consts.contains ``RedundancyCriteria.holds_iff_none do
       throwError "the proof of {thm} does not mention RedundancyCriteria.holds_iff_none"
-    for c in [``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
+    for c in [``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
   unless (← proofConstants ``running_implies_fresh).contains ``model_holds_iff do
     throwError "the lemma of the model is not taken through the model's bridge"
@@ -325,29 +325,29 @@ A goal that a trace proves, and a statement over non-redundant traces, are `cert
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is an exists-trace lemma, which a trace proves: use `certify`
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry
+example : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify_all_traces
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is the negation of a lemma, which a trace proves: use `certify`
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
-example : ¬ (ModuloTheory.Holds registry
+example : ¬ (TraceFormula.Holds registry
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify_all_traces
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is stated over non-redundant traces: use `certify`
 -/
 #guard_msgs in
@@ -358,7 +358,7 @@ example : ModuloTheory.HoldsNonRedundant registry
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is stated over non-redundant traces: use `certify`
 -/
 #guard_msgs in

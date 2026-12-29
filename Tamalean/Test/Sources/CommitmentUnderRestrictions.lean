@@ -10,7 +10,7 @@ meta import Tamalean.Engine.Tactics.SourceTables
 
 The commitment protocol of Tamarin's examples (`spthy/commitment_protocol.spthy`, CSF 2017) has
 three restrictions and a sources lemma, `invariant_sources`. The reader states every lemma under
-the restrictions (`ModuloTheory.HoldsUnder registry.textbook restrictions φ`). The steps are
+the restrictions (`model.Holds φ` of a model with restrictions). The steps are
 those of the benchmark harness: the sources lemma proved first, by induction, then the model's
 table refined by it (`source_table with`), then the other lemmas, each with the `[reuse]` lemmas
 before it (`Lemmas.l.reused`), each with the harness's fuel, 1000.

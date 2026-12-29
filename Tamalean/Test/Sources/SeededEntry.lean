@@ -88,12 +88,12 @@ private def render (ctx : Ctx S) : List String :=
 
 /-- No step logs `Opened`: its `Gate` comes from a `Never` that no rule produces. -/
 theorem never_opened :
-    ModuloTheory.Holds registry (tamarinFormula All k #i. Opened(k) @ #i ==> not (k = k)) := by
+    TraceFormula.Holds registry (tamarinFormula All k #i. Opened(k) @ #i ==> not (k = k)) := by
   certify_all_traces
 
 /-- `never_opened`, ready to be seeded. -/
 def neverOpened : ReusableLemma registry :=
-  ReusableLemma.ofModuloHolds never_opened
+  ReusableLemma.ofHolds never_opened
 
 /-! ## The entry -/
 
@@ -166,7 +166,7 @@ theorem entry_checked : entry.CheckedOn registry D criteria.NonRedundant where
   seedsHold := by
     intro φ hφ dt hv hn tv iv
     obtain rfl : φ = seed := List.mem_singleton.mp hφ
-    exact neverOpened.seeded_holds (ReusableLemma.ofModuloHolds_holds never_opened (by decide))
+    exact neverOpened.seeded_holds (ReusableLemma.ofHolds_holds never_opened (by decide))
       2 1 hv hn tv iv
 
 /-! ## The seed proved over the traces the criteria keep

@@ -57,7 +57,7 @@ theorem injective_agreement_A :
 set_option tamalean.kernelPieceNodes 3 in
 /-- A first-message payload, over every trace, in pieces of at most 3 nodes. -/
 theorem first_message_payload :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
   certify_all_traces

@@ -336,7 +336,7 @@ example (h : Heuristic protocolSig) (fuel : Nat) :=
 `AlwaysStarts` of `induction_example.spthy`, stated by the reader against the textbook attacker
 (`InductionExample.Lemmas.AlwaysStarts`, a definition the line unfolds) and proved by `certify
 by_induction`, refines its model's table as a lemma over every trace
-(`ReusableLemma.ofTextbook`), here under a name of its own. -/
+(`ReusableLemma.ofHolds`, through the model's bridge), here under a name of its own. -/
 
 source_table alwaysStartsTable with [InductionExample.alwaysStarts]
 
@@ -365,7 +365,7 @@ source_table with [typesNR]
 /--
 error: source_table: `typesLemma` states
   ReusableLemma registry
-which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of these under restrictions (`ModuloTheory.HoldsUnder`, as a lemma of a `.spthy` file with restrictions states it, `TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)
+which refines no table: a table is refined by a lemma over every trace (a lemma `Lemmas.l` of a `.spthy` file, `model.Holds φ`, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of these under restrictions (a lemma of a `.spthy` file with restrictions, `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)
 -/
 #guard_msgs in
 source_table wrapped with [typesLemma]
