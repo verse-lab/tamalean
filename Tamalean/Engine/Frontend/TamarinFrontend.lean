@@ -122,11 +122,12 @@ Surface conventions:
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
   the exposure analysis's sources of fresh names and protocol symbols over every trace, certified
-  from the module's layer-atom law.  It gets no redundancy criteria (none is proved for the
-  module; the frontend says so in an info, `noCriteriaWhy`), so its lemmas are proved over every
-  trace by `certify_all_traces`; no source table (the chains of the theory's deconstructions do not
-  end over every trace); no tables of variants at the module's symbols (the carrier records none,
-  so the search compares normal forms once they are closed); and no facts for the leaf tactics.
+  from the module's layer-atom law.  It gets its table's exempt slice of the built-in criteria
+  (`emitTheoryParts`; its theory passes none of the kernel's checks, which an info says), so they
+  stop at deconstruction at the first argument of a commutative symbol; no source table (the
+  chains of the theory's deconstructions do not end over every trace); no tables of variants at the
+  module's symbols (the carrier records none, so the search compares normal forms once they are
+  closed); and no facts for the leaf tactics.
   It gets the bridge from the textbook attacker, with the generic law of the swap of stuck terms
   of a composable theory (`GTheory.destructorNormal_of_swapAtEach`) and normal construction's
   requirements, which the frontend
@@ -1809,24 +1810,14 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           sound)
       return true
 
-/-- **Why a model gets no redundancy criteria by design**, where its theory has none: the module
-(`builtins: diffie-hellman-additive`).  The built-in criteria are not proved for it (normal
-deduction is Diffie–Hellman's and xor's, and the criteria without theory symbols ask for a carrier
-that keeps argument-wise roots, which the module's does not; normal construction's requirements
-hold for its carrier, and the frontend declares them for the bridge from the textbook attacker
-alone, `emitTextbook`), so the frontend does not try them, and says so in an info rather than an
-error.  The model's lemmas are proved over every trace.  The info also says what the module's
-carrier lacks for the search: tables of variants at its symbols (its table records none). -/
+/-- **Why a model gets no redundancy criteria by design**, where its theory has no criteria package
+of its own (`withoutPackage`) and its table's slices give none (`emitTheoryParts`): an info rather
+than an error, since the model's lemmas are proved over every trace. -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
-  if theory == some "diffie-hellman-additive" then
-    some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, for which no \
-      redundancy criteria are proved: it is declared without criteria, so `certify` refuses its \
-      lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
-      exposure analysis.  Its carrier has no tables of variants at the module's symbols: the \
-      search splits no equation at them, and compares normal forms once both sides are closed."
-  else if suppliedTheory? theory then
-    some s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, a theory the model supplies, \
-      for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
+  if withoutPackage theory then
+    let supplied := if suppliedTheory? theory then ", a theory the model supplies," else ""
+    some s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`{supplied} for which no \
+      redundancy criteria are proved: it is declared without criteria, so `certify` \
       refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with \
       the sources of the exposure analysis."
   else none
@@ -1898,7 +1889,7 @@ def partWhy (table : String) (names : List String) : CommandElabM String := do
   return s!"its entries at {quoted cancelling} cancel beyond an argument, it is not xor's \
     cancelling entry nor a group without a merge, and none of its rules extracts an argument"
 
-/-- **The built-in criteria over a supplied theory whose normalizer is a table's**
+/-- **The built-in criteria over a theory with no package (`over`) whose normalizer is a table's**
 (`TablePartsCriteria`), from its theories' slices (`Slice.union`): each theory of the table
 (`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
 slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  Those that
@@ -1907,7 +1898,8 @@ criterion, with an info that names them and says why; so does a table that is on
 entries are no primitives of it, with the table's law (`NormalizedEquationalTheory.tableLayer`).  `none`
 where the theory has no instance or a declaration fails, with nothing declared; `some false` where
 a theory of several has entries that are no primitives of it, with an info that says why. -/
-def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
+def emitTheoryParts (registry : String) (ground : Bool) (over : String) :
+    CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
   let table := s!"({theoryClass}.table theorySymbols)"
   unless ← tryEmitCmd s!"example := {tablePartsClass}.at theorySymbols" do
@@ -1935,7 +1927,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
     | some .nonCancelling => nonCancelling := nonCancelling ++ names
     | some kind => others := others ++ [(names, kind)]
     | none =>
-        logInfo m!"tamarin_theory: `{registry}` is over a theory the model supplies whose theory \
+        logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory \
           at {quoted} has no slice: {← partWhy table names}.  The model is declared without \
           criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves \
           them over every trace."
@@ -2048,7 +2040,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
       return none
   let kept := if parts.length > 1 then "; the other theories keep their slices" else ""
   for (quoted, why) in whys do
-    logInfo m!"tamarin_theory: `{registry}` is over a theory the model supplies whose theory at \
+    logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at \
       {quoted} passes none of the kernel's checks (non-cancelling, cancelling, group, \
       extracting): {why}.  It gets the exempt slice, with its layer-atom law alone and no order \
       closure, so the model's criteria stop at deconstruction at the first argument of a \
@@ -2057,11 +2049,14 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
 
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
-theory it supplies gets them from its table's theories' slices (`emitTheoryParts`). -/
+theory without a criteria package of its own (`withoutPackage`: the module, or a theory it
+supplies) gets them from its table's theories' slices (`emitTheoryParts`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
-  if suppliedTheory? theory then
-    if let some ok ← emitTheoryParts registry ground then return ok
+  if withoutPackage theory then
+    let over := if suppliedTheory? theory then "a theory the model supplies"
+      else s!"`{theory.getD ""}`"
+    if let some ok ← emitTheoryParts registry ground over then return ok
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
     return false
@@ -3070,9 +3065,10 @@ too), and the requirements of the swap of stuck terms (`emitDestructorConstructi
 synchronously, so that a failure is caught here; the model then gets the reason as its
 `TextbookDiagnostic` instead.
 
-A model over the module has no redundancy criteria (`noCriteriaWhy`), so no normal-construction
-evidence comes with them; the origin of the attacker's knowledge reads it, so it is declared here,
-on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
+A model over a theory without a criteria package of its own gets no normal-construction evidence
+with its criteria (`emitTheoryParts`); the origin of the attacker's knowledge reads it, so it is
+declared here, on its own, from the theory's layer-atom law (`emitNormalConstruction`,
+`normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
   if withoutPackage theory then

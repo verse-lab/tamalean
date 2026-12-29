@@ -23,12 +23,12 @@ encryption on top, written in the `tamarin_theory` language:
   a ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
-  the exposure analysis over every trace, no redundancy criteria (the frontend says so in an info)
-  and the bridge from the textbook attacker, with the module's law of the swap of stuck terms and
-  normal construction's requirements, declared for the bridge alone.  An exists-trace lemma, that
-  the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
-  against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
-  decrypts.
+  the exposure analysis over every trace, its table's exempt slice of the redundancy criteria (the
+  frontend says why in an info) and the bridge from the textbook attacker, with the module's law
+  of the swap of stuck terms and normal construction's requirements, declared for the bridge
+  alone.  An exists-trace lemma, that the attacker learns a message encrypted under
+  `'g'^add(~x, ~y)` from the two shares, stated against the textbook attacker, is proved by
+  `witness`: the attacker multiplies the shares and decrypts.
 * **The rejections**: the module's operators without the builtin, `+` under the module (it is
   multiset union), `exp(…)` written as an application, a symbol of the module in an equation,
   and the module with another equational builtin, `multiset` among them.
@@ -51,7 +51,7 @@ def nfOuts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GT
     | _ => none
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory FbMod
@@ -113,9 +113,11 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) 
 
 /-! The model has the bridge from the textbook attacker: the requirements of the swap of stuck
 terms read the module's law and normal construction's requirements, which the frontend declares
-for the bridge alone, the model having no criteria. -/
+for the bridge alone, since the model's criteria (its table's exempt slice) do not bring them. -/
 
 example : TextbookRequirements registry := inferInstance
+
+example : HasRedundancyCriteria registry := inferInstance
 
 example : registryTextbook.requirements = registryDestructorConstructions := rfl
 
@@ -214,7 +216,7 @@ With `signing`, the model has a ground equation, and the frontend's path for it
 top. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory FbModSign
@@ -337,7 +339,7 @@ and `gmult(…)` as applications.  Tamarin does not load it, since the builtin i
 Tamarin's. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"

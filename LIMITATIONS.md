@@ -34,9 +34,10 @@ nothing.
   elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements: no redundancy criteria are proved for it, so their
-  lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
-  tables of variants at the module's symbols, and there is no source table over every trace
+- Models over the module of group elements: their redundancy criteria stop at deconstruction at
+  the first argument of a commutative symbol (its table passes none of the kernel's checks for the
+  rest); the carrier has no tables of variants at the module's symbols, and there is no source
+  table over every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
@@ -411,7 +412,7 @@ Limits of the tables:
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
   models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too, and so
-  does the module of group elements, which has no criteria and so no table at all. A destructor layer with ground equations (`builtins: signing`)
+  does the module of group elements, which has no table at all. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -1694,19 +1695,19 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 
 What it does not get:
 
-- **Redundancy criteria.** They are not proved for the module: normal deduction is proved for
-  Diffie–Hellman and xor only, and the criteria without theory symbols need a carrier that keeps
-  argument-wise roots. Normal construction's requirements are proved for the module's carrier
-  (`NormalizedEquationalTheory.layerAtomsClosed`), and the frontend declares them for the bridge
-  only, not as a criterion. The frontend does not try the criteria, and says so in an info.
-  `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
+- **Redundancy criteria beyond the commutative criterion.** The module's table passes none of the
+  kernel's checks (its entries at `gmult` are no primitive the check recognizes), so the model gets
+  the table's exempt slice (`TablePartsCriteria`): the criteria up to deconstruction at the first
+  argument of a commutative symbol, with the layer-atom law alone and no order closure. The
+  frontend says so in an info. Normal construction's requirements for the bridge are declared on
+  their own, not with the criteria.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
 - **Tables of variants at its symbols.** The carrier records none (its table's action is over
   `gmult`, and the table gives no variants there). The search splits no
   equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
-  it. The info says this too.
+  it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
@@ -1846,7 +1847,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-additive`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
+| the module of group elements (`diffie-hellman-additive`) | its table's exempt slice: up to deconstruction at the first argument of a commutative symbol (an info says why) | ✓ | the exposure analysis's, over every trace |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
