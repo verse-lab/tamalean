@@ -116,7 +116,7 @@ theorem register_fresh_unique_refute :
 /-- The **same** collision lemma, by `check` on `registerPlan`: it takes the lemma to the
 model's non-redundant traces through the bridge, negates the goal, seeds the constraint context
 with the two observations and the index disequality, has the kernel check the plan with an
-explicit leaf for every case (`checkLeafPlan_sound`), and closes the one leaf in Lean's
+explicit leaf for every case (`checkTree_sound`), and closes the one leaf in Lean's
 context. -/
 theorem register_fresh_unique_check :
     model.Holds (tamarinFormula
@@ -179,7 +179,7 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
 ## 1. `check` — a plan the search's closers judge closed
 
 `check` reflects the negated property into a constraint context, has the kernel check the plan's
-reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkLeafPlan_sound`), and
+reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkTree_sound`), and
 closes each leaf by the reflected closer of the test that judges it closed, which the kernel
 evaluates.  The plan must be *fully closed*: the search's closers must judge every leaf closed.
 Here the leaf holds the negated consequent `¬(#j < #i)` next to the slot equation `#j = #p` of the

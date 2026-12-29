@@ -30,7 +30,7 @@ every trace, so a table it refines is certified over those traces only:
   the restrictions hold on the trace (`Seed.holdsNonRedundant_restricted_of_seedOf`: a trace that
   realizes the seed of `Rs → φ` satisfies `Rs`; and, by induction,
   `Induction.holdsNonRedundant_of_stepCasesUnder`, for the safe ones), and a plan with the table
-  is checked by `checkLeafPlan_sound_graphOn` at these traces, the trace's membership built from
+  is checked by `checkTree_sound` at these traces, the trace's membership built from
   that hypothesis and the containment of the table's restrictions in the goal's
   (`RedundancyCriteria.NonRedundantUnder.of`, the kernel deciding `TraceFormula.restrictionsIn`).
 

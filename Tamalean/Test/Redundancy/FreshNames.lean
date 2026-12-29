@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Test.Redundancy.Pairing
 public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Metatheory
@@ -472,8 +473,9 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## Terms that are not ground
 
@@ -537,13 +539,15 @@ example : checkPlanR registry criteria.checkerData
 
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0, 1])) kdPublicCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0, 1])) _ kdPublicCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0, 1])) kdDefCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0, 1])) _ kdDefCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
@@ -585,33 +589,9 @@ theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
 
 /-! ## Which proofs go through non-redundant traces -/
 
-open Lean Meta in
-/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
-private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
-  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
-    let some info := (← getEnv).find? n | return acc
-    let some v := info.value? (allowOpaque := true) | return acc
-    let mut acc := acc
-    for c in v.getUsedConstants do
-      unless acc.contains c do
-        acc := acc.insert c
-        if thm.isPrefixOf c then acc ← go c acc
-    return acc
-  go thm {}
-
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
-  let consts ← proofConstants ``ku_h_c
-  unless (withFramed ``checkLeafPlan_sound ++ withFramed ``checkLeafPlan_sound_graph).any
-      consts.contains do
-    throwError "the proof of ku_h_c does not mention checkLeafPlan_sound"
+  unless ← takesSound ``ku_h_c false do
+    throwError "the proof of ku_h_c does not take the plan checker over non-redundant traces"
 
 -- Lean's axioms only.
 run_meta do

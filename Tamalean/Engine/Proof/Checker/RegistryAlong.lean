@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-public import Tamalean.Engine.Proof.Checker.Framed
 
 /-!
 # The plan checker on a registry equal to the model's
@@ -68,10 +67,10 @@ theorem checkLeafPlan_along {r₁ r₂ : GRuleRegistry Sig} (h : r₁ = r₂)
     @checkLeafPlan Sig _ r₁ (C.along r₁) (E.along h) = @checkLeafPlan Sig _ r₂ C E := by
   subst h; cases C; cases E; rfl
 
-/-- `checkFramedFrom_along`: `checkLeafPlanFrom_along` for `checkFramedFrom`. -/
-theorem checkFramedFrom_along {r₁ r₂ : GRuleRegistry Sig} (h : r₁ = r₂)
+/-- `checkTreeFrom_along`: `checkLeafPlanFrom_along` for `checkTreeFrom`. -/
+theorem checkTreeFrom_along {r₁ r₂ : GRuleRegistry Sig} (h : r₁ = r₂)
     [C : RegistryCarrier r₂] [E : RegistryEvidence r₂] :
-    @checkFramedFrom Sig _ r₁ (C.along r₁) (E.along h) = @checkFramedFrom Sig _ r₂ C E := by
+    @checkTreeFrom Sig _ r₁ (C.along r₁) (E.along h) = @checkTreeFrom Sig _ r₂ C E := by
   subst h; cases C; cases E; rfl
 
 end Refutation.Checker

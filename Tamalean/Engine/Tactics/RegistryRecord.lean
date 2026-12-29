@@ -209,10 +209,10 @@ its value is the term it would compile, up to unfolding reducible declarations (
 model's `registry` is an abbreviation), and compiles the term itself otherwise.  Both are the
 term over the copy of the signature the search runs over (`SearchCompiled.boxSymbols`). -/
 
-/-- The slice settling (`Search.sliceSettled`) and the framed check's soundness, which the tactic
-needs to use it. -/
+/-- The slice settling (`Search.sliceSettled`) and the checker's soundness, which the tactic needs
+to use it. -/
 def sliceSettledConst : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
-def framedSoundConst : Name := `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
+def treeSoundConst : Name := `Tamalean.Metatheory.Refutation.Checker.checkTree_sound
 
 /-- The declaration `record_registry r` compiles the default settling of `r` under. -/
 def settlerDeclName (registry : Name) : Name := registry ++ `sliceSettler
@@ -224,12 +224,12 @@ def sliceSettlerTerm (registry Dty : Expr) : MetaM Expr :=
   withLocalDeclD `D Dty fun x => do mkLambdaFVars #[x] (← mkAppM sliceSettledConst #[registry, x])
 
 /-- **Declare and compile the default settling of `registry`** (`sliceSettlerTerm`) as
-`settlerDeclName registry`, where the slice settling and the framed check's soundness are imported
+`settlerDeclName registry`, where the slice settling and the checker's soundness are imported
 and the declaration is not there yet; nothing where the term cannot be built (an instance
 missing), declared or compiled. -/
 def recordSettler (registry : Name) : MetaM Unit := do
   let env ← getEnv
-  unless env.contains sliceSettledConst && env.contains framedSoundConst do return
+  unless env.contains sliceSettledConst && env.contains treeSoundConst do return
   let name := settlerDeclName registry
   if env.contains name then return
   let regE := mkConst registry

@@ -246,9 +246,10 @@ private def cancelledPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan cancelledPlan) cancelledPlan _ cancelled
     [[eq (mv 0) (mv 3), .formula (.atom false (.mEq (mv 0) (mv 3))), isFresh (mv 1)]]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
@@ -336,11 +337,12 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt)
     ∃ tv' iv', (∀ m : TermMetaId, m.val < 10 → tv' m = tv m) ∧
       ∀ x ∈ droppingLeaf, x.holds registry dt tv' iv' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, -, h⟩ :=
-    checkLeafPlan_extends_all registry hv hπ (plan := droppingPlan)
-      (ctx := dropping) (leaves := [droppingLeaf]) (by decide +kernel) henv
+    checkTreeFrom_extends registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True)
+      hv trivial trivial hπ (.ofPlan droppingPlan) droppingPlan _ dropping [droppingLeaf]
+      (by decide +kernel) (Supply.ofCtx_bounds _) henv
   rw [List.mem_singleton] at hleaf
   subst hleaf
-  have hceil : ctxTermCeil dropping = 10 := by decide +kernel
+  have hceil : (Supply.ofCtx dropping).term = 10 := by decide +kernel
   exact ⟨tv', iv', fun m hm => htv m (hceil ▸ hm), h⟩
 
 end Supply
@@ -354,12 +356,12 @@ info: 'Tamalean.Metatheory.Refutation.Checker.solveFor_extends' depends on axiom
 #print axioms solveFor_extends
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_extends_all' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTreeFrom_extends' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkLeafPlan_extends_all
+#print axioms checkTreeFrom_extends
 
 /--
 info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,

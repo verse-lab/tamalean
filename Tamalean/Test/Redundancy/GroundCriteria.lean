@@ -207,8 +207,9 @@ example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 end Send
 

@@ -368,7 +368,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let entry := mkConst name
   -- the plan checker's verdict, on the literal start, plan and leaves: under `tamalean.check
   -- "kernel"` the kernel evaluates it, or its kernel form (`evalEqProof`,
-  -- `tamalean.kernelPrecompute`); never `checkFramedFrom`, which omits the `marksConstruction`
+  -- `tamalean.kernelPrecompute`); never `checkTreeFrom`, which omits the `marksConstruction`
   -- guard an entry's certificate needs (`checkLeafPlan_reachedUnmarked`).  Under `"native"`
   -- compiled code evaluates it, and under `"none"` it is `sorry`
   let args := #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]

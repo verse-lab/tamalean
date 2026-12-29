@@ -604,13 +604,13 @@ theorem checkLeafPlanFrom_nil_of_closesAll {registry : GRuleRegistry Sig} [Regis
       p.closesAll = true → checkLeafPlanFrom registry D next ctx p = some leaves → leaves = []
   | .leaf .lean, _, _, _, hc, _ => by cases hc
   | .leaf (.closer _ _), _, _, _, _, h => by
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_closer] at h
       split at h
       · cases h
         rfl
       · cases h
   | .reduce r ps, next, ctx, leaves, hc, h => by
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_reduce] at h
       split at h
       · cases h
       · exact checkLeafPlanListFrom_nil_of_closesAll _ ps leaves hc (LeafPlan.unguard h)
@@ -622,13 +622,13 @@ theorem checkLeafPlanListFrom_nil_of_closesAll {registry : GRuleRegistry Sig}
       LeafPlan.closesAllList ps = true → checkLeafPlanListFrom registry D cs ps = some leaves →
       leaves = []
   | [], [], _, _, h => by
-      simp only [checkLeafPlanListFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanListFrom_nil, Option.some.injEq] at h
       exact h.symm
-  | [], _ :: _, _, _, h => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, _, h => by simp [checkLeafPlanListFrom] at h
+  | [], _ :: _, _, _, h => by simp [checkLeafPlanListFrom_nil_cons] at h
+  | _ :: _, [], _, _, h => by simp [checkLeafPlanListFrom_cons_nil] at h
   | c :: cs, p :: ps, _, hc, h => by
       simp only [LeafPlan.closesAllList, Bool.and_eq_true] at hc
-      simp only [checkLeafPlanListFrom] at h
+      simp only [checkLeafPlanListFrom_cons] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
         cases h
@@ -649,13 +649,13 @@ theorem checkLeafPlanFrom_reachedUnmarked {registry : GRuleRegistry Sig} [Regist
       p.dataPasses ShapeTest.scope = true → checkLeafPlanFrom registry D next ctx p = some leaves →
       ReachedUnmarked registry D ctx₀ ctx → ∀ c ∈ leaves, ReachedUnmarked registry D ctx₀ c
   | .leaf .lean, _, _, _, _, h, hctx => by
-      simp only [checkLeafPlanFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanFrom_lean, Option.some.injEq] at h
       subst h
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
   | .leaf (.closer _ _), _, _, _, _, h, _ => by
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_closer] at h
       split at h
       · cases h
         intro _ hc
@@ -663,7 +663,7 @@ theorem checkLeafPlanFrom_reachedUnmarked {registry : GRuleRegistry Sig} [Regist
       · cases h
   | .reduce r ps, next, ctx, leaves, hd, h, hctx => by
       simp only [LeafPlan.dataPasses, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_reduce] at h
       split at h
       · cases h
       · rename_i cs hcs
@@ -687,15 +687,15 @@ theorem checkLeafPlanListFrom_reachedUnmarked {registry : GRuleRegistry Sig}
       (∀ c ∈ cs, ReachedUnmarked registry D ctx₀ c.2) →
       ∀ c ∈ leaves, ReachedUnmarked registry D ctx₀ c
   | [], [], _, _, h, _ => by
-      simp only [checkLeafPlanListFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanListFrom_nil, Option.some.injEq] at h
       subst h
       intro _ hc
       cases hc
-  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom_nil_cons] at h
+  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom_cons_nil] at h
   | c :: cs, p :: ps, _, hd, h, hcs => by
       simp only [LeafPlan.dataPassesList, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanListFrom] at h
+      simp only [checkLeafPlanListFrom_cons] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
         cases h

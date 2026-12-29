@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Metatheory
@@ -208,7 +209,7 @@ import all Tamalean.Examples.Minimal.Properties
 lemma over every trace there through the bridge.  `certify_all_traces` proves a lemma over every
 trace without the bridge and without the criteria: its search runs with no criteria, and the kernel
 checks its plan, with an explicit leaf for every case, with the data of no criteria
-(`checkLeafPlan_sound_all`); its leaves are closed in Lean's context.  It is there for a lemma the
+(`checkTree_sound`); its leaves are closed in Lean's context.  It is there for a lemma the
 bridge does not apply to, such as one that mentions `KU`.  Such a lemma is stated explicitly against
 the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`): the bridge from the
 textbook attacker, against which `model.Holds` states a lemma, does not take `KU` either.  What
@@ -285,23 +286,16 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
   for thm in [``first_payload_pair, ``first_payload_pair_normalized, ``running_implies_fresh] do
     let consts ← proofConstants thm
-    unless (withFramed ``checkLeafPlan_sound_all ++ withFramed ``checkLeafPlan_sound_all_graph).any
-        consts.contains do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound_all"
-    for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound, ``checkLeafPlan_sound_graph,
-        ``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
-      if (withFramed c).any consts.contains then throwError "the proof of {thm} mentions {c}"
+    unless ← takesSound thm true do
+      throwError "the proof of {thm} does not take the plan checker over every trace"
+    if ← takesSound thm false then
+      throwError "the proof of {thm} takes the plan checker over non-redundant traces"
+    for c in [``RedundancyCriteria.NonRedundant, ``ModuloTheory.holds_iff_holdsNonRedundant,
+        ``RedundancyCriteria.holds_iff] do
+      if consts.contains c then throwError "the proof of {thm} mentions {c}"
   unless (← proofConstants ``running_implies_fresh).contains
       ``TextbookAttacker.holds_iff do
     throwError "the lemma against the textbook attacker is not taken through the bridge from it"

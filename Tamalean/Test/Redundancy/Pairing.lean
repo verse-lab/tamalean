@@ -4,6 +4,7 @@ public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
@@ -501,8 +502,9 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 5) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 5) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## A pair behind a variable
 
@@ -547,8 +549,9 @@ example : checkPlanR registry criteria.checkerData
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 5) [0, 1])) coercePairCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 5) [0, 1])) _ coercePairCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]
@@ -742,19 +745,10 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 run_meta do
   let consts ← proofConstants ``ku_pair_component
-  unless (withFramed ``checkLeafPlan_sound ++ withFramed ``checkLeafPlan_sound_graph).any
-      consts.contains do
-    throwError "the proof of ku_pair_component does not mention checkLeafPlan_sound"
+  unless ← takesSound ``ku_pair_component false do
+    throwError "the proof of ku_pair_component does not take the plan checker over non-redundant traces"
   unless consts.contains ``Reduction.kuImplicit do
     throwError "the proof of ku_pair_component does not mention Reduction.kuImplicit"
 
@@ -774,7 +768,7 @@ run_meta do
       ``Tamalean.Metatheory.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Metatheory.Refutation.Checker.checkKuImplicitReduction_sound,
       ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound] do
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

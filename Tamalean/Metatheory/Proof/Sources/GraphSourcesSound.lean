@@ -21,7 +21,7 @@ source that is an invariant of the model's rules.
 at every use (`GraphSource.ExtendsOn.covers`), and so a list of certified sources covers an action
 (`graphActionCases?_extends`) and a premise (`graphPremiseCases?_extends`), by the source that
 gave the cases.  These are what the plan checker's soundness takes of the graph sources it reads
-(`checkReductionFromG_caseExtends`, `checkLeafPlan_sound_graph`).
+(`checkReductionFromG_caseExtends`, `checkTree_sound`).
 
 The code they are about is in `GraphSources.lean`.
 -/

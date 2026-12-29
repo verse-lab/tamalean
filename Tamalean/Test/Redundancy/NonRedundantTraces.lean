@@ -4,6 +4,7 @@ public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Examples.DH.Types
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Test.Frontend.DHModel
@@ -760,7 +761,7 @@ example : True := by
 
 All of them: a proof by `certify` or by the step tactics mentions
 `RedundancyCriteria.NonRedundant` and a checker over non-redundant traces (`certify`'s,
-`checkLeafPlan_sound`, for its plan with explicit leaves, as `refute_enter`'s for the steps by
+`checkTree_sound`, for its plan with explicit leaves, as `refute_enter`'s for the steps by
 hand), and, for a lemma stated over every trace, the bridge. -/
 
 open Lean Meta in
@@ -777,14 +778,6 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 open Lean Meta in
 /-- Fail unless the proof of `thm` mentions `c` exactly when `expected`. -/
 private meta def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := do
@@ -793,14 +786,13 @@ private meta def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := 
     throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
 
 open Lean Meta in
-/-- Fail unless the proof of `thm` mentions one of the plan checker's soundness theorems `c` or
-`c_graph` (the latter where the model's tables reach the checker as graph sources) exactly when
-`expected`. -/
-private meta def expectSound (thm c : Name) (expected : Bool) : MetaM Unit := do
-  let consts ← proofConstants thm
-  let found := (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains
+/-- Fail unless the proof of `thm` takes the plan checker's soundness over every trace (`all`) or
+over non-redundant traces, with graph sources or without, exactly when `expected`. -/
+private meta def expectSound (thm : Name) (all : Bool) (expected : Bool) : MetaM Unit := do
+  let found ← takesSound thm all
   unless found == expected do
-    throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
+    throwError "the proof of {thm} {if found then "takes" else "does not take"} the plan \
+      checker's soundness (all: {all})"
 
 run_meta do
   let bridge := ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant
@@ -809,36 +801,36 @@ run_meta do
   -- non-redundant traces, and not by the one over every trace
   expectMention ``running_implies_fresh ``TextbookAttacker.holds_iff true
   expectMention ``running_implies_fresh ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh ``checkLeafPlan_sound true
-  expectSound ``running_implies_fresh ``checkLeafPlan_sound_all false
+  expectSound ``running_implies_fresh false true
+  expectSound ``running_implies_fresh true false
   -- entered by hand, the same lemma goes through the same bridges
   expectMention ``running_implies_fresh_bridged ``TextbookAttacker.holds_iff true
   expectMention ``running_implies_fresh_bridged ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh_bridged ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_bridged false true
   -- a lemma over every trace of the registry goes through the bridge from it
   expectMention ``dh_ni_agreement_init_bridged bridge true
-  expectSound ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
+  expectSound ``dh_ni_agreement_init_bridged false true
   expectMention ``register_fresh_unique_declared ``RedundancyCriteria.holds_iff true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
   expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
   expectMention ``running_implies_fresh_normalized bridge false
-  expectSound ``running_implies_fresh_normalized ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_normalized false true
   -- a statement over non-redundant traces needs no bridge, and is proved over them
   expectMention ``running_implies_fresh_nonRedundant bridge false
-  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound true
-  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound_all false
-  expectSound ``first_message_payload_nonRedundant ``checkLeafPlan_sound true
-  expectSound ``register_fresh_unique_user ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant false true
+  expectSound ``running_implies_fresh_nonRedundant true false
+  expectSound ``first_message_payload_nonRedundant false true
+  expectSound ``register_fresh_unique_user false true
   expectMention ``register_fresh_unique_user ``userCriteria true
   -- entered by hand, over non-redundant traces
-  expectSound ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
-  expectSound ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant_steps false true
+  expectSound ``register_fresh_unique_user_steps false true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
   expectMention ``running_implies_fresh_appendNil ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil false true
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
-  expectSound ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil_explicit false true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
   -- over the user's criteria, a trace proves a bridgeable goal through the bridge, and not
   -- through a proof that the criteria keep it

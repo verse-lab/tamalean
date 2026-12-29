@@ -166,7 +166,7 @@ example (t : Sig.GTerm) :
     let bound : TimeMetaId := ⟨0⟩
     let observed : GActionPattern Sig := .K (t.toPattern)
     let negative : GActionPattern Sig := .K (.metaVar x)
-    checkCloser
+    checkCloserF true
       [.observed observed ⟨1⟩,
        .formula (.allM .msg x
          (.allT bound (.atom false (.action negative bound))))]
@@ -174,7 +174,7 @@ example (t : Sig.GTerm) :
   rfl
 
 example :
-    checkCloser
+    checkCloserF true
       (Ctx.sourceView [.node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
         .node ⟨0⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
@@ -183,13 +183,13 @@ example :
 example (f : Sig.FunSym) :
     let fresh : Sig.GTermPattern := .metaVar ⟨0⟩
     let structured : Sig.GTermPattern := .func f []
-    checkCloser
+    checkCloserF true
       [.termCondition (.isFresh fresh), Constraint.eqTerm structured fresh]
       .contra = true := by
   rfl
 
 example :
-    checkCloser
+    checkCloserF true
       (Ctx.sourceView [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
         .node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
         .node ⟨1⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
@@ -212,12 +212,12 @@ example (rs : List (GLawfulProtocolRule Sig))
     (ctx : Ctx Sig) (r : Reduction Sig) :
     checkReductionPruned (ofRules rs) ctx r
       = (checkReduction (ofRules rs) ctx r).map
-          (·.filter (fun br => !checkCloser br.sourceView .contra)) := rfl
+          (·.filter (fun br => !checkCloserF true br.sourceView .contra)) := rfl
 
 example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
     let ex := ctx.expand
     checkCloserT (ofRules rs) ctx .contra
-      = (checkCloser ctx.sourceView .contra || clashEquation (ofRules rs) ex
+      = (checkCloserF true ctx.sourceView .contra || clashEquation (ofRules rs) ex
           || openContra (ofRules rs) ex || sortedClash (ofRules rs) ex
           || atomDistinctClash (ofRules rs) ex || timeGuardClash (ofRules rs) ex
           || orderClash ex || cyclicOrder ex || slotEqClash ex || adjacentClash ex

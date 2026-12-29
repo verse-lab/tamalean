@@ -3,7 +3,7 @@ module
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.FramedCheck
-public import Tamalean.Metatheory.Proof.Checker.FramedSound
+public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.FramedCheck
@@ -21,11 +21,10 @@ with `sorry`, and a step's check and an entry's are `sorry`, so the declaration 
 
 Under `"kernel"`, `tamalean.settle` says how the proof is built: `"slice"`, the default, has the
 kernel run each reduction of the plan on the constraints a frame names
-(`Tamalean/Engine/Tactics/FramedCheck.lean`, which the file imports with the theorems of
-`FramedSound.lean`); `"trial"` and `"off"` have it run each reduction on the whole context.  A plan
-of one leaf, a plan with a leaf left to Lean's context, a plan whose settling gave no pieces (the
-guard's fallback), and a file without those imports are checked on the whole context too, which
-the trace class `tamalean.kernelPieces` reports.
+(`Tamalean/Engine/Tactics/FramedCheck.lean`); `"trial"` and `"off"` have it run each reduction on
+the whole context.  A plan of one leaf, a plan with a leaf left to Lean's context, a plan whose
+settling gave no pieces (the guard's fallback), and a file without those imports are checked on the
+whole context too, which the trace class `tamalean.kernelPieces` reports.
 
 The theorems that use `"native"` are in `Tamalean/Examples/Native/`, whose declarations alone may
 depend on the axioms it adds (`scripts/guards/AxiomGate.lean`).  This is the one file that sets
@@ -114,7 +113,7 @@ run_cmd Lean.withoutModifyingEnv do
 
 #guard_msgs in
 set_option tamalean.check "kernel" in
-/-- Full nonce secrecy, the plan checked by the kernel with a frame (`checkFramedFrom`). -/
+/-- Full nonce secrecy, the plan checked by the kernel with a frame (`checkTreeFrom`). -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify

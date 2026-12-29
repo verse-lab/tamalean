@@ -26,7 +26,7 @@ import Tamalean.Metatheory.Proof.Constraints.GroupSplitSound
 The evidence of the reductions that need non-redundant traces (`ReductionEvidence`, its certificate
 `ReductionEvidenceSound`), the data the checker reads off the criteria
 (`RedundancyCriteria.checkerData`), and the soundness of a reduction over non-redundant traces
-(`checkReductionR_sound`), which the plan checker's soundness takes (`checkLeafPlan_sound`,
+(`checkReductionR_sound`), which the plan checker's soundness takes (`checkTree_sound`,
 `LeafPlanCheckerSound.lean`).  The code they are about is in `RedundancyChecker.lean`.
 
 The reductions that need non-redundant traces are proved in the form that extends the valuation

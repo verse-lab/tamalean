@@ -376,9 +376,10 @@ private def cancelledPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan cancelledPlan) cancelledPlan _ cancelled
     [[eq (mv 0) (mv 3), neq (mv 0) (mv 3), isFresh (mv 1)]]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl

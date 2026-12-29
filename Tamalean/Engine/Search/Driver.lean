@@ -2384,7 +2384,7 @@ The step tactics take one step at a time, or build a refutation whose stuck leav
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionR_step`, or a plan, which it checks, with an explicit leaf for every case,
-with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
+with `checkTree_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
 `Search.LeafPlanData`) in `LeafHints` (`closingPlanData`) and, with the reports of their dead ends,
 in `SearchGoals` (`tacticStep`, `outlineData`, `certifyData`). -/
 

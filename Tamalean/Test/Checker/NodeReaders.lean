@@ -24,11 +24,11 @@ expansion (`Ctx.expand`):
 
 The cases extend the context itself: its nodes stay nodes.  And a refutation: two sends that take
 one nonce at slots the context says differ are refuted by `freshUnique` and a leaf in Lean's
-context, checked by `checkLeafPlan_sound_all` (each step's soundness through `Ctx.expand_holds`).
+context, checked by `checkTree_sound` (each step's soundness through `Ctx.expand_holds`).
 
 The reflected closers a leaf's hint names read the expansion too.  A comparison modulo the theory
 (`openContra`) closes a leaf with a node by the node's action, which stands next to it: the
-kernel evaluates `NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
+kernel evaluates `NamedCloser.check`, and the refutation is `checkTree_sound`'s.
 -/
 
 public section
@@ -105,8 +105,9 @@ example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)
 syntactic closer (`rclose`), which reads the slot equation next to the disequality. -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt collision :=
-  checkLeafPlan_sound_all registry hv collisionPlan collision
-    [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] (by decide +kernel) (by
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan collisionPlan) collisionPlan _ collision
+    [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
@@ -132,7 +133,8 @@ example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)
 context realized on a valid trace realizes (`NamedCloser.check_sound`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
-  checkLeafPlan_sound_all registry hv (.leaf (.closer .openContra [2, 3])) denied []
-    (by decide +kernel) (by simp)
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial .hint (.leaf (.closer .openContra [2, 3])) _ denied []
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by simp)
 
 end Tamalean.Test.Checker.NodeReaders

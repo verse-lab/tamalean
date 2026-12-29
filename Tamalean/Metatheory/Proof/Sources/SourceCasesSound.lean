@@ -19,7 +19,7 @@ goal with its seeds in front (`SourceEntry.start`) and its plan, returns the ent
 valuation realizes a closed leaf on a valid trace of the set the certificate is over; and every
 seed holds on each such trace, under every valuation.  The first is one evaluation by the kernel
 (`SourceEntry.checks`); the second is one obligation per closed leaf, of the kind every plan
-leaves to Lean's context (`checkLeafPlan_sound`); the third cites the theorem of each seeded
+leaves to Lean's context (`checkTree_sound`); the third cites the theorem of each seeded
 lemma (`ReusableLemma.seeded_holds`, or `seeded_holdsOn` for a lemma that holds on the set's
 traces only), and an entry without seeds has it at once.
 
@@ -32,7 +32,7 @@ has (`checkReductionFromR_caseExtends`), so the cases of an entry compose with t
 a plan as theirs do.  The goal holds at the use under the use's patterns and slots
 (`Constraint.rename_holds`), and so do the seeds, which hold under every valuation, so the
 plan's start does; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+(`checkTreeFrom_extends`); a closed leaf would be realized; an open one gives a case that holds
 under an extension, which gives each existential the case opens the value of its witness
 (`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
 (`leaf_rename_holds`).  A normal-form
@@ -646,7 +646,7 @@ use's pattern for each metavariable under the goal's normal-form conditions has 
 instance, the use is below the supply and the renaming is safe for every case, one of the entry's
 cases at the use is in the extending form.  The seeds hold under every valuation, so the plan's
 start holds; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+(`checkTreeFrom_extends`); a closed leaf would be realized; an open one gives a case that holds
 under an extension that agrees below the names of the goal and the leaf
 (`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
 (`leaf_rename_holds`).  The covering
@@ -674,7 +674,8 @@ theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCar
       CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) := by
   -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
   obtain ⟨raw, hraw, tv', iv', htv₀, hiv₀, hraw'⟩ :=
-    checkLeafPlan_extends registry R hv (hNR _ hn) hπ he.checks
+    checkTreeFrom_extends registry R [] (extendsOn_nil registry NR) hv (hNR _ hn) hn hπ _ _ _ _ _
+      he.checks (Supply.ofCtx_bounds _)
       (SourceEntry.start_holds (fun φ hφ => he.seedsHold φ hφ hv hn _ _) hgoal)
   rcases SourceEntry.mem_cases_or_closed hraw with hcase | hclosed
   swap
@@ -690,13 +691,13 @@ theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCar
     fun m hm => (htv₁ m (by
       rw [ctxTermCeil_append]
       exact Nat.lt_of_lt_of_le hm (Nat.le_max_left _ _))).trans (htv₀ m (by
-      rw [SourceEntry.start, ctxTermCeil_append]
+      rw [Supply.ofCtx, SourceEntry.start, ctxTermCeil_append]
       exact Nat.lt_of_lt_of_le hm (Nat.le_max_right _ _)))
   have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → iv'' x = iv (u.slotOf x) :=
     fun x hx => (hiv₁ x (by
       rw [ctxSlotCeil_append]
       exact Nat.lt_of_lt_of_le hx (Nat.le_max_left _ _))).trans (hiv₀ x (by
-      rw [SourceEntry.start, ctxSlotCeil_append]
+      rw [Supply.ofCtx, SourceEntry.start, ctxSlotCeil_append]
       exact Nat.lt_of_lt_of_le hx (Nat.le_max_right _ _)))
   -- the use is below the supply
   simp only [SourceEntry.useBelow, Bool.and_eq_true, List.all_eq_true, List.mem_range,

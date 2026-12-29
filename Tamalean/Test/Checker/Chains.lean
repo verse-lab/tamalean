@@ -9,6 +9,7 @@ public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Spthy.DeepDestructors
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH.Model
@@ -314,7 +315,7 @@ What is checked here, by the kernel:
   assignment), and not with the chain's start at the reception of the key;
 * **hand plans with Tamarin's cases**: `secret` of `chain_wrapped.spthy` and of
   `chain_aenc.spthy` over non-redundant traces, and `got_origin` of `chain_origin.spthy`, which
-  mentions `KU`, over every trace (`checkLeafPlan_sound_all`).  They solve the attacker's `KU` by
+  mentions `KU`, over every trace (`checkTree_sound`).  They solve the attacker's `KU` by
   the origin of its logging (`solveAction`) over the rules, so the two over non-redundant traces
   are checked without the models' source tables.  The plan of `chain_wrapped.spthy` closes the
   branch of `Wrap` by the ordering of a deconstruction before a construction and the
@@ -1204,7 +1205,7 @@ private meta def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlan
 open Lean Meta Elab Tactic Tamalean.Engine.Witness.Tactic in
 /-- Close a leaf entered over every trace by the plan `p` given by hand, with no sources: the plan
 gets an explicit leaf for every case (`Search.leafPlanData`), the kernel checks it with the data
-of no criteria (`checkLeafPlan_sound_all`), and its leaves are closed in Lean's context. -/
+of no criteria (`checkTree_sound`), and its leaves are closed in Lean's context. -/
 elab "close_over_every_trace " p:term : tactic => do
   let g ← getMainGoal
   g.withContext do
@@ -1439,33 +1440,22 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
-open Lean in
-/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
-private meta def withFramed (c : Name) : List Name :=
-  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
-    "checkLeafPlan_sound" "checkFramedPiece_sound"
-  [c, f.toName, (f ++ "On").toName]
-
 -- The two proofs of `secret` by `certify` go through the soundness of the checker over
 -- non-redundant traces, with the model's graph sources; the two by `check` without the
 -- table, an empty list of graph sources, through the one without graph sources; and the proof of
 -- `got_origin` through the one over every trace alone.
 run_meta do
   for thm in [``ChainWrapped.secret_certified, ``ChainAenc.secret_certified] do
-    let consts ← proofConstants thm
-    unless (withFramed ``checkLeafPlan_sound_graph).any consts.contains do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound_graph"
+    expectSoundForm thm false true
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
-    let consts ← proofConstants thm
-    unless (withFramed ``checkLeafPlan_sound).any consts.contains do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound"
+    expectSoundForm thm false false
   let consts ← proofConstants ``ChainOrigin.got_origin
-  unless (withFramed ``checkLeafPlan_sound_all).any consts.contains do
-    throwError "the proof of got_origin does not mention checkLeafPlan_sound_all"
-  for c in [``checkLeafPlan_sound, ``ModuloTheory.holds_iff_holdsNonRedundant] do
-    if (withFramed c).any consts.contains then
-      throwError "the proof of got_origin mentions {c}"
+  unless ← takesSound ``ChainOrigin.got_origin true do
+    throwError "the proof of got_origin does not take the plan checker over every trace"
+  if ← takesSound ``ChainOrigin.got_origin false then
+    throwError "the proof of got_origin takes the plan checker over non-redundant traces"
+  if consts.contains ``ModuloTheory.holds_iff_holdsNonRedundant then
+    throwError "the proof of got_origin mentions ModuloTheory.holds_iff_holdsNonRedundant"
 
 -- Lean's axioms only.
 run_meta do
@@ -1481,8 +1471,7 @@ run_meta do
       ``Tamalean.Metatheory.Refutation.Checker.checkChainStepAtReduction_sound,
       ``Tamalean.Metatheory.Refutation.Checker.solvePremise_sound,
       ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all,
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound,
       ``Tamalean.Metatheory.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

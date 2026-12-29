@@ -1353,7 +1353,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig} [RegistryCarrier regi
           (by simp [Constraint.timeMetas]) (Nat.le_refl _)
 
 /-- **At a leaf the leaf test leaves open, the nodes at one slot are of one rule**: two rules at
-one slot close the leaf (`checkCloser`). -/
+one slot close the leaf (`checkCloserF`). -/
 theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
     (h : leafCloses registry ctx = false) {n n' : Node Sig} {s : TimeMetaId}
