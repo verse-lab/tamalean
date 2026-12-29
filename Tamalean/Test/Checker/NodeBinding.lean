@@ -330,7 +330,7 @@ example : (unifyTerm psk [] (pairP (mv 0) (sdecP (mv 0) (constP "k")))
 run_meta do
   for thm in [``unifyTerm_sound, ``unifyTermList_sound, ``unifyFact_sound, ``unifyAction_sound,
       ``Unified.subst_term, ``Unified.equations_holds, ``GTheory.splitsAt_sound] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

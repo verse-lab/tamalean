@@ -544,7 +544,7 @@ run_meta do
       ``XorNames.registryNormalDeduction, ``XorHash.registryNormalDeduction,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,
       ``Chains.name_secret, ``Pad.secret] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

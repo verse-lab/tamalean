@@ -756,7 +756,7 @@ run_meta do
       ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph,
       ``Tamalean.Metatheory.Refutation.Checker.checkReductionG_step,
       ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all_graph] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

@@ -3610,7 +3610,7 @@ run_meta do
       ``openEq_of_linearMove_root, ``Tamalean.Metatheory.Refutation.Checker.changeVar_extends,
       ``Tamalean.Metatheory.Refutation.Checker.root_extends, ``root_replaced,
       ``changeVar_decomposition] do
-    for ax in ← collectAxioms thm do
+    for ax in ← collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

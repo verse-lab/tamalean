@@ -456,7 +456,7 @@ run_meta do
       ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_traces,
       ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_criterion,
       ``GroundRepeat.registryFreshNames] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

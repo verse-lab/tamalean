@@ -200,7 +200,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
       let t₃ ← IO.monoNanosNow
       withOptions (fun o => Elab.async.set o false) <| addDecl decl
       let t₄ ← IO.monoNanosNow
-      for a in ← collectAxioms name do axioms := axioms.insert a
+      for a in ← collectAxioms name (onUnresolved := .interactive) do axioms := axioms.insert a
       res := { res with outcomes := res.outcomes.push { idx := k, lean, closer, closed := true } }
       if timing then
         logInfo m!"LEAF {thm} {k} size={leaf.length} prelude={(t₁ - t₀) / 1000}us \

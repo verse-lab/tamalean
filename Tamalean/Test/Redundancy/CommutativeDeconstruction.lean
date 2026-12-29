@@ -351,7 +351,7 @@ run_meta do
       ``Tamalean.Metatheory.keepsKU_of_map, ``Tamalean.Metatheory.normalConstructionCriterion_map,
       ``Tamalean.Metatheory.pairingCriterion_map,
       ``Tamalean.Engine.RTheory.rNorm_comm] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

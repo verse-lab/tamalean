@@ -661,10 +661,11 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     let under? ← st.under?.mapM fun (Rs, ψ, cert) => do
       pure (← instantiateMVars Rs, ← instantiateMVars ψ, cert, pf, L.getAppArgs.back!)
     lemmas := lemmas.push { L, nonRedundant := st.nonRedundant, under? }
-    -- a `sorry` in the theorem's proof, or in what it uses
+    -- a `sorry` in the theorem's proof, or in what it uses, but for the proofs of imported
+    -- theorems, which the module system does not load
     let mut sorried := false
     for c in pf.getUsedConstants do
-      if (← collectAxioms c).contains ``sorryAx then sorried := true
+      if (← collectAxioms c (onUnresolved := .ignore)).contains ``sorryAx then sorried := true
     if sorried then
       logWarningAt thm m!"source_table: `{thm}` depends on `sorryAx`: the table cites it, so the \
         table and every theorem proved with it depend on `sorryAx` too"

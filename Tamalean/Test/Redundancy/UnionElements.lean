@@ -861,7 +861,7 @@ run_meta do
       ``Tamalean.Metatheory.oneElementOutStep, ``Tamalean.Metatheory.oneElementOut_unionInsert,
       ``Tamalean.Metatheory.oneElementOut_freshEliminate, ``Tamalean.Engine.RTheory.UnionAt.takeOut,
       ``Tamalean.Engine.RTheory.UnionAt.elem] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

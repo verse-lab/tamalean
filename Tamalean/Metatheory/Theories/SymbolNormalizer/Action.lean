@@ -258,6 +258,7 @@ theorem linSplit_other {o : TSig.FunSym} {t : GTerm TSig} (h : ¬ Spine.IsApp f 
     | .fresh _ | .const _ => rfl
     | .func g args =>
         unfold gSplit
+        dsimp -zeta only
         split_ifs with hg
         · obtain ⟨rfl, hl⟩ := hg
           match args, hl with

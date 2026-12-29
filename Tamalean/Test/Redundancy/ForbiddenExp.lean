@@ -149,7 +149,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.order,
       ``Tamalean.Metatheory.Refutation.Checker.patternAtoms_cover,
       ``Reveal.eliminate_raised] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

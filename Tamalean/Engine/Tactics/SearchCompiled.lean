@@ -90,8 +90,8 @@ partial def calledIn (b : FnBody) (acc : Array (Name × Bool) := #[]) : Array (N
   match b with
   | .vdecl _ _ v b =>
       let acc := match v with
-        | .fap f _ => acc.push (f, false)
-        | .pap f _ => acc.push (f, true)
+        | .fap f _ _ => acc.push (f, false)
+        | .pap f _ _ => acc.push (f, true)
         | _ => acc
       calledIn b acc
   | .jdecl _ _ v b => calledIn b (calledIn v acc)
