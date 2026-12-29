@@ -29,9 +29,11 @@ table, as those of any theory described per symbol do.  On a model over it:
    (`Search.outOfOrder`);
 6. **the action** `exp` has a table (`SymbolNormalizer.actionTableOf`): Diffie–Hellman's five
    cases, with the zero exponent and a base that is a product `gmult`, distributed;
-   `isFresh(exp(~5, ~6))` closes, and `exp(?0, ?1)` equal to a name splits into seven cases.
+   `isFresh(exp(~5, ~6))` closes, and `exp(?0, ?1)` equal to a name splits into seven cases;
+7. **the group's product** `gmult` has a table (`SymbolNormalizer.acTable?`): the six cases of a
+   sum, the linear merge, and with `one` an atom merging with its power or with itself.
 
-Without the tables the search has no move at the leaves of 2, 3 and 6.
+Without the tables the search has no move at the leaves of 2, 3, 6 and 7.
 -/
 
 @[expose] public section
@@ -62,6 +64,7 @@ private def add (a b : Pat) : Pat := .func Fun.add [a, b]
 private def neg (a : Pat) : Pat := .func Fun.neg [a]
 private def exp (a b : Pat) : Pat := .func Fun.exp [a, b]
 private def gmult (a b : Pat) : Pat := .func Fun.gmult [a, b]
+private def one : Pat := .func Fun.one []
 
 /-- The constraints of a context are as the checker writes them. -/
 private def asWritten (ctx : Ctx S) : Bool :=
@@ -80,12 +83,14 @@ private def ends (ctx : Ctx S) : List (List String) :=
 /-! ## 1. The ring's product -/
 
 /-- `mult` has a table of twelve cases, of which those of a sum on the left and of two atoms out
-of order may keep the application; `exp` has one of seven (§6). -/
+of order may keep the application; `gmult` has one of ten (§7), `exp` one of seven (§6). -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length, V.forSorts)) =
-    [(Fun.mult, 2, 12, false), (Fun.exp, 2, 7, false)] := by decide +kernel
+    [(Fun.mult, 2, 12, false), (Fun.gmult, 2, 10, false), (Fun.exp, 2, 7, false)] := by
+  decide +kernel
 
 example : registry.theory.variants.map (·.cases.map (·.mayKeep)) =
     [[false, false, false, true, false, true, false, false, false, false, false, false],
+      [false, false, false, true, false, true, false, false, false, false],
       [false, false, false, false, false, false, false]] := by
   decide +kernel
 
@@ -207,6 +212,37 @@ example : irreducibleClash registry
 example : irreducibleClash registry
     [.irreducible (exp (gmult (mv 0) (mv 1)) (mv 2)), .irreducible (gmult (mv 0) (mv 1)),
       .last ⟨0⟩] = true := by
+  decide +kernel
+
+/-! ## 7. The group's product -/
+
+private def gmultLeaf : Ctx S := [eq (gmult (mv 0) (fr 6)) (fr 5), .last ⟨0⟩]
+
+example : asWritten gmultLeaf = true := by decide +kernel
+
+#guard tags gmultLeaf == ["variants"]
+
+/-- Six cases: `?0` the unit, a product, an atom in either order, a power of `~6`, or `~6`… -/
+example :
+    (checkReduction registry gmultLeaf (.variants (gmult (mv 0) (fr 6)) (fr 5))).map
+      List.length = some 6 := by decide +kernel
+
+-- …the fifth a power of `~6`, which merges with `~6`
+#guard ((checkReduction registry gmultLeaf (.variants (gmult (mv 0) (fr 6)) (fr 5))).bind
+    (·[4]?)).map (fun ctx => Search.eqTermList (Search.readCtx ctx)) ==
+  some [(mv 0, exp (fr 6) (mv 1)), (exp (fr 6) (add (mv 1) one), fr 5),
+    (gmult (mv 0) (fr 6), fr 5)]
+
+-- the closer refutes an atom next to its power or to itself, but not two atoms
+example : irreducibleClash registry
+    [.irreducible (gmult (exp (mv 0) (mv 1)) (mv 0)), .irreducible (exp (mv 0) (mv 1)),
+      .last ⟨0⟩] = true := by
+  decide +kernel
+
+example : irreducibleClash registry [.irreducible (gmult (mv 0) (mv 0)), .last ⟨0⟩] = true := by
+  decide +kernel
+
+example : irreducibleClash registry [.irreducible (gmult (mv 0) (mv 1)), .last ⟨0⟩] = false := by
   decide +kernel
 
 end Tamalean.Test.Search.ModuleVariants

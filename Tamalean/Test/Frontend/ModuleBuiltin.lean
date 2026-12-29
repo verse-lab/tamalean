@@ -139,10 +139,10 @@ example : Refutation.Search.TableLaws registry := registry_tableLaws
 #guard_msgs in
 example : GTheory.TableHeadsTabled registry.theory := registry_tableHeadsTabled
 
-/-- The carrier's tables of variants: the ring's product, with twelve cases, and the action `^`,
-with seven. -/
+/-- The carrier's tables of variants: the ring's product, with twelve cases, the group's product
+`·`, with ten, and the action `^`, with seven. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
-    [(Fun.mult, 2, 12), (Fun.exp, 2, 7)] := by decide +kernel
+    [(Fun.mult, 2, 12), (Fun.gmult, 2, 10), (Fun.exp, 2, 7)] := by decide +kernel
 
 /-! ## What the terms parse to and normalize to -/
 

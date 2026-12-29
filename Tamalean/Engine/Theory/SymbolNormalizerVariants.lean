@@ -222,15 +222,47 @@ def baseAgrees (g : TSig.FunSym) : Bool :=
   | some (.ring _ _ _ _) | some (.root _) => true
   | _ => false
 
+/-- An atom and an application of `g` at it: `f(?2, g(?2, ?1)) ↦ g(?2, h(?1, o))`. -/
+def oneLeft (g h o : TSig.FunSym) : Variant TSig :=
+  { args := [pv 2, .func g [pv 2, pv 1]], normal := [.func g [pv 2, pv 1]],
+    result := .func g [pv 2, .func h [pv 1, .func o []]] }
+
+/-- An application of `g` at an atom, and the atom: `f(g(?2, ?0), ?2) ↦ g(?2, h(o, ?0))`. -/
+def oneRight (g h o : TSig.FunSym) : Variant TSig :=
+  { args := [.func g [pv 2, pv 0], pv 2], normal := [.func g [pv 2, pv 0]],
+    result := .func g [pv 2, .func h [.func o [], pv 0]] }
+
+/-- An atom twice: `f(?2, ?2) ↦ g(?2, h(o, o))`. -/
+def oneBoth (g h o : TSig.FunSym) : Variant TSig :=
+  { args := [pv 2, pv 2], result := .func g [pv 2, .func h [.func o [], .func o []]] }
+
+/-- **`g` is an action that distributes over `f`, with the absorbing base `u`.** -/
+def actionOver (g f u : TSig.FunSym) : Bool :=
+  match P.lookup g with
+  | some (.root (.action _ n (some f'))) => decide (n = u) && decide (f' = f)
+  | _ => false
+
+/-- **The cases of a linear merge's `one`**, where an atom `t` stands for `g(t, one)`: none without
+`one`; with it, where `g` is binary and linear in its second argument, an action that distributes
+over the sum with its unit as the absorbing base (`actionOver`), and `one` is kept. -/
+def oneCases (f u g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) :
+    Option TSig.FunSym → Option (List (Variant TSig))
+  | none => some []
+  | some o =>
+      if n == 2 && i == 1 && P.keepsArgs o && P.actionOver g f u then
+        some [oneLeft g h o, oneRight g h o, oneBoth g h o]
+      else none
+
 /-- **The cases of two atoms that merge**, for the merges with such cases: none; equal atoms
-that cancel; and a linear merge without `one` at a symbol `g` that is neither the sum nor its
-unit, where normalization agrees with the merge's at `g` and `h` (`baseAgrees`). -/
+that cancel; and a linear merge at a symbol `g` that is neither the sum nor its unit, where
+normalization agrees with the merge's at `g` and `h` (`baseAgrees`), with the cases of its `one`
+(`oneCases`). -/
 def mergeCases (f u : TSig.FunSym) : Option (MergeForm TSig) → Option (List (Variant TSig))
   | none => some []
   | some .cancel => some [cancelCase u]
-  | some (.linear g n i h none) =>
+  | some (.linear g n i h one) =>
       if !decide (g = f) && !decide (g = u) && decide (i < n) && P.baseAgrees g && P.baseAgrees h
-      then some [P.linearCase g n i h] else none
+      then (P.oneCases f u g n i h one).map (P.linearCase g n i h :: ·) else none
   | some _ => none
 
 /-- **The table of a sum** at `f` with the unit `u` and the merge `m`, where the merge has cases
