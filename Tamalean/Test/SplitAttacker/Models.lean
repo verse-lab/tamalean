@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Metatheory.SplitAttacker.Statements
 public import Tamalean.Metatheory.SplitAttacker.Bridge
-public import Tamalean.Metatheory.Theories.Xor.Table
+public import Tamalean.Metatheory.Theories.Builtins
 
 /-!
 # A model written by hand

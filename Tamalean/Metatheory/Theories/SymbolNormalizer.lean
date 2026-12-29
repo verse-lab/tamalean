@@ -9,5 +9,6 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Action
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Shapes
+public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 
 public section

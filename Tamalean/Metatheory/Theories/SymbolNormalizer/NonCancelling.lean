@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Shapes
+public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Linear
 public import Tamalean.Metatheory.Theories.NonCancelling
 public import Tamalean.Metatheory.Normalized.Constructible
