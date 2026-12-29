@@ -898,7 +898,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.patterns,
       ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.tower_normal,
       ``Patterns.twice_unrealized, ``Names.eliminate_chain, ``Chains.exponent_secret] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

@@ -6,7 +6,7 @@ testDriver = "Tamalean.Test"
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
-rev = "v4.37.0"
+rev = "v4.38.0-rc2"
 
 # A library is named after its root module, which is its path and its namespace too.  For the
 # precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
@@ -120,11 +120,13 @@ needs = ["henc_tally_spthy"]
 
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
 # "native"): the one folder where that mode is used, and whose declarations alone may depend on the
-# axioms it adds (`scripts/guards/AxiomGate.lean`).  The library is the option's examples on
-# MinimalPSK; its root does not import the WireGuard example, a library of its own (below).
+# axioms it adds (`scripts/guards/AxiomGate.lean`).  Lean accepts those axioms only where
+# `trustEvalAsAxioms` is set: in this library and WireGuard's.  The library is the option's
+# examples on MinimalPSK; its root does not import the WireGuard example, a library of its own
+# (below).
 [[lean_lib]]
 name = "Tamalean.Examples.Native"
-leanOptions = { weak.tamalean.searchCompiled = true }
+leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
 
 # WireGuard, read from its `.spthy` file (`Tamalean/Examples/Native/WireGuard/Model.lean`), every
 # proof checked by compiled code.  Lake does not see a file a command reads, so the library
@@ -138,7 +140,7 @@ text = true
 
 [[lean_lib]]
 name = "Tamalean.Examples.Native.WireGuard"
-leanOptions = { weak.tamalean.searchCompiled = true }
+leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
 needs = ["wireguard_spthy"]
 
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`

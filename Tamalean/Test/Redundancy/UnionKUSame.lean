@@ -327,7 +327,7 @@ run_cmd do
   let some c := (← Lean.getEnv).find? thm | throwError "`C_after_with_A` has no theorem"
   if (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) then
     throwError "`C_after_with_A` is not proved"
-  unless (← Lean.collectAxioms thm).contains ``sorryAx do
+  unless (← Lean.collectAxioms thm (onUnresolved := .interactive)).contains ``sorryAx do
     throwError "`C_after_with_A` does not use `A`"
   let some c := (← Lean.getEnv).find? (proofs ++ `B_after_with_A)
     | throwError "`B_after_with_A` has no theorem"

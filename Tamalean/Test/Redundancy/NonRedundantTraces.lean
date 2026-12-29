@@ -860,7 +860,7 @@ run_meta do
       ``initiator_starts_bare, ``dh_ni_agreement_init_bridged, ``some_fresh_user,
       ``no_fresh_fails_user,
       ``running_implies_fresh_appendNil, ``running_implies_fresh_appendNil_explicit] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

@@ -169,7 +169,7 @@ the time of each part).
   besides: Lean's compiler, and the axiom `native_decide` adds for each use
   (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
   It logs no warning: setting the option says that the user trusts the compiler, and
-  `#print axioms` shows the axiom.
+  `#print axioms` shows the axiom.  Lean accepts the axiom only where `trustEvalAsAxioms` is set.
 * `"none"`: the search runs, its plan neither settled nor encoded, and where it finds a plan or a
   trace the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry`.  It
   proves nothing.

@@ -98,7 +98,7 @@ run_cmd do
   let some c := (← Lean.getEnv).find? thm | throwError "`never_stops_twice` has no theorem"
   if (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) then
     throwError "`never_stops_twice` is not proved"
-  unless (← Lean.collectAxioms thm).contains ``sorryAx do
+  unless (← Lean.collectAxioms thm (onUnresolved := .interactive)).contains ``sorryAx do
     throwError "`never_stops_twice` does not use `never_stops`"
   Lean.setEnv env
 

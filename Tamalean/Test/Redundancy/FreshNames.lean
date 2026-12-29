@@ -629,7 +629,7 @@ run_meta do
       ``Tamalean.Metatheory.reachable_constructible,
       ``Tamalean.Metatheory.reachable_wellFormed_of_structural,
       ``Tamalean.Metatheory.trace_wellFormed_of_structural] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

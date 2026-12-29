@@ -283,7 +283,7 @@ run_meta do
       ``Tamalean.Engine.HeadTable.Closed.law,
       ``Tamalean.Engine.HeadTable.Closed.withDestructors,
       ``Chains.headsLaw, ``Chains.chainEnd, ``Chains.no_product] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

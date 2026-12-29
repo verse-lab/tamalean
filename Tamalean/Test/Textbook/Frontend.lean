@@ -641,7 +641,7 @@ open Lean in
 run_meta do
   for thm in [``first_message_payload_over_K_false, ``reply_payload_pair_over_K_false,
       ``first_message_KU_over_K_false, ``got_origin_over_K_false, ``types_over_K_false] do
-    let axioms ← collectAxioms thm
+    let axioms ← collectAxioms thm (onUnresolved := .interactive)
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "{thm} depends on {axioms}"
 

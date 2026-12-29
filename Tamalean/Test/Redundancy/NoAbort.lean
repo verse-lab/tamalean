@@ -521,7 +521,7 @@ run_meta do
 run_meta do
   for thm in [``finish_implies_start, ``finish_implies_start_certify,
       ``finish_implies_start_nonRedundant, ``dt_valid, ``dt_starts, ``abortCtx_not_realized] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

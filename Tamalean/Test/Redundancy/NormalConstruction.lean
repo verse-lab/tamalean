@@ -650,7 +650,7 @@ run_meta do
       ``Tamalean.Metatheory.offLayerPattern_sound, ``Tamalean.Metatheory.ForbiddenPattern.ofLoggedResolved,
       ``DhCase.freshByExp_unrealized, ``XorCase.freshByXor_unrealized, ``dh_secret,
       ``xor_secret] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

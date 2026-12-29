@@ -128,7 +128,7 @@ run_meta do
     unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 ||
         (c.toString.splitOn "_framed_piece").length > 1 do
       throwError "the proof of {thm} has no piece"
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

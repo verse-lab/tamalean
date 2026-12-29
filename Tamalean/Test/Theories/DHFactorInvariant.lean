@@ -773,7 +773,7 @@ run_meta do
       ``dhExponent_restricted, ``dhExponentProduct_restricted, ``dh_restricted,
       ``dhFull_restricted, ``Divides.restricted, ``Leaks.restricted, ``Leaks.factors_known,
       ``Sends.restricted] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

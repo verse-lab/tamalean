@@ -333,7 +333,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.freshOrder,
       ``XorFresh.registryDeductionFresh, ``XorPublish.registryDeductionFresh,
       ``Fresh.eliminate_dxor, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
