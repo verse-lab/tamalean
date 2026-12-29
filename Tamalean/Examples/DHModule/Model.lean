@@ -44,7 +44,8 @@ cannot load it.
 * the sources over every trace: the exposure analysis with a fresh name as its target
   (`registry_exposureGraphSource`), and with each protocol symbol, `sign`, `pk` and `format`
   (`registry_headSources`), certified from the module's layer-atom law;
-* no redundancy criteria, which the frontend says in an info;
+* its table's exempt slice of the redundancy criteria, up to deconstruction at the first argument
+  of a commutative symbol, which the frontend says in an info;
 * the bridge from the textbook attacker (`registryTextbook`), whose swap of stuck terms reads the
   law of a composable theory (`GTheory.destructorNormal_addGround_of_swapAtEach`) and the model's
   normal-construction evidence (`registryNormalConstruction`), which the frontend declares for the
@@ -203,8 +204,8 @@ abbrev typesFormula : TraceFormula protocolSig :=
 
 /-- `types` stated over every trace, against the registry's attacker.  This is not Tamarin's
 reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
-model's non-redundant traces (`Examples/DH/Types.lean`), and no redundancy criteria are proved for
-the module.  Over every trace it is the stronger lemma, and it holds (`Types.lean`); the other
+model's non-redundant traces (`Examples/DH/Types.lean`), and the module's criteria stop short of
+Tamarin's.  Over every trace it is the stronger lemma, and it holds (`Types.lean`); the other
 lemmas are proved without it. -/
 abbrev types : Prop := ModuloTheory.Holds registry typesFormula
 

@@ -1045,9 +1045,7 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   keepsArgs_sound f h := by
     simp only [RTheory.keptArgs, Bool.and_eq_true, Bool.not_eq_true'] at h
     exact destrTop_keepsArgs R D hc hd f h.1 h.2
-  -- the law holds of every layer (`destrTop_opaque_occurs`); the carrier records it for a layer
-  -- without ground rules only, as the carriers did when the ground rules had a layer of their own
-  alienHead := D.groundRules.isEmpty
+  alienHead := true
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
   variants := R.variants
   variants_sound := fun _ h => destrTop_variants R D hc hd h

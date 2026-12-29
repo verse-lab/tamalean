@@ -4,6 +4,7 @@ public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 
 /-!
 # The builtins' theories with their tables
@@ -25,6 +26,9 @@ instance DHGroup.normalized : NormalizedEquationalTheory Engine.Theories.DHGroup
 
 instance DHModule.normalized : NormalizedEquationalTheory Engine.Theories.DHModule.Symbols :=
   .ofSymbolNormalizer DHModule.laws
+
+/-- The module has no criteria package of its own: a model over it gets its table's slices. -/
+instance DHModule.tablePartsCriteria : TablePartsCriteria Engine.Theories.DHModule.Symbols := ⟨⟩
 
 instance Xor.normalized : NormalizedEquationalTheory Engine.Theories.Xor.Symbols :=
   .ofSymbolNormalizer fun S => Xor.laws S.xor S.zero

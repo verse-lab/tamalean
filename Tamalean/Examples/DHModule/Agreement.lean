@@ -63,6 +63,11 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
 theorem ni_agreement_init : Lemmas.ni_agreement_init := by
   certify_all_traces
 
+/-- Over the model's non-redundant traces, with its table's exempt slice of the criteria, `certify`
+proves it too. -/
+example : Lemmas.ni_agreement_init := by
+  certify
+
 section HeadSourcesOnly
 
 /-- The sources of the protocol symbols alone, with their certificate. -/

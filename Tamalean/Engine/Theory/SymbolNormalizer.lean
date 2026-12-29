@@ -521,6 +521,10 @@ def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
 /-- Argument-wise heads: every symbol outside the theory. -/
 @[noinline] def isOpaque (f : TSig.FunSym) : Bool := !P.entries.any fun e => e.1 == f
 
+/-- The theory's symbols (`Theories.SymbolNormalizer.layer`), as a closure the search runs
+natively: a criterion's layer test. -/
+@[noinline] def inLayer (f : TSig.FunSym) : Bool := !P.isOpaque f
+
 /-- Shape-preserving heads: every symbol but those of the theory whose normalization may change
 the head or the arity. -/
 @[noinline] def shapeSafe (f : TSig.FunSym) : Bool :=
