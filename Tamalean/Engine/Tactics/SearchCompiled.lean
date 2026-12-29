@@ -63,7 +63,9 @@ register_option tamalean.searchCompiled : Bool := {
 /-- The modules whose code runs natively: Lean's own (in Lean's shared library), and the
 libraries `lakefile.toml` precompiles, ProofWidgets', `Tamalean.Spec.Model` and
 `Tamalean.Engine`.  (`Tamalean.Spec.Model` names its modules by prefix; the other modules of
-`Tamalean.Spec`, the semantics, are not precompiled, and the search runs none of them.) -/
+`Tamalean.Spec`, the semantics, are not precompiled, and the search runs none of them.)  A
+library's shared library holds only what its root imports; `check-orphan-modules` checks that
+`Tamalean.Engine` imports every module of the engine. -/
 def nativeRoots : List Name :=
   [`Init, `Std, `Lean, `Lake, `ProofWidgets, `Tamalean.Spec.Model, `Tamalean.Engine]
 
