@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Metatheory.SplitAttacker.Bridge
 public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
-public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
@@ -97,8 +97,8 @@ def theorySymbols : Engine.Theories.DHModule.Symbols Sig.toGTermSignature :=
   TheoryImpl.symbolsIn (T := Theories.DHModule.theory) (interp.map (by simp [theories]))
 
 def rtheory : RTheory Sig.toGTermSignature :=
-  RTheory.withDestructors (Theories.DHModule.rtheory theorySymbols) destructors
-    (Theories.DHModule.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
+  RTheory.withDestructors (Theories.NormalizedEquationalTheory.rtheory theorySymbols) destructors
+    (Theories.NormalizedEquationalTheory.composable theorySymbols) ⟨by decide, by decide, by decide⟩
 
 abbrev registry : GRuleRegistry Sig := SplitAttacker.registry imgs model.protocolRules
 
@@ -108,8 +108,8 @@ instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations imgs wellKinded
-      (base := (Theories.DHModule.rtheory theorySymbols).equations)
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
+      (base := (Theories.NormalizedEquationalTheory.rtheory theorySymbols).equations)
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -133,11 +133,12 @@ instance destructors : DestructorRules Sig.toGTermSignature where
 
 theorem wellKinded : SplitAttacker.wellKinded imgs = true := by decide +kernel
 
-example : SplitAttacker.baseTheories theories = [Theories.Multiset.theory] := rfl
+example : SplitAttacker.baseTheories theories = [Tamalean.Spec.Theories.Multiset.theory] := rfl
 example : (SplitAttacker.unionSymbols imgs).map (·.1.name) = ["mun"] := by decide +kernel
 
 def theorySymbols : Engine.Theories.Multiset.Symbols Sig.toGTermSignature :=
-  TheoryImpl.symbolsIn (T := Theories.Multiset.theory) (interp.map (by simp [theories]))
+  TheoryImpl.symbolsIn (T := Tamalean.Spec.Theories.Multiset.theory)
+    (interp.map (by simp [theories]))
 
 def rtheory : RTheory Sig.toGTermSignature :=
   RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ theorySymbols.mun)) destructors

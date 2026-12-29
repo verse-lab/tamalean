@@ -7,7 +7,7 @@ public import Tamalean.Metatheory.Theories.DHGroup.Composable
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.JoinLaws
 public import Tamalean.Metatheory.Theory.FreshSubstSound
-public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.Xor.Atoms
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 
@@ -351,15 +351,16 @@ example (xr zr mun : Sig.FunSym)
     (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
       (RTheory.ofAC_swapAtEach _))
 
+open Tamalean.Metatheory.Theories (NormalizedEquationalTheory) in
 /-- The module of group elements with xor: the module's law, from its composability, composes like
 the others. -/
 example (S : Tamalean.Engine.Theories.DHModule.Symbols Sig.toGTermSignature)
     (xr zr : Sig.FunSym)
-    (hd : (Tamalean.Metatheory.Theories.DHModule.rtheory S).Disjoint
+    (hd : (NormalizedEquationalTheory.rtheory S).Disjoint
       (Tamalean.Metatheory.Theories.Xor.rtheory xr zr)) :
-    (RTheory.join _ _ hd (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S)
+    (RTheory.join _ _ hd (NormalizedEquationalTheory.composable S)
       (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)).SwapAtEach :=
-  Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S).swapAtEach
+  Join.swapAtEach hd _ _ (NormalizedEquationalTheory.composable S).swapAtEach
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
 
 end Generic

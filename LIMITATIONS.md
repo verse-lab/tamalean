@@ -1685,7 +1685,8 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
 - the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
-  certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`);
+  certified from the layer-atom law of the module's table
+  (`NormalizedEquationalTheory.layerAtomsClosed`);
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
   swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
   `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
@@ -1696,13 +1697,13 @@ What it does not get:
 - **Redundancy criteria.** They are not proved for the module: normal deduction is proved for
   Diffie–Hellman and xor only, and the criteria without theory symbols need a carrier that keeps
   argument-wise roots. Normal construction's requirements are proved for the module's carrier
-  (`DHModule.rtheory_layerAtomsClosed`), and the frontend declares them for the bridge only, not
-  as a criterion. The frontend does not try the criteria, and says so in an info.
+  (`NormalizedEquationalTheory.layerAtomsClosed`), and the frontend declares them for the bridge
+  only, not as a criterion. The frontend does not try the criteria, and says so in an info.
   `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
-- **Tables of variants at its symbols.** The carrier records none
-  (`DHModule.rtheory_variants_soundModulo` holds for the empty list). The search splits no
+- **Tables of variants at its symbols.** The carrier records none (its table's action is over
+  `gmult`, and the table gives no variants there). The search splits no
   equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
   it. The info says this too.

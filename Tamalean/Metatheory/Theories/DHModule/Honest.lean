@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHModule.Polynomial
-public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Proof.Invariants.InvariantCoverSound
 public import Tamalean.Metatheory.Proof.Leaves.Realize
 public import Tamalean.Metatheory.Theory.DestructorLayerSound
@@ -453,49 +453,52 @@ def flatHeads (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTer
     Sig.FunSym → Bool :=
   fun f => opaqueGate S f && (D.ruleFor f).all (fun r => GRewriteRule.publicGround r.rhs)
 
-/-- **Every carrier of the module with destructor and ground equations on top is one.** -/
+/-- **Every carrier of the module with destructor and ground equations on top is one**: the
+module's rewrite theory is its table's, which normalizes as `top` on normal arguments
+(`top_eq_of_canon`, `canon_iff`). -/
 theorem Carrier.ofWithDestructors (S : Symbols Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (DHModule.rtheory S).Composable)
-    (hd : D.DisjointFrom (DHModule.rtheory S)) :
-    Carrier (GTheory.ofRTheory (RTheory.withDestructors (DHModule.rtheory S) D hc hd)) S (flatHeads S D) where
-  mod f hf ts := by
-    show norm (destrTop (DHModule.rtheory S) D) (.func f ts) = _
-    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory (DHModule.rtheory S) D hd hf)]
-    rfl
-  canon t := canon_c_to_r (DHModule.rtheory S) D hd
-    (Normalization.canon_norm (destrTop_topCanon (DHModule.rtheory S) D hc hd) t)
-  argw f hf := ((destrOpaque_iff (DHModule.rtheory S) D).mp hf).1
-  flat f hf := by
-    simp only [flatHeads, Bool.and_eq_true] at hf
-    obtain ⟨hop, hg⟩ := hf
-    refine ⟨hop, fun ts => ?_⟩
-    show norm (destrTop (DHModule.rtheory S) D) (.func f ts) = _ ∨
-      (∃ s, norm (destrTop (DHModule.rtheory S) D) (.func f ts) = _) ∨
-      ∃ c, _ ∧ norm (destrTop (DHModule.rtheory S) D) (.func f ts) = _
-    have hcs : ∀ c ∈ ts.map (norm (destrTop (DHModule.rtheory S) D)), Canon (DHModule.rtheory S).top c := by
-      intro c hc'
-      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-      exact canon_c_to_r (DHModule.rtheory S) D hd
-        (Normalization.canon_norm (destrTop_topCanon (DHModule.rtheory S) D hc hd) a)
+    (D : DestructorRules Sig.toGTermSignature)
+    (hc : (NormalizedEquationalTheory.rtheory S).Composable)
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
+    Carrier (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
+      hc hd)) S (flatHeads S D) := by
+  let R := NormalizedEquationalTheory.rtheory S
+  have hop : ∀ f, R.isOpaque f = opaqueGate S f := fun f => by rw [isOpaque_eq]; rfl
+  have hcs : ∀ ts : List Sig.GTerm, ∀ c ∈ ts.map (norm (destrTop R D)), Canon R.top c := by
+    intro ts c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_c_to_r R D hd (Normalization.canon_norm (destrTop_topCanon R D hc hd) a)
+  refine ⟨fun f hf ts => ?_, fun t => ?_, fun f hf => ?_, fun f hf => ?_, fun _ => rfl,
+    fun _ => rfl⟩
+  · show norm (destrTop R D) (.func f ts) = _
+    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory R D hd (by rw [hop]; exact hf))]
+    exact (top_eq_of_canon S f _ fun a ha => (canon_iff S a).mpr (hcs ts a ha)).symm
+  · exact (canon_iff S _).mpr
+      (canon_c_to_r R D hd (Normalization.canon_norm (destrTop_topCanon R D hc hd) t))
+  · rw [← hop]; exact ((destrOpaque_iff R D).mp hf).1
+  · simp only [flatHeads, Bool.and_eq_true] at hf
+    obtain ⟨hf, hg⟩ := hf
+    have hR : R.isOpaque f = true := by rw [hop]; exact hf
+    refine ⟨hf, fun ts => ?_⟩
+    show norm (destrTop R D) (.func f ts) = _ ∨ (∃ s, norm (destrTop R D) (.func f ts) = _) ∨
+      ∃ c, _ ∧ norm (destrTop R D) (.func f ts) = _
     rw [norm_func]
     cases hr : D.ruleFor f with
     | none =>
-        rw [destrTop_of_none (DHModule.rtheory S) D hr, top_opaque_id (DHModule.rtheory S) hop hcs]
+        rw [destrTop_of_none R D hr, top_opaque_id R hR (hcs ts)]
         exact .inl rfl
     | some r =>
         rw [hr] at hg
-        cases hm : dmatchList r.args (ts.map (norm (destrTop (DHModule.rtheory S) D))) [] with
+        cases hm : dmatchList r.args (ts.map (norm (destrTop R D))) [] with
         | none =>
-            rw [destrTop_of_nomatch (DHModule.rtheory S) D hr hm, top_opaque_id (DHModule.rtheory S) hop hcs]
+            rw [destrTop_of_nomatch R D hr hm, top_opaque_id R hR (hcs ts)]
             exact .inl rfl
         | some σ =>
-            rw [destrTop_of_match (DHModule.rtheory S) D hr hm]
-            rcases ground_result_cases (DHModule.rtheory S) D hd (D.ruleFor_some hr).1 (by simpa using hg)
+            rw [destrTop_of_match R D hr hm]
+            rcases ground_result_cases R D hd (D.ruleFor_some hr).1 (by simpa using hg)
               (DBind.toVal σ) with ⟨s, hs⟩ | ⟨c, -, hv, hco, -, -⟩
             · exact .inr (.inl ⟨s, hs⟩)
-            · exact .inr (.inr ⟨c, hco, hv⟩)
-  fresh _ := rfl
-  const _ := rfl
+            · exact .inr (.inr ⟨c, by rw [← hop]; exact hco, hv⟩)
 
 /-! ## The domain -/
 

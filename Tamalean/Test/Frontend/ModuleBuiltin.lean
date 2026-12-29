@@ -87,7 +87,8 @@ example : protocolSig.funName Fun.DH_zero = "DH_zero" ∧
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 
 example : rtheory.equations =
-    (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++ destructors.equations := rfl
+    (Tamalean.Metatheory.Theories.NormalizedEquationalTheory.rtheory theorySymbols).equations ++
+      destructors.equations := rfl
 
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom, sdecAxiom] := rfl
 
@@ -222,8 +223,8 @@ rule Sign: [Fr(~k), Fr(~x), Fr(~y)] --> [Out(sign('g'^~x · 'g'^~y, ~k)), Out(pk
 end
 
 example : FbModSign.rtheory.equations =
-    (Tamalean.Metatheory.Theories.DHModule.rtheory FbModSign.theorySymbols).equations ++
-      FbModSign.equationRules.equations := rfl
+    (Tamalean.Metatheory.Theories.NormalizedEquationalTheory.rtheory
+      FbModSign.theorySymbols).equations ++ FbModSign.equationRules.equations := rfl
 
 example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.registry) =
     [FbModSign.registry_exposureGraphSource] ++ FbModSign.registry_headSources := rfl
