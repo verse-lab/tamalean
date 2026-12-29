@@ -681,8 +681,8 @@ example :
   guard_plan_exactly "substitute" "kuImplicit"
   certify_leaf
 
-/- The plan as the search settles it (`tamalean.settle "auto"`): the split alone. -/
-set_option tamalean.settle "auto" in
+/- The plan as the search settles it (`tamalean.settle "trial"`): the split alone. -/
+set_option tamalean.settle "trial" in
 open Tamalean.Engine.Refutation.Interactive in
 example :
     ModuloTheory.HoldsNonRedundant registry

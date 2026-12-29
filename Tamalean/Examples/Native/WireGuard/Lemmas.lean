@@ -37,9 +37,9 @@ declarations alone the axiom gate lets depend on such axioms (`scripts/guards/Ax
 which compiled code takes in as some 500 definitions of bounded depth (`cutDeepAll`).
 
 Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
-`auth_resp` and `auth_init`, settled as the kernel mode settles them, have 576 and 528 nodes.  A
-step of the search costs one unit of fuel, the unification of its own equations included, so 25
-and 26 would do for them; the fuel stays at 36, which gives the same plans.
+`auth_resp` and `auth_init`, settled by their read trace (`tamalean.settle "slice"`), have 312
+and 582 nodes.  A step of the search costs one unit of fuel, the unification of its own equations
+included, so 25 and 26 would do for them; the fuel stays at 36, which gives the same plans.
 -/
 
 open Tamalean.Spec

@@ -152,7 +152,7 @@ the time of each part).
   `tamalean.settle`'s: under `"slice"` (the default) the plan is settled by its read trace, and
   the kernel runs each reduction on the constraints a frame names (`checkFramedFrom`,
   `FramedCheck.lean`), which compiled code computes and the kernel never trusts: a wrong frame
-  only makes the check fail.  Each piece is an auxiliary theorem.  Under `"auto"` (the search's
+  only makes the check fail.  Each piece is an auxiliary theorem.  Under `"trial"` (the search's
   own settling, `CriteriaData.settle`) or `"off"` the plan comes without frames, and the kernel
   runs each reduction on the whole context (`checkLeafPlan`).  So too a plan of one leaf, a plan
   with a leaf in Lean's context, a plan with no frame, and a file that does not import the framed
@@ -162,7 +162,7 @@ the time of each part).
   `Quot.sound`.
 * `"native"`: under `tamalean.settle "slice"` (the default) the plan is settled by its read
   trace, and compiled code checks its pieces with their frames (`checkFramedFrom`); under
-  `"auto"` or `"off"`, or where the settling gives no pieces, the search hands up its plan as it
+  `"trial"` or `"off"`, or where the settling gives no pieces, the search hands up its plan as it
   found it, not settled, and compiled code checks the whole plan at once.  Either way it checks
   as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the same soundness theorem
   applied to the checker's result, which an axiom records.  A trace is checked so too.  Trusted
@@ -316,18 +316,19 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
 /-- **How the kernel's proof of a plan is built** under `tamalean.check "kernel"`: `"slice"` (the
 default) settles the plan as found by its read trace (`Search.sliceSettled`, which needs
 `Tamalean.Engine.Tactics.FramedCheck` imported), which computes its frames with it, and the kernel
-checks it with them (`checkFramedFrom`); `"auto"`, the search's own settling, and the kernel
-checks the plan on the whole context (`checkLeafPlan`); `"off"`, no
-settling, the plan as found checked as under `"auto"`, which is for measurements (what settling
+checks it with them (`checkFramedFrom`); `"trial"`, the search's own settling by trial walks
+(`settleChain`), and the kernel checks the plan on the whole context (`checkLeafPlan`); `"off"`, no
+settling, the plan as found checked as under `"trial"`, which is for measurements (what settling
 saves the kernel).  Under `"native"`, `"slice"` settles the plan so too, and compiled code checks
-it with its frames; `"auto"` and `"off"` hand up the plan as found.  Under `"none"` the plan is
+it with its frames; `"trial"` and `"off"` hand up the plan as found.  Under `"none"` the plan is
 settled under no value. -/
 register_option tamalean.settle : String := {
   defValue := "slice"
   descr := "how the kernel's proof of a plan is built under tamalean.check \"kernel\": \"slice\" \
     (default: settled by the plan's read trace, Search.sliceSettled, and checked with the frames \
-    it gives), \"auto\" (the search's own settling, checked on the whole context) or \"off\" (not \
-    settled, checked as under \"auto\"; measurements only); under tamalean.check \"native\", \
+    it gives), \"trial\" (the search's own settling, which finds the steps nothing needs by \
+    trial walks, checked on the whole context) or \"off\" (not settled, \
+    checked as under \"trial\"; measurements only); under tamalean.check \"native\", \
     \"slice\" settles so too, and the others hand up the plan as found"
 }
 
@@ -375,12 +376,12 @@ does not read the flag. -/
 def withSearchData (D : Expr) : MetaM Expr := do
   let D ← withSearchOptions D
   let settles ← match tamalean.settle.get (← getOptions) with
-    | "auto" => pure (← checkMode).byKernel
+    | "trial" => pure (← checkMode).byKernel
     -- the read trace settles the plan as found (`sliceSettledName`)
     | "slice" => pure false
     | "off" => pure false
     | other => throwError "tamalean.settle: no value \"{other}\"; the values are \"slice\" (the \
-        default), \"auto\" and \"off\""
+        default), \"trial\" and \"off\""
   if settles then pure D else mkAppM ``CriteriaData.withoutSettling #[D]
 
 /-- **The proof by `sorry` of the goal `g`** (`tamalean.check "none"`): a `sorry` Lean reports, so

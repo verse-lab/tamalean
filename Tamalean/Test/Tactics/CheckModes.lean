@@ -22,7 +22,7 @@ with `sorry`, and a step's check and an entry's are `sorry`, so the declaration 
 Under `"kernel"`, `tamalean.settle` says how the proof is built: `"slice"`, the default, has the
 kernel run each reduction of the plan on the constraints a frame names
 (`Tamalean/Engine/Tactics/FramedCheck.lean`, which the file imports with the theorems of
-`FramedSound.lean`); `"auto"` and `"off"` have it run each reduction on the whole context.  A plan
+`FramedSound.lean`); `"trial"` and `"off"` have it run each reduction on the whole context.  A plan
 of one leaf, a plan with a leaf left to Lean's context, a plan whose settling gave no pieces (the
 guard's fallback), and a file without those imports are checked on the whole context too, which
 the trace class `tamalean.kernelPieces` reports.
@@ -133,8 +133,8 @@ theorem nonceSecrecy_sliced : nonceSecrecyProperty := by
 #print axioms nonceSecrecy_sliced
 
 #guard_msgs in
-set_option tamalean.settle "auto" in
-/-- `tamalean.settle "auto"`: the search's own settling, and the kernel checks the plan without a
+set_option tamalean.settle "trial" in
+/-- `tamalean.settle "trial"`: the search's own settling, and the kernel checks the plan without a
 frame (`checkLeafPlan`). -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
@@ -151,7 +151,7 @@ example : nonceSecrecyProperty := by
   certify
 
 #guard_msgs in
-set_option tamalean.settle "auto" in
+set_option tamalean.settle "trial" in
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
@@ -244,7 +244,7 @@ example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
-/-- error: tamalean.settle: no value "slices"; the values are "slice" (the default), "auto" and "off" -/
+/-- error: tamalean.settle: no value "slices"; the values are "slice" (the default), "trial" and "off" -/
 #guard_msgs in
 set_option tamalean.settle "slices" in
 example : nonceSecrecyProperty := by

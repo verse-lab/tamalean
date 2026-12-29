@@ -27,7 +27,7 @@ library.
 The pieces are of at most `tamalean.kernelPieceNodes` nodes, as the standard check's.  Where
 compiled code gives no pieces the tactic checks the plan by `checkLeafPlan`: the pieces come with
 the settling by the plan's read trace (`tamalean.settle "slice"`), and a plan settled otherwise
-(`"auto"`, `"off"`, or the guard's fallback) has none.
+(`"trial"`, `"off"`, or the guard's fallback) has none.
 -/
 
 public meta section

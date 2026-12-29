@@ -412,7 +412,7 @@ How the kernel's proof is built is `tamalean.settle`'s. With `"slice"`, the defa
 drops the steps nothing below reads and names, for each reduction, the constraints it reads (its
 frame), and the kernel runs each reduction on those alone (`checkFramedFrom`). The frames are not
 trusted: a wrong one only makes the check fail, and a guard falls back to the standard check
-before that can happen. With `"auto"` the search settles the plan itself and the kernel runs each
+before that can happen. With `"trial"` the search settles the plan itself and the kernel runs each
 reduction on the whole context (`checkLeafPlan`). Both give a proof the kernel checks, with the
 same axioms.
 
