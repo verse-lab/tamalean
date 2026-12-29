@@ -378,8 +378,8 @@ run_meta do
   for thm in [``register_fresh_unique, ``Tamalean.Test.Spthy.SpthyReader.precedence,
       ``Tamalean.Examples.Minimal.CertifiedProofs.nonce_secrecy] do
     let consts ← proofConstants thm
-    unless consts.contains ``TextbookAttacker.holds_iff do
-      throwError "the proof of {thm} does not mention TextbookAttacker.holds_iff"
+    unless consts.toList.any (· matches .str _ "model_holds_iff") do
+      throwError "the proof of {thm} does not mention its model's bridge"
     unless ← takesSound thm false do
       throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
@@ -432,16 +432,16 @@ theorem secrecy_K_eq :
 theorem leak_needs_reveal_K_eq :
     model.Holds (tamarinFormula
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
-  certify with [ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp secrecy_K_eq)]
+  certify with [ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp secrecy_K_eq)]
 
 open Lean Meta in
 run_meta do
   for thm in [``secrecy_K_ordered, ``secrecy_K_ordered_honest, ``secrecy_K_eq,
       ``Tamalean.Test.Reuse.Lemmas.secrecy_K] do
     let consts ← proofConstants thm
-    unless consts.contains ``TextbookAttacker.holds_iff do
-      throwError "the proof of {thm} does not mention TextbookAttacker.holds_iff"
+    unless consts.toList.any (· matches .str _ "model_holds_iff") do
+      throwError "the proof of {thm} does not mention its model's bridge"
     unless ← takesSound thm false do
       throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
@@ -502,12 +502,12 @@ section Reuse
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-- A lemma proved against the textbook attacker, as a lemma to seed: it holds on every trace of
-the registry's attacker, by the bridge one way. -/
+the registry's attacker, by the model's bridge. -/
 @[expose] def registerUnique : ReusableLemma registry :=
-  ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp register_fresh_unique)
+  ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp register_fresh_unique)
 
-example : registerUnique.Holds := ReusableLemma.ofTextbook_holds _ _
+example : registerUnique.Holds := ReusableLemma.ofHolds_holds _ _
 
 /-- Seeded, it closes its own statement at once. -/
 example :

@@ -82,16 +82,15 @@ def dhRequirements : DestructorConstructions.Requirements registry where
 
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the split attacker with destructor
 constructions**, from the lemma against the registry's (which the case study's lemma, stated against
-the textbook attacker, gives by the bridge from it one way), through the bridge, with the
+the textbook attacker, gives by the model's bridge), through the bridge, with the
 requirements built by hand. -/
 theorem dh_ni_agreement_init_full :
     ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.withDestructorConstructions
       (formula_of% Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((Tamalean.Examples.DH.Dh.model_holds_iff (by decide +kernel)).mp
-          Tamalean.Examples.DH.Proofs.ni_agreement_init)))
+      ((Tamalean.Examples.DH.Dh.model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+          Tamalean.Examples.DH.Proofs.ni_agreement_init))
 
 end DH
 

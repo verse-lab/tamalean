@@ -75,14 +75,13 @@ def requirements : DestructorConstructions.Requirements registry where
 
 /-- **Nonce secrecy holds against the split attacker with destructor constructions**, from the lemma
 against the registry's attacker, which the lemma as `CertifiedProofs` states it, against the
-textbook attacker, gives by the bridge from it one way (`TextbookAttacker.holds_of_holds`). -/
+textbook attacker, gives by the model's bridge. -/
 theorem nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.nonce_secrecy)))
+      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp CertifiedProofs.nonce_secrecy))
 
 /-- Injective agreement for the initiator, against the split attacker with destructor constructions.
 -/
@@ -91,8 +90,8 @@ theorem injective_agreement_A_full :
       (formula_of% CertifiedProofs.injective_agreement_A) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.injective_agreement_A)))
+      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+        CertifiedProofs.injective_agreement_A))
 
 /-- Non-injective agreement for the responder, against the split attacker with destructor
 constructions. -/
@@ -101,8 +100,8 @@ theorem noninjective_agreement_B_full :
       (formula_of% CertifiedProofs.noninjective_agreement_B) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.noninjective_agreement_B)))
+      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+        CertifiedProofs.noninjective_agreement_B))
 
 /-- A `Running` claim implies the protocol's `Fresh` action, against the split attacker with
 destructor constructions. -/
@@ -111,8 +110,8 @@ theorem running_implies_fresh_full :
       (formula_of% CertifiedProofs.running_implies_fresh) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds requirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.running_implies_fresh)))
+      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+        CertifiedProofs.running_implies_fresh))
 
 /-- Both directions at once: nonce secrecy holds against the split attacker with destructor
 constructions exactly when it holds against the registry's. -/
@@ -151,9 +150,9 @@ theorem spthy_nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% Lemmas.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)).mp
-          Tamalean.Test.Spthy.MinimalExample.nonce_secrecy)))
+      ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)
+          (by decide +kernel)).mp
+          Tamalean.Test.Spthy.MinimalExample.nonce_secrecy))
 
 /-- `minimal.spthy`'s `injective_agreement_A`, against the split attacker with destructor
 constructions. -/
@@ -162,9 +161,9 @@ theorem spthy_injective_agreement_A_full :
       (formula_of% Lemmas.injective_agreement_A) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)).mp
-          Tamalean.Test.Spthy.MinimalExample.injective_agreement_A)))
+      ((Tamalean.Test.Spthy.MinimalExample.model_holds_iff (by decide +kernel)
+          (by decide +kernel)).mp
+          Tamalean.Test.Spthy.MinimalExample.injective_agreement_A))
 
 end Spthy
 

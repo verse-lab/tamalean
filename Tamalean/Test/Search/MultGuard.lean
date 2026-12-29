@@ -48,10 +48,10 @@ namespace MultGuard
 
 open Tamalean.Metatheory Tamalean.Engine
 
-abbrev S := protocolSig
+abbrev S := modelSig
 
-/-- The model's equations: those of the textbook attacker's lemmas. -/
-abbrev E : Equations S.toGTermSignature := ModuloTheory.equations registry.textbook
+/-- The model's equations, which its lemmas are modulo. -/
+abbrev E : Equations S.toGTermSignature := model.equations
 
 /-! ## What `certify` does -/
 
@@ -144,7 +144,7 @@ warning: certify: the lemma `mult_guard_negation_neutral` is outside the complet
 - the universal `∀ ?1 #1. ¬B(mult(?1, one())) @ #1` of the lemma's negation binds `?1` below the product `mult` in `B(mult(?1, one()))`, the first of its guards that mentions it: the search matches a universal's guards one at a time, in this order, and a match below the product `mult` can bind `?1` to other values than a later guard needs.
 So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
 ---
-error: certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
+error: certify: no trace satisfies the formula: the search found a proof of its negation
 -/
 #guard_msgs in
 example : Lemmas.mult_guard_negation_neutral := by certify
@@ -153,43 +153,43 @@ example : Lemmas.mult_guard_negation_neutral := by certify
 
 /-- **`B(a*one)` is `B(a)` modulo the equations**, by the equation `x * one = x`. -/
 theorem b_mult_one (a : S.GTerm) :
-    (Quot.mk (GAction.EqModE E) (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]]) : QAction E) =
+    (Quot.mk (GAction.EqModE E) (.ProtoAction .B [.func ModelFun.mult [a, .func ModelFun.one []]]) : QAction E) =
       Quot.mk _ (.ProtoAction .B [a]) := by
   apply Quot.sound
   refine .ProtoAction _ (.cons ?_ .nil)
   have h := EquationalEq.equation (E := E)
-    (lhs := .func Fun.mult [GTermPattern.x, .func Fun.one []]) (rhs := GTermPattern.x)
+    (lhs := .func ModelFun.mult [GTermPattern.x, .func ModelFun.one []]) (rhs := GTermPattern.x)
     (by decide) (fun _ => a)
   simpa [GTermPattern.x] using h
 
 /-- **`mult_guard` holds**: at `x = a`, `y = one` and `#j = #i`. -/
-theorem mult_guard_holds : Lemmas.mult_guard := (model_holds_iff (by decide +kernel)).mpr <| by
-  intro dt _ _
-  simp only
+theorem mult_guard_holds : Lemmas.mult_guard := by
+  intro dt _ _ _
+  simp only [TraceFormula.evalE]
   intro a _ k hB
-  refine ⟨a, trivial, .func Fun.one [], trivial, k, ?_⟩
+  refine ⟨a, trivial, .func ModelFun.one [], trivial, k, ?_⟩
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func ModelFun.mult [a, .func ModelFun.one []]])) k
   rw [b_mult_one]
   exact hB
 
 /-- **No trace satisfies `mult_guard_negation`**: on a trace with `B(a)` at `#i`, `B(a*one)`
 holds at `#i`. -/
 theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := fun h => by
-  obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
+  obtain ⟨dt, _, _, _, a, _, k, hB, hno⟩ := h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
-  refine hno ⟨a, trivial, .func Fun.one [], trivial, k, ?_⟩
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
+  refine hno ⟨a, trivial, .func ModelFun.one [], trivial, k, ?_⟩
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func ModelFun.mult [a, .func ModelFun.one []]])) k
   rw [b_mult_one]
   exact hB
 
 /-- **No trace satisfies `mult_guard_negation_neutral`**, in the same way: `B(a*one)` holds at `#i`.
 (`certify`'s verdict above is the failure of the lemma, not a theorem; this states it as one.) -/
 theorem mult_guard_negation_neutral_false : ¬ Lemmas.mult_guard_negation_neutral := fun h => by
-  obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
+  obtain ⟨dt, _, _, _, a, _, k, hB, hno⟩ := h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
   refine hno ⟨a, trivial, k, ?_⟩
-  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func Fun.mult [a, .func Fun.one []]])) k
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func ModelFun.mult [a, .func ModelFun.one []]])) k
   rw [b_mult_one]
   exact hB
 

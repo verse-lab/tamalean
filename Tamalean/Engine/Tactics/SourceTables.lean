@@ -531,8 +531,8 @@ holds on the traces the criteria keep only. -/
 private structure TheoremLemma where
   registry : Expr
   /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook`, `ofHoldsNonRedundant`, or for a
-  lemma under restrictions `ofTextbookUnder`, `ofHoldsUnder`, `ofHoldsUnderNormalized`,
-  `ofHoldsNonRedundantUnder`. -/
+  lemma under restrictions `ofHoldsRestricted`, `ofTextbookUnder`, `ofHoldsUnder`,
+  `ofHoldsUnderNormalized`, `ofHoldsNonRedundantUnder`. -/
   ctor : Name
   nonRedundant : Bool
   /-- For a lemma under restrictions: the restrictions, the formula, and the theorem that
@@ -567,6 +567,13 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
             nonRedundant := false }
       return lemma `Tamalean.Engine.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Spec.TraceFormula.Holds =>
+      -- a lemma of a model with restrictions, through its bridge: its formula under them
+      let f := (args[4]?.getD ty).consumeMData
+      if f.isAppOf `Tamalean.Spec.TraceFormula.restricted then
+        let fargs := f.getAppArgs
+        return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsRestricted false).map
+          ({ · with under? := some (fargs[fargs.size - 2]!, fargs[fargs.size - 1]!,
+            `Tamalean.Engine.ReusableLemma.ofHoldsRestricted_holdsOnUnder) })
       return lemma `Tamalean.Engine.ReusableLemma.ofHolds false
   | some `Tamalean.Engine.ModuloTheory.HoldsNonRedundant
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundant =>

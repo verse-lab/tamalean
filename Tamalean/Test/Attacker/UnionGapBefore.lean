@@ -253,10 +253,9 @@ theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
   ModuloTheory.holds_of_checker registry₀ secret_s_checker
 
 /-- With the rule it is false (`UnionGap.secret_s_attack`): against the model's textbook attacker,
-as the reader states it, and so against the model's attacker, by the bridges. -/
-example : ¬ ModuloTheory.Holds registry secretFormula := fun h =>
-  secret_s_attack <| (model_holds_iff (by decide +kernel)).mpr <|
-    (TextbookAttacker.holds_iff (by decide)).mpr ((ModuloTheory.holds_iff registry _).mp h)
+as the reader states it, and so against the model's attacker, by the model's bridge. -/
+example : ¬ TraceFormula.Holds registry secretFormula := fun h =>
+  secret_s_attack <| (model_holds_iff (by decide +kernel) (by decide +kernel)).mpr h
 
 /--
 info: 'Tamalean.Test.Attacker.UnionGap.Before.secret_s_before' depends on axioms: [propext, Classical.choice, Quot.sound]

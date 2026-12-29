@@ -389,8 +389,8 @@ theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
 theorem running_implies_fresh_by_eq_reuse :
     model.Holds (tamarinFormula
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
-  certify with [ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp
+  certify with [ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
       running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in

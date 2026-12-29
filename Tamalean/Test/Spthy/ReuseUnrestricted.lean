@@ -106,20 +106,21 @@ theorem stop_sources_after : Lemmas.stop_sources_after := by
 
 /-- The explicit form, a list of reusable lemmas, as before. -/
 theorem stop_started_hidden : Lemmas.stop_started_hidden := by
-  certify with [ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp loop_started)]
+  certify with [ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_started)]
 
 /-- A list of statements and a list of reusable lemmas, joined by `++`. -/
 theorem stop_started_all_hidden : Lemmas.stop_started_all_hidden := by
   certify with Lemmas.stop_started_all_hidden.reused ++
-    [ReusableLemma.ofTextbook ((model_holds_iff (by decide +kernel)).mp loop_started)]
+    [ReusableLemma.ofHolds
+      ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_started)]
 
--- A statement of another form than a lemma against the textbook attacker or under restrictions
--- is an error.
+-- A statement of another form than a lemma of a model, against the textbook attacker or under
+-- restrictions is an error.
 /--
 error: with: the statement
   True
-proved by `trivial`, is neither an all-traces lemma against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`) nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the two forms a list of statements takes: list a reusable lemma of `trivial` instead (`ReusableLemma`).
+proved by `trivial`, is neither an all-traces lemma of a model (`model.Holds φ`), nor one against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`), nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the forms a list of statements takes: list a reusable lemma of `trivial` instead (`ReusableLemma`).
 -/
 #guard_msgs in
 example : Lemmas.stop_started := by certify with [True]

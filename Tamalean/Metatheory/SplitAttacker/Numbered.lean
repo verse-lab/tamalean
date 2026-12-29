@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.SplitAttacker.Bridge
+public import Tamalean.Metatheory.Textbook.Layers
 public import Tamalean.Metatheory.SymbolRenaming.Numbered
 
 /-!
@@ -12,6 +13,9 @@ positions that rename back to the model's.  A lemma of the model is the numbered
 textbook registry of the twin's split registry (`holds_iff_numbered`, `sat_iff_numbered`):
 renaming changes no lemma (`iso_of`), and the split bridge holds over any images.  The images
 under the model's interpretation renamed to positions are the twin's (`images_numberedInterp`).
+On a twin with the requirements of the bridge from the textbook attacker, a lemma of the model is
+its numbered formula under the twin's restrictions over the normalized traces of the twin's split
+registry (`holds_iff_normalized`, `sat_iff_normalized`), the statement the tactics prove.
 -/
 
 @[expose] public section
@@ -151,5 +155,46 @@ theorem sat_iff_numbered
   show SymbolRenaming.Sat (M.attacker ++ M.protocolRules) _ _ _ ↔ _
   rw [M.isDY]
   exact h.trans (sat_withRules_iff ts (protocol_wf_numbered M hps) hR hψ)
+
+section Normalized
+
+variable [RegistryCarrier (registry ts ps)] [LawfulCarrier (registry ts ps)]
+  [TextbookRequirements (registry ts ps)]
+
+/-- **The bridge from a model to the traces the tactics refute**: a lemma of the model is its
+numbered formula under the twin's restrictions, over the normalized traces of the twin's split
+registry, for a closed formula whose value under the restrictions a stuck term cannot change
+(`TraceFormula.stuckInvariantB`), on a twin with the requirements of the bridge from the textbook
+attacker. -/
+theorem holds_iff_normalized
+    (hts : images (Interpretation.embed M.theories FA) = ts.map (·.rename (ofNumbered syms)))
+    (hps : M.protocolRules = ps.map (·.rename (ofNumbered syms)))
+    (hΦ : M.restrictions = Φ.map (formula (ofNumbered syms)))
+    (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
+    {φ : TraceFormula (Model.sig M.theories FA)}
+    (hφ : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).toNNF true).closed = true)
+    (hst : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).restricted Φ).stuckInvariantB
+      = true) :
+    M.Holds φ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) φ).restricted Φ).Holds
+      (registry ts ps) :=
+  (holds_iff_numbered M hs hts hps hΦ hR hφ).trans
+    ((ModuloTheory.holdsUnder_iff _ _).trans (TextbookAttacker.holds_iff hst))
+
+/-- **The bridge for exists-trace lemmas**, under the same conditions. -/
+theorem sat_iff_normalized
+    (hts : images (Interpretation.embed M.theories FA) = ts.map (·.rename (ofNumbered syms)))
+    (hps : M.protocolRules = ps.map (·.rename (ofNumbered syms)))
+    (hΦ : M.restrictions = Φ.map (formula (ofNumbered syms)))
+    (hR : ∀ r ∈ Φ, (r.toNNF true).closed = true)
+    {ψ : TraceFormula (Model.sig M.theories FA)}
+    (hψ : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).toNNF true).closed = true)
+    (hst : ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).admitted Φ).stuckInvariantB
+      = true) :
+    M.Sat ψ ↔ ((formula (toNumbered syms (mem_of_eq_funSymbols hs)) ψ).admitted Φ).Sat
+      (registry ts ps) :=
+  (sat_iff_numbered M hs hts hps hΦ hR hψ).trans
+    ((ModuloTheory.satUnder_iff _ _).trans (TextbookAttacker.sat_iff hst))
+
+end Normalized
 
 end Tamalean.Metatheory.SplitAttacker

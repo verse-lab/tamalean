@@ -658,13 +658,11 @@ theorem noninjectiveagreementTAG_checker :
 
 /-- **`lemma noninjectiveagreementTAG[use_induction]` of `LAK06.spthy`, against the textbook
 attacker and modulo xor and the pair projections.**  The invariant above is over the traces of the
-registry's attacker; the bridge from the textbook attacker, which also applies the pair
+registry's attacker; the model's bridge, which also covers the textbook attacker's pair
 projections, carries the lemma over, with the model's requirements (`registryTextbook`, which the
-frontend declared) and the formula's side condition, by `decide`; the model's bridge takes it to
-the model's statement, for a closed formula. -/
+frontend declared) and the formula's side conditions, closed and stuck-invariant, by the
+kernel. -/
 theorem noninjectiveagreementTAG_proved : Properties.noninjectiveagreementTAG :=
-  (model_holds_iff (by decide +kernel)).mpr <| (TextbookAttacker.holds_iff (by decide)).mpr
-    ((ModuloTheory.holds_iff registry _).mp
-      (ModuloTheory.holds_of_checker registry noninjectiveagreementTAG_checker))
+  (model_holds_iff (by decide +kernel) (by decide +kernel)).mpr noninjectiveagreementTAG_checker
 
 end Tamalean.Examples.Xor.LAK06

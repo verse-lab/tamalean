@@ -746,16 +746,16 @@ code checks (`loopsHold`). -/
 `loop_induction_init`, in that order. -/
 abbrev loops : List (ReusableLemma registry) := [Proofs.loopResp, Proofs.loopInit]
 
-/-- **The two loop lemmas hold on every valid trace** (`ReusableLemma.Holds`): each is proved
-against the textbook attacker (`Proofs.loop_induction_resp`, `Proofs.loop_induction_init`), so it
-holds against the registry's attacker, where `certify` seeds it
-(`ReusableLemma.ofTextbook_holds`). -/
+/-- **The two loop lemmas hold on every valid trace** (`ReusableLemma.Holds`): each is a lemma of
+the model (`Proofs.loop_induction_resp`, `Proofs.loop_induction_init`), so through the model's
+bridge it holds against the registry's attacker, where `certify` seeds it
+(`ReusableLemma.ofHolds_holds`). -/
 theorem loopsHold : ∀ L ∈ loops, L.Holds := by
   intro L hL
   simp only [loops, List.mem_cons, List.not_mem_nil, or_false] at hL
   rcases hL with rfl | rfl
-  · exact ReusableLemma.ofTextbook_holds _ (by decide +kernel)
-  · exact ReusableLemma.ofTextbook_holds _ (by decide +kernel)
+  · exact ReusableLemma.ofHolds_holds _ _
+  · exact ReusableLemma.ofHolds_holds _ _
 
 /-- **A lemma whose formula passes the kernel's four checks, with the two loop lemmas seeded, is a
 lemma of the scope with the refined table** (`LemmaScope`), modulo the carrier's gaps.  The seed's

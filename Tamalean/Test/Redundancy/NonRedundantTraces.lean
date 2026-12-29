@@ -805,15 +805,15 @@ private meta def expectSound (thm : Name) (all : Bool) (expected : Bool) : MetaM
 
 run_meta do
   let bridge := ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant
-  -- `certify` proves a bridgeable lemma against the textbook attacker through the bridge from it,
-  -- then the one from the split attacker's traces to the non-redundant ones, by the checker over
-  -- non-redundant traces, and not by the one over every trace
-  expectMention ``running_implies_fresh ``TextbookAttacker.holds_iff true
+  -- `certify` proves a bridgeable lemma of the model through the model's bridge, then the one from
+  -- the split attacker's traces to the non-redundant ones, by the checker over non-redundant
+  -- traces, and not by the one over every trace
+  expectMention ``running_implies_fresh ``model_holds_iff true
   expectMention ``running_implies_fresh ``RedundancyCriteria.holds_iff true
   expectSound ``running_implies_fresh false true
   expectSound ``running_implies_fresh true false
   -- entered by hand, the same lemma goes through the same bridges
-  expectMention ``running_implies_fresh_bridged ``TextbookAttacker.holds_iff true
+  expectMention ``running_implies_fresh_bridged ``model_holds_iff true
   expectMention ``running_implies_fresh_bridged ``RedundancyCriteria.holds_iff true
   expectSound ``running_implies_fresh_bridged false true
   -- a lemma over every trace of the registry goes through the bridge from it

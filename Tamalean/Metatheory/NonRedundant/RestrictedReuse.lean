@@ -244,3 +244,99 @@ theorem TraceFormula.HoldsNonRedundantUnder.reuse {R : RedundancyCriteria regist
 
 end Normalized
 end Tamalean.Spec
+
+/-! ## A lemma of a model with restrictions
+
+Through its model's bridge, a lemma of a model with restrictions is its formula under them, over
+the normalized traces of the model's registry: `(ψ.restricted Rs).Holds registry`.  It is reused
+in the same way, on a goal whose formula is under restrictions that contain `Rs`. -/
+
+namespace Tamalean.Spec
+
+open Tamalean.Metatheory Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Restricted
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
+
+/-- A trace on which the restrictions `Rs'` hold satisfies a lemma proved under restrictions among
+them. -/
+theorem TraceFormula.evalT_of_restricted (h : (ψ.restricted Rs).Holds registry)
+    (hin : TraceFormula.restrictionsIn Rs Rs' = true) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (hr : ∀ r ∈ Rs', r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :
+    ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
+  (TraceFormula.evalT_restricted _ _ _ _ Rs ψ).mp (h dt htr hfu)
+    fun r hr' => hr r (TraceFormula.mem_of_restrictionsIn hin r hr')
+
+/-- The restrictions `Rs'` and `ψ` hold on a trace where `Rs'` and `ψ` do. -/
+private theorem TraceFormula.forall_append {dt : GDetailedTrace Sig}
+    (hr : ∀ r ∈ Rs', r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV)
+    (hψ : ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :
+    ∀ r ∈ Rs' ++ [ψ],
+      r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV := by
+  intro r hm
+  rcases List.mem_append.mp hm with hm | hm
+  · exact hr r hm
+  · rw [List.mem_singleton.mp hm]; exact hψ
+
+/-- **Reuse under restrictions, over normalized traces**: a lemma `ψ` proved under restrictions
+among the goal's `Rs'` is one more restriction of the goal. -/
+theorem TraceFormula.Holds.reuse_restricted (h : (ψ.restricted Rs).Holds registry)
+    (hin : TraceFormula.restrictionsIn Rs Rs' = true)
+    (hg : (φ.restricted (Rs' ++ [ψ])).Holds registry) : (φ.restricted Rs').Holds registry :=
+  fun dt htr hfu => (TraceFormula.evalT_restricted _ _ _ _ _ φ).mpr fun hr =>
+    (TraceFormula.evalT_restricted _ _ _ _ _ φ).mp (hg dt htr hfu)
+      (TraceFormula.forall_append hr (TraceFormula.evalT_of_restricted h hin htr hfu hr))
+
+/-- **Reuse under restrictions, over the traces the criteria `R` keep.** -/
+theorem TraceFormula.HoldsNonRedundant.reuse_restricted {R : RedundancyCriteria registry}
+    (h : (ψ.restricted Rs).Holds registry) (hin : TraceFormula.restrictionsIn Rs Rs' = true)
+    (hg : (φ.restricted (Rs' ++ [ψ])).HoldsNonRedundant registry R) :
+    (φ.restricted Rs').HoldsNonRedundant registry R :=
+  fun dt hv hn => (TraceFormula.evalT_restricted _ _ _ _ _ φ).mpr fun hr =>
+    (TraceFormula.evalT_restricted _ _ _ _ _ φ).mp (hg dt hv hn)
+      (TraceFormula.forall_append hr (TraceFormula.evalT_of_restricted h hin hv.1 hv.2 hr))
+
+/-- **Reuse under restrictions, over the admitted traces the criteria `R` keep.** -/
+theorem TraceFormula.HoldsNonRedundantUnder.reuse_restricted {R : RedundancyCriteria registry}
+    (h : (ψ.restricted Rs).Holds registry) (hin : TraceFormula.restrictionsIn Rs Rs' = true)
+    (hg : φ.HoldsNonRedundantUnder registry R (Rs' ++ [ψ])) :
+    φ.HoldsNonRedundantUnder registry R Rs' :=
+  fun dt hd hn => hg dt ⟨hd.1, TraceFormula.forall_append hd.2
+    (TraceFormula.evalT_of_restricted h hin hd.1.1 hd.1.2 hd.2)⟩ hn
+
+/-- **A trace that more restrictions admit is one that fewer admit.** -/
+theorem TraceFormula.Sat.of_admitted_append (hg : (φ.admitted (Rs' ++ [ψ])).Sat registry) :
+    (φ.admitted Rs').Sat registry := by
+  obtain ⟨dt, htr, hfu, hφ⟩ := hg
+  obtain ⟨hr, hφ⟩ := (TraceFormula.evalT_admitted _ _ _ _ _ φ).mp hφ
+  exact ⟨dt, htr, hfu, (TraceFormula.evalT_admitted _ _ _ _ _ φ).mpr
+    ⟨fun r h => hr r (List.mem_append_left _ h), hφ⟩⟩
+
+/-- **The negation of a lemma, by a trace that more restrictions admit.** -/
+theorem TraceFormula.not_holds_of_restricted_append
+    (hg : ¬ (φ.restricted (Rs' ++ [ψ])).Holds registry) : ¬ (φ.restricted Rs').Holds registry :=
+  fun h => hg fun dt htr hfu => (TraceFormula.evalT_restricted _ _ _ _ _ φ).mpr fun hr =>
+    (TraceFormula.evalT_restricted _ _ _ _ _ φ).mp (h dt htr hfu)
+      fun r hm => hr r (List.mem_append_left _ hm)
+
+end Restricted
+end Tamalean.Spec
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+/-- **The lemma of a proof of a model's lemma under its restrictions**, as its model's bridge gives
+it, as an element of a `with` clause.  The tactics read the proof `h` out of it and add `ψ` to the
+restrictions of a goal under restrictions that contain `Rs`
+(`TraceFormula.Holds.reuse_restricted`); it has no certificate over every trace. -/
+def ReusableLemma.ofHoldsRestricted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
+    (_h : (ψ.restricted Rs).Holds registry)
+    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
+  formula := ψ.toNNF true
+  closed := hc
+
+end Tamalean.Engine

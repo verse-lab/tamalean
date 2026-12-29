@@ -54,10 +54,11 @@ cannot load it.
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas as the reader states them: against the
 textbook attacker, over every trace, modulo every equation of the model (the model's statements
-`model.Holds φ` and `model.Sat φ`, which the tactics take through the model's bridge to
-`ModuloTheory.Holds registry.textbook φ` and `ModuloTheory.Sat registry.textbook φ`), with the
-formulas written in Tamarin's syntax (`tamarinFormula`) and the grouping of `|` made explicit;
-`types`, which mentions `KU`, against the registry's attacker (`ModuloTheory.Holds registry φ`).
+`model.Holds φ` and `model.Sat φ`, which the tactics take through the model's bridge to the
+normalized traces of the registry's attacker, `TraceFormula.Holds registry φ` and
+`TraceFormula.Sat registry φ`), with the formulas written in Tamarin's syntax (`tamarinFormula`)
+and the grouping of `|` made explicit; `types`, which mentions `KU`, against the registry's
+attacker, over its normalized traces (`TraceFormula.Holds registry φ`).
 All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), the others by
 `certify_all_traces` and `witness`, which cross the bridge themselves.
 -/
@@ -207,7 +208,7 @@ abbrev typesFormula : TraceFormula protocolSig :=
 reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
 model's non-redundant traces (`Examples/DH/Types.lean`).  Over every trace it is the stronger
 lemma, and it holds (`Types.lean`); the other lemmas are proved without it. -/
-abbrev types : Prop := ModuloTheory.Holds registry typesFormula
+abbrev types : Prop := typesFormula.Holds registry
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i &
 Commit('I', 'R', <A, B, k>)@j"` -/

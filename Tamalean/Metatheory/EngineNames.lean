@@ -35,6 +35,7 @@ public import Tamalean.Metatheory.Textbook.Layers
 public import Tamalean.Metatheory.NonRedundant.RestrictedReuse
 public import Tamalean.Metatheory.SplitAttacker.Model
 public import Tamalean.Metatheory.SplitAttacker.Bridge
+public import Tamalean.Metatheory.SplitAttacker.Numbered
 import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
@@ -240,10 +241,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Spec.Model.Sat, .definition),
     (`Tamalean.Spec.LawfulModel.toModel, .definition),
     (`Tamalean.Spec.DYModel.toLawfulModel, .definition),
-    (`Tamalean.Metatheory.SplitAttacker.holds_iff, .theorem),
-    (`Tamalean.Metatheory.SplitAttacker.sat_iff, .theorem),
-    (`Tamalean.Metatheory.SplitAttacker.holds_iff_of_nil, .theorem),
-    (`Tamalean.Metatheory.SplitAttacker.sat_iff_of_nil, .theorem),
+    (`Tamalean.Metatheory.SplitAttacker.holds_iff_normalized, .theorem),
+    (`Tamalean.Metatheory.SplitAttacker.sat_iff_normalized, .theorem),
     (`Tamalean.Metatheory.Builtin.criteria, .definition),
     (`Tamalean.Metatheory.Builtin.deductionCriteria, .definition),
     (`Tamalean.Metatheory.Builtin.deductionOrderCriteria, .definition),
@@ -319,6 +318,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist, .theorem),
     (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundantUnder_of_implies, .theorem),
     (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsRestricted_of_implies, .theorem),
     (`Tamalean.Metatheory.Refutation.Induction.holdsUnder_of_implies, .theorem),
     (`Tamalean.Metatheory.Refutation.Induction.holds_of_implies, .theorem),
     (`Tamalean.Metatheory.Refutation.Induction.implies_conjuncts, .theorem),
@@ -336,6 +336,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder, .theorem),
     (`Tamalean.Engine.ReusableLemma.ofHoldsUnder, .definition),
     (`Tamalean.Engine.ReusableLemma.ofHoldsUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsRestricted, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsRestricted_holdsOnUnder, .theorem),
     (`Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized, .definition),
     (`Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder, .theorem),
     (`Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder, .definition),
@@ -362,18 +364,25 @@ def named : List (Name × Kind) := [
     (`Tamalean.Metatheory.TextbookDiagnostic.why, .definition),
     (`Tamalean.Metatheory.TextbookRequirements, .inductive),
     (`Tamalean.Spec.TraceFormula.Holds, .definition),
+    (`Tamalean.Spec.TraceFormula.Holds.reuse_restricted, .theorem),
     (`Tamalean.Spec.TraceFormula.HoldsE, .definition),
     (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant.reuse_restricted, .theorem),
     (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse_restricted, .theorem),
     (`Tamalean.Spec.TraceFormula.HoldsUnder, .definition),
     (`Tamalean.Spec.TraceFormula.Sat, .definition),
+    (`Tamalean.Spec.TraceFormula.Sat.of_admitted_append, .theorem),
     (`Tamalean.Spec.TraceFormula.SatE, .definition),
     (`Tamalean.Spec.TraceFormula.SatNonRedundant, .definition),
     (`Tamalean.Spec.TraceFormula.SatNonRedundantUnder, .definition),
     (`Tamalean.Spec.TraceFormula.SatUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.admitted, .definition),
     (`Tamalean.Spec.TraceFormula.destructorNames, .definition),
     (`Tamalean.Spec.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
     (`Tamalean.Spec.TraceFormula.holdsUnder_iff, .theorem),
+    (`Tamalean.Spec.TraceFormula.not_holds_of_restricted_append, .theorem),
+    (`Tamalean.Spec.TraceFormula.restricted, .definition),
     (`Tamalean.Spec.TraceFormula.satNonRedundantUnder_iff, .theorem),
     (`Tamalean.Spec.TraceFormula.satUnder_iff, .theorem),
     (`Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check, .theorem),

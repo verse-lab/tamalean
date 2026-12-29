@@ -35,7 +35,7 @@ open Tamalean.Examples.UserTheory (Comb.normalized Comb.theory)
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/comb_ku.spthy" with_theories [Comb.theory] restating [seen]
 
-example : ∃ φ, CombKU.Lemmas.seen = ModuloTheory.Sat CombKU.registry φ := ⟨_, rfl⟩
+example : ∃ φ, CombKU.Lemmas.seen = TraceFormula.Sat CombKU.registry φ := ⟨_, rfl⟩
 
 /-- The comb cancels at most to an argument (`Comb.nonCancelling`), so the model gets the built-in
 criteria. -/

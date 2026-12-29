@@ -57,13 +57,13 @@ example : ∃ φ, Lemmas.accepted = model.Sat φ := ⟨_, rfl⟩
 
 example : model.restrictions = modelRestrictions := rfl
 
-/-- The model's bridges take them to the statements the tactics prove, over the textbook registry
-under the restrictions. -/
-example : ∃ φ, (Lemmas.auth ↔ ModuloTheory.HoldsUnder registry.textbook restrictions φ) :=
-  ⟨_, model_holds_iff (by decide +kernel)⟩
+/-- The model's bridges take them to the statements the tactics prove: the formula under the
+restrictions, over the registry's normalized traces. -/
+example : ∃ φ, (Lemmas.auth ↔ (TraceFormula.restricted restrictions φ).Holds registry) :=
+  ⟨_, model_holds_iff (by decide +kernel) (by decide +kernel)⟩
 
-example : ∃ φ, (Lemmas.accepted ↔ ModuloTheory.SatUnder registry.textbook restrictions φ) :=
-  ⟨_, model_sat_iff (by decide +kernel)⟩
+example : ∃ φ, (Lemmas.accepted ↔ (TraceFormula.admitted restrictions φ).Sat registry) :=
+  ⟨_, model_sat_iff (by decide +kernel) (by decide +kernel)⟩
 
 -- A formula with a free variable is no lemma the tactics prove: the model's statement reads it
 -- under every value of the variable, the tactics at one.
