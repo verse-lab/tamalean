@@ -1697,8 +1697,9 @@ What it does not get:
 
 - **Redundancy criteria beyond the commutative criterion.** The module's table passes none of the
   kernel's checks (its entries at `gmult` are no primitive the check recognizes), so the model gets
-  the table's exempt slice (`TablePartsCriteria`): the criteria up to deconstruction at the first
-  argument of a commutative symbol, with the layer-atom law alone and no order closure. The
+  the table's exempt slice (its table parts, proved once with the builtin, `TableParts`): the
+  criteria up to deconstruction at the first argument of a commutative symbol, with the layer-atom
+  law alone and no order closure. The
   frontend says so in an info. Normal construction's requirements for the bridge are declared on
   their own, not with the criteria.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the

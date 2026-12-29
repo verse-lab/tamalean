@@ -423,8 +423,8 @@ def patSymbolsList : List (GTermPattern TSig) → List TSig.FunSym
   | p :: ps => patSymbols p ++ patSymbolsList ps
 end
 
-/-- **The symbols an entry names**: its unit, its merge's, its group's or ring's, its rules'.  The
-frontend groups a table's symbols by them into the table's theories. -/
+/-- **The symbols an entry names**: its unit, its merge's, its group's or ring's, its rules'.  A
+table's symbols are grouped by them into the table's theories (`groups`). -/
 def entryNames : SymbolNorm TSig → List TSig.FunSym
   | .ac u (some (.linear g _ _ h one)) => [u, g, h] ++ one.toList
   | .ac u _ => [u]
@@ -442,18 +442,6 @@ end Tamalean.Metatheory.Theories.SymbolNormalizer
 namespace Tamalean.Metatheory.Theories
 
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer
-
-/-- **A theory whose criteria are its table's theories' slices**: the frontend groups its table's
-symbols into theories and gives each the slice the kernel's checks accept (`emitTheoryParts`).
-Every theory has a table; this class asks the frontend to build the model's criteria from it. -/
-class TablePartsCriteria (Symbols : GTermSignature → Type)
-    [NormalizedEquationalTheory Symbols] : Prop where
-  intro ::
-
-/-- The instance, at a theory's symbols, which the frontend asks for. -/
-theorem TablePartsCriteria.at {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
-    [h : TablePartsCriteria Symbols] {TSig : GTermSignature} (_ : Symbols TSig) :
-    TablePartsCriteria Symbols := h
 
 namespace NormalizedEquationalTheory
 

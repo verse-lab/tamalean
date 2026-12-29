@@ -73,9 +73,15 @@ instance normalized : Theories.NormalizedEquationalTheory Symbols :=
   { Theories.NormalizedEquationalTheory.ofSymbolNormalizer laws with
     toEquationalTheory := equationalTheory }
 
-/-- **The theory's table**: its one entry is AC without a unit, which the kernel's check finds to
-cancel at most to an argument, so a model over it gets the built-in criteria. -/
-instance tablePartsCriteria : Tamalean.Metatheory.Theories.TablePartsCriteria Symbols := ⟨⟩
+open Tamalean.Metatheory.Theories in
+/-- **The theory's table parts, decided once**: its one entry is AC without a unit, which the
+kernel's check finds to cancel at most to an argument, so a model over it gets the built-in
+criteria. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[comb.sym], some .nonCancelling⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end Comb
 

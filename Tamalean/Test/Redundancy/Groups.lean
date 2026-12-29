@@ -8,8 +8,8 @@ meta import Tamalean.Test.Theories.SumGroup
 /-!
 # Criteria from a table with a group
 
-Two models over theories they supply (`Test/Theories/SumGroup.lean`), which the frontend declares
-without criteria:
+Two models over theories they supply (`Test/Theories/SumGroup.lean`), whose criteria the frontend
+declares from their tables' parts (`emitTheoryParts`), built here by hand:
 
 * **over an abelian group written as a table** (`GrpT`): the table's group entry gives the carrier
   the group's facts at its three symbols (`SymbolNormalizer.groupCarrier_withDestructors`), and with
@@ -91,18 +91,16 @@ def criteria : RedundancyCriteria registry :=
   slice.criteria facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
 
-instance : HasRedundancyCriteria registry where
-  criteria := criteria
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidence criteria :=
   slice.evidence facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidenceSound criteria :=
   slice.evidence_sound facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
+
+/-- The frontend's criteria, from the table's parts. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-- `d_gm_1`, `d_gm_0` at `~a · ~b` with the key `~b⁻¹`, and `d_gi_0` at `~a · ~b`. -/
 def dgm₁ : GStep protocolSig :=
@@ -203,19 +201,21 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun p h => ⟨(sumSlice.notFollows p h).1.1, (sumSlice.notFollows p h).2.1⟩) (fun p h => ⟨(groupSlice.notFollows p h).1.1, (groupSlice.notFollows p h).2.1⟩) sumSlice.onLayer
     groupSlice.onLayer
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.criteria facts order (by decide +kernel)
+/-- The criteria, built by hand from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.criteria facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
 
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidence criteria :=
   slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
     (.ofSplit registry_split)
 
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidenceSound criteria :=
   slices.evidence_sound facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
+
+/-- The frontend's criteria, from the table's parts. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-- `d_msum_0` and `d_gm_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=

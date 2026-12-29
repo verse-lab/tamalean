@@ -4,7 +4,7 @@ public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 
 /-!
 # The builtins' theories with their tables
@@ -27,8 +27,16 @@ instance DHGroup.normalized : NormalizedEquationalTheory Engine.Theories.DHGroup
 instance DHModule.normalized : NormalizedEquationalTheory Engine.Theories.DHModule.Symbols :=
   .ofSymbolNormalizer DHModule.laws
 
-/-- The module has no criteria package of its own: a model over it gets its table's slices. -/
-instance DHModule.tablePartsCriteria : TablePartsCriteria Engine.Theories.DHModule.Symbols := ⟨⟩
+open Spec.Theories.DHModule in
+/-- **The module's table parts**: the module has no criteria package of its own, and its table is
+one theory whose entries are no primitives of it (`gmult`'s), so a model over it gets the exempt
+slice. -/
+instance DHModule.tableParts : TableParts Spec.Theories.DHModule.theory where
+  parts := [⟨[add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym],
+    none⟩]
+  keeps := false
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 instance Xor.normalized : NormalizedEquationalTheory Engine.Theories.Xor.Symbols :=
   .ofSymbolNormalizer fun S => Xor.laws S.xor S.zero

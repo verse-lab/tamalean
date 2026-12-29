@@ -34,7 +34,7 @@ namespace Tamalean.Test.Search.TableVariants
 open Tamalean.Test.Theories
 
 /--
-info: tamarin_theory: `registry` is over `Tamalean.Test.Theories.HEncGroup.theory`, a theory the model supplies, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
+info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`, `pzero`, `hzero`, `hdec`, `hpk`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `hdec`, `hadd`, `hneg` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory HEGroup with_theories [HEncGroup.theory]
