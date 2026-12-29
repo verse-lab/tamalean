@@ -305,10 +305,12 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: `gmult` in an equation is read as a variable, but `gmult/2` is a function symbol; rename the variable, or apply the symbol as `gmult(…)`
+warning: tamarin_theory: `gmult` in an equation is read as a variable, but `gmult/2` is a function symbol; rename the variable, or apply the symbol as `gmult(…)`
+---
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
-tamarin_theory FbErrBareSymbol
+tamarin_theory FbWarnBareSymbol
 builtins: diffie-hellman-additive
 functions: f/2
 equations: f(gmult, y) = y

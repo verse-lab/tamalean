@@ -187,8 +187,8 @@ Surface conventions:
   arity: an undeclared symbol would otherwise enter the signature with no equations, and so
   silently weaken the attacker (`senc` without `sdec`).  A declared nullary function (`true`,
   `c/0`) written as a bare identifier is that constant, never a rule variable, as in Tamarin.
-  In an equation, a bare identifier spelled like a symbol of non-zero arity is an error; Tamarin
-  reads it as a variable;
+  In an equation, a bare identifier spelled like a symbol of non-zero arity is a variable, as
+  in Tamarin, with a warning;
 * **wellformedness.**  Several of the rule checks of Tamarin's wellformedness check are
   errors here: a fact or action used with two arities, a fact used both persistent and
   linear, a variable used with two sorts in one rule (`n` and `~n` are two variables in
@@ -912,14 +912,14 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
     throwErrorAt n[0] "tamarin_theory: `-` in an equation: `neg` is a builtin's symbol, which an \
       equation does not mention"
 
-/-- Reject a bare identifier in an equation spelled like a function symbol of non-zero arity.
-Tamarin reads it as a variable, since an application needs parentheses. -/
-def rejectSymbolAsVariable (stx : Syntax) : GenM Unit := do
+/-- Warn about a bare identifier in an equation spelled like a function symbol of non-zero arity.
+It is a variable, as in Tamarin, since an application needs parentheses. -/
+def warnSymbolAsVariable (stx : Syntax) : GenM Unit := do
   for n in collectKind ``varT stx do
     let f := idName n[0]
     if let some k := (← get).funArity.get? f then
       if k > 0 then
-        throwErrorAt n[0] "tamarin_theory: `{f}` in an equation is read as a variable, but \
+        logWarningAt n[0] m!"tamarin_theory: `{f}` in an equation is read as a variable, but \
           `{f}/{k}` is a function symbol; rename the variable, or apply the symbol as `{f}(…)`"
 
 partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
@@ -1235,7 +1235,7 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
     if let some n := (collectKind ``indexedT side)[0]? then rejectIndexed n
     rejectSortedEquationVars side
     rejectBuiltinInEquation side
-    rejectSymbolAsVariable side
+    warnSymbolAsVariable side
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := idName lhs[0]
