@@ -233,6 +233,15 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.
 equations. -/
 example : TextbookRequirements FbModSign.registry := inferInstance
 
+/-- The alien-head law holds through the layer with the ground equation: a signature is no normal
+form of an exponentiation of names, so the leaf closer closes the equation of the two. -/
+example : FbModSign.registry.theory.alienOpaque FbModSign.Fun.exp = false ∧
+    Refutation.Checker.sortedClash FbModSign.registry
+      [.termCondition (.isFresh (.metaVar ⟨1⟩)), .termCondition (.isFresh (.metaVar ⟨2⟩)),
+        .eqTerm (.func FbModSign.Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨3⟩])
+          (.func FbModSign.Fun.exp [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] = true := by
+  decide +kernel
+
 /-! ## Rejections -/
 
 /--
