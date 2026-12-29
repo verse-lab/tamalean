@@ -193,12 +193,12 @@ end GrNested
 
 /--
 error: tamarin_theory: equation `f(…) = …` is not representable — the framework represents destructor equations whose right-hand side is a variable occurring in an argument, and ground equations whose right-hand side is a declared nullary function (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be silently dropped).
-  g
+  g(x)
 -/
 #guard_msgs in
 tamarin_theory GrErrNotNullary
 functions: f/1, g/1
-equations: f(x) = g
+equations: f(x) = g(x)
 rule R: [ Fr(~k) ] --> [ Out(f(~k)) ]
 end
 

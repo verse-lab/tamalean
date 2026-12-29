@@ -305,6 +305,17 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
+error: tamarin_theory: `gmult` in an equation is read as a variable, but `gmult/2` is a function symbol; rename the variable, or apply the symbol as `gmult(…)`
+-/
+#guard_msgs in
+tamarin_theory FbErrBareSymbol
+builtins: diffie-hellman-additive
+functions: f/2
+equations: f(gmult, y) = y
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
 error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `builtins: diffie-hellman`: at most one equational theory per model (combining their certificates is future work)
 -/
 #guard_msgs in
