@@ -778,30 +778,73 @@ def splitRegistry : String :=
 one (`emitTheoryParts`). -/
 def tablePartsClass : String := "Tamalean.Metatheory.Theories.TablePartsCriteria"
 
-/-- An infix node's symbol, its surface operator, and the builtins that enable it.  `^` and `*`
-are exponentiation and the product of exponents under both Diffie–Hellman builtins.  `+` is
-multiset union only: the module's addition has no infix operator, and is written `add(a, b)`. -/
-def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
-  if k == ``expT then ("exp", "^", ["diffie-hellman", "diffie-hellman-additive"])
-  else if k == ``multT then ("mult", "*", ["diffie-hellman", "diffie-hellman-additive"])
-  else if k == ``xorT then ("xor", "⊕", ["xor"])
-  else if k == ``gmultT then ("gmult", "·", ["diffie-hellman-additive"])
-  else ("mun", "+", ["multiset"])
+/-- **The builtins**: each Tamarin builtin's name and the specification's theory of it, as the
+generated code names it and as a value (`Tamalean/Spec/Model/Theories/`). -/
+def builtinTheories : List (String × Name × Tamalean.Spec.Theory) :=
+  [("hashing", ``Tamalean.Spec.Theories.Hashing.theory, Tamalean.Spec.Theories.Hashing.theory),
+   ("symmetric-encryption", ``Tamalean.Spec.Theories.SymmetricEncryption.theory,
+      Tamalean.Spec.Theories.SymmetricEncryption.theory),
+   ("asymmetric-encryption", ``Tamalean.Spec.Theories.AsymmetricEncryption.theory,
+      Tamalean.Spec.Theories.AsymmetricEncryption.theory),
+   ("signing", ``Tamalean.Spec.Theories.Signing.theory, Tamalean.Spec.Theories.Signing.theory),
+   ("revealing-signing", ``Tamalean.Spec.Theories.RevealingSigning.theory,
+      Tamalean.Spec.Theories.RevealingSigning.theory),
+   ("diffie-hellman", ``Tamalean.Spec.Theories.DHGroup.theory,
+      Tamalean.Spec.Theories.DHGroup.theory),
+   ("xor", ``Tamalean.Spec.Theories.Xor.theory, Tamalean.Spec.Theories.Xor.theory),
+   ("multiset", ``Tamalean.Spec.Theories.Multiset.theory, Tamalean.Spec.Theories.Multiset.theory),
+   ("diffie-hellman-additive", ``Tamalean.Spec.Theories.DHModule.theory,
+      Tamalean.Spec.Theories.DHModule.theory)]
 
-/-- Under an equational builtin, its binary symbols that Tamarin writes infix are written infix
-only (Tamarin rejects `exp(a, b)`, `mult(a, b)`): the operator to suggest instead, if `f` is one.
-The module's own symbols have no Tamarin spelling to follow: `add` is written as an application
-only (`add(a, b)`, since `+` is multiset union), and `neg` and `gmult` may also be written as
-applications (`neg(a)`, `gmult(a, b)`), which is how a `.spthy` file writes them. -/
-def infixOnly (theory : Option String) (f : String) : Option String :=
-  match theory, f with
-  | some "diffie-hellman", "exp" => some "^"
-  | some "diffie-hellman", "mult" => some "*"
-  | some "xor", "xor" => some "⊕"
-  | some "multiset", "mun" => some "+"
-  | some b, "exp" => if b == "diffie-hellman-additive" then some "^" else none
-  | some b, "mult" => if b == "diffie-hellman-additive" then some "*" else none
-  | _, _ => none
+/-- **An equational builtin's notation**: its name in `builtins:`, its operators: each one's syntax
+node, the symbol it writes and its text, and the symbols written with their operator only (Tamarin
+rejects `exp(a, b)`, `mult(a, b)`).  Its symbols are its theory's (`builtinTheories`). -/
+structure EquationalBuiltin where
+  name : String
+  operators : List (SyntaxNodeKind × String × String) := []
+  infixOnly : List String := []
+
+/-- **The equational builtins.**  `^` and `*` are exponentiation and the product of exponents under
+both Diffie–Hellman builtins.  `+` is multiset union only: the module's addition has no infix
+operator, and is written `add(a, b)`; its `neg` and `gmult` may also be written as applications
+(`neg(a)`, `gmult(a, b)`), which is how a `.spthy` file writes them. -/
+def equationalBuiltins : List EquationalBuiltin := [
+  { name := "diffie-hellman", operators := [(``expT, "exp", "^"), (``multT, "mult", "*")]
+    infixOnly := ["exp", "mult"] },
+  { name := "xor", operators := [(``xorT, "xor", "⊕")], infixOnly := ["xor"] },
+  { name := "multiset", operators := [(``munT, "mun", "+"), (``munT', "mun", "+")]
+    infixOnly := ["mun"] },
+  { name := "diffie-hellman-additive"
+    operators := [(``expT, "exp", "^"), (``multT, "mult", "*"), (``gmultT, "gmult", "·"),
+      (``negT, "neg", "-")]
+    infixOnly := ["exp", "mult"] }]
+
+/-- The equational builtin of this name. -/
+def equationalBuiltinOf? (name : String) : Option EquationalBuiltin :=
+  equationalBuiltins.find? (·.name == name)
+
+/-- **An operator means one symbol**: builtins that share an operator's node write the same symbol
+with it, since a model may combine builtins. -/
+def operatorsOk (bs : List EquationalBuiltin) : Bool :=
+  let ns := bs.flatMap (·.operators)
+  ns.all fun (k, f, op) => ns.all fun (k', f', op') => k != k' || (f == f' && op == op')
+
+#guard operatorsOk equationalBuiltins
+
+/-- An operator node's symbol, its text, and the builtins that enable it. -/
+def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
+  let bs := equationalBuiltins.filter (·.operators.any (·.1 == k))
+  match bs.head?.bind (·.operators.find? (·.1 == k)) with
+  | some (_, f, op) => (f, op, bs.map (·.name))
+  | none => ("", "", [])
+
+/-- Under an equational builtin, a symbol that is written with its operator only: the operator to
+suggest instead, if `f` is one. -/
+def infixOnly (theory : Option String) (f : String) : Option String := do
+  let b ← equationalBuiltinOf? (← theory)
+  guard (b.infixOnly.contains f)
+  let (_, _, op) ← b.operators.find? (·.2.1 == f)
+  return op
 
 /-- Collect every node of a given kind in a syntax tree (used to find `let` binds). -/
 partial def collectKind (k : SyntaxNodeKind) (stx : Syntax) : Array Syntax :=
@@ -852,7 +895,7 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
     if (← get).baseDecls.contains f then
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of \
         {(← get).baseName}, and the model's equations are layered on it, over symbols outside it"
-  for k in [``expT, ``multT, ``xorT, ``munT, ``munT', ``gmultT] do
+  for k in ((equationalBuiltins.flatMap (·.operators)).map (·.1)).eraseDups.erase ``negT do
     if let some n := (collectKind k stx)[0]? then
       let (sym, op, _) := infixInfo k
       throwErrorAt n[1] "tamarin_theory: `{op}` in an equation: `{sym}` is a builtin's symbol, \
@@ -924,26 +967,25 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
         else return s!".func {← symRef "pair"} [{← genTerm letMap vars elems[i]!}, \
           {← nest (i + 1)}]"
       nest 0
-  | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT =>
+  | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT | ``negT =>
       let (sym, op, need) := infixInfo stx.getKind
       unless need.contains ((← get).theory.getD "") do
         if sym == "mun" && (← get).theory == some "diffie-hellman-additive" then
           throwErrorAt stx[1] "tamarin_theory: infix `{op}` is multiset union and needs \
             `builtins: multiset`; under `builtins: diffie-hellman-additive` the addition of \
             exponents is written `add(a, b)`"
-        throwErrorAt stx[1] "tamarin_theory: infix `{op}` needs `builtins: {" or ".intercalate need}`"
+        let fix := if stx.getKind == ``negT then "prefix" else "infix"
+        throwErrorAt (if stx.getKind == ``negT then stx[0] else stx[1])
+          "tamarin_theory: {fix} `{op}` needs `builtins: {" or ".intercalate need}`"
+      if stx.getKind == ``negT then
+        return s!".func {← symRef sym} [{← genTerm letMap vars stx[1]}]"
       return s!".func {← symRef sym} [{← genTerm letMap vars stx[0]}, \
         {← genTerm letMap vars stx[2]}]"
-  | ``negT =>
-      unless (← get).theory == some "diffie-hellman-additive" do
-        throwErrorAt stx[0] "tamarin_theory: prefix `-` needs `builtins: diffie-hellman-additive`"
-      return s!".func {← symRef "neg"} [{← genTerm letMap vars stx[1]}]"
   | ``numT =>
-      let theory := (← get).theory
-      unless stx[0].isNatLit? == some 1 &&
-          (theory == some "diffie-hellman" || theory == some "diffie-hellman-additive") do
-        throwErrorAt stx "tamarin_theory: the only numeral is `1`, the unit `one` of \
-          `builtins: diffie-hellman` and `builtins: diffie-hellman-additive`"
+      let ones := (builtinTheories.filter (·.2.2.decls.contains ⟨"one", 0⟩)).map (·.1)
+      unless stx[0].isNatLit? == some 1 && ones.contains ((← get).theory.getD "") do
+        throwErrorAt stx s!"tamarin_theory: the only numeral is `1`, the unit `one` of \
+          {" and ".intercalate (ones.map (s!"`builtins: {·}`"))}"
       return s!".func {← symRef "one"} []"
   | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
@@ -1275,24 +1317,6 @@ def tryEmitCmd (src : String) : CommandElabM Bool := do
 /-- The hyphenated name of one `builtins:` entry (`symmetric-encryption`). -/
 def builtinNameOf (b : Syntax) : String :=
   "-".intercalate (idName b[0] :: b[1].getArgs.toList.map (idName ·[1]))
-
-/-- **The builtins**: each Tamarin builtin's name and the specification's theory of it, as the
-generated code names it and as a value (`Tamalean/Spec/Model/Theories/`). -/
-def builtinTheories : List (String × Name × Tamalean.Spec.Theory) :=
-  [("hashing", ``Tamalean.Spec.Theories.Hashing.theory, Tamalean.Spec.Theories.Hashing.theory),
-   ("symmetric-encryption", ``Tamalean.Spec.Theories.SymmetricEncryption.theory,
-      Tamalean.Spec.Theories.SymmetricEncryption.theory),
-   ("asymmetric-encryption", ``Tamalean.Spec.Theories.AsymmetricEncryption.theory,
-      Tamalean.Spec.Theories.AsymmetricEncryption.theory),
-   ("signing", ``Tamalean.Spec.Theories.Signing.theory, Tamalean.Spec.Theories.Signing.theory),
-   ("revealing-signing", ``Tamalean.Spec.Theories.RevealingSigning.theory,
-      Tamalean.Spec.Theories.RevealingSigning.theory),
-   ("diffie-hellman", ``Tamalean.Spec.Theories.DHGroup.theory,
-      Tamalean.Spec.Theories.DHGroup.theory),
-   ("xor", ``Tamalean.Spec.Theories.Xor.theory, Tamalean.Spec.Theories.Xor.theory),
-   ("multiset", ``Tamalean.Spec.Theories.Multiset.theory, Tamalean.Spec.Theories.Multiset.theory),
-   ("diffie-hellman-additive", ``Tamalean.Spec.Theories.DHModule.theory,
-      Tamalean.Spec.Theories.DHModule.theory)]
 
 /-- Pairing, which every model has, as in Tamarin. -/
 def pairingTheory : Name × Tamalean.Spec.Theory :=
