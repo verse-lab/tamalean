@@ -127,6 +127,86 @@ info: 'Tamalean.Metatheory.Theories.NormalForm.orderCore_of_rest' depends on axi
 #guard_msgs in
 #print axioms orderCore_of_rest
 
+/-- **The case study's carrier computes the module's ring.** -/
+theorem ringCarrier : RingCarrier registry.theory theorySymbols :=
+  ⟨_, rfl,
+    (table_overRing theorySymbols).withDestructors _ _ _⟩
+
+/-- The same, with the closure at `mult` proved from the core at `add`. -/
+example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
+    (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero ∧
+        g ≠ theorySymbols.mult)
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_mult ringCarrier.ring (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel) (notFollows_ring _)
+    [head] hadd h₁ h₂ constructionLaws hb
+
+/-- The core at `add`. -/
+example : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
+  requirements.addCore ringCarrier.ring (notFollows_ring _) (by decide +kernel)
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_add' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Requirements.closureCoreSwap_of_add
+
+/-- **The case study's carrier computes the module.** -/
+theorem fullCarrier : FullCarrier registry.theory theorySymbols :=
+  ⟨_, rfl,
+    (table_overAll theorySymbols).withDestructors _ _ _⟩
+
+instance (g : protocolSig.FunSym) : Decidable (ModSym theorySymbols g) := by
+  unfold ModSym Theories.DHModule.RingSym; infer_instance
+
+/-- Every symbol of the theory is the module's, decided over the signature's symbols. -/
+theorem inT_or_modSym (g : protocolSig.FunSym) :
+    requirements.normal.inT g = false ∨ ModSym theorySymbols g :=
+  GTermSignature.forall_of_funSymbols
+    (p := fun g => requirements.normal.inT g = false ∨ ModSym theorySymbols g) (by decide +kernel) g
+
+/-- No core outside the module: its theory's symbols are the module's. -/
+theorem outside : ClosureCoreSwapAt registry requirements.tests
+    fun g => ¬ ModSym theorySymbols g :=
+  requirements.closureCoreSwapAt_outside fun g hg => (inT_or_modSym g).resolve_right hg
+
+/-- The same, with the closures at `mult` and `exp` proved from the cores at `add` and `gmult`. -/
+example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
+    (hgm : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.gmult))
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_exp fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] hadd hgm outside h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add_gmult' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_add_gmult
+
+/-- The same, with the cores at every symbol of the module proved. -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests fun g => ¬ ModSym theorySymbols g)
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_outside fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_outside' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_outside
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
