@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Examples.HEncMonoid.Theory
 public import Tamalean.Engine.Theory.EquationalTheory
-public import Tamalean.Engine.Theory.PerSymbol
+public import Tamalean.Engine.Theory.SymbolNormalizer
 
 /-!
 # The normalizer of homomorphic encryption, described per symbol
@@ -16,8 +16,8 @@ The engine names the theory's symbols by `Symbols`, which implements `theory` (`
     hdec: rule                         hdec(henc(x, pk(y)), y) ⇒ x
 
 A ciphertext under the plaintext `pzero` stays: `henc(pzero, k)` is not `hunit`.  The engine's
-`PerSymbol.top` is the normalizing constructor.  Structural recursion only, so the kernel evaluates
-it under `decide`.
+`SymbolNormalizer.top` is the normalizing constructor.  Structural recursion only, so the kernel
+evaluates it under `decide`.
 -/
 
 @[expose] public section
@@ -79,11 +79,13 @@ instance impl : TheoryImpl theory Symbols where
   equations_symbolsIn _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.henc, .kept),
     (S.hdec, .root (.rules [(.func S.hdec [.func S.henc [x, .func S.pk [y]], y], x)])),
-    (S.pk, .kept), (S.hadd, .ac S.hunit (some (.linear S.henc 2 0 S.padd none))), (S.hunit, .kept),
-    (S.padd, .ac S.pzero none), (S.pzero, .kept)]
+    (S.pk, .kept),
+    (S.hadd, .ac S.hunit (some (.linear (into := S.henc) (arity := 2) (pos := 0) (sum := S.padd)
+      (one := none)))),
+    (S.hunit, .kept), (S.padd, .ac S.pzero none), (S.pzero, .kept)]
   nodup := S.distinct
 
 end Tamalean.Examples.HEncMonoid.HEnc

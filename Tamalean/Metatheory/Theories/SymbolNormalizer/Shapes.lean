@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Action
-public import Tamalean.Metatheory.Theories.PerSymbol.Match
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Action
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 
 /-!
 # The builder's primitives, proved once
 
-Each primitive of `PerSymbol` stands for equations (`SymbolNorm.equations`), and has its laws from
-facts that are memberships in the table (`Recognized`):
+Each primitive of `SymbolNormalizer` stands for equations (`SymbolNorm.equations`), and has its laws
+from facts that are memberships in the table (`Recognized`):
 
 * **AC with a unit** (`SymbolNorm.ac u none`): `f` is associative and commutative, and `f(x, u) = x`
   with `u` kept.  **AC only** and **kept** symbols need nothing.
@@ -26,29 +26,29 @@ facts that are memberships in the table (`Recognized`):
   the first is `g(…v…)` at a group's linear merge, and the rules have its unit instance
   `f(u, …) = r[v := e]` (`UnitInstance`).  A rule that is no equation of the theory holds as a
   group's unit rule (`UnitRuleOf`), as a unit instance (`holds_unitInstance`), or by a proof the
-  theory gives (`Laws.ofShapes`'s `extra`).
+  theory gives (`LawfulSymbolNormalizer.ofShapes`'s `extra`).
 
 Both sides of each equation an entry agrees on have one normal form (`agreeing`: a group's
 Lankford equations, every other entry's own; `agree_unit`, `agree_linear`, `agree_cancel`,
 `agree_group`, `agree_linearGroup`, `agree_ring`, `agree_action`, `actionTop_linear`, `agree_root`,
-`agree_unitInstance`).  `Laws.ofShapes`: a table of these primitives has its laws when the
-theory's equations are AC for its AC symbols and rules the table agrees on, among which are the
-equations it stands for, but rules at a root that hold.  `per_symbol_laws` proves its facts by
-`simp`.
+`agree_unitInstance`).  `LawfulSymbolNormalizer.ofShapes`: a table of these primitives has its laws
+when the theory's equations are AC for its AC symbols and rules the table agrees on, among which are
+the equations it stands for, but rules at a root that hold.  `symbol_normalizer_laws` proves its
+facts by `simp`.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHMonoid (mulN)
 open GTermPattern (x y z)
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig}
 
 /-! ## Cancelling equal atoms -/
 
@@ -486,7 +486,7 @@ theorem apply_base_congr (hr : ∀ e ∈ P.entries, Recognized P e.1 e.2) {f : T
 
 theorem mem_equations {e : GTermPattern TSig × GTermPattern TSig} :
     e ∈ P.equations ↔ ∃ f k, (f, k) ∈ P.entries ∧ e ∈ k.equations f := by
-  simp [PerSymbol.equations, List.mem_flatMap]
+  simp [SymbolNormalizer.equations, List.mem_flatMap]
 
 theorem mem_tableAgreeing {e : GTermPattern TSig × GTermPattern TSig} :
     e ∈ tableAgreeing P ↔ ∃ f k, (f, k) ∈ P.entries ∧ e ∈ agreeing f k := by
@@ -533,12 +533,13 @@ private theorem linPats_inTheory {n i : Nat} {v : GTermPattern TSig}
 its AC symbols and `rules`, which its normal forms agree on, and the equations the table stands
 for are among `rules`, or are rules at a root that hold: in `extra`, with a proof each, a group's
 unit rule, or a rule's unit instance. -/
-theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
+theorem _root_.Tamalean.Metatheory.Theories.LawfulSymbolNormalizer.ofShapes {rules : Equations TSig}
+    (extra : Equations TSig)
     (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ rules)
     (hrules : ∀ e ∈ rules, e ∈ tableAgreeing P)
     (heqs : ∀ e ∈ P.entries, ∀ r ∈ e.2.equations e.1, r ∈ rules ∨ RuleHolds P rules extra e.1 e.2 r)
     (hextra : ∀ e ∈ extra, ∀ σ : TermValuation TSig, EquationalEq E (e.1.eval σ) (e.2.eval σ))
-    (hs' : ∀ e ∈ P.entries, Recognized P e.1 e.2) : Laws P E rules := by
+    (hs' : ∀ e ∈ P.entries, Recognized P e.1 e.2) : LawfulSymbolNormalizer P E rules := by
   have hs : ∀ f k, (f, k) ∈ P.entries → Recognized P f k := fun f k h => hs' (f, k) h
   have hrE : ∀ {r}, r ∈ rules → r ∈ E := fun h => (hE _).mpr (List.mem_append_right _ h)
   -- the equations of an entry that is no rules at a root are the theory's
@@ -955,25 +956,26 @@ theorem linPats_two_one (v : GTermPattern TSig) : linPats 2 1 v = [.metaVar ⟨0
 theorem holds_nil : ∀ e ∈ ([] : Equations TSig), ∀ σ : TermValuation TSig,
     EquationalEq E (e.1.eval σ) (e.2.eval σ) := fun _ h => nomatch h
 
-/-- **The laws of a table of primitives**, written out: `Laws.ofShapes`, its facts by `simp`
-unfolding the given definitions (the table, the theory's equations); with `with h`, `h` proves
-the rules at a root that are no equations of the theory; with `using t…`, the facts `t…` (a ring's
-symbols distinct and their arities) are read. -/
-syntax "per_symbol_laws" " [" Lean.Parser.Tactic.simpLemma,* "]" (" with " term)?
+/-- **The laws of a table of primitives**, written out: `LawfulSymbolNormalizer.ofShapes`, its facts
+by `simp` unfolding the given definitions (the table, the theory's equations); with `with h`, `h`
+proves the rules at a root that are no equations of the theory; with `using t…`, the facts `t…` (a
+ring's symbols distinct and their arities) are read. -/
+syntax "symbol_normalizer_laws" " [" Lean.Parser.Tactic.simpLemma,* "]" (" with " term)?
   (" using " term,+)? : tactic
 
 macro_rules
-  | `(tactic| per_symbol_laws [$defs,*] $[with $h]? using $ts,*) => `(tactic|
+  | `(tactic| symbol_normalizer_laws [$defs,*] $[with $h]? using $ts,*) => `(tactic|
       ($[have := $ts];*
        simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or,
          List.map_cons, List.map_nil, List.cons.injEq, and_true, List.nodup_nil] at *
-       per_symbol_laws [$defs,*] $[with $h]?))
-  | `(tactic| per_symbol_laws [$defs,*]) => `(tactic|
-      per_symbol_laws [$defs,*] with holds_nil)
-  | `(tactic| per_symbol_laws [$defs,*] with $h) => `(tactic|
-      (refine Laws.ofShapes _ (fun _ => ?_) ?_ ?_ $h ?_
-       all_goals try simp only [$defs,*, EquationalTheory.equations, PerSymbol.equations,
-         PerSymbol.acSpec, PerSymbol.acDecls, AC.ACSpec.equations, AC.SpineDecl.equations,
+       symbol_normalizer_laws [$defs,*] $[with $h]?))
+  | `(tactic| symbol_normalizer_laws [$defs,*]) => `(tactic|
+      symbol_normalizer_laws [$defs,*] with holds_nil)
+  | `(tactic| symbol_normalizer_laws [$defs,*] with $h) => `(tactic|
+      (refine LawfulSymbolNormalizer.ofShapes _ (fun _ => ?_) ?_ ?_ $h ?_
+       all_goals try simp only [$defs,*, EquationalTheory.equations, SymbolNormalizer.equations,
+         SymbolNormalizer.acSpec, SymbolNormalizer.acDecls, AC.ACSpec.equations,
+         AC.SpineDecl.equations,
          Spine.swapEq, Tamalean.Spec.Theories.AC.equations, SymbolNorm.equations,
          RootForm.equations, SymbolNorm.unitEquation, SymbolNorm.groupEquations,
          SymbolNorm.ringEquations, actionEquations, Exponents.one, Exponents.mult,
@@ -990,17 +992,17 @@ macro_rules
          | done
          | (simp [$defs,*, *, RuleHolds, UnitRuleOf, UnitInstance, unitRule, linPats, linKey,
              argPut, Recognized, ExpsEntry, RootRule, SimpleRule, KeptPat, KeptPats,
-             PerSymbol.isOpaque, patInTheory, patInTheoryList, replaceVar, replaceVarList, clash,
-             clashList,
+             SymbolNormalizer.isOpaque, patInTheory, patInTheoryList, replaceVar, replaceVarList,
+             clash, clashList,
              Exponents.isZero, List.any_cons, List.any_nil, beq_self_eq_true, Bool.or_true,
              Bool.true_or, Bool.not_true]; done)
          | tauto
          | (simp [$defs,*, *, RuleHolds, UnitRuleOf, UnitInstance, unitRule, linPats, linKey,
              argPut, Recognized, ExpsEntry, RootRule, SimpleRule, KeptPat, KeptPats,
-             PerSymbol.isOpaque, patInTheory, patInTheoryList, replaceVar, replaceVarList, clash,
-             clashList,
+             SymbolNormalizer.isOpaque, patInTheory, patInTheoryList, replaceVar, replaceVarList,
+             clash, clashList,
              Exponents.isZero, GTermPattern.x, GTermPattern.y, GTermPattern.z, List.any_cons,
              List.any_nil, beq_self_eq_true, Bool.or_true, Bool.true_or, Bool.not_true] <;>
            tauto)))
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

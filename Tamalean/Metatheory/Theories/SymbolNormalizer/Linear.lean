@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
-public import Tamalean.Metatheory.Theories.PerSymbol.RTheory
-public import Tamalean.Metatheory.Theories.PerSymbol.Match
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.RTheory
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 
 /-!
 # A linear merge, proved once
@@ -31,7 +31,7 @@ of another shape stands for `g(t, one)`.
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Theories.Xor (xflat)
@@ -201,7 +201,7 @@ theorem congr_argPut {TSig : GTermSignature} {E : Equations TSig} {a a' : GTerm 
 
 /-! ## What the merge needs -/
 
-variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
+variable {TSig : GTermSignature} (P : SymbolNormalizer TSig) (E : Equations TSig)
   (C : GTerm TSig → Prop)
 
 /-- **What a linear merge needs of the sum `h` of values**, on the values `C` calls normal: `h`'s
@@ -869,4 +869,4 @@ theorem agree_linearGroup (hop : P.lookup f = some (.group iv u (some (.linear g
 
 end Group
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

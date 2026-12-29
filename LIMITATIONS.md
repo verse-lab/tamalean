@@ -1715,10 +1715,11 @@ What it does not get:
 ### 7.4 Theories described per symbol
 
 A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
-primitives (`PerSymbol`, `Tamalean/Engine/Theory/PerSymbol.lean`), whose laws `per_symbol_laws`
-proves from the table (`Laws.ofShapes`, `Tamalean/Metatheory/Theories/PerSymbol/Shapes.lean`).
-What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `MergeForm.fn`,
-`RootForm.fn`, or a `Laws` record written by hand):
+primitives (`SymbolNormalizer`, `Tamalean/Engine/Theory/SymbolNormalizer.lean`), whose laws
+`symbol_normalizer_laws` proves from the table (`LawfulSymbolNormalizer.ofShapes`,
+`Tamalean/Metatheory/Theories/SymbolNormalizer/Shapes.lean`). What the primitives cannot say needs a
+proof of its own (`MergeForm.rule`, `MergeForm.fn`, `RootForm.fn`, or a `LawfulSymbolNormalizer`
+proof written by hand):
 
 - **Exponentiation** (`RootForm.action`) is a binary symbol whose second argument is the exponent,
   with an absorbing base; its product is a group's without a merge or a ring's; it distributes only
@@ -1729,14 +1730,15 @@ What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `Merg
   theory agrees when its arguments are kept, or when its first is a group's linear merge's symbol
   with the merge's value a variable, and the rules have its unit instance; otherwise its laws are
   the theory's to prove. A rule that is no equation of the theory holds as a group's unit rule, as
-  a unit instance, or by a proof the theory passes (`per_symbol_laws … with h`).
+  a unit instance, or by a proof the theory passes (`symbol_normalizer_laws … with h`).
 - **A group's merge** is linear only, at a group's sum, with the unit rule at its symbol.
-- **A ring's symbols** must be passed distinct and at their arities (`per_symbol_laws … using`).
-- **Tables of variants** (`PerSymbol.variants`): a symbol with rules at its root gets one where the
-  kernel decides that each rule's right side has only variables of its left side, its arguments
-  only kept or foreign symbols below their roots, and its two sides no common instance
-  (`PerSymbol.ruleOk`). The frontend proves no `{registry}_tableLaws`, `{registry}_tableHeads` or
-  `{registry}_tableHeadsTabled` for a model with such a table.
+- **A ring's symbols** must be passed distinct and at their arities
+  (`symbol_normalizer_laws … using`).
+- **Tables of variants** (`SymbolNormalizer.variants`): a symbol with rules at its root gets one
+  where the kernel decides that each rule's right side has only variables of its left side, its
+  arguments only kept or foreign symbols below their roots, and its two sides no common instance
+  (`SymbolNormalizer.ruleOk`). The frontend proves no `{registry}_tableLaws`,
+  `{registry}_tableHeads` or `{registry}_tableHeadsTabled` for a model with such a table.
 - The theory's equations besides AC must be ones the table agrees on, syntactically: those its
   entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
   order of its symbol's arguments (`linPats`).

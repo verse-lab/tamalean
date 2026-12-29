@@ -11,7 +11,7 @@ patterns (`patterns`: no deconstruction at the product's second argument), and i
 (`Local.localOrderClosure`).  It composes with any
 other theory's slice (`Slice.union`).  What it reads of a registry is the carrier's group at the
 three symbols, which a model over a table with a group entry has
-(`PerSymbol.groupCarrier_withDestructors`), and checks the kernel decides (`Local.ofCheck`).
+(`SymbolNormalizer.groupCarrier_withDestructors`), and checks the kernel decides (`Local.ofCheck`).
 -/
 
 @[expose] public section

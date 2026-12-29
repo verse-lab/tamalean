@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
 public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHGroup.Theory
 public import Tamalean.Metatheory.Theories.DHGroup.Conservative
 public import Tamalean.Metatheory.Theories.DHGroup.Composable

@@ -55,30 +55,34 @@ instance impl : Engine.TheoryImpl theory Symbols where
 open Tamalean.Engine in
 /-- **The theory, described per symbol**: `comb` is associative and commutative, with no unit and
 nothing else (`SymbolNorm.acOnly`). -/
-def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.comb, .acOnly)]
   nodup := by simp
 
-open Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol in
+open Tamalean.Metatheory.Theories in
+/-- **The table's laws.** -/
+theorem laws {TSig : GTermSignature} (S : Symbols TSig) :
+    LawfulSymbolNormalizer (perSymbol S) (equationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, equationalTheory]
+
+open Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
-(`NormalizedEquationalTheory.ofPerSymbol`).  `comb` is a union, so the leaf tactics read multiset
-union's facts at it. -/
+(`NormalizedEquationalTheory.ofSymbolNormalizer`).  `comb` is a union, so the leaf tactics read
+multiset union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
-  { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations)
-      (fun S => by per_symbol_laws [perSymbol, equationalTheory]) with
+  { Theories.NormalizedEquationalTheory.ofSymbolNormalizer laws with
     toEquationalTheory := equationalTheory
     leafUnion? S := some S.comb
     leafUnion_unionAt S _ h := by
       cases h
       exact unionAt_acOnly _ (lookup_of_mem (P := perSymbol S) (by simp [perSymbol])) }
 
-open Tamalean.Metatheory.Theories.PerSymbol in
 /-- **The theory's table**: its one entry is AC without a unit, which the kernel's check finds to
 cancel at most to an argument, so a model over it gets the built-in criteria. -/
-instance perSymbolTheory : Tamalean.Metatheory.Theories.PerSymbolTheory Symbols where
+instance symbolNormalizerTheory : Tamalean.Metatheory.Theories.SymbolNormalizerTheory Symbols where
   table := perSymbol
   rules := (perSymbol · |>.equations)
-  laws S := by per_symbol_laws [perSymbol, equationalTheory]
+  laws S := laws S
   rtheory_eq _ := rfl
 
 end Comb

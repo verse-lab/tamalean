@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Shapes
-public import Tamalean.Metatheory.Theories.PerSymbol.Linear
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Shapes
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Linear
 public import Tamalean.Metatheory.Theories.NonCancelling
 public import Tamalean.Metatheory.Normalized.Constructible
 public import Tamalean.Metatheory.Theory.FreshSubtermSound
@@ -74,7 +74,7 @@ theorem GTheory.ConstructionLaws.of_constructors {T : GTheory Sig}
 
 end Tamalean.Engine
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine Tamalean.Metatheory
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
@@ -92,7 +92,7 @@ def headIn (inT : TSig.FunSym → Bool) : GTerm TSig → Bool
 
 section Entries
 
-variable (P : PerSymbol TSig)
+variable (P : SymbolNormalizer TSig)
 
 /-- **An entry cancels at most to an argument**: a merge never cancels and merges into an
 application of a symbol of the theory; a rule at the root yields one, or one of the arguments. -/
@@ -193,7 +193,7 @@ def projectsB (_f : TSig.FunSym) : SymbolNorm TSig → Bool
 variable {P} in
 /-- **The check reads an entry and the entries it names**: an entry it accepts in a table it
 accepts in every table with more entries. -/
-theorem entryOkB_mono {Q : PerSymbol TSig} (hsub : ∀ e ∈ P.entries, e ∈ Q.entries)
+theorem entryOkB_mono {Q : SymbolNormalizer TSig} (hsub : ∀ e ∈ P.entries, e ∈ Q.entries)
     {f : TSig.FunSym} {k : SymbolNorm TSig} (h : entryOkB P f k = true) : entryOkB Q f k = true := by
   have hl : ∀ {g k'}, P.lookup g = some k' → Q.lookup g = some k' := fun hg =>
     lookup_of_mem (hsub _ (mem_of_lookup hg))
@@ -220,7 +220,7 @@ theorem entryOkB_mono {Q : PerSymbol TSig} (hsub : ∀ e ∈ P.entries, e ∈ Q.
 
 /-- **Two tables the check accepts make one it accepts**: a table whose entries are theirs, as
 the union of two theories with disjoint symbols has. -/
-theorem nonCancellingB_append {P₁ P₂ Q : PerSymbol TSig}
+theorem nonCancellingB_append {P₁ P₂ Q : SymbolNormalizer TSig}
     (hQ : Q.entries = P₁.entries ++ P₂.entries) (h₁ : nonCancellingB P₁ = true)
     (h₂ : nonCancellingB P₂ = true) : nonCancellingB Q = true := by
   refine List.all_eq_true.mpr fun e he => ?_
@@ -413,7 +413,8 @@ end ClosedProperties
 
 section Check
 
-variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+variable {P : SymbolNormalizer TSig} {E rules : Equations TSig}
+  (h : LawfulSymbolNormalizer P E rules)
 include h
 
 /-- A sum without a merge keeps a closed property. -/
@@ -538,7 +539,8 @@ theorem acSpec₁_declFor (f : TSig.FunSym) : (AC.acSpec₁ f).declFor f = some 
 
 section Keeps
 
-variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+variable {P : SymbolNormalizer TSig} {E rules : Equations TSig}
+  (h : LawfulSymbolNormalizer P E rules)
   (hkp : ∀ f k, P.lookup f = some k → SymbolKeeps P f k)
 include h hkp
 
@@ -626,7 +628,8 @@ end Keeps
 
 section Top
 
-variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+variable {P : SymbolNormalizer TSig} {E rules : Equations TSig}
+  (h : LawfulSymbolNormalizer P E rules)
   (hn : NonCancelling P)
 include h hn
 
@@ -695,8 +698,8 @@ end Top
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  {P : SymbolNormalizer Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : LawfulSymbolNormalizer P E rules) (D : DestructorRules Sig.toGTermSignature)
   (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
 
 include hd in
@@ -745,7 +748,7 @@ theorem onLayer_eq_headIn (t : Sig.GTerm) :
 application to normal arguments is normalized by `P.top`, and a normal form is canonical for
 `P.top`.  The carrier of a model over `P` is one (`TableCarrier.withDestructors`), and so is that
 of a model over a table `P` is a part of (`TableCarrier.part`). -/
-structure TableCarrier (T : GTheory Sig) (P : PerSymbol Sig.toGTermSignature) : Prop where
+structure TableCarrier (T : GTheory Sig) (P : SymbolNormalizer Sig.toGTermSignature) : Prop where
   normTerm_layer : ∀ {f : Sig.FunSym}, P.isOpaque f = false → ∀ {args : List Sig.GTerm},
     (∀ a ∈ args, T.normTerm a = a) → T.normTerm (.func f args) = P.top f args
   canon : ∀ {a : Sig.GTerm}, T.normTerm a = a → Canon P.top a
@@ -753,7 +756,7 @@ structure TableCarrier (T : GTheory Sig) (P : PerSymbol Sig.toGTermSignature) : 
 /-- The carrier of a model over the table, with any layer of equations on it. -/
 theorem TableCarrier.withDestructors :
     TableCarrier (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)) P :=
-  ⟨fun hf _ hargs => PerSymbol.normTerm_layer h D hc hd hf hargs,
+  ⟨fun hf _ hargs => SymbolNormalizer.normTerm_layer h D hc hd hf hargs,
     fun ha => canon_of_normal h D hc hd ha⟩
 
 variable {T : GTheory Sig}
@@ -764,7 +767,8 @@ theorem onLayer_layer (t : Sig.GTerm) : onLayer (layer P) t = headIn (layer P) t
 
 /-- **The carrier leaves the table's layer only as an argument** at a symbol whose entry cancels
 at most to an argument. -/
-theorem TableCarrier.offLayer_at (C : TableCarrier T P) (h : Laws P E rules) {f : Sig.FunSym}
+theorem TableCarrier.offLayer_at (C : TableCarrier T P) (h : LawfulSymbolNormalizer P E rules)
+    {f : Sig.FunSym}
     (hsym : ∀ k, P.lookup f = some k → SymbolNonCancelling P f k) (hf : layer P f = true)
     (args : List Sig.GTerm) (hargs : ∀ a ∈ args, T.normTerm a = a)
     (hoff : onLayer (layer P) (T.normTerm (.func f args)) = false) :
@@ -775,12 +779,12 @@ theorem TableCarrier.offLayer_at (C : TableCarrier T P) (h : Laws P E rules) {f 
     (by rw [← onLayer_layer]; exact hoff)
 
 /-- **The carrier leaves the table's layer only as an argument.** -/
-theorem TableCarrier.offLayerArgument (C : TableCarrier T P) (h : Laws P E rules)
+theorem TableCarrier.offLayerArgument (C : TableCarrier T P) (h : LawfulSymbolNormalizer P E rules)
     (hn : NonCancelling P) : T.OffLayerArgument (layer P) :=
   fun f hf args hargs hoff => C.offLayer_at h (hn.symbols f) hf args hargs hoff
 
 /-- **The table's layer-atom law, for the carrier.** -/
-theorem TableCarrier.layerAtomsLaw (C : TableCarrier T P) (h : Laws P E rules) :
+theorem TableCarrier.layerAtomsLaw (C : TableCarrier T P) (h : LawfulSymbolNormalizer P E rules) :
     T.LayerAtomsLaw (layer P) := by
   intro g hg vs w hw
   have hn : ∀ a ∈ vs.map T.normTerm, T.normTerm a = a := fun a ha => by
@@ -827,4 +831,4 @@ theorem constructionLaws_withDestructors_of_keeps
 
 end Model
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

@@ -1,27 +1,27 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
-public import Tamalean.Metatheory.Theories.PerSymbol.Parts
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 
 /-!
 # A theory described per symbol that cancels at most to an argument
 
 `MSum`: a sum `msum`, associative and commutative with no unit, and a kept tag `tag`.  Its table cancels at most to an argument, which the kernel decides entry by entry
 (`nonCancellingB_perSymbol`): a sum stays a sum.  So a model over it gets the built-in criteria from
-its table (`PerSymbolTheory`, `Test/Frontend/NonCancellingCriteria.lean`).
+its table (`SymbolNormalizerTheory`, `Test/Frontend/NonCancellingCriteria.lean`).
 -/
 
 @[expose] public section
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Test.Theories.PerSymbolNonCancelling
+namespace Tamalean.Test.Theories.SymbolNormalizerNonCancelling
 
 namespace MSum
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature}
 
@@ -57,14 +57,14 @@ instance impl : TheoryImpl theory Symbols where
   equations_symbolsIn _ _ _ := .rfl
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.msum, .acOnly), (S.tag, .kept)]
   nodup := S.distinct
 
 variable (S : Symbols TSig)
 
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol]
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol]
 
 /-- **The table cancels at most to an argument**, by the kernel's check of its entries. -/
 theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
@@ -74,10 +74,10 @@ theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
 
 /-- The theory with its normalizer described per symbol. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 end MSum
 
@@ -105,4 +105,4 @@ example (in₁ in₂ : Sig.FunSym → Bool) (hok₁ : NormalConstruction.okB reg
 
 end Union
 
-end Tamalean.Test.Theories.PerSymbolNonCancelling
+end Tamalean.Test.Theories.SymbolNormalizerNonCancelling
