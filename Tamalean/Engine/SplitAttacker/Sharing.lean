@@ -8,7 +8,7 @@ public import Tamalean.Engine.Theory.DestructorLayer
 # Constructor sharing
 
 A model's theories combine by the generic lemmas (`Tamalean/Metatheory/SplitAttacker/Sharing.lean`)
-when no theory's defined symbol is a symbol of another (`ConstructorSharing`) and each layer's
+when no theory's defined symbol is a symbol of another (`SharesOnlyConstructors`) and each layer's
 equations are rules of the destructor layer on their own (`layerOk`).  A layer defines the heads of
 its equations, and its symbols are those its equations apply; a base theory defines and has all its
 declarations.  Constructors such as `pk` may be shared.  A model that violates either condition
@@ -47,12 +47,13 @@ def rewriteRulesOf (T : Theory) : List (GRewriteRule (Decl.tsig T.decls)) :=
 /-- **A theory's defined symbols**: a layer's equations' heads; every declaration of a base
 theory. -/
 def definedDecls (T : Theory) : List Decl :=
-  if isLayer T then (rewriteRulesOf T).map (·.head.1) else T.decls
+  if inDestructorLayer T then (rewriteRulesOf T).map (·.head.1) else T.decls
 
 /-- **A theory's symbols**, as sharing reads them: those a layer's equations apply; every
 declaration of a base theory. -/
 def sharingDecls (T : Theory) : List Decl :=
-  if isLayer T then T.equations.flatMap fun e => (symbolsOf e.1 ++ symbolsOf e.2).map (·.1)
+  if inDestructorLayer T then
+    T.equations.flatMap fun e => (symbolsOf e.1 ++ symbolsOf e.2).map (·.1)
   else T.decls
 
 /-- No defined symbol of `T` is a symbol of `T'`. -/
@@ -61,10 +62,10 @@ def definesNoneOf (T T' : Theory) : Bool :=
 
 /-- **Constructor sharing**: no theory's defined symbol is a symbol of another theory of the
 list. -/
-def ConstructorSharing (ts : List Theory) : Prop :=
+def SharesOnlyConstructors (ts : List Theory) : Prop :=
   ts.Pairwise fun T T' => definesNoneOf T T' = true ∧ definesNoneOf T' T = true
 
-instance (ts : List Theory) : Decidable (ConstructorSharing ts) :=
+instance (ts : List Theory) : Decidable (SharesOnlyConstructors ts) :=
   inferInstanceAs (Decidable (List.Pairwise _ ts))
 
 /-- **A layer's equations are rules of the destructor layer on their own**: right-hand sides
@@ -79,7 +80,7 @@ def layerOk (T : Theory) : Bool :=
     rs.all (fun r => (GTerm.func r.head r.args : GTermPattern _).wellFormed)
 
 /-- A theory's own check: a layer passes `layerOk`. -/
-def LayerOk (T : Theory) : Prop := isLayer T = true → layerOk T = true
+def LayerOk (T : Theory) : Prop := inDestructorLayer T = true → layerOk T = true
 
 instance (T : Theory) : Decidable (LayerOk T) := inferInstanceAs (Decidable (_ → _))
 
@@ -98,7 +99,7 @@ theorem LayersOk.cons {T : Theory} {ts : List Theory} (h : LayerOk T) (hs : Laye
 /-! ## For the frontend's messages -/
 
 /-- What breaks constructor sharing: `"f i j"` for a defined symbol `f` of the `i`-th theory that
-is a symbol of the `j`-th.  Empty exactly when `ConstructorSharing ts` holds. -/
+is a symbol of the `j`-th.  Empty exactly when `SharesOnlyConstructors ts` holds. -/
 def sharingClashes (ts : List Theory) : List String :=
   ts.zipIdx.flatMap fun (T, i) => ts.zipIdx.flatMap fun (T', j) =>
     if i == j then []
@@ -109,7 +110,7 @@ theory, `"below f i"` for a head that one of its equations applies below the roo
 otherwise.  Empty exactly when `LayersOk ts` holds. -/
 def layerProblems (ts : List Theory) : List String :=
   ts.zipIdx.flatMap fun (T, i) =>
-    if !isLayer T || layerOk T then [] else
+    if !inDestructorLayer T || layerOk T then [] else
       let rs := rewriteRulesOf T
       let twice := rs.filter fun r => (rs.filter (·.head == r.head)).length > 1
       let below := rs.filter fun r => rs.any fun r' =>
@@ -192,10 +193,10 @@ theorem Coded.layerOk_sound {a : Coded} (h : a.layerOk = true) : LayerOk a.theor
 
 /-- **Constructor sharing from codes**: the theories `ts`, which the codes `cs` stand for, share
 only constructors when each pair is `Coded.compatible`. -/
-theorem constructorSharing_of_coded {ts : List Theory} {cs : List (Option Nat)}
+theorem sharesOnlyConstructors_of_coded {ts : List Theory} {cs : List (Option Nat)}
     (hcs : (ts.zip cs).map Coded.theory = ts)
     (h : (ts.zip cs).Pairwise fun a b => Coded.compatible a b = true) :
-    ConstructorSharing ts := by
+    SharesOnlyConstructors ts := by
   rw [← hcs]
   exact List.pairwise_map.mpr (h.imp Coded.compatible_sound)
 

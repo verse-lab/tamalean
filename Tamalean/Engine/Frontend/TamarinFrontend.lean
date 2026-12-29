@@ -172,7 +172,7 @@ Surface conventions:
   second, different equation for the same head is an error: the layer takes one equation per
   head.  Theories share constructors only: a symbol that one theory defines (a head of its
   equations, or any symbol of an equational builtin) occurs in no other theory's equations
-  (`SplitAttacker.ConstructorSharing`);
+  (`SplitAttacker.SharesOnlyConstructors`);
 * **implicit pairing.**  As in Tamarin, every model has `pair/2`, `fst/1`, `snd/1` and the
   equations `fst(<x, y>) = x`, `snd(<x, y>) = y`, without declaring them: pairing
   (`Theories.Pairing.theory`) is the first of its theories, so its symbols, its equations and the
@@ -3231,8 +3231,9 @@ def emitModel (ruleNames : Array String) (restricted : Bool) (codes : String) :
   emitCmd ("theorem model_codes : (theories.zip " ++ codes ++ ").map " ++
     "Tamalean.Engine.SplitAttacker.Coded.theory = theories := by kernel_rfl")
   emitCmd ("theorem model_sharing :\n" ++
-    "    Tamalean.Engine.SplitAttacker.ConstructorSharing theories :=\n" ++
-    "  Tamalean.Engine.SplitAttacker.constructorSharing_of_coded model_codes (by decide +kernel)")
+    "    Tamalean.Engine.SplitAttacker.SharesOnlyConstructors theories :=\n" ++
+    "  Tamalean.Engine.SplitAttacker.sharesOnlyConstructors_of_coded model_codes\n" ++
+    "    (by decide +kernel)")
   emitCmd ("theorem model_layersOk : Tamalean.Engine.SplitAttacker.LayersOk theories :=\n" ++
     "  Tamalean.Engine.SplitAttacker.layersOk_of_coded model_codes (by decide +kernel)")
 
@@ -3417,7 +3418,7 @@ def emitTheorySymbols (c : String) : CommandElabM Unit := do
   emitCmd (s!"def theorySymbols : {S} protocolSig.toGTermSignature :=\n  \{ {src} with " ++
     ", ".intercalate (fields.map fun (f, n) => s!"{f} := Fun.{ctorId n}") ++ " }")
 
-/-- **Constructor sharing and the layers' own checks** (`SplitAttacker.ConstructorSharing`,
+/-- **Constructor sharing and the layers' own checks** (`SplitAttacker.SharesOnlyConstructors`,
 `SplitAttacker.LayersOk`), which the model's proofs decide: evaluated on the theory list, for a
 message that names the symbol and the theories. -/
 def checkSharing : GenM Unit := do

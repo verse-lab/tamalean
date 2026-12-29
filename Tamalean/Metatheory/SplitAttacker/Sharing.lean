@@ -9,15 +9,15 @@ import Tamalean.Metatheory.Theory.FreshSubstSound
 /-!
 # A model's layers, from constructor sharing
 
-Given constructor sharing and each layer's own check (`ConstructorSharing`, `LayersOk`,
+Given constructor sharing and each layer's own check (`SharesOnlyConstructors`, `LayersOk`,
 `Tamalean/Engine/SplitAttacker/Sharing.lean`), the destructor and ground equations of the model's
 theories, renamed into a signature along a map with a left inverse (a generated model's numbered
 twin), form the destructor layer (`destructorsOf`, `groundRulesOf`, `heads_of_layers`), each of
 them is a destructor equation or a ground one (`wellKinded_of_layers`), and a base rewrite theory
 that moves only base theories' symbols leaves the layer alone (`disjointFrom_of_layers`).  A model
 decides only the pairs and the checks that involve a theory other than a builtin
-(`constructorSharing_of_coded`, `layersOk_of_coded`), and that its base moves only base theories'
-symbols (`movesOnlyBaseB`).
+(`sharesOnlyConstructors_of_coded`, `layersOk_of_coded`), and that its base moves only base
+theories' symbols (`movesOnlyBaseB`).
 -/
 
 @[expose] public section
@@ -167,7 +167,7 @@ variable {T : Theory}
 
 /-- A rule of a layer: its head is a defined symbol of the layer; every symbol of its arguments
 and right-hand side is a symbol of the layer that the layer does not define. -/
-theorem theoryRules_facts (hL : isLayer T = true) (hok : layerOk T = true)
+theorem theoryRules_facts (hL : inDestructorLayer T = true) (hok : layerOk T = true)
     {r : GRewriteRule (Decl.tsig T.decls)} (hr : r ∈ rewriteRulesOf T) :
     r.head.1 ∈ definedDecls T ∧ ∀ g ∈ symbolsOfList r.args ++ symbolsOf r.rhs,
       g.1 ∈ sharingDecls T ∧ g.1 ∉ definedDecls T := by
@@ -199,7 +199,7 @@ theorem theoryRules_facts (hL : isLayer T = true) (hok : layerOk T = true)
     rw [hfalse] at this
     cases this
 
-theorem definedDecls_sub (hL : isLayer T = true) {d : Decl}
+theorem definedDecls_sub (hL : inDestructorLayer T = true) {d : Decl}
     (hd : d ∈ definedDecls T) : d ∈ sharingDecls T := by
   have hd' := hd
   simp only [definedDecls, hL, ↓reduceIte, List.mem_map] at hd'
@@ -228,7 +228,7 @@ theorem not_mem_of_definesNoneOf {A B : Theory} (h : definesNoneOf A B = true) {
   simp [hB] at this
 
 /-- Under constructor sharing, a defined symbol of a theory of the list is a symbol of no other. -/
-theorem eq_of_sharing {ts : List Theory} (hs : ConstructorSharing ts) {T T' : Theory}
+theorem eq_of_sharing {ts : List Theory} (hs : SharesOnlyConstructors ts) {T T' : Theory}
     (hT : T ∈ ts) (hT' : T' ∈ ts) {d : Decl} (hd : d ∈ definedDecls T)
     (hd' : d ∈ sharingDecls T') : T = T' := by
   refine Classical.byContradiction fun hne => ?_
@@ -252,7 +252,8 @@ def layerRules (ts : List (TheoryImage Sig)) : List (GRewriteRule Sig.toGTermSig
 
 theorem layerRules_eq (hts : images ((Interpretation.embed theories FA).rename m) = ts) :
     layerRules ts = theories.attach.flatMap fun ⟨T, hT⟩ =>
-      if isLayer T then (rewriteRulesOf T).map (renameRule (m.comp (Theory.embed FA hT)).fn)
+      if inDestructorLayer T then
+        (rewriteRulesOf T).map (renameRule (m.comp (Theory.embed FA hT)).fn)
       else [] := by
   subst hts
   simp only [layerRules, layerEquations, images, List.flatMap_map, List.filterMap_flatMap]
@@ -265,11 +266,11 @@ theorem layerRules_eq (hts : images ((Interpretation.embed theories FA).rename m
 /-- A layer rule of the theories is a layer's rule, renamed into the signature. -/
 theorem mem_layerRules (hts : images ((Interpretation.embed theories FA).rename m) = ts)
     {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ layerRules ts) :
-    ∃ T, ∃ hT : T ∈ theories, isLayer T = true ∧
+    ∃ T, ∃ hT : T ∈ theories, inDestructorLayer T = true ∧
       ∃ r₀ ∈ rewriteRulesOf T, r = renameRule (m.comp (Theory.embed FA hT)).fn r₀ := by
   rw [layerRules_eq hts] at hr
   obtain ⟨⟨T, hT⟩, -, hr⟩ := List.mem_flatMap.mp hr
-  by_cases hL : isLayer T = true
+  by_cases hL : inDestructorLayer T = true
   · simp only [hL, ↓reduceIte, List.mem_map] at hr
     obtain ⟨r₀, hr₀, rfl⟩ := hr
     exact ⟨T, hT, hL, r₀, hr₀, rfl⟩
@@ -320,12 +321,12 @@ theorem back_comp (hm : m'.LeftInv m) {T : Theory} (hT : T ∈ theories)
 /-- **The layers' rules have distinct heads**: within a layer by its own check, across two by
 sharing. -/
 theorem layerRules_heads (hts : images ((Interpretation.embed theories FA).rename m) = ts)
-    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories) :
+    (hm : m'.LeftInv m) (hs : SharesOnlyConstructors theories) (hl : LayersOk theories) :
     (layerRules ts).Pairwise fun a b => a.head ≠ b.head := by
   rw [layerRules_eq hts, List.pairwise_flatMap]
   refine ⟨fun ⟨T, hT⟩ _ => ?_, ?_⟩
   · dsimp only
-    by_cases hL : isLayer T = true
+    by_cases hL : inDestructorLayer T = true
     · have hok := hl T hT hL
       simp only [layerOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hok
       simp only [hL, ↓reduceIte, List.pairwise_map]
@@ -339,10 +340,11 @@ theorem layerRules_heads (hts : images ((Interpretation.embed theories FA).renam
     obtain ⟨T, hT⟩ := x
     obtain ⟨T', hT'⟩ := y
     have mem : ∀ {U : Theory} (hU : U ∈ theories) {c},
-        c ∈ (if isLayer U then (rewriteRulesOf U).map (renameRule (m.comp (Theory.embed FA hU)).fn)
-          else []) → isLayer U = true ∧ (m'.fn c.head).1 ∈ definedDecls U := by
+        c ∈ (if inDestructorLayer U then
+              (rewriteRulesOf U).map (renameRule (m.comp (Theory.embed FA hU)).fn)
+            else []) → inDestructorLayer U = true ∧ (m'.fn c.head).1 ∈ definedDecls U := by
       intro U hU c hc
-      by_cases hL : isLayer U = true
+      by_cases hL : inDestructorLayer U = true
       · simp only [hL, ↓reduceIte, List.mem_map] at hc
         obtain ⟨c₀, hc₀, rfl⟩ := hc
         refine ⟨hL, ?_⟩
@@ -357,7 +359,7 @@ theorem layerRules_heads (hts : images ((Interpretation.embed theories FA).renam
 
 /-- A symbol of a theory of the list that the theory does not define heads no layer rule. -/
 theorem head_ne_of_layers (hts : images ((Interpretation.embed theories FA).rename m) = ts)
-    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    (hm : m'.LeftInv m) (hs : SharesOnlyConstructors theories) (hl : LayersOk theories)
     {T : Theory} (hT : T ∈ theories) {g : (Model.sig theories FA).FunSym}
     (hs₁ : g.1 ∈ sharingDecls T) (hs₂ : g.1 ∉ definedDecls T)
     {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ layerRules ts) : r.head ≠ m.fn g := by
@@ -386,7 +388,7 @@ theorem groundRules_sub {gs : List (GRewriteRule Sig.toGTermSignature)}
 literal list, which the kernel identifies with the theories'. -/
 @[instance_reducible] def destructorsOf
     (hts : images ((Interpretation.embed theories FA).rename m) = ts) (hm : m'.LeftInv m)
-    (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    (hs : SharesOnlyConstructors theories) (hl : LayersOk theories)
     (rules : List (GRewriteRule Sig.toGTermSignature))
     (hr : rules = (destructorEquations ts).filterMap ruleOf? := by rfl) :
     DestructorRules Sig.toGTermSignature where
@@ -398,7 +400,7 @@ literal list, which the kernel identifies with the theories'. -/
 /-- **The theories' ground equations, as ground rules.**  `rules` is the frontend's literal
 list. -/
 def groundRulesOf (hts : images ((Interpretation.embed theories FA).rename m) = ts)
-    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    (hm : m'.LeftInv m) (hs : SharesOnlyConstructors theories) (hl : LayersOk theories)
     (rules : List (GRewriteRule Sig.toGTermSignature))
     (hr : rules = (groundEquations ts).filterMap ruleOf? := by rfl) :
     GroundRules Sig.toGTermSignature where
@@ -416,7 +418,7 @@ def groundRulesOf (hts : images ((Interpretation.embed theories FA).rename m) = 
 
 /-- The destructor rules and the ground ones have distinct heads. -/
 theorem heads_of_layers {hts : images ((Interpretation.embed theories FA).rename m) = ts}
-    {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
+    {hm : m'.LeftInv m} {hs : SharesOnlyConstructors theories} {hl : LayersOk theories}
     {ds gs : List (GRewriteRule Sig.toGTermSignature)}
     {hd : ds = (destructorEquations ts).filterMap ruleOf?}
     {hg : gs = (groundEquations ts).filterMap ruleOf?} :
@@ -443,20 +445,20 @@ theorem heads_of_layers {hts : images ((Interpretation.embed theories FA).rename
   · exact fun heq => h heq.symm
 
 theorem destructorsOf_sub {hts : images ((Interpretation.embed theories FA).rename m) = ts}
-    {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
+    {hm : m'.LeftInv m} {hs : SharesOnlyConstructors theories} {hl : LayersOk theories}
     {ds : List (GRewriteRule Sig.toGTermSignature)}
     {hd : ds = (destructorEquations ts).filterMap ruleOf?} :
     ∀ r ∈ (destructorsOf hts hm hs hl ds hd).rules, r ∈ layerRules ts :=
   fun _ h => (destructorRules_sub hd).subset h
 
 theorem destructorsOf_rules {hts : images ((Interpretation.embed theories FA).rename m) = ts}
-    {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
+    {hm : m'.LeftInv m} {hs : SharesOnlyConstructors theories} {hl : LayersOk theories}
     {ds : List (GRewriteRule Sig.toGTermSignature)}
     {hd : ds = (destructorEquations ts).filterMap ruleOf?} :
     (destructorsOf hts hm hs hl ds hd).rules = (destructorEquations ts).filterMap ruleOf? := hd
 
 theorem addGround_sub {hts : images ((Interpretation.embed theories FA).rename m) = ts}
-    {hm : m'.LeftInv m} {hs : ConstructorSharing theories} {hl : LayersOk theories}
+    {hm : m'.LeftInv m} {hs : SharesOnlyConstructors theories} {hl : LayersOk theories}
     {ds gs : List (GRewriteRule Sig.toGTermSignature)}
     {hd : ds = (destructorEquations ts).filterMap ruleOf?}
     {hg : gs = (groundEquations ts).filterMap ruleOf?} {h} :
@@ -471,13 +473,13 @@ theorem addGround_sub {hts : images ((Interpretation.embed theories FA).rename m
 theorem mem_layerEquations (hts : images ((Interpretation.embed theories FA).rename m) = ts)
     {e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature}
     (he : e ∈ layerEquations ts) :
-    ∃ T, ∃ hT : T ∈ theories, isLayer T = true ∧ ∃ e₀ ∈ T.equations,
+    ∃ T, ∃ hT : T ∈ theories, inDestructorLayer T = true ∧ ∃ e₀ ∈ T.equations,
       e = (e₀.1.rename (m.comp (Theory.embed FA hT)).fn,
         e₀.2.rename (m.comp (Theory.embed FA hT)).fn) := by
   subst hts
   simp only [layerEquations, images, List.flatMap_map, List.mem_flatMap] at he
   obtain ⟨⟨T, hT⟩, -, he⟩ := he
-  by_cases hL : isLayer T = true
+  by_cases hL : inDestructorLayer T = true
   · simp only [hL, ↓reduceIte, Equations.rename, List.mem_map] at he
     obtain ⟨e₀, he₀, rfl⟩ := he
     exact ⟨T, hT, hL, e₀, he₀, rfl⟩
@@ -486,7 +488,7 @@ theorem mem_layerEquations (hts : images ((Interpretation.embed theories FA).ren
 /-- **Every layer equation is a destructor equation or a ground one** (`wellKinded`), for the
 destructors of the theories' destructor equations: by the layers' checks and sharing. -/
 theorem wellKinded_of_layers (hts : images ((Interpretation.embed theories FA).rename m) = ts)
-    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    (hm : m'.LeftInv m) (hs : SharesOnlyConstructors theories) (hl : LayersOk theories)
     [D : DestructorRules Sig.toGTermSignature]
     (hD : D.rules = (destructorEquations ts).filterMap ruleOf?) : wellKinded ts = true := by
   rw [wellKinded, List.all_eq_true]
@@ -552,7 +554,7 @@ variable (m) in
 /-- **A base rewrite theory moves only base theories' symbols.** -/
 def MovesOnlyBase (R : RTheory Sig.toGTermSignature) : Prop :=
   ∀ f : (Model.sig theories FA).FunSym, R.isOpaque (m.fn f) = false →
-    ∃ T ∈ theories, isLayer T = false ∧ f.1 ∈ T.decls
+    ∃ T ∈ theories, inDestructorLayer T = false ∧ f.1 ∈ T.decls
 
 variable (m') in
 /-- The check of `MovesOnlyBase`, over the signature's symbols: each one the rewrite theory moves
@@ -573,12 +575,12 @@ theorem movesOnlyBase_of_check (hm : m'.LeftInv m) {R : RTheory Sig.toGTermSigna
 /-- **The base theory leaves the layers alone**: a destructor layer of the theories' layer rules
 is foreign to a base rewrite theory that moves only base theories' symbols. -/
 theorem disjointFrom_of_layers (hts : images ((Interpretation.embed theories FA).rename m) = ts)
-    (hm : m'.LeftInv m) (hs : ConstructorSharing theories) (hl : LayersOk theories)
+    (hm : m'.LeftInv m) (hs : SharesOnlyConstructors theories) (hl : LayersOk theories)
     {D : DestructorRules Sig.toGTermSignature} (hD : ∀ r ∈ D.rules, r ∈ layerRules ts)
     {R : RTheory Sig.toGTermSignature} (hR : MovesOnlyBase m R) :
     D.DisjointFrom R := by
   -- a symbol of a layer that the layer does not define is opaque and has no rule
-  have sym : ∀ {T}, T ∈ theories → isLayer T = true →
+  have sym : ∀ {T}, T ∈ theories → inDestructorLayer T = true →
       ∀ g : (Model.sig theories FA).FunSym, g.1 ∈ sharingDecls T → g.1 ∉ definedDecls T →
         R.isOpaque (m.fn g) = true ∧ (D.ruleFor (m.fn g)).isSome = false := by
     intro T hT hL g hs₁ hs₂

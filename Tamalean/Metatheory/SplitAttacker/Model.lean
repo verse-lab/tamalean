@@ -23,15 +23,15 @@ Nothing here is part of what a lemma of a model states: the bridge
 (`Tamalean/Metatheory/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
 
 **The theories.**  Each theory is a *layer* or a *base* theory, by the shape of its equations
-(`isLayer`, `Tamalean/Engine/SplitAttacker/Theory.lean`), classified once over its own declarations
-and carried into the signature along the interpretation.  A layer's equations lie on top of the
-others: `destructorRule?` reads `f(args) = x` as a lawful rewrite rule, and decides its validity on
-the spot; `isGround` reads `f(args) = c`.  The destructor equations give the split attacker's
-destruction rules; the ground ones give none, as in Tamarin (`destructionRules`,
+(`inDestructorLayer`, `Tamalean/Engine/SplitAttacker/Theory.lean`), classified once over its own
+declarations and carried into the signature along the interpretation.  A layer's equations lie
+on top of the others: `destructorRule?` reads `f(args) = x` as a lawful rewrite rule, and decides
+its validity on the spot; `isGround` reads `f(args) = c`.  The destructor equations give the split
+attacker's destruction rules; the ground ones give none, as in Tamarin (`destructionRules`,
 `lib/theory/src/Theory/Tools/IntruderRules.hs`).  `wellKinded` says every layer equation is of one
-of the two kinds; a model decides it per model.  A base theory's symbols get the theory
-deconstructions (`deconstructed`), except its union symbols, which the split attacker takes apart
-with its own rule (`AttackerRules.kdUnionRule`).
+of the two kinds; it follows from the layers' checks (`wellKinded_of_layers`).  A base theory's
+symbols get the theory deconstructions (`deconstructed`), except its union symbols, which the split
+attacker takes apart with its own rule (`AttackerRules.kdUnionRule`).
 
 The search reads the generated registry, so this file belongs with the engine's compiled code
 (`Tamalean/Engine/SplitAttacker/`).  It sits here for now: the proof that the registry's rules
@@ -85,7 +85,7 @@ theorem eqOf_destructorRule? {e : GTermPattern TSig × GTermPattern TSig}
 end
 
 /-- The base theories: those that are no layer, in the order of the theory list. -/
-def baseTheories (theories : List Theory) : List Theory := theories.filter (!isLayer ·)
+def baseTheories (theories : List Theory) : List Theory := theories.filter (!inDestructorLayer ·)
 
 theorem mem_of_baseTheories_eq {theories : List Theory} {T : Theory}
     (h : baseTheories theories = [T]) : T ∈ theories :=
@@ -96,7 +96,7 @@ theorem mem_of_baseTheories_eq {theories : List Theory} {T : Theory}
 /-- **A theory as a signature has it**: whether it is a layer, and its equations, attacker rules
 and deconstructed symbols in the signature. -/
 structure TheoryImage (Sig : GProtocolSignature) where
-  /-- the theory is a layer (`isLayer`) -/
+  /-- the theory is a layer (`inDestructorLayer`) -/
   layer : Bool
   /-- its equations -/
   equations : Equations Sig.toGTermSignature
@@ -109,8 +109,8 @@ structure TheoryImage (Sig : GProtocolSignature) where
 def images {theories : List Theory} {Sig : GProtocolSignature} (ι : Interpretation theories Sig) :
     List (TheoryImage Sig) :=
   theories.attach.map fun ⟨T, hT⟩ =>
-    ⟨isLayer T, T.equations.rename (ι.map hT).fn, T.attackerRules.map (.rename (ι.map hT)),
-      (deconstructed T).map (ι.map hT).fn⟩
+    ⟨inDestructorLayer T, T.equations.rename (ι.map hT).fn,
+      T.attackerRules.map (.rename (ι.map hT)), (deconstructed T).map (ι.map hT).fn⟩
 
 variable {Sig : GProtocolSignature} (ts : List (TheoryImage Sig))
 
@@ -161,7 +161,7 @@ def groundEquations : Equations Sig.toGTermSignature :=
   (layerEquations ts).filter isGround
 
 /-- **Every layer equation is of a kind the split attacker represents**: a destructor equation
-or a ground one.  A model decides it per model. -/
+or a ground one.  It follows from the layers' checks (`wellKinded_of_layers`). -/
 def wellKinded : Bool := (layerEquations ts).all fun e => (destructorRule? e).isSome || isGround e
 
 /-- **The split attacker's rules**: the default attacker for the destructor equations, the theory
