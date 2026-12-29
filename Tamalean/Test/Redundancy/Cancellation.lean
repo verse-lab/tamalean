@@ -8,8 +8,8 @@ meta import Tamalean.Test.Theories.SumXor
 /-!
 # Criteria from a table that cancels
 
-Two models over theories they supply (`Test/Theories/SumXor.lean`), which the frontend declares
-without criteria:
+Two models over theories they supply (`Test/Theories/SumXor.lean`), whose criteria the frontend
+declares from their tables' parts (`emitTheoryParts`), built here by hand:
 
 * **over xor written as a table** (`XorT`): the table's cancelling entry gives the carrier xor's
   facts at its two symbols (`SymbolNormalizer.cancelCarrier_withDestructors`), and with the checks
@@ -89,18 +89,16 @@ def criteria : RedundancyCriteria registry :=
   slice.criteria facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
 
-instance : HasRedundancyCriteria registry where
-  criteria := criteria
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidence criteria :=
   slice.evidence facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidenceSound criteria :=
   slice.evidence_sound facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
+
+/-- The frontend's criteria, from the table's parts. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-- `d_xx_1` at a fresh name and a key, and `d_xx_0` at a received sum and a key that shares a
 summand with it and leaves one. -/
@@ -197,19 +195,21 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun p h => ⟨(sumSlice.notFollows p h).1.1, (sumSlice.notFollows p h).2.1⟩) (fun p h => ⟨(xorSlice.notFollows p h).1.1, (xorSlice.notFollows p h).2.1⟩) sumSlice.onLayer
     xorSlice.onLayer
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.criteria facts order (by decide +kernel)
+/-- The criteria, built by hand from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.criteria facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
 
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidence criteria :=
   slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
     (.ofSplit registry_split)
 
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
+instance : Refutation.Checker.ReductionEvidenceSound criteria :=
   slices.evidence_sound facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
+
+/-- The frontend's criteria, from the table's parts. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-- `d_msum_0` at a fresh name, and `d_xx_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=

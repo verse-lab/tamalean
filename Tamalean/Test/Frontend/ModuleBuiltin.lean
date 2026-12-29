@@ -51,7 +51,7 @@ def nfOuts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GT
     | _ => none
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory FbMod
@@ -216,7 +216,7 @@ With `signing`, the model has a ground equation, and the frontend's path for it
 top. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory FbModSign
@@ -339,7 +339,7 @@ and `gmult(…)` as applications.  Tamarin does not load it, since the builtin i
 Tamarin's. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"

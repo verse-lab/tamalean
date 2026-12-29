@@ -47,6 +47,7 @@ public import Tamalean.Test.Frontend.Restating
 public import Tamalean.Test.Frontend.Signature
 public import Tamalean.Test.Frontend.SpecialFacts
 public import Tamalean.Test.Frontend.SymbolEquality
+public import Tamalean.Test.Frontend.TablePartsCited
 public import Tamalean.Test.Frontend.UnboundVariables
 public import Tamalean.Test.Frontend.WithTheories
 public import Tamalean.Test.Frontend.NonCancellingCriteria

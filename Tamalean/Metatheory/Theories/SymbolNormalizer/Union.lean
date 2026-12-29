@@ -187,9 +187,6 @@ instance normalized : NormalizedEquationalTheory (Union S₁ S₂) :=
   NormalizedEquationalTheory.ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
     fun S => laws_of_check S.ok
 
-/-- The frontend gives each theory of the union its slice. -/
-instance tablePartsCriteria : TablePartsCriteria (Union S₁ S₂) := ⟨⟩
-
 /-- **The union's equations are those of the theories it unites.** -/
 theorem mem_equations {TSig : GTermSignature} (S : Union S₁ S₂ TSig) (e) :
     e ∈ EquationalTheory.equations S ↔

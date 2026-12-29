@@ -1,0 +1,648 @@
+module
+
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
+
+/-!
+# A theory's table parts, decided once
+
+The frontend gives each theory of a model's table the slice of the check it passes: the table's
+parts (`SymbolNormalizer.parts`), each with the kernel's check of its kind (`TablePart.okB`).
+A theory exists before any model, so its parts can be decided once, at its own declarations
+(`TableParts`), and carried to a model's symbols: the checks only compare symbols and read their
+arities, so a renaming that keeps both keeps them (`okB_rename`, `keepsB_rename`).
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
+open Tamalean.Engine Tamalean.Metatheory
+
+/-! ## Renaming a table -/
+
+section Rename
+
+variable {T₁ T₂ : GTermSignature} (ρ : T₁.FunSym → T₂.FunSym)
+
+/-- A merge with its symbols renamed; one by functions becomes another that every check rejects. -/
+def renameMerge : MergeForm T₁ → MergeForm T₂
+  | .linear g n i h one => .linear (ρ g) n i (ρ h) (one.map ρ)
+  | .cancel => .cancel
+  | .rule R => .rule ⟨GTerm.rename ρ R.left, GTerm.rename ρ R.right, GTerm.rename ρ R.result⟩
+  | .fn _ => .fn .cancel
+
+/-- Exponents with their symbols renamed. -/
+def renameExps : Exponents T₁ → Exponents T₂
+  | .group m i o => .group (ρ m) (ρ i) (ρ o)
+  | .ring a n z m o => .ring (ρ a) (ρ n) (ρ z) (ρ m) (ρ o)
+
+/-- An entry with its symbols renamed; a rule by a function becomes another that every check
+rejects. -/
+def renameNorm : SymbolNorm T₁ → SymbolNorm T₂
+  | .kept => .kept
+  | .ac u m => .ac (ρ u) (m.map (renameMerge ρ))
+  | .acOnly => .acOnly
+  | .group i u m => .group (ρ i) (ρ u) (m.map (renameMerge ρ))
+  | .inverse m u => .inverse (ρ m) (ρ u)
+  | .ring a n z o => .ring (ρ a) (ρ n) (ρ z) (ρ o)
+  | .root (.rules rs) => .root (.rules (rs.map fun e => (GTerm.rename ρ e.1, GTerm.rename ρ e.2)))
+  | .root (.fn _) => .root (.fn fun _ => none)
+  | .root (.action X n over) => .root (.action (renameExps ρ X) (ρ n) (over.map ρ))
+
+/-- **A table with its symbols renamed** by an injective map. -/
+def rename (hρ : Function.Injective ρ) (P : SymbolNormalizer T₁) : SymbolNormalizer T₂ where
+  entries := P.entries.map fun e => (ρ e.1, renameNorm ρ e.2)
+  nodup := by
+    have h : (P.entries.map fun e => (ρ e.1, renameNorm ρ e.2)).map (·.1) =
+        (P.entries.map (·.1)).map ρ := by simp [Function.comp_def]
+    exact h ▸ P.nodup.map hρ
+
+end Rename
+
+/-! ## The checks keep a renaming -/
+
+section Invariance
+
+variable {T₁ T₂ : GTermSignature} {ρ : T₁.FunSym → T₂.FunSym} (hρ : Function.Injective ρ)
+  (hA : ∀ f, T₂.funArity (ρ f) = T₁.funArity f)
+
+/-- Splits an entry, down to its merge's shape and its rule's. -/
+local macro "entry_cases " k:ident : tactic => `(tactic|
+  rcases $k:ident with _ | ⟨_, _ | ⟨_, _, _, _, _ | _⟩ | _ | _ | _⟩ | _ |
+    ⟨_, _, _ | ⟨_, _, _, _, _ | _⟩ | _ | _ | _⟩ | ⟨_, _⟩ | ⟨_, _, _, _⟩ |
+    (_ | _ | ⟨_ | _, _, _ | _⟩))
+
+omit hρ in
+theorem all_congr' {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) :
+    l.all p = l.all q := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+      simp only [List.all_cons, h a (by simp), ih fun b hb => h b (by simp [hb])]
+
+omit hρ in
+theorem rename_entries (hρ : Function.Injective ρ) (P : SymbolNormalizer T₁) :
+    (rename ρ hρ P).entries = P.entries.map fun e => (ρ e.1, renameNorm ρ e.2) := rfl
+
+theorem lookup_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym) :
+    (rename ρ hρ P).lookup (ρ f) = (P.lookup f).map (renameNorm ρ) := by
+  have hp : ((fun e : T₂.FunSym × SymbolNorm T₂ => decide (e.1 = ρ f)) ∘
+      fun e : T₁.FunSym × SymbolNorm T₁ => (ρ e.1, renameNorm ρ e.2)) =
+        fun e => decide (e.1 = f) := by
+    funext e
+    simp [hρ.eq_iff]
+  simp only [SymbolNormalizer.lookup, rename, List.find?_map, hp, Option.map_map]
+  rfl
+
+theorem keptAt_rename (P : SymbolNormalizer T₁) (g : T₁.FunSym) :
+    keptAt (rename ρ hρ P) (ρ g) = keptAt P g := by
+  simp only [keptAt, lookup_rename hρ]
+  cases P.lookup g with
+  | none => rfl
+  | some k => entry_cases k <;> rfl
+
+theorem isOpaque_rename (P : SymbolNormalizer T₁) (g : T₁.FunSym) :
+    (rename ρ hρ P).isOpaque (ρ g) = P.isOpaque g := by
+  rw [Bool.eq_iff_iff, isOpaque_iff, isOpaque_iff, lookup_rename hρ]
+  simp
+
+theorem restrict_rename (P : SymbolNormalizer T₁) {sel : T₁.FunSym → Bool}
+    {sel' : T₂.FunSym → Bool} (hs : ∀ f, sel' (ρ f) = sel f) :
+    restrict (rename ρ hρ P) sel' = rename ρ hρ (restrict P sel) := by
+  have ext : ∀ Q R : SymbolNormalizer T₂, Q.entries = R.entries → Q = R := by
+    rintro ⟨_, _⟩ ⟨_, _⟩ h
+    cases h
+    rfl
+  exact ext _ _ (by simp [restrict, rename, List.filter_map, Function.comp_def, hs])
+
+omit hρ in
+theorem patInTheoryList_eq_all (q : T₁.FunSym → Bool) :
+    ∀ ps : List (GTermPattern T₁), patInTheoryList q ps = ps.all (patInTheory q)
+  | [] => rfl
+  | p :: ps => by simp [patInTheoryList, patInTheoryList_eq_all q ps]
+
+omit hρ in
+theorem patInTheory_rename (q : T₂.FunSym → Bool) (p : GTermPattern T₁) :
+    patInTheory q (GTerm.rename ρ p) = patInTheory (q ∘ ρ) p := by
+  induction p using GTerm.induction with
+  | metaVar x => rfl
+  | fresh n => rfl
+  | const s => rfl
+  | func f args ih =>
+      simp only [GTerm.rename_func, patInTheory, patInTheoryList_eq_all, List.all_map,
+        Function.comp_apply]
+      congr 1
+      exact all_congr' fun a ha => ih a ha
+
+omit hρ in
+theorem patInTheoryList_rename (q : T₂.FunSym → Bool) (ps : List (GTermPattern T₁)) :
+    patInTheoryList q (ps.map (GTerm.rename ρ)) = patInTheoryList (q ∘ ρ) ps := by
+  simp only [patInTheoryList_eq_all, List.all_map]
+  exact all_congr' fun p _ => patInTheory_rename q p
+
+include hρ in
+theorem clash_rename (p : GTermPattern T₁) :
+    ∀ q, clash (GTerm.rename ρ p) (GTerm.rename ρ q) = clash p q := by
+  induction p using GTerm.induction with
+  | metaVar x => intro q; cases q <;> rfl
+  | fresh n => intro q; cases q <;> rfl
+  | const s => intro q; cases q <;> rfl
+  | func f args ih =>
+      intro q
+      cases q with
+      | metaVar _ => rfl
+      | fresh _ => rfl
+      | const _ => rfl
+      | func g qs =>
+          have hl : ∀ (as : List (GTermPattern T₁)), (∀ a ∈ as, ∀ q, clash (GTerm.rename ρ a)
+              (GTerm.rename ρ q) = clash a q) → ∀ bs, clashList (as.map (GTerm.rename ρ))
+                (bs.map (GTerm.rename ρ)) = clashList as bs := by
+            intro as
+            induction as with
+            | nil => intro _ bs; cases bs <;> rfl
+            | cons a as iha =>
+                intro ih bs
+                cases bs with
+                | nil => rfl
+                | cons b bs =>
+                    simp only [List.map_cons, clashList]
+                    rw [ih a (by simp) b, iha (fun c hc => ih c (by simp [hc])) bs]
+          simp only [GTerm.rename_func, clash, hρ.eq_iff, hl args ih qs]
+
+omit hρ in
+theorem metaVar_mem_rename (x : TermMetaId) (ps : List (GTermPattern T₁)) :
+    (GTerm.metaVar x ∈ ps.map (GTerm.rename ρ)) ↔ GTerm.metaVar x ∈ ps := by
+  constructor
+  · intro h
+    obtain ⟨p, hp, he⟩ := List.mem_map.mp h
+    cases p <;> simp_all [GTerm.rename]
+  · exact fun h => List.mem_map.mpr ⟨_, h, rfl⟩
+
+theorem simpleRuleB_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym)
+    (e : GTermPattern T₁ × GTermPattern T₁) :
+    simpleRuleB (rename ρ hρ P) (ρ f) (GTerm.rename ρ e.1, GTerm.rename ρ e.2) =
+      simpleRuleB P f e := by
+  obtain ⟨l, r⟩ := e
+  have hk : (fun g => !keptAt (rename ρ hρ P) g) ∘ ρ = fun g => !keptAt P g :=
+    funext fun g => by simp [keptAt_rename hρ]
+  cases l <;>
+    simp [simpleRuleB, keptPatB, patInTheory_rename, patInTheoryList_rename, hk, hρ.eq_iff,
+      GTerm.metas_rename]
+
+/-- Closes `F₂ (o.map (renameNorm ρ)) = F₁ o` for a match on an entry `o`, case by case. -/
+local macro "lookup_cases " o:term : tactic => `(tactic|
+  (cases $o:term with
+    | none => rfl
+    | some k' => entry_cases k' <;> simp [renameNorm, renameMerge, renameExps, hρ.eq_iff]))
+
+include hA in
+theorem recognizedB_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym) (k : SymbolNorm T₁) :
+    recognizedB (rename ρ hρ P) (ρ f) (renameNorm ρ k) = recognizedB P f k := by
+  have hk := keptAt_rename hρ P
+  match k with
+  | .kept | .acOnly | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) | .group _ _ (some _)
+  | .root (.fn _) => rfl
+  | .ac u none | .ac u (some .cancel) => simp [recognizedB, renameNorm, renameMerge, hk]
+  | .ac u (some (.linear g n i h one)) =>
+      simp only [recognizedB, renameNorm, renameMerge, Option.map_some, hk, lookup_rename hρ,
+        Option.isNone_map]
+      congr 1
+      lookup_cases P.lookup h
+  | .group i u none =>
+      simp only [recognizedB, renameNorm, Option.map_none, hk, lookup_rename hρ]
+      congr 1
+      lookup_cases P.lookup i
+  | .inverse m u =>
+      simp only [recognizedB, renameNorm, lookup_rename hρ]
+      lookup_cases P.lookup m
+  | .ring a n z o =>
+      simp only [recognizedB, renameNorm, hk, lookup_rename hρ, List.map, hA]
+      have hn : decide [ρ a, ρ n, ρ z, ρ f, ρ o].Nodup = decide [a, n, z, f, o].Nodup := by
+        simp [List.nodup_cons, hρ.eq_iff]
+      rw [hn]
+      congr 3
+      lookup_cases P.lookup a
+  | .root (.rules rs) =>
+      simp only [recognizedB, renameNorm, List.all_map, Function.comp_def,
+        simpleRuleB_rename hρ, List.pairwise_map, clash_rename hρ]
+  | .root (.action X n over) =>
+      simp only [recognizedB, renameNorm, hk]
+      congr 1
+      · congr 1
+        cases X with
+        | group m i o =>
+            simp only [renameExps, expsEntryB, lookup_rename hρ]
+            lookup_cases P.lookup m
+        | ring a ng z m o =>
+            simp only [renameExps, expsEntryB, lookup_rename hρ]
+            lookup_cases P.lookup m
+      · cases over with
+        | none => rfl
+        | some g =>
+            simp only [Option.map_some, lookup_rename hρ]
+            cases X with
+            | group => lookup_cases P.lookup g
+            | ring =>
+                cases P.lookup g with
+                | none => rfl
+                | some k' =>
+                    rcases k' with _ | ⟨_, _ | ⟨_, ar, pos, _, _ | _⟩ | _ | _ | _⟩ | _ |
+                      ⟨_, _, _⟩ | ⟨_, _⟩ | ⟨_, _, _, _⟩ | (_ | _ | ⟨_ | _, _, _ | _⟩)
+                    all_goals simp [renameNorm, renameMerge, renameExps, hρ.eq_iff]
+                    rcases ar with _ | _ | _ | ar <;> rcases pos with _ | _ | pos <;>
+                      simp [hρ.eq_iff]
+
+include hA in
+theorem entryOkB_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym) (k : SymbolNorm T₁) :
+    entryOkB (rename ρ hρ P) (ρ f) (renameNorm ρ k) = entryOkB P f k := by
+  match k with
+  | .kept | .ac _ (some (.linear _ _ _ _ (some _))) | .ac _ (some .cancel)
+  | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) | .group _ _ _ | .inverse _ _
+  | .ring _ _ _ _ | .root (.rules _) | .root (.fn _) | .root (.action _ _ _) => rfl
+  | .ac u none | .acOnly => simp [entryOkB, renameNorm, hA]
+  | .ac u (some (.linear g n i h none)) =>
+      simp only [entryOkB, renameNorm, renameMerge, Option.map_some, Option.map_none, hA,
+        keptAt_rename hρ, lookup_rename hρ]
+      congr 1
+      cases P.lookup h with
+      | none => rfl
+      | some k' => entry_cases k' <;> simp [renameNorm, renameMerge, hA]
+
+include hA in
+theorem nonCancellingB_rename (P : SymbolNormalizer T₁) :
+    nonCancellingB (rename ρ hρ P) = nonCancellingB P := by
+  simp only [nonCancellingB, rename_entries, List.all_map, Function.comp_def]
+  exact all_congr' fun e _ => entryOkB_rename hρ hA P e.1 e.2
+
+theorem cancelAtB_rename (P : SymbolNormalizer T₁) (op u : T₁.FunSym) :
+    cancelAtB (rename ρ hρ P) (ρ op) (ρ u) = cancelAtB P op u := by
+  simp only [cancelAtB, lookup_rename hρ, keptAt_rename hρ]
+  congr 1
+  lookup_cases P.lookup op
+
+theorem groupAtB_rename (P : SymbolNormalizer T₁) (op i u : T₁.FunSym) :
+    (rename ρ hρ P).groupAtB (ρ op) (ρ i) (ρ u) = P.groupAtB op i u := by
+  simp only [SymbolNormalizer.groupAtB, lookup_rename hρ]
+  congr 1
+  · congr 1
+    · lookup_cases P.lookup op
+    · lookup_cases P.lookup i
+  · lookup_cases P.lookup u
+
+omit hρ in
+theorem eraseIdx_map {α β : Type} (g : α → β) :
+    ∀ (l : List α) (i : Nat), (l.map g).eraseIdx i = (l.eraseIdx i).map g
+  | [], _ => rfl
+  | _ :: _, 0 => rfl
+  | a :: l, i + 1 => by simp [eraseIdx_map g l i]
+
+omit hρ in
+theorem linearAt_rename (ps qs : List (GTermPattern T₁)) (i : Nat) :
+    linearAt (ps.map (GTerm.rename ρ)) (qs.map (GTerm.rename ρ)) i = linearAt ps qs i := by
+  simp only [linearAt, List.getElem?_map]
+  cases h : ps[i]? with
+  | none => rfl
+  | some p =>
+      cases p with
+      | metaVar y =>
+          simp only [Option.map_some, GTerm.rename_metaVar, eraseIdx_map, List.all_map,
+            Function.comp_def, GTerm.metas_rename]
+      | fresh _ | const _ => rfl
+      | func _ _ => simp [GTerm.rename_func]
+
+include hA in
+theorem sideOkB_rename (P : SymbolNormalizer T₁) (C : T₁.FunSym)
+    (ps qs : List (GTermPattern T₁)) (f : T₁.FunSym) (k : SymbolNorm T₁) :
+    sideOkB (rename ρ hρ P) (ρ C) (ps.map (GTerm.rename ρ)) (qs.map (GTerm.rename ρ)) (ρ f)
+      (renameNorm ρ k) = sideOkB P C ps qs f k := by
+  have he := entryOkB_rename hρ hA P f
+  match k with
+  | .ac u m =>
+      have := he (.ac u m)
+      simp only [renameNorm] at this
+      simp only [sideOkB, renameNorm, this, hρ.eq_iff]
+      congr 1
+      cases m with
+      | none => rfl
+      | some m =>
+          cases m <;> simp [renameMerge, hρ.eq_iff, linearAt_rename]
+  | .kept | .acOnly | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.rules _)
+  | .root (.fn _) | .root (.action _ _ _) =>
+      simp only [sideOkB, renameNorm]
+      first
+        | exact he .kept | exact he .acOnly | exact he (.group _ _ _) | exact he (.inverse _ _)
+        | exact he (.ring _ _ _ _) | exact he (.root (.rules _)) | exact he (.root (.fn _))
+        | exact he (.root (.action _ _ _))
+
+theorem extractRule_rename (P : SymbolNormalizer T₁) (d : T₁.FunSym) :
+    extractRule (rename ρ hρ P) (ρ d) = (extractRule P d).map fun (C, ps, qs, x) =>
+      (ρ C, ps.map (GTerm.rename ρ), qs.map (GTerm.rename ρ), x) := by
+  simp only [extractRule, lookup_rename hρ]
+  cases P.lookup d with
+  | none => rfl
+  | some k =>
+      match k with
+      | .root (.rules [(l, r)]) =>
+          simp only [Option.map_some, renameNorm, List.map_cons, List.map_nil]
+          match l, r with
+          | .func d' (.func C ps :: qs), .metaVar x =>
+              simp only [GTerm.rename_func, List.map_cons, GTerm.rename_metaVar, extractParts,
+                hρ.eq_iff]
+              split <;> rfl
+          | .func d' [], _ | .func d' (.metaVar _ :: _), _ | .func d' (.fresh _ :: _), _
+          | .func d' (.const _ :: _), _ => simp [extractParts, GTerm.rename_func]
+          | .func d' (.func C ps :: qs), .fresh _ | .func d' (.func C ps :: qs), .const _
+          | .func d' (.func C ps :: qs), .func _ _ =>
+              simp [extractParts, GTerm.rename_func]
+          | .metaVar _, _ | .fresh _, _ | .const _, _ => simp [extractParts]
+      | .root (.rules []) | .root (.rules (_ :: _ :: _)) => rfl
+      | .kept | .acOnly | .ac _ _ | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.fn _)
+      | .root (.action _ _ _) => rfl
+
+include hA in
+theorem extractingB_rename (P : SymbolNormalizer T₁) (d : T₁.FunSym) :
+    extractingB (rename ρ hρ P) (ρ d) = extractingB P d := by
+  unfold extractingB
+  rw [extractRule_rename hρ]
+  cases extractRule P d with
+  | none => rfl
+  | some r =>
+      obtain ⟨C, ps, qs, x⟩ := r
+      simp only [Option.map_some, hρ.eq_iff, keptAt_rename hρ, List.length_map, hA,
+        metaVar_mem_rename, rename_entries, List.all_map, Function.comp_def]
+      congr 1
+      exact all_congr' fun e _ => by
+        rw [sideOkB_rename hρ hA]
+
+include hA in
+theorem keepsB_rename (P : SymbolNormalizer T₁) : keepsB (rename ρ hρ P) = keepsB P := by
+  simp only [keepsB, rename_entries, List.all_map, Function.comp_def]
+  refine all_congr' fun e _ => ?_
+  rw [entryOkB_rename hρ hA]
+  congr 1
+  · congr 1
+    · congr 1
+      obtain ⟨f, k⟩ := e
+      entry_cases k <;> simp [cancelOkB, renameNorm, renameMerge, hA]
+    · obtain ⟨f, k⟩ := e
+      match k with
+      | .group i u none =>
+          simp [groupOkB, renameNorm, hA, isOpaque_rename hρ]
+      | .inverse m u =>
+          simp only [groupOkB, renameNorm, hA, isOpaque_rename hρ, lookup_rename hρ]
+          congr 1
+          lookup_cases P.lookup m
+      | .kept | .ac _ _ | .acOnly | .group _ _ (some _) | .ring _ _ _ _ | .root (.rules _)
+      | .root (.fn _) | .root (.action _ _ _) => rfl
+  · obtain ⟨f, k⟩ := e
+    match k with
+    | .root (.rules rs) =>
+        simp only [projectsB, renameNorm, List.all_map, Function.comp_def]
+        refine all_congr' fun r _ => ?_
+        obtain ⟨l, r⟩ := r
+        cases l <;> cases r <;> simp [GTerm.rename_func, List.any_map, Function.comp_def,
+          GTerm.metas_rename]
+    | .kept | .ac _ _ | .acOnly | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.fn _)
+    | .root (.action _ _ _) => rfl
+
+include hA in
+theorem partOkB_rename (P : SymbolNormalizer T₁) {sel : T₁.FunSym → Bool}
+    {sel' : T₂.FunSym → Bool} (hs : ∀ f, sel' (ρ f) = sel f) :
+    partOkB (rename ρ hρ P) sel' = partOkB P sel := by
+  simp only [partOkB, restrict_rename hρ P hs, rename_entries, List.all_map, Function.comp_def]
+  exact all_congr' fun e _ => recognizedB_rename hρ hA _ e.1 e.2
+
+end Invariance
+
+/-! ## A table's parts -/
+
+/-- **What the kernel's checks prove of a theory of a table**: it cancels at most to an argument,
+it is xor's cancelling entry at `op` with unit `u`, an abelian group at `op`, `i` and `u`, its rule
+at `d` extracts, or its entries are primitives of it and nothing more (`exempt`). -/
+inductive PartKind (F : Type) where
+  | nonCancelling
+  | cancelling (op u : F)
+  | group (op i u : F)
+  | extracting (d : F)
+  | exempt
+
+/-- **A theory of a table**: its symbols, and the check it passes, `none` where its entries are no
+primitives of it. -/
+structure TablePart (TSig : GTermSignature) where
+  syms : List TSig.FunSym
+  kind : Option (PartKind TSig.FunSym)
+
+namespace TablePart
+
+variable {TSig : GTermSignature}
+
+/-- The part's symbols, as a selector. -/
+def sel (p : TablePart TSig) : TSig.FunSym → Bool := fun f => p.syms.contains f
+
+/-- **The kernel's check of a part's kind.** -/
+def okB (P : SymbolNormalizer TSig) (p : TablePart TSig) : Bool :=
+  match p.kind with
+  | none => true
+  | some k => partOkB P p.sel && match k with
+    | .nonCancelling => nonCancellingB (restrict P p.sel)
+    | .cancelling op u => cancelAtB P op u
+    | .group op i u => P.groupAtB op i u
+    | .extracting d => extractingB (restrict P p.sel) d
+    | .exempt => true
+
+variable {P : SymbolNormalizer TSig} {p : TablePart TSig} (h : p.okB P = true)
+include h
+
+theorem partOk {k} (hk : p.kind = some k) : partOkB P p.sel = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.1
+
+theorem nonCancelling (hk : p.kind = some .nonCancelling) :
+    nonCancellingB (restrict P p.sel) = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.2
+
+theorem cancelAt {op u} (hk : p.kind = some (.cancelling op u)) : cancelAtB P op u = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.2
+
+theorem groupAt {op i u} (hk : p.kind = some (.group op i u)) : P.groupAtB op i u = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.2
+
+theorem extracting {d} (hk : p.kind = some (.extracting d)) :
+    extractingB (restrict P p.sel) d = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.2
+
+end TablePart
+
+variable {TSig : GTermSignature}
+
+/-- **The table's theories**: its symbols grouped by the entries that name them together
+(`entryNames`). -/
+def groups (P : SymbolNormalizer TSig) : List (List TSig.FunSym) :=
+  P.entries.foldl (init := []) fun gs e =>
+    let names := e.1 :: entryNames e.2
+    let (touched, rest) := gs.partition fun g => names.any g.contains
+    rest ++ [(touched.flatten ++ names).eraseDups]
+
+/-- **The first check a theory of the table at the symbols `g` passes**, in the order
+non-cancelling, cancelling, group, extracting; `exempt` where its entries are primitives of it but
+it passes none, `none` where they are not. -/
+def kindOf (P : SymbolNormalizer TSig) (g : List TSig.FunSym) : Option (PartKind TSig.FunSym) :=
+  let sel := fun f => g.contains f
+  if !partOkB P sel then none
+  else if nonCancellingB (restrict P sel) then some .nonCancelling
+  else
+    let cancel := match g with
+      | [a, b] => [(a, b), (b, a)].find? fun (op, u) => cancelAtB P op u
+      | _ => none
+    let group := match g with
+      | [a, b, c] => [(a, b, c), (a, c, b), (b, a, c), (b, c, a), (c, a, b), (c, b, a)].find?
+          fun (op, i, u) => P.groupAtB op i u
+      | _ => none
+    match cancel, group, g.find? (extractingB (restrict P sel)) with
+    | some (op, u), _, _ => some (.cancelling op u)
+    | none, some (op, i, u), _ => some (.group op i u)
+    | none, none, some d => some (.extracting d)
+    | none, none, none => some .exempt
+
+/-- **The table's parts**, each with the check it passes: the non-cancelling theories as one
+part, then the others in order, then those that pass none as one exempt part.  A part whose check
+fails has none. -/
+def parts (P : SymbolNormalizer TSig) : List (TablePart TSig) :=
+  let ks := (groups P).map fun g => (g, kindOf P g)
+  let nc := (ks.filter (·.2 matches some .nonCancelling)).flatMap (·.1)
+  let ex := (ks.filter (·.2 matches some .exempt)).flatMap (·.1)
+  let others := (ks.filter (!·.2 matches some .nonCancelling | some .exempt)).map
+    fun (g, k) => (⟨g, k⟩ : TablePart TSig)
+  let all := (if nc.isEmpty then [] else [⟨nc, some .nonCancelling⟩]) ++ others ++
+    (if ex.isEmpty then [] else [⟨ex, some .exempt⟩])
+  all.map fun p => if p.okB P then p else { p with kind := none }
+
+theorem parts_ok (P : SymbolNormalizer TSig) : ∀ p ∈ parts P, p.okB P = true := by
+  intro p hp
+  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hp
+  split
+  · assumption
+  · rfl
+
+/-! ## Renaming a part -/
+
+section RenamePart
+
+variable {T₁ T₂ : GTermSignature} (ρ : T₁.FunSym → T₂.FunSym)
+
+/-- A kind with its symbols renamed. -/
+def PartKind.rename : PartKind T₁.FunSym → PartKind T₂.FunSym
+  | .nonCancelling => .nonCancelling
+  | .cancelling op u => .cancelling (ρ op) (ρ u)
+  | .group op i u => .group (ρ op) (ρ i) (ρ u)
+  | .extracting d => .extracting (ρ d)
+  | .exempt => .exempt
+
+/-- A part with its symbols renamed. -/
+def TablePart.rename (p : TablePart T₁) : TablePart T₂ :=
+  ⟨p.syms.map ρ, p.kind.map (PartKind.rename ρ)⟩
+
+variable {ρ} (hρ : Function.Injective ρ) (hA : ∀ f, T₂.funArity (ρ f) = T₁.funArity f)
+include hρ hA
+
+/-- **A part's check keeps a renaming of the table.** -/
+theorem okB_rename (P : SymbolNormalizer T₁) (p : TablePart T₁) :
+    (p.rename ρ).okB (rename ρ hρ P) = p.okB P := by
+  obtain ⟨syms, _ | k⟩ := p
+  · rfl
+  · have hs : ∀ f, (syms.map ρ).contains (ρ f) = syms.contains f := fun f => by
+      simp [hρ.eq_iff]
+    have hp := partOkB_rename hρ hA P (sel := fun f => syms.contains f)
+      (sel' := fun g => (syms.map ρ).contains g) hs
+    have hr := restrict_rename hρ P (sel := fun f => syms.contains f)
+      (sel' := fun g => (syms.map ρ).contains g) hs
+    cases k <;>
+      (simp only [TablePart.okB, TablePart.rename, Option.map_some, PartKind.rename]
+       delta TablePart.sel
+       simp only [hp, hr, nonCancellingB_rename hρ hA, cancelAtB_rename hρ, groupAtB_rename hρ,
+         extractingB_rename hρ hA])
+
+end RenamePart
+
+end Tamalean.Metatheory.Theories.SymbolNormalizer
+
+namespace Tamalean.Metatheory.Theories
+
+open Tamalean.Engine SymbolNormalizer
+
+/-- The identity of a theory's signature. -/
+def TableParts.self (ds : List Decl) : SigMap (Decl.sig ds FASig.none) (Decl.sig ds FASig.none) where
+  fn f := f
+  fact s := s
+  act a := a
+  fn_arity _ := rfl
+  fn_name _ := rfl
+  fact_arity _ := rfl
+  fact_persistent _ := rfl
+  act_arity _ := rfl
+
+/-- A map of a signature of declarations is injective: it keeps names and arities. -/
+theorem TableParts.fn_injective {ds : List Decl} {FA : FASig} {Sig : GProtocolSignature}
+    (m : SigMap (Decl.sig ds FA) Sig) : Function.Injective m.fn := by
+  rintro ⟨⟨n, a⟩, _⟩ ⟨⟨n', a'⟩, _⟩ h
+  have hn := (m.fn_name _).symm.trans ((congrArg Sig.funName h).trans (m.fn_name _))
+  have ha := (m.fn_arity _).symm.trans ((congrArg Sig.funArity h).trans (m.fn_arity _))
+  cases hn
+  cases ha
+  rfl
+
+/-- **A theory's table parts, decided once**, at the theory's own symbols: the parts with their
+checks (`TablePart.okB`) and whether every entry keeps every closed property (`keepsB`), and the
+table at any symbols of the theory, its table there renamed (by `rfl` for a table written over
+the symbols).  A model's table parts are then the theory's renamed (`okOf`, `keepsOf`), with
+nothing decided per model. -/
+class TableParts (T : Theory) {Symbols : outParam (GTermSignature → Type)}
+    [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols] where
+  parts : List (TablePart (Decl.sig T.decls FASig.none).toGTermSignature)
+  keeps : Bool
+  ok : (parts.all (·.okB (NormalizedEquationalTheory.table
+    (TheoryImpl.symbolsIn (T := T) (TableParts.self T.decls)))) &&
+    (!keeps || keepsB (NormalizedEquationalTheory.table
+      (TheoryImpl.symbolsIn (T := T) (TableParts.self T.decls))))) = true
+  table_symbolsIn {Sig : GProtocolSignature} (ι : SigMap (Decl.sig T.decls FASig.none) Sig) :
+    NormalizedEquationalTheory.table (TheoryImpl.symbolsIn (T := T) ι) =
+      rename ι.fn (TableParts.fn_injective ι)
+        (NormalizedEquationalTheory.table (TheoryImpl.symbolsIn (T := T) (TableParts.self T.decls)))
+
+namespace TableParts
+
+variable {T : Theory} {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+  [TheoryImpl T Symbols] [TableParts T] {Sig : GProtocolSignature}
+  (ι : SigMap (Decl.sig T.decls FASig.none) Sig)
+
+/-- **A model's table parts are the theory's, renamed**, with their checks. -/
+theorem okOf {P : SymbolNormalizer Sig.toGTermSignature}
+    (hP : NormalizedEquationalTheory.table (TheoryImpl.symbolsIn (T := T) ι) = P)
+    {ps : List (TablePart Sig.toGTermSignature)}
+    (hps : (parts (T := T)).map (TablePart.rename ι.fn) = ps) : ∀ p ∈ ps, p.okB P = true := by
+  subst hP hps
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  rw [table_symbolsIn, okB_rename (fn_injective ι) ι.fn_arity]
+  have h := ok (T := T)
+  simp only [Bool.and_eq_true, List.all_eq_true] at h
+  exact h.1 q hq
+
+/-- **A model's table keeps every closed property where the theory's does.** -/
+theorem keepsOf {P : SymbolNormalizer Sig.toGTermSignature}
+    (hP : NormalizedEquationalTheory.table (TheoryImpl.symbolsIn (T := T) ι) = P)
+    (hk : keeps (T := T) = true) : keepsB P = true := by
+  subst hP
+  rw [table_symbolsIn, keepsB_rename (fn_injective ι) ι.fn_arity]
+  have h := ok (T := T)
+  simp only [hk, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
+  exact h.2
+
+end TableParts
+
+end Tamalean.Metatheory.Theories
