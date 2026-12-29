@@ -16,9 +16,9 @@ group's axioms, and the group agrees on Lankford's rules 4 to 13.  The table has
 specification's axioms too, which are its own equations (`laws_spec`), so the thirteen rules and
 the axioms prove the same equalities (`equationalEq_iff_spec`): the engine implements the
 specification's Diffie–Hellman (`impl`).  The engine's own normalizer `top S` is the table's on
-every term (`top_eq`), and its gates and AC declaration are the table's, so the rewrite theory
-(`rtheory`) takes its laws, its group of exponents, its tower head and its variants of
-exponentiation, which the search splits on, from the table.
+every term (`top_eq`), and its gate and AC declaration are the table's.  The rewrite theory
+(`rtheory`) is the table's, with its group of exponents, its tower head and its variants of
+exponentiation, which the search splits on.
 -/
 
 @[expose] public section
@@ -68,13 +68,6 @@ theorem isOpaque_eq : opaqueGate S = (perSymbol S).isOpaque := by
   funext f
   simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
     Bool.or_false, beq_eq, Bool.not_or]
-  simp only [eq_comm (a := f), Bool.and_assoc]
-
-theorem shapeSafe_eq : shapeGate S = (perSymbol S).shapeSafe := by
-  funext f
-  simp only [SymbolNormalizer.shapeSafe, perSymbol, shapeGate, List.any_cons, List.any_nil,
-    Bool.or_false, beq_eq, SymbolNorm.keepsShape, Bool.not_true, Bool.not_false, Bool.and_true,
-    Bool.and_false, Bool.not_or]
   simp only [eq_comm (a := f), Bool.and_assoc]
 
 theorem acSpec_eq : AC.acSpec₁ S.mult = (perSymbol S).acSpec := rfl
@@ -172,11 +165,15 @@ instance impl : TheoryImpl Spec.Theories.DHGroup.theory Symbols where
       by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
   equations_symbolsIn _ s t := Iff.comm.mp (equationalEq_iff_spec _ s t)
 
-/-- **The DH group as a rewrite theory modulo AC**: the table's laws, group of exponents, tower
-head `exp` and variants of exponentiation, run by the engine's own `top S` and gates. -/
-def rtheory : RTheory TSig :=
-  SymbolNormalizer.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
-    (opaqueGate S) (isOpaque_eq S) (shapeGate S) (shapeSafe_eq S)
+/-- **The DH group as a rewrite theory modulo AC**: its table's, with the table's group of
+exponents, tower head `exp` and variants of exponentiation. -/
+abbrev rtheory : RTheory TSig := SymbolNormalizer.rtheory (perSymbol S) _ _ (laws S)
+
+/-- Its normalizing constructor is the engine's `top S` (`top_eq`). -/
+theorem rtheory_top : (rtheory S).top = top S := (top_eq S).symm
+
+/-- Its theory's symbols are the five of the DH group. -/
+@[simp] theorem rtheory_isOpaque : (rtheory S).isOpaque = opaqueGate S := (isOpaque_eq S).symm
 
 /-- Its one table of variants is exponentiation's. -/
 theorem rtheory_variants : (rtheory S).variants = [expVariants S] := by
@@ -197,21 +194,18 @@ theorem rtheory_variants : (rtheory S).variants = [expVariants S] := by
   simp only [perSymbol] at hg hn hin
   simp [hg, hn, hin]
 
-theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
+theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := by
+  rw [dhgNorm, ← rtheory_top]; rfl
 
 theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S := rfl
 
 /-- **The DH group is composable**, from its table. -/
-theorem rtheory_composable : (rtheory S).Composable :=
-  have h := SymbolNormalizer.rtheoryWith_composable (laws S) _ (acSpec_eq S) _ (top_eq S) _
-    (isOpaque_eq S) _ (shapeSafe_eq S)
-  ⟨h.topCanon, h.alien_subterm, h.equations_inTheory⟩
+theorem rtheory_composable : (rtheory S).Composable := SymbolNormalizer.composable (laws S)
 
 /-- **The layer-atom law**, from its table: at a symbol of the DH group, a layer atom of the
 result is one of an argument. -/
 theorem rtheory_layerAtomsClosed :
     LayerAtomsClosed (fun f => !(rtheory S).isOpaque f) (rtheory S).top :=
-  SymbolNormalizer.rtheoryWith_layerAtomsClosed (laws S) _ (acSpec_eq S) _ (top_eq S) _
-    (isOpaque_eq S) _ (shapeSafe_eq S)
+  SymbolNormalizer.layerAtomsClosed (laws S)
 
 end Tamalean.Metatheory.Theories.DHGroup

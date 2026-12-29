@@ -34,7 +34,7 @@ namespace Tamalean.Test.Search.TableVariants
 open Tamalean.Test.Theories
 
 /--
-info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
+info: tamarin_theory: `registry` is over `Tamalean.Test.Theories.HEncGroup.theory`, a theory the model supplies, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
 -/
 #guard_msgs in
 tamarin_theory HEGroup with_theories [HEncGroup.theory]

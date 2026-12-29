@@ -9,9 +9,8 @@ public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
 # The builtins' theories with their tables
 
 Each equational builtin is a `NormalizedEquationalTheory`, as a theory a model supplies is: its
-table and the table's laws.  A model over the module, xor or multiset runs its table's rewrite
-theory; one over Diffie–Hellman runs its table's laws with the engine's own normalizing
-constructor (`DHGroup.rtheory`), which the frontend names.
+table and the table's laws.  A model over any of them runs its table's rewrite theory, which the
+frontend reads through this instance.
 -/
 
 @[expose] public section
@@ -30,12 +29,7 @@ instance DHModule.normalized : NormalizedEquationalTheory Engine.Theories.DHModu
 instance Xor.normalized : NormalizedEquationalTheory Engine.Theories.Xor.Symbols :=
   .ofSymbolNormalizer fun S => Xor.laws S.xor S.zero
 
-/-- `mun` is a union, whose multiset facts the leaf tactics read. -/
 instance Multiset.normalized : NormalizedEquationalTheory Engine.Theories.Multiset.Symbols :=
-  { NormalizedEquationalTheory.ofSymbolNormalizer fun S => Multiset.laws S.mun with
-    leafUnion? S := some S.mun
-    leafUnion_unionAt S _ h := by
-      cases h
-      exact unionAt_acOnly _ (Multiset.lookup_mun _) }
+  .ofSymbolNormalizer fun S => Multiset.laws S.mun
 
 end Tamalean.Metatheory.Theories

@@ -42,7 +42,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   GTheory.ofRTheory (rtheory syms)
 
 theorem theory_normTerm (syms : Symbols Sig.toGTermSignature) (t : Sig.GTerm) :
-    (theory Sig syms).normTerm t = dhgNorm syms t := rfl
+    (theory Sig syms).normTerm t = dhgNorm syms t := by
+  rw [← rtheory_rNorm]; rfl
 
 theorem theory_freshSafe (syms : Symbols Sig.toGTermSignature) :
     (theory Sig syms).freshSafe = false := rfl
@@ -54,14 +55,14 @@ theorem theory_termEq_iff (syms : Symbols Sig.toGTermSignature) (s t : Sig.GTerm
   GTheory.ofRTheory_termEq_iff _ s t
 
 theorem theory_isNormalizingFor (syms : Symbols Sig.toGTermSignature) :
-    IsNormalizingFor (EquationalTheory.equations syms) (theory Sig syms).normTerm :=
-  dhgNorm_isNormalizingFor syms
+    IsNormalizingFor (EquationalTheory.equations syms) (theory Sig syms).normTerm := by
+  rw [show (theory Sig syms).normTerm = dhgNorm syms from funext (theory_normTerm syms)]
+  exact dhgNorm_isNormalizingFor syms
 
 /-- The witness against the strong freshness law: `exp(~n, one)` normalizes to `~n`. -/
 theorem normTerm_exp_one (syms : Symbols Sig.toGTermSignature) (n : Nat) :
     (theory Sig syms).normTerm (.func syms.exp [.fresh n, .func syms.one []]) = .fresh n := by
-  show norm (top syms) _ = _
-  rw [norm_func]
+  rw [theory_normTerm, dhgNorm, norm_func]
   simp only [List.map_cons, List.map_nil, norm_fresh, norm_func, top_nil, top_exp]
   exact DHMonoid.expTop_one _
 

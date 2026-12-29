@@ -125,9 +125,10 @@ structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
 
 theorem rtheory_overDH (S : Symbols TSig) : OverDH (rtheory S) S where
   equations := fun _ h => h
-  top _ _ _ := rfl
-  inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [rtheory, opaqueGate]
-  consts f hf := by rcases hf with rfl | rfl <;> exact ⟨rfl, by simp [rtheory, opaqueGate]⟩
+  top _ _ _ := by rw [rtheory_top]
+  inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [opaqueGate]
+  consts f hf := by
+    rcases hf with rfl | rfl <;> exact ⟨by rw [rtheory_top]; rfl, by simp [opaqueGate]⟩
   ac := rfl
 
 /-- The layer of a model's equations keeps the DH group. -/

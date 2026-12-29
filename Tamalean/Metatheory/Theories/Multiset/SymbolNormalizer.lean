@@ -38,9 +38,6 @@ theorem laws :
 /-- **Multiset union as a rewrite theory modulo AC**: its table's. -/
 abbrev rtheory : RTheory TSig := SymbolNormalizer.rtheory (perSymbol mun) _ _ (laws mun)
 
-/-- **Multiset union is composable**, from its table. -/
-theorem rtheory_composable : (rtheory mun).Composable := SymbolNormalizer.composable (laws mun)
-
 /-- **`mun` is a union of the multiset theory's rewrite theory**: its one entry is AC alone. -/
 theorem unionAt [Destructors TSig] : (rtheory mun).UnionAt mun := unionAt_acOnly _ (lookup_mun mun)
 

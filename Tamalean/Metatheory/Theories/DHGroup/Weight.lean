@@ -289,6 +289,6 @@ theorem top_noHeavier (S : Symbols TSig) : NoHeavier (top S) := by
 
 /-- **The rewrite theory of the Diffie–Hellman group makes no application heavier.** -/
 theorem rtheory_noHeavier (S : Symbols TSig) : NoHeavier (rtheory S).top :=
-  top_noHeavier S
+  rtheory_top S ▸ top_noHeavier S
 
 end Tamalean.Metatheory.Theories.DHGroup

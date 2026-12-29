@@ -138,14 +138,13 @@ theorem ruleFor_dh {g : TSig.FunSym}
   | some r =>
       obtain ⟨hr, rfl⟩ := D.ruleFor_some h
       have := hd.head_opaque r hr
-      change opaqueGate S r.head = true at this
+      rw [rtheory_isOpaque] at this
       rcases hg with h | h | h | h | h <;> simp [opaqueGate, h] at this
 
 /-- **Away from a rule's head, the layer is the group's normalizing constructor.** -/
 theorem destrNorm_dh {g : TSig.FunSym} (hg : D.ruleFor g = none) (xs : List (GTerm TSig)) :
     norm (destrTop (rtheory S) D) (.func g xs) = top S g (xs.map (norm (destrTop (rtheory S) D))) := by
-  rw [norm_func, destrTop_of_none _ D hg]
-  rfl
+  rw [norm_func, destrTop_of_none _ D hg, rtheory_top]
 
 include hd in
 /-- **The coefficients of a normal form are those of its atoms' normal forms**, over its signed
@@ -332,7 +331,7 @@ theorem renamed_kinds : ∀ (n : Nat) (b : GTerm TSig), sizeOf b ≤ n →
         (fun a ha k c hk hca => hcl k c hk (by
           rw [termConsts_func]; exact List.mem_flatMap.mpr ⟨a, ha, hca⟩)) hfixL
       rw [hσ, hkeep]
-      have hop : opaqueGate S r.head = true := hd.head_opaque r hrm
+      have hop : opaqueGate S r.head = true := by simpa using hd.head_opaque r hrm
       simp only [opaqueGate, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
         decide_eq_false_iff_not] at hop
       obtain ⟨⟨⟨⟨hne, hnm⟩, hni⟩, hno⟩, -⟩ := hop
@@ -341,14 +340,15 @@ theorem renamed_kinds : ∀ (n : Nat) (b : GTerm TSig), sizeOf b ≤ n →
         fun _ _ h => absurd (GTerm.func.inj h).1 hne⟩
   | none =>
   have hfix : top S g args = .func g args := by
-    rw [destrTop_of_none _ D hr] at hfixL; exact hfixL
-  rw [hσ, destrTop_of_none _ D hr, show (rtheory S).top = top S from rfl]
+    rw [destrTop_of_none _ D hr, rtheory_top] at hfixL; exact hfixL
+  rw [hσ, destrTop_of_none _ D hr, rtheory_top S]
   by_cases hexp : g = S.exp ∧ args.length = 2
   · obtain ⟨rfl, hl⟩ := hexp
     match args, hl, hargs, hfix, hsub, hcl, hb with
     | [c, d], _, hargs, hfix, hsub, hcl, hb =>
     have hcanon : Canon S (.func S.exp [c, d]) := by
-      exact canon_c_to_r _ D hd ((isNormalized_iff_canon (destrTop_topCanon _ D hc hd) _).mp hb)
+      have := canon_c_to_r _ D hd ((isNormalized_iff_canon (destrTop_topCanon _ D hc hd) _).mp hb)
+      rwa [rtheory_top] at this
     obtain ⟨-, -, hd1, hcn, hca⟩ := (canon_exp S).mp hcanon
     have hcl' : ∀ u ∈ [c, d], ∀ k c', σ k = .const c' → c' ∉ termConsts u :=
       fun u hu k c' hk hcu => hcl k c' hk (by
@@ -400,8 +400,7 @@ theorem renamed_kinds : ∀ (n : Nat) (b : GTerm TSig), sizeOf b ≤ n →
     -- the renamed normal form `z` is an exponentiation, an atom of the group
     set z := top S g (args.map fun a => (norm (destrTop (rtheory S) D)) (a.substFresh σ)) with hzdef
     have hzN : (norm (destrTop (rtheory S) D)) ((GTerm.func g args).substFresh σ) = z := by
-      rw [hσ, destrTop_of_none _ D hr]
-      rfl
+      rw [hσ, destrTop_of_none _ D hr, rtheory_top]
     obtain ⟨p, q, hzpq⟩ := hz
     have hzatom : IsGAtom S.mult S.inv S.one z := by
       rw [hzpq]
@@ -540,7 +539,7 @@ theorem withDestructors_renamingKeeps_exp :
       rw [hidem, hidem]
       exact hk
   · rw [norm_func, destrTop_of_none _ D (ruleFor_dh S D hd (.inl rfl)),
-      show (rtheory S).top = top S from rfl]
+      rtheory_top S]
     have hmap : ((us.map (norm (destrTop (rtheory S) D))).map fun v =>
         norm (destrTop (rtheory S) D) (v.substFresh σ)).map (norm (destrTop (rtheory S) D)) =
         (us.map (norm (destrTop (rtheory S) D))).map fun v =>

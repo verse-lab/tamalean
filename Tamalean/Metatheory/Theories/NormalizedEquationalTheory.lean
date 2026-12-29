@@ -42,15 +42,6 @@ class NormalizedEquationalTheory (Symbols : GTermSignature → Type) extends Equ
   /-- the table's laws for the theory's equations -/
   laws {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
     LawfulSymbolNormalizer (table S) (equations S) (rules S)
-  /-- a symbol at which the rewrite theory is a union, whose multiset facts the leaf tactics read;
-  none by default -/
-  leafUnion? {TSig : GTermSignature} : Symbols TSig → Option TSig.FunSym := fun _ => none
-  /-- `leafUnion?`'s symbol is a union -/
-  leafUnion_unionAt {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig)
-    (u : TSig.FunSym) : leafUnion? S = some u →
-      (SymbolNormalizer.rtheory (table S) _ (rules S) (laws S)).UnionAt u := by
-    intro _ _ _ _ h
-    cases h
 
 namespace NormalizedEquationalTheory
 
@@ -90,6 +81,13 @@ theorem layerAtomsClosed : LayerAtomsClosed (fun f => !(rtheory S).isOpaque f) (
 
 /-- The swap law at each of its symbols, for the bridge from the textbook attacker. -/
 theorem swapAtEach : (rtheory S).SwapAtEach := (composable S).swapAtEach
+
+/-- The symbol at which the leaf tactics read multiset union's facts: the table's first union. -/
+abbrev leafUnion? : Option TSig.FunSym := (table S).unions.head?
+
+/-- `leafUnion?`'s symbol is a union of the rewrite theory. -/
+theorem leafUnion_unionAt (u : TSig.FunSym) (hu : leafUnion? S = some u) : (rtheory S).UnionAt u :=
+  SymbolNormalizer.unionAt_of_mem_unions (laws S) (List.mem_of_head? hu)
 
 end Derived
 
