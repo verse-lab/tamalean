@@ -2,7 +2,6 @@ module
 
 public import Tamalean.Metatheory.Search.Completeness
 public import Tamalean.Metatheory.Search.InductionStepSound
-import Tamalean.Metatheory.Search.GuardedSeed
 public import Tamalean.Metatheory.Normalized.WitnessSound
 import Tamalean.Metatheory.Proof.Checker.RedundancyPrefixClosed
 import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge

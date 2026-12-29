@@ -7,7 +7,6 @@ public import Tamalean.Metatheory.NonRedundant.Restrictions
 public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
 import Tamalean.Metatheory.Normalized.FormulaInstSound
 import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
-import Tamalean.Metatheory.Search.GuardedSeed
 import Tamalean.Metatheory.Normalized.Origination
 import Tamalean.Metatheory.Proof.Checker.InstantiateSound
 

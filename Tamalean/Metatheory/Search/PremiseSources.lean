@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Metatheory.Search.Invariants
-public import Tamalean.Metatheory.Search.Invariant.NoLast
 public import Tamalean.Metatheory.Search.Invariant.Solved
 import Tamalean.Metatheory.Proof.Checker.RenameSound
 import Tamalean.Metatheory.Search.Invariant.Decompositions
@@ -802,13 +801,13 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the statements take of the contexts the checker reaches
 
-Three conclusions of the generic theorem on the contexts the checker reaches (`Reached.holdsP`),
+Two conclusions of the generic theorem on the contexts the checker reaches (`Reached.holdsP`),
 each stated for any carrier: the proofs give them where the tables of variants have their laws
 (`TableLaws`), which the carrier's certificate holds (`CarrierCertificate.tables`), for every
 carrier, the checker writing what it adds in normal form (`Invariant.respells`):
-`Reached.invariantInScope`, `Reached.noLast`, `Reached.holds_seed_withoutLast`.  Every proof of
-the completeness statements reads them through the certificate (`CarrierCertificate.invariant`,
-`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`).  Each admits premise sources
+`Reached.invariantInScope`, `Reached.holds_seed_withoutLast`.  Every proof of the completeness
+statements reads them through the certificate (`CarrierCertificate.invariant`,
+`CarrierCertificate.seedRealized`).  Each admits premise sources
 beside action sources. -/
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, on a
@@ -822,14 +821,6 @@ def InvariantOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     registry.sidesOnVariablesB = true → E.kuLogged = true →
     (∀ g ∈ D.graphSources, g.InScope registry) → Invariant registry ctx₀ →
     @Reached Sig _ registry _ E D ctx₀ ctx → Invariant registry ctx
-
-/-- **Every context the checker reaches from a seed without a last position has none**, where
-the cases of the data's graph sources have none: the conclusion of `Reached.noLast`, for any
-carrier. -/
-def NoLastOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
-  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ g ∈ D.graphSources, g.CasesNoLast) →
-    NoLast ctx₀ → @Reached Sig _ registry _ E D ctx₀ ctx → NoLast ctx
 
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**: the conclusion of `Reached.holds_seed_withoutLast`, for any
@@ -859,12 +850,6 @@ theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig} [RegistryCar
     (ht : TableLaws registry) : InvariantOnReached registry :=
   fun E _ _ _ hrules ha hsv hku hD hseed h =>
     @Reached.invariantInScope Sig _ registry _ E _ _ _ ht hrules ha hsv hku hD hseed h
-
-/-- **Where the tables of variants have their laws, no context the checker reaches from a seed
-without a last position has one** (`Reached.noLast`), over every carrier. -/
-theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (ht : TableLaws registry) : NoLastOnReached registry :=
-  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig _ registry _ E _ _ _ ht hsrc h₀ h
 
 /-! ## A table of premise goals of the scope -/
 
@@ -1107,28 +1092,6 @@ theorem PremiseTableScope.premiseKeepsInvariant (ht : PremiseTableScope registry
     (fun g hg => by rw [ht.noSources] at hg; nomatch hg) ?_ hr
   rw [hgoal, hrest]
   exact Invariant.premiseSeed hrules hsv hlr hku hfol s
-
-/-- **The cases of an entry of a table of premise goals of the scope have no last position**: its
-leaves with the goal's body behind them are contexts the checker reaches from the goal with its
-body, which has none, where no context the checker reaches from a seed without one has one
-(`NoLastOnReached`, the carrier's certificate). -/
-theorem PremiseTableScope.casesNoLast (ht : PremiseTableScope registry D table)
-    (hnl : NoLastOnReached registry) {e : SourceEntry Sig} (he : e ∈ table) :
-    (e.toGraphSource e.premise?).CasesNoLast := by
-  obtain ⟨hs, -, -, hd, -, hchk, s, lr, hgoal, -, -, -⟩ :=
-    SourceEntry.premiseScopeB_spec (ht.entries e he)
-  intro u ctx cs hcs leaf hl
-  have hl : leaf ∈ e.cases := by
-    simp only [SourceEntry.toGraphSource] at hcs
-    split at hcs
-    · exact (Option.some.inj hcs) ▸ hl
-    · cases hcs
-  have hr := checkLeafPlan_reached hd hchk (leaf ++ e.premiseBody)
-    (List.mem_map_of_mem (f := (· ++ e.premiseBody)) (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
-  have h₀ : NoLast (e.goal ++ e.premiseBody) := fun t ht' => by
-    simp [hgoal, SourceEntry.premiseBody, premiseRest, Constraint.observed] at ht'
-  exact fun t ht' => hnl _ (fun g hg => by rw [ht.noSources] at hg; nomatch hg) h₀ hr t
-    (List.mem_append_left _ ht')
 
 end PremiseTableScope
 

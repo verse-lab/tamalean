@@ -28,8 +28,7 @@ the base's heads are hooks, which the base's own progress cases answer, and whic
 over a base without heads of its own, such as free constructors.  The progress statement reads
 them (`equation_residual`, in `Completeness.lean`): the gap `CarrierGaps.equation` names only an
 equation at one of the base's heads in every description of the carrier by ground equations over
-a base, and the residual cases below (`EquationResidual`).  The sort conditions at the ground
-heads, and the cases at the level of the check's failures, are in `GroundFailures.lean`.
+a base, and the residual cases below (`EquationResidual`).
 
 * **an equation** that fails at a leaf without a move is answered by the base's progress cases,
   where a side is at one of the base's heads, or is a residual case (`groundEquation_of_noMove`,
@@ -54,9 +53,6 @@ heads, and the cases at the level of the check's failures, are in `GroundFailure
   A third, a side an irreducible pattern denotes only modulo the theory (`CoveredModulo`), goes to
   a hook of its own: `Completeness.lean` reads it as a residual case of the normal-form conditions
   (`CoveredModulo.substitutedResidual`).
-
-A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
-`GroundNormalForms.lean`, over a base without heads of its own).
 -/
 
 public section
@@ -82,8 +78,8 @@ the rule heads' tables, tables elsewhere only at the base's heads, and nullary r
 that clash with every other head outside the base.  The base's heads are where the base itself
 normalizes, such as Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`; a base of free
 constructors has none (`B = fun _ => false`).  The progress cases at the ground heads hand an
-equation or a sort condition at a base's head to the progress cases of the base (the hooks of
-`groundEquation_of_noMove`, and of `sortsClosed_of_ground` in `GroundFailures.lean`).  The layer of a model's equations over a
+equation at a base's head to the progress cases of the base (the hooks of
+`groundEquation_of_noMove`).  The layer of a model's equations over a
 base whose normalizing constructor makes no application heavier has it, with the base's heads its
 symbols at which it is not argument-wise (`GroundHeads.of_addGround`), as the frontend builds it
 for `builtins: signing` over free constructors and for WireGuard over Diffie–Hellman. -/
@@ -1559,13 +1555,10 @@ leaf denotes only modulo the theory, `CoveredModulo`, which `hcovered` reads), o
 with ground equations over a base with heads `B` (`GroundHeads`), in a well-formed context
 without destructors, from a supply that bounds it, where every equation that fails is between
 sides the definitions leave alone (`hres`: where the search substitutes definitions, outside a
-sorted metavariable whose sort condition is a residual case, `equation_residual`; or with the
-closers of sort conditions at the ground heads, `groundEquation_of_failure`):
+sorted metavariable whose sort condition is a residual case, `equation_residual`):
 `equation_of_noMove`, whose two kinds of equation the moves and closers at the ground heads answer
 (`groundStep`, `groundOccurs`) where no side is at one of the base's heads, and the base's
-progress cases answer otherwise (`hbase`, `hbaseOccurs`, which read the same induction).  Over a
-base without heads of its own, every such equation is a residual case
-(`groundEquation_of_failure_free`, in `GroundFailures.lean`). -/
+progress cases answer otherwise (`hbase`, `hbaseOccurs`, which read the same induction). -/
 theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}

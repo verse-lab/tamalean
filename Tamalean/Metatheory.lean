@@ -89,8 +89,6 @@ public import Tamalean.Metatheory.Search.FreshMoves
 public import Tamalean.Metatheory.Search.EquationMoves
 public import Tamalean.Metatheory.Search.MatchedForm
 public import Tamalean.Metatheory.Search.SearchInstances
-public import Tamalean.Metatheory.Search.CoveredSlots
-public import Tamalean.Metatheory.Search.GuardedSeed
 public import Tamalean.Metatheory.Search.MatchModuloShapes
 public import Tamalean.Metatheory.Search.SearchConcrete
 public import Tamalean.Metatheory.Search.Invariant.Pieces
@@ -100,7 +98,6 @@ public import Tamalean.Metatheory.Search.Invariant.LayerTables
 public import Tamalean.Metatheory.Search.Invariant.Decompositions
 public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Metatheory.Search.Invariant.NormalConditions
-public import Tamalean.Metatheory.Search.Invariant.NoLast
 public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
 public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
 public import Tamalean.Metatheory.Search.Invariant.GuardSim
@@ -157,8 +154,6 @@ public import Tamalean.Metatheory.Search.OccursStops
 public import Tamalean.Metatheory.Search.GroundProgress
 public import Tamalean.Metatheory.Search.BaseProgress
 public import Tamalean.Metatheory.Search.BaseGroupProgress
-public import Tamalean.Metatheory.Search.GroundFailures
-public import Tamalean.Metatheory.Search.GroundNormalForms
 public import Tamalean.Metatheory.Search.GroundHeadsInstance
 public import Tamalean.Metatheory.ModuloE.QuotientSemantics
 public import Tamalean.Metatheory.Normalized.QuotientTransfer
