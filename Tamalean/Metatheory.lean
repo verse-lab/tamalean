@@ -7,6 +7,7 @@ public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
 public import Tamalean.Metatheory.Theory.BagCountSound
 public import Tamalean.Metatheory.Theory.Canon
+public import Tamalean.Metatheory.Theory.NameFreeGeneric
 public import Tamalean.Metatheory.Proof.Matching.CertCheckSound
 public import Tamalean.Metatheory.Theory.ClashSound
 public import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound

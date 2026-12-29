@@ -1,0 +1,29 @@
+theory ModulePublicAtoms
+begin
+
+/* Equations over names under the module of group elements over the ring of exponents, which has
+   no tables of variants: Read reads 'b'^~a, stored by Store, by b^(~x*~a), which is the stored
+   term only where ~x is one, which no fresh name is.  ReadPub has a public base, ReadFresh a fresh
+   one.  ReadName reads 'g'^~a by $h^~a, which is it where $h is 'g'. */
+
+builtins: diffie-hellman-additive
+
+rule StorePub: [Fr(~a)] --[StoredPub(~a)]-> [!SPub($g, ~a, $g^~a)]
+rule ReadPub: [Fr(~x), !SPub($g, ~a, $g^(~x * ~a))] --[BadPub(~x)]-> []
+
+rule StoreFresh: [Fr(~a), Fr(~b)] --[StoredFresh(~a)]-> [!SFresh(~b, ~a, ~b^~a)]
+rule ReadFresh: [Fr(~x), !SFresh(~b, ~a, ~b^(~x * ~a))] --[BadFresh(~x)]-> []
+
+rule StoreName: [Fr(~a)] --[StoredName(~a)]-> [!SName(~a, 'g'^~a)]
+rule ReadName: [!SName(~a, $h^~a)] --[ReadName($h)]-> []
+
+lemma no_public_base:
+  "All x #i. BadPub(x) @ i ==> F"
+
+lemma no_fresh_base:
+  "All x #i. BadFresh(x) @ i ==> F"
+
+lemma read_name:
+  "All h #i. ReadName(h) @ i ==> h = 'g'"
+
+end

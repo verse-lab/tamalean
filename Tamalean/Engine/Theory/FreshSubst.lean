@@ -262,3 +262,159 @@ theorem freshSubstStable_id : FreshSubstStable (fun t : GTerm TSig => t) := by
 end Normalization
 
 end Tamalean.Engine
+
+/-! ## Genericity -/
+
+namespace Tamalean.Spec.GTerm
+
+variable {TSig : GTermSignature}
+
+@[simp] theorem substFreshList_eq (σ : Nat → GTerm TSig) (ts : List (GTerm TSig)) :
+    substFreshList σ ts = ts.map (substFresh σ) := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [substFreshList, ih]
+
+@[simp] theorem substFresh_fresh (σ : Nat → GTerm TSig) (n : Nat) :
+    (GTerm.fresh n : GTerm TSig).substFresh σ = σ n := rfl
+
+@[simp] theorem substFresh_const (σ : Nat → GTerm TSig) (s : String) :
+    (GTerm.const s : GTerm TSig).substFresh σ = .const s := rfl
+
+@[simp] theorem substFresh_func (σ : Nat → GTerm TSig) (f : TSig.FunSym)
+    (args : List (GTerm TSig)) :
+    (GTerm.func f args).substFresh σ = .func f (args.map (substFresh σ)) := by
+  rw [show (GTerm.func f args).substFresh σ = .func f (substFreshList σ args) from rfl,
+    substFreshList_eq]
+
+end Tamalean.Spec.GTerm
+
+namespace Tamalean.Engine.Refutation.SolvedForm
+
+open Tamalean.Engine
+
+mutual
+
+/-- The public names of a term. -/
+def termConsts {TSig : GTermSignature} : GTerm TSig → List String
+  | .fresh _ => []
+  | .const c => [c]
+  | .func _ args => termConstsList args
+
+def termConstsList {TSig : GTermSignature} : List (GTerm TSig) → List String
+  | [] => []
+  | t :: ts => termConsts t ++ termConstsList ts
+
+end
+
+@[simp] theorem termConstsList_eq {TSig : GTermSignature} (ts : List (GTerm TSig)) :
+    termConstsList ts = ts.flatMap termConsts := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [termConstsList, ih]
+
+/-- The public names of an application are its arguments'. -/
+theorem termConsts_func {TSig : GTermSignature} (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    termConsts (.func f args) = args.flatMap termConsts := by
+  simp [termConsts]
+
+variable {TSig : GTermSignature} [Destructors TSig]
+
+/-- **Replacing fresh atoms keeps two terms apart** where the replacement is injective, gives
+atoms, and gives no public name of the two terms. -/
+theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
+    (hinj : ∀ k k', σ k = σ k' → k = k')
+    (hatom : ∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) :
+    ∀ s t : GTerm TSig, (∀ k c, σ k = .const c → c ∉ termConsts s ∧ c ∉ termConsts t) →
+      s.substFresh σ = t.substFresh σ → s = t := by
+  intro s
+  induction s using GTerm.inductionOn with
+  | fresh n =>
+      intro t hc h
+      cases t with
+      | metaVar e => exact e.elim
+      | fresh n' => simp only [GTerm.substFresh_fresh] at h; rw [hinj n n' h]
+      | const c =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
+          exact absurd (List.mem_singleton_self c) (by
+            have := (hc n c h).2; simp [termConsts] at this)
+      | func g bs =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
+          rcases hatom n with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
+  | const c =>
+      intro t hc h
+      cases t with
+      | metaVar e => exact e.elim
+      | fresh n' =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
+          exact absurd (List.mem_singleton_self c) (by
+            have := (hc n' c h.symm).1; simp [termConsts] at this)
+      | const c' => simp only [GTerm.substFresh_const] at h; rw [h]
+      | func g bs => simp at h
+  | func f as ih =>
+      intro t hc h
+      cases t with
+      | metaVar e => exact e.elim
+      | fresh n' =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
+          rcases hatom n' with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
+      | const c' => simp at h
+      | func g bs =>
+          simp only [GTerm.substFresh_func, GTerm.func.injEq] at h
+          obtain ⟨rfl, hmap⟩ := h
+          congr 1
+          have key : ∀ (xs ys : List (GTerm TSig)), (∀ a ∈ xs, a ∈ as) →
+              (∀ k c, σ k = .const c → c ∉ xs.flatMap termConsts ∧ c ∉ ys.flatMap termConsts) →
+              xs.map (GTerm.substFresh σ) = ys.map (GTerm.substFresh σ) → xs = ys := by
+            intro xs
+            induction xs with
+            | nil => intro ys _ _ h; cases ys <;> simp_all
+            | cons x xs ihx =>
+                intro ys hsub hcs h
+                cases ys with
+                | nil => simp at h
+                | cons y ys =>
+                    simp only [List.map_cons, List.cons.injEq] at h
+                    have hxy := ih x (hsub x List.mem_cons_self) y (fun k c hk => by
+                      have := hcs k c hk
+                      simp only [List.flatMap_cons, List.mem_append, not_or] at this
+                      exact ⟨this.1.1, this.2.1⟩) h.1
+                    rw [hxy, ihx ys (fun a ha => hsub a (List.mem_cons_of_mem _ ha))
+                      (fun k c hk => by
+                        have := hcs k c hk
+                        simp only [List.flatMap_cons, List.mem_append, not_or] at this
+                        exact ⟨this.1.2, this.2.2⟩) h.2]
+          exact key as bs (fun _ h => h) (fun k c hk => by
+            have := hc k c hk
+            rw [termConsts_func, termConsts_func] at this
+            exact this) hmap
+
+end Tamalean.Engine.Refutation.SolvedForm
+
+namespace Tamalean.Engine.Normalization
+
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+
+variable {TSig : GTermSignature} [Destructors TSig]
+
+/-- **Genericity of a normalizer**: an injective renaming of fresh atoms into atoms, fresh names
+or public names, that gives no public name of two terms without destructors reflects equality of
+their normal forms.  The construction's names for the variables a leaf leaves open are such a
+renaming of the encodings the check compares (`openEq`), so two patterns the check does not
+identify have two values on the built trace (`Refutation.SolvedForm.evalT_ne_of_not_equated`); and
+the values of the metavariables of an equation over names are one, so the check identifies two
+sides that are equal there (`openEq_of_generic`). -/
+def Generic (N : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ σ : Nat → GTerm TSig, (∀ k k', σ k = σ k' → k = k') →
+    (∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) →
+    ∀ s t : GTerm TSig, s.constructorOnly = true → t.constructorOnly = true →
+      (∀ k c, σ k = .const c → c ∉ termConsts s ∧ c ∉ termConsts t) →
+      N (s.substFresh σ) = N (t.substFresh σ) → N s = N t
+
+/-- The identity (the free theory) is generic: an injective renaming into atoms that the two
+terms do not mention keeps them apart (`GTerm.eq_of_substFresh_eq`). -/
+theorem generic_id : Generic (fun t : GTerm TSig => t) :=
+  fun _ hinj hatom s t _ _ hc hst =>
+    Refutation.SolvedForm.GTerm.eq_of_substFresh_eq hinj hatom s t hc hst
+
+end Tamalean.Engine.Normalization

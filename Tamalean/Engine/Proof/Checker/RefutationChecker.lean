@@ -514,23 +514,32 @@ def checkSplitEqReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (a b
     [next.case T [Constraint.eqTerm (.metaVar a) (.metaVar b)] ctx,
      next.case T [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx]
 
+/-- The equation of two atoms of one class of an identification, with the names put back
+(`nameOf`), a metavariable first. -/
+def atomEq (tbl : List (TermMetaId × Sig.GTermPattern)) (p : TermMetaId × TermMetaId) :
+    Sig.GTermPattern × Sig.GTermPattern :=
+  if tbl.any (fun e => decide (e.1 = p.1)) then (nameOf tbl p.2, nameOf tbl p.1)
+  else (nameOf tbl p.1, nameOf tbl p.2)
+
 /-- The case of `splitAtoms` for one identification: its equations, and the distinctness of its
-classes. -/
+classes, with the names put back (`nameOf`); two names are distinct already. -/
 def assignmentBranch (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
-    (A : List (TermMetaId × TermMetaId)) :
+    (tbl : List (TermMetaId × Sig.GTermPattern)) (A : List (TermMetaId × TermMetaId)) :
     Supply × Ctx Sig :=
   let reps := repsOf A
   next.case T
     (((A.filter fun p => decide (p.1 ≠ p.2)).map fun p =>
-        Constraint.eqTerm (.metaVar p.1) (.metaVar p.2))
-    ++ (reps.flatMap fun a => (reps.filter fun b => decide (a.val < b.val)).map fun b =>
-        Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))))
+        Constraint.eqTerm (atomEq tbl p).1 (atomEq tbl p).2)
+    ++ ((reps.filter fun a => !tbl.any fun e => decide (e.1 = a)).flatMap fun a =>
+        (reps.filter fun b => decide (a.val < b.val)).map fun b =>
+        Constraint.formula (.atom false (.mEq (.metaVar a) (nameOf tbl b)))))
     ctx
 
 /-- The `splitAtoms l r` reduction on the context's equation `l = r` (after substituting the
-definitions): one case per identification of its nonces that fits it, where its metavariables are
-all fresh names; otherwise, at a union, one case per distribution of the elements of one side over
-the parts of the other (`unionSplit`), with its equations. -/
+definitions): one case per identification of its atoms that fits it, where its metavariables all
+denote fresh or public names (`fittingAssignments`); otherwise, at a union, one case per
+distribution of the elements of one side over the parts of the other (`unionSplit`), with its
+equations. -/
 def checkSplitAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
@@ -538,10 +547,11 @@ def checkSplitAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier reg
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
     let fresh := freshMetasR defs n ctx.expand
-    match fittingAssignments registry.theory defs n (negEqs ctx) fresh
+    let pub := pubMetasR defs n ctx.expand
+    match fittingAssignments registry.theory defs n (negEqs ctx) fresh pub
       (resolveN defs n l) (resolveN defs n r) with
-    | some As => some (As.map (assignmentBranch registry.theory next ctx))
-    | none => (unionSplit registry.theory fresh (pubMetasR defs n ctx.expand)
+    | some (tbl, As) => some (As.map (assignmentBranch registry.theory next ctx tbl))
+    | none => (unionSplit registry.theory fresh pub
         (resolveN defs n l) (resolveN defs n r)).map
         (·.map fun E => next.case registry.theory (E.map fun e => Constraint.eqTerm e.1 e.2) ctx)
   else none

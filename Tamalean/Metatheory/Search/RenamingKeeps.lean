@@ -62,7 +62,7 @@ namespace Tamalean.Metatheory.Normalization
 open Tamalean.Engine Tamalean.Engine.Normalization
 
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -170,7 +170,7 @@ end Tamalean.Metatheory.Normalization
 namespace Tamalean.Engine.Normalization
 open Tamalean.Metatheory Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 section Faithful
 variable {E : Equations TSig} {N : GTerm TSig → GTerm TSig}
@@ -216,7 +216,7 @@ open Tamalean.Engine
 
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -358,7 +358,7 @@ namespace Tamalean.Engine
 open Tamalean.Metatheory
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 section Layer
 variable (R : RTheory TSig) (D : DestructorRules TSig) (hc : R.Composable)
@@ -406,7 +406,7 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## The carrier's law at the heads of its tables -/
@@ -417,7 +417,7 @@ namespace Tamalean.Engine
 open Tamalean.Metatheory
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -446,7 +446,7 @@ namespace Tamalean.Engine
 open Tamalean.Metatheory
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -559,7 +559,7 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.SolvedForm (termConsts)
-open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## A constraint at a head where the law holds -/

@@ -330,6 +330,16 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   unions_sound : ∀ u ∈ unions, AC.UnionLaw normTerm u := by
     intro u h
     cases h
+  /-- **Genericity** (`Normalization.Generic`), where the carrier has it: an injective renaming of
+  fresh atoms into fresh or public names that two terms without destructors do not mention reflects
+  equality of their normal forms.  With it, the checker identifies public names in an equation as it
+  does fresh ones (`Reduction.splitAtoms`).  The carrier of a rewrite theory has it where the
+  theory's equations mention no name (`GTheory.ofRTheory`), and the free theory has it.  Defaults to
+  none, which asks the carrier for nothing. -/
+  generic : Bool := false
+  generic_sound : generic = true → Normalization.Generic normTerm := by
+    intro h
+    simp at h
 
 namespace GTheory
 
@@ -347,6 +357,8 @@ def free (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] : GTheory
   clashTerm_sound := by
     intro p q h tv tv'
     exact GTermPattern.clash_sound h tv tv'
+  generic := true
+  generic_sound := fun _ => Normalization.generic_id
 
 /-- The theory satisfies the strong freshness law. -/
 def FreshSafe (T : GTheory Sig) : Prop := NormFuncNotFresh T.normTerm

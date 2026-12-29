@@ -60,7 +60,7 @@ its tables of variants, exponentiation's and `verify`'s (`TableLaws`), the shape
 
 example : Metatheory.Refutation.Search.TableLaws WireGuard.registry := WireGuard.registry_tableLaws
 example : Metatheory.Refutation.Search.SearchFacts WireGuard.registry := WireGuard.registry_searchFacts
-example : Metatheory.Normalization.Generic WireGuard.registry.theory.normTerm :=
+example : Engine.Normalization.Generic WireGuard.registry.theory.normTerm :=
   WireGuard.registry_generic
 
 /-! **The table of the model's premise goals is one of the completeness statements' scope**

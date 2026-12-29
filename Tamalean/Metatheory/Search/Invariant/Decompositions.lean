@@ -6,6 +6,7 @@ import Tamalean.Metatheory.Proof.Checker.KdChainsSound
 import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
 import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 import Tamalean.Metatheory.Search.CaseSupply
 import Tamalean.Metatheory.Search.ReachedSound
@@ -215,28 +216,41 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
   · rename_i hmem
     dsimp only at h
     split at h
-    · rename_i As _
+    · rename_i tbl As hfa
       simp only [Option.some.injEq] at h
       subst h
+      simp only [List.any_eq_true, decide_eq_true_eq] at hmem
+      obtain ⟨_, hp, rfl⟩ := hmem
       intro c hc
       obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+      have hnm : ∀ m, (∃ y, nameOf tbl m = .metaVar y) ∨
+          nameOf tbl m ∈ patNames (afterDefs registry.theory ctx l) ++
+            patNames (afterDefs registry.theory ctx r) := by
+        intro m
+        rcases nameOf_cases (tbl := tbl) (m := m) with h | ⟨e, he, h⟩
+        · exact .inl ⟨m, h⟩
+        · exact .inr (h ▸ fittingAssignments_tbl hfa e he)
       unfold assignmentBranch
       refine Decomposed.single
-        [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map
-            fun p => (.metaVar p.1, .metaVar p.2)),
-          .eqs false ((repsOf A).flatMap fun a =>
-            ((repsOf A).filter fun b => decide (a.val < b.val)).map
-              fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
+        [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map (atomEq tbl)),
+          .eqs false (((repsOf A).filter fun a => !tbl.any fun e => decide (e.1 = a)).flatMap
+            fun a => ((repsOf A).filter fun b => decide (a.val < b.val)).map
+              fun b => (.metaVar a, nameOf tbl b))] ?_ ?_ _ List.mem_cons_self
       · simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
       · simp only [List.mem_cons, List.not_mem_nil, or_false]
         rintro p (rfl | rfl)
-        · refine .names fun e he => ?_
-          obtain ⟨⟨x, y⟩, -, rfl⟩ := List.mem_map.mp he
-          exact ⟨⟨x, rfl⟩, y, rfl⟩
-        · refine .names fun e he => ?_
-          obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
-          obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
-          exact ⟨⟨x, rfl⟩, y, rfl⟩
+        · refine .atoms hp fun e he x hx => ?_
+          obtain ⟨q, -, rfl⟩ := List.mem_map.mp he
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          unfold atomEq at hx
+          split at hx <;> rcases hx with rfl | rfl <;> exact hnm _
+        · refine .atoms hp fun e he x hx => ?_
+          obtain ⟨a, -, he⟩ := List.mem_flatMap.mp he
+          obtain ⟨b, -, rfl⟩ := List.mem_map.mp he
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact .inl ⟨a, rfl⟩
+          · exact hnm b
     · obtain ⟨Es, hEs, rfl⟩ := Option.map_eq_some_iff.mp h
       simp only [List.any_eq_true, decide_eq_true_eq] at hmem
       obtain ⟨_, hp, rfl⟩ := hmem

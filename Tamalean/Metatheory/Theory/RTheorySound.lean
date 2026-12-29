@@ -5,6 +5,7 @@ public import Tamalean.Metatheory.Theory.ACNormalizeSpec
 public import Tamalean.Metatheory.Theory.ClashGatedSound
 public import Tamalean.Metatheory.Theory.TheorySound
 public import Tamalean.Metatheory.Theory.RTheoryFreshSound
+public import Tamalean.Metatheory.Theory.NameFreeGeneric
 
 /-!
 # Rewriting modulo AC: the proofs
@@ -153,7 +154,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 (`freshSafe`) when its rules pass the test `Equations.noFreshCollapse`; a rule with a bare
 variable side (unit, nilpotence, destructors) fails it.  The clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
 shape-safe ones (`GatedShape.keepsHead`), and the arguments kept are the theory's
-(`RTheory.keepsArgs`). -/
+(`RTheory.keepsArgs`).  It is generic where the theory's equations mention no name
+(`IsNormalizingFor.generic`). -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm := R.rNorm
   normFact := GFact.mapTerms R.rNorm
@@ -197,6 +199,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   commutative_sound := fun _ hf => R.rNorm_comm hf
   unions := R.unions
   unions_sound := fun _ hu => R.unionLaw hu
+  generic := R.equations.nameFree
+  generic_sound := R.rNorm_isNormalizingFor.generic
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = R.rules.noFreshCollapse := rfl

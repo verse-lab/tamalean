@@ -14,6 +14,10 @@ the one the valuation induces: with distinct names in distinct classes the open 
 exact (`openEq_of_freshInjective`).  If none is kept, the equation is contradictory and the
 node closes.
 
+The names an equation mentions are atoms too: a metavariable may denote one of them, and over
+public names the comparison is exact where the carrier is generic (`GTheory.generic`, "Names as
+atoms" below).
+
 An identification is an **assignment**: each metavariable, in order, is mapped to itself (it
 opens a class) or to an earlier representative.  The assignments are exactly the partitions,
 each written once with its first element as representative.  The one combinatorial fact needed
@@ -166,20 +170,127 @@ def assignmentFitsPairs (kd : List (TermMetaId × TermMetaId))
   (kd.all fun ab => decide (repOf A ab.1 ≠ repOf A ab.2))
     && fits.all fun g => g.2.any fun B => samePartition A B g.1
 
-/-- The identifications of the metavariables of `l = r` that fit it, when every one of them
-denotes a fresh name and no side mentions one; `none` otherwise.  The equation is compared in the
-pairs it splits into at argument-wise heads (`argwisePairs`), none fitting where two different such
-heads meet; each pair once for every identification of its own metavariables (`pairFits`), and the
-pairs the context knows distinct once (`knownDistinctPairs`): the identifications `assignmentFits`
-keeps (`fittingAssignments_eq`). -/
+/-! ## Names as atoms
+
+An equation may mention names, and over public names as well as fresh ones: `g^~a = g^(~x·~a)`
+with `g` a metavariable sorted public, or `h(~k, 'c') = h(x, y)`.  A metavariable can denote one of
+the names the sides mention, of its sort.  So each such name is replaced by a metavariable of its
+own (`nameTable`, `replaceNames`), above those of the equation, and the identifications are those
+of all these metavariables that give each class one sort and at most one name (`admissible`).  The
+cases put the names back (`nameOf`).  Over fresh names alone the open comparison is exact by the
+open-comparison law, as before; with public names it is exact where the carrier is generic
+(`GTheory.generic`, `openEq_of_generic`): renaming the values back into the encoding's atoms keeps
+two terms apart only where the renaming is into names that the terms do not mention, which the
+replacement of every name ensures. -/
+
+mutual
+/-- The names of a pattern, in order. -/
+def patNames : Sig.GTermPattern → List Sig.GTermPattern
+  | .metaVar _ => []
+  | .fresh n => [.fresh n]
+  | .const c => [.const c]
+  | .func _ args => patNamesList args
+
+/-- `patNames` of every pattern of the list. -/
+def patNamesList : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => patNames p ++ patNamesList ps
+end
+
+/-- Each name of the list, once (its last occurrence), with a metavariable of its own, from `k` on. -/
+def nameTableAux (k : Nat) : List Sig.GTermPattern → List (TermMetaId × Sig.GTermPattern)
+  | [] => []
+  | p :: ps => if p ∈ ps then nameTableAux k ps else (⟨k⟩, p) :: nameTableAux (k + 1) ps
+
+/-- One above every metavariable of the list. -/
+def namesBase : List TermMetaId → Nat
+  | [] => 0
+  | m :: ms => max (m.val + 1) (namesBase ms)
+
+/-- Whether a name may be denoted by a metavariable of `l = r`: a fresh one, or a public one where
+public names join (`pub`). -/
+def joinable (pub : Bool) : Sig.GTermPattern → Bool
+  | .fresh _ => true
+  | .const _ => pub
+  | _ => false
+
+/-- The names of `l = r` a metavariable may denote (`joinable`), each once, with the metavariables
+that stand for them, above those of the equation. -/
+def nameTable (pub : Bool) (l r : Sig.GTermPattern) : List (TermMetaId × Sig.GTermPattern) :=
+  nameTableAux (namesBase (l.metas ++ r.metas)) ((patNames l ++ patNames r).filter (joinable pub))
+
+/-- The metavariable that stands for the name `p`, if any. -/
+def nameVar (tbl : List (TermMetaId × Sig.GTermPattern)) (p : Sig.GTermPattern) :
+    Option TermMetaId :=
+  (tbl.find? fun e => decide (e.2 = p)).map (·.1)
+
+/-- The name a metavariable stands for, or the metavariable. -/
+def nameOf (tbl : List (TermMetaId × Sig.GTermPattern)) (m : TermMetaId) : Sig.GTermPattern :=
+  match tbl.find? (fun e => decide (e.1 = m)) with
+  | some e => e.2
+  | none => .metaVar m
+
+mutual
+/-- Each name of the table replaced by its metavariable. -/
+def replaceNames (tbl : List (TermMetaId × Sig.GTermPattern)) : Sig.GTermPattern → Sig.GTermPattern
+  | .metaVar m => .metaVar m
+  | .fresh n => ((nameVar tbl (.fresh n)).map .metaVar).getD (.fresh n)
+  | .const c => ((nameVar tbl (.const c)).map .metaVar).getD (.const c)
+  | .func f args => .func f (replaceNamesList tbl args)
+
+/-- `replaceNames` of every pattern of the list. -/
+def replaceNamesList (tbl : List (TermMetaId × Sig.GTermPattern)) :
+    List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => replaceNames tbl p :: replaceNamesList tbl ps
+end
+
+/-- Whether a metavariable denotes a fresh name: the name it stands for is one, or it is sorted
+fresh. -/
+def atomFresh (tbl : List (TermMetaId × Sig.GTermPattern)) (fresh : List TermMetaId)
+    (m : TermMetaId) : Bool :=
+  match tbl.find? (fun e => decide (e.1 = m)) with
+  | some e => match e.2 with
+    | .fresh _ => true
+    | _ => false
+  | none => fresh.contains m
+
+/-- An identification of the atoms `as` that gives each class one sort and at most one name. -/
+def admissible (tbl : List (TermMetaId × Sig.GTermPattern)) (fresh : List TermMetaId)
+    (as : List TermMetaId) (A : List (TermMetaId × TermMetaId)) : Bool :=
+  as.all fun a => as.all fun b =>
+    decide (repOf A a ≠ repOf A b) ||
+      (atomFresh tbl fresh a == atomFresh tbl fresh b &&
+        (decide (a = b) || !((tbl.any fun e => decide (e.1 = a)) &&
+          tbl.any fun e => decide (e.1 = b))))
+
+/-- Whether `l = r` is split over public names too: some metavariable of it is not sorted fresh. -/
+def splitsPublic (fresh : List TermMetaId) (l r : Sig.GTermPattern) : Bool :=
+  !(eqMetas l r).all (fresh.contains ·)
+
+/-- The identifications of `l = r` that fit it, with the table of its names (`nameTable`), when
+every metavariable of it denotes a fresh name or a public name (`fresh`, `pub`), and, where some
+denotes a public name, the carrier is generic and the sides apply no destructor; `none` otherwise.
+The names are replaced by their metavariables (`replaceNames`), and the identifications are those of
+all of them that are admissible (`admissible`).  The equation is compared in the pairs it splits
+into at argument-wise heads (`argwisePairs`), none fitting where two different such heads meet; each
+pair once for every identification of its own metavariables (`pairFits`), and the pairs the context
+knows distinct once (`knownDistinctPairs`): the identifications `assignmentFits` keeps
+(`fittingAssignments_eq`). -/
 def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
-    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh : List TermMetaId)
-    (l r : Sig.GTermPattern) : Option (List (List (TermMetaId × TermMetaId))) :=
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh pub : List TermMetaId)
+    (l r : Sig.GTermPattern) :
+    Option (List (TermMetaId × Sig.GTermPattern) × List (List (TermMetaId × TermMetaId))) :=
   let ms := eqMetas l r
-  if l.freshCeil == 0 && r.freshCeil == 0 && ms.all (fresh.contains ·) then
-    some (match argwisePairs T.argwise l r with
+  let sp := splitsPublic fresh l r
+  if ms.all (fun m => fresh.contains m || pub.contains m)
+      && (!sp || (l.constructorOnly && r.constructorOnly && T.generic)) then
+    let tbl := nameTable sp l r
+    let l' := replaceNames tbl l
+    let r' := replaceNames tbl r
+    some (tbl, match argwisePairs T.argwise l' r' with
       | some ps =>
-          (assignments ms).filter
+          ((assignments (eqMetas l' r')).filter (admissible tbl fresh (eqMetas l' r'))).filter
             (assignmentFitsPairs (knownDistinctPairs defs n neqs ms) (ps.map (pairFits T)))
       | none => [])
   else none
