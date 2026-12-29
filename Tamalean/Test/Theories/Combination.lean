@@ -10,6 +10,7 @@ public import Tamalean.Metatheory.Theory.FreshSubstSound
 public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.Xor.Atoms
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Metatheory.Theories.Builtins
 
 /-!
 # Unions of builtin theories, checked against Tamarin
@@ -359,5 +360,21 @@ example (S : Tamalean.Engine.Theories.DHModule.Symbols Sig.toGTermSignature)
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
 
 end Generic
+
+/-! ## xor and multiset union as tables -/
+
+open Tamalean.Metatheory.Theories in
+/-- United as tables, xor and multiset union have their laws from each table's check: the pair
+needs only its symbols distinct. -/
+example : NormalizedEquationalTheory.Union Tamalean.Engine.Theories.Xor.Symbols
+    Tamalean.Engine.Theories.Multiset.Symbols sig where
+  left := ⟨.xor, .zero, rfl⟩
+  right := ⟨.mun, rfl⟩
+  nodup := by decide
+
+open Tamalean.Metatheory.Theories in
+example : NormalizedEquationalTheory (NormalizedEquationalTheory.Union
+    Tamalean.Engine.Theories.Xor.Symbols Tamalean.Engine.Theories.Multiset.Symbols) :=
+  inferInstance
 
 end Tamalean.Test.Theories.Combination
