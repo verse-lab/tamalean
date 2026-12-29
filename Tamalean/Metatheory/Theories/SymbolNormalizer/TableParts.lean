@@ -375,6 +375,124 @@ theorem extractingB_rename (P : SymbolNormalizer T₁) (d : T₁.FunSym) :
       exact all_congr' fun e _ => by
         rw [sideOkB_rename hρ hA]
 
+include hρ in
+/-- Renaming by an injective map is injective on terms. -/
+theorem rename_inj {V : Type} (s : GTerm T₁ V) :
+    ∀ t, GTerm.rename ρ s = GTerm.rename ρ t → s = t := by
+  induction s using GTerm.induction with
+  | metaVar x => intro t h; cases t <;> simp_all
+  | fresh n => intro t h; cases t <;> simp_all
+  | const c => intro t h; cases t <;> simp_all
+  | func f args ih =>
+      intro t h
+      cases t with
+      | func g bs =>
+          simp only [GTerm.rename_func, GTerm.func.injEq] at h
+          obtain ⟨h1, h2⟩ := h
+          rw [hρ h1]
+          congr 1
+          clear h1
+          induction args generalizing bs with
+          | nil => cases bs <;> simp_all
+          | cons a as iha =>
+              cases bs with
+              | nil => simp at h2
+              | cons b bs' =>
+                  simp only [List.map_cons, List.cons.injEq] at h2
+                  rw [ih a (by simp) b h2.1,
+                    iha (fun x hx => ih x (by simp [hx])) bs' h2.2]
+      | _ => simp at h
+
+omit hρ in
+theorem unitRule_rename (g : T₁.FunSym) (n i : Nat) (e u : T₁.FunSym) :
+    (GTerm.rename ρ (unitRule g n i e u).1, GTerm.rename ρ (unitRule g n i e u).2) =
+      unitRule (ρ g) n i (ρ e) (ρ u) := by
+  simp [unitRule, linPats, argPut_map, List.map_map, Function.comp_def]
+
+include hρ in
+/-- The unit rule test, renamed. -/
+theorem decide_unitRule_rename (r : GTermPattern T₁ × GTermPattern T₁) (g : T₁.FunSym)
+    (n i : Nat) (e u : T₁.FunSym) :
+    decide ((GTerm.rename ρ r.1, GTerm.rename ρ r.2) = unitRule (ρ g) n i (ρ e) (ρ u)) =
+      decide (r = unitRule g n i e u) := by
+  rw [← unitRule_rename (ρ := ρ)]
+  apply decide_eq_decide.mpr
+  constructor
+  · intro h
+    simp only [Prod.mk.injEq] at h
+    exact Prod.ext (rename_inj hρ _ _ h.1) (rename_inj hρ _ _ h.2)
+  · intro h; rw [h]
+
+include hA in
+theorem mergeOkB_rename (P : SymbolNormalizer T₁) (u : T₁.FunSym) :
+    ∀ m : Option (MergeForm T₁),
+      mergeOkB (rename ρ hρ P) (ρ u) (m.map (renameMerge ρ)) = mergeOkB P u m
+  | none => rfl
+  | some (.linear g n j s none) => by
+      simp only [Option.map_some, Option.map_none, renameMerge, mergeOkB, lookup_rename hρ]
+      cases P.lookup s with
+      | none => rfl
+      | some ks =>
+          cases hg : P.lookup g with
+          | none => entry_cases ks <;> rfl
+          | some kg =>
+              entry_cases ks <;> entry_cases kg <;> first
+                | rfl
+                | (rename_i si e rs
+                   rcases rs with _ | ⟨r, _ | ⟨r', rs⟩⟩
+                   · rfl
+                   · simp only [Option.map_some, Option.map_none, renameNorm, List.map_cons,
+                       List.map_nil, lookup_rename hρ, keptAt_rename hρ, hA,
+                       decide_unitRule_rename hρ]
+                     cases P.lookup si with
+                     | none => rfl
+                     | some ki =>
+                         entry_cases ki <;> simp [renameNorm, hρ.eq_iff]
+                   · rfl)
+  | some (.linear _ _ _ _ (some _)) => rfl
+  | some .cancel => rfl
+  | some (.rule _) => rfl
+  | some (.fn _) => rfl
+
+include hA in
+theorem groupOkB_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym) (k : SymbolNorm T₁) :
+    groupOkB (rename ρ hρ P) (ρ f) (renameNorm ρ k) = groupOkB P f k := by
+  match k with
+  | .group i u m =>
+      simp only [groupOkB, renameNorm, hA, isOpaque_rename hρ, mergeOkB_rename hρ hA]
+  | .inverse m u =>
+      simp only [groupOkB, renameNorm, hA, isOpaque_rename hρ, lookup_rename hρ]
+      congr 1
+      cases P.lookup m with
+      | none => rfl
+      | some km =>
+          cases km with
+          | group f' u' mg =>
+              simp only [Option.map_some, renameNorm, hρ.eq_iff, mergeOkB_rename hρ hA]
+          | root r => cases r <;> rfl
+          | _ => rfl
+  | .kept | .ac _ _ | .acOnly | .ring _ _ _ _ | .root (.rules _) | .root (.fn _)
+  | .root (.action _ _ _) => rfl
+
+include hA in
+theorem rootConstOkB_rename (P : SymbolNormalizer T₁) (k : SymbolNorm T₁) :
+    rootConstOkB (rename ρ hρ P) (renameNorm ρ k) = rootConstOkB P k := by
+  match k with
+  | .root (.rules rs) =>
+      simp only [rootConstOkB, renameNorm, List.all_map, Function.comp_def]
+      refine all_congr' fun r _ => ?_
+      obtain ⟨l, r⟩ := r
+      cases r with
+      | func c args =>
+          cases args with
+          | nil => simp [isOpaque_rename hρ, hA]
+          | cons _ _ => cases l <;> simp
+      | metaVar y =>
+          cases l <;> simp [List.any_map, Function.comp_def, GTerm.metas_rename]
+      | fresh _ | const _ => cases l <;> simp
+  | .kept | .ac _ _ | .acOnly | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.fn _)
+  | .root (.action _ _ _) => rfl
+
 include hA in
 theorem keepsB_rename (P : SymbolNormalizer T₁) : keepsB (rename ρ hρ P) = keepsB P := by
   simp only [keepsB, rename_entries, List.all_map, Function.comp_def]
@@ -383,28 +501,21 @@ theorem keepsB_rename (P : SymbolNormalizer T₁) : keepsB (rename ρ hρ P) = k
   congr 1
   · congr 1
     · congr 1
-      obtain ⟨f, k⟩ := e
-      entry_cases k <;> simp [cancelOkB, renameNorm, renameMerge, hA]
+      · congr 1
+        obtain ⟨f, k⟩ := e
+        entry_cases k <;> simp [cancelOkB, renameNorm, renameMerge, hA]
+      · exact groupOkB_rename hρ hA P e.1 e.2
     · obtain ⟨f, k⟩ := e
       match k with
-      | .group i u none =>
-          simp [groupOkB, renameNorm, hA, isOpaque_rename hρ]
-      | .inverse m u =>
-          simp only [groupOkB, renameNorm, hA, isOpaque_rename hρ, lookup_rename hρ]
-          congr 1
-          lookup_cases P.lookup m
-      | .kept | .ac _ _ | .acOnly | .group _ _ (some _) | .ring _ _ _ _ | .root (.rules _)
-      | .root (.fn _) | .root (.action _ _ _) => rfl
-  · obtain ⟨f, k⟩ := e
-    match k with
-    | .root (.rules rs) =>
-        simp only [projectsB, renameNorm, List.all_map, Function.comp_def]
-        refine all_congr' fun r _ => ?_
-        obtain ⟨l, r⟩ := r
-        cases l <;> cases r <;> simp [GTerm.rename_func, List.any_map, Function.comp_def,
-          GTerm.metas_rename]
-    | .kept | .ac _ _ | .acOnly | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.fn _)
-    | .root (.action _ _ _) => rfl
+      | .root (.rules rs) =>
+          simp only [projectsB, renameNorm, List.all_map, Function.comp_def]
+          refine all_congr' fun r _ => ?_
+          obtain ⟨l, r⟩ := r
+          cases l <;> cases r <;> simp [GTerm.rename_func, List.any_map, Function.comp_def,
+            GTerm.metas_rename]
+      | .kept | .ac _ _ | .acOnly | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ | .root (.fn _)
+      | .root (.action _ _ _) => rfl
+  · exact rootConstOkB_rename hρ hA P e.2
 
 include hA in
 theorem partOkB_rename (P : SymbolNormalizer T₁) {sel : T₁.FunSym → Bool}

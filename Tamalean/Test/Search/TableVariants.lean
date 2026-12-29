@@ -38,9 +38,6 @@ namespace Tamalean.Test.Search.TableVariants
 
 open Tamalean.Test.Theories
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`, `pzero`, `hzero`, `hdec`, `hpk`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `hdec`, `hadd`, `hneg` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory HEGroup with_theories [HEncGroup.theory]
 functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0

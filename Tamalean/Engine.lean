@@ -156,5 +156,6 @@ public import Tamalean.Engine.Theory.GroupShapes
 public import Tamalean.Engine.Theory.SymbolNormalizer
 public import Tamalean.Engine.Theory.SymbolNormalizerVariants
 public import Tamalean.Engine.Theory.NormalFormShapes
+public import Tamalean.Engine.Theory.MergedGroupShapes
 
 public section

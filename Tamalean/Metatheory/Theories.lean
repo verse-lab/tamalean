@@ -19,8 +19,12 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Cancel
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 public import Tamalean.Metatheory.Theories.Group.Slice
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.OverParts
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 public import Tamalean.Metatheory.Theories.Builtins
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.MergedEntry
+public import Tamalean.Metatheory.Theories.ExtractingOver
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.ExtractingGroup
 public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound

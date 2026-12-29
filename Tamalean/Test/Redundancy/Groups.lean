@@ -51,7 +51,7 @@ def pairingHead : TransparentHead registry :=
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
 /-- **The group's facts**, from the table's group entry and the kernel's checks. -/
-theorem groupFacts : Group.Local registry Fun.gm Fun.gi Fun.gu :=
+theorem groupFacts : Group.PlainLocal registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (GrpT.laws theorySymbols) destructors _ _
       rfl rfl rfl)
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
@@ -88,15 +88,15 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 
 /-- The built-in criteria, from the group's slice. -/
 def criteria : RedundancyCriteria registry :=
-  slice.criteria facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+  slice.criteria facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
 
 instance : Refutation.Checker.ReductionEvidence criteria :=
-  slice.evidence facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+  slice.evidence facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 instance : Refutation.Checker.ReductionEvidenceSound criteria :=
-  slice.evidence_sound facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+  slice.evidence_sound facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- The frontend's criteria, from the table's parts. -/
@@ -156,7 +156,7 @@ def sumSlice : Slice registry [pairingHead] :=
     ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
 
 /-- **The group's facts**, from the table's group entry and the kernel's checks. -/
-theorem groupFacts : Group.Local registry Fun.gm Fun.gi Fun.gu :=
+theorem groupFacts : Group.PlainLocal registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _
       rfl rfl rfl)
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
@@ -197,7 +197,7 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 /-- The union's order closure. -/
 def order : LocalOrderClosure registry slices.tests [pairingHead] :=
   (NonCancelling.localOrderClosure registry.theory (sumR theorySymbols).theorySymbol
-      [pairingHead]).union (groupFacts.localOrderClosure [pairingHead]) disjoint
+      [pairingHead]).union (groupFacts.loc.localOrderClosure [pairingHead]) disjoint
     (fun p h => ⟨(sumSlice.notFollows p h).1.1, (sumSlice.notFollows p h).2.1⟩) (fun p h => ⟨(groupSlice.notFollows p h).1.1, (groupSlice.notFollows p h).2.1⟩) sumSlice.onLayer
     groupSlice.onLayer
 
