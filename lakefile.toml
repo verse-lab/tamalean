@@ -121,9 +121,9 @@ needs = ["henc_tally_spthy"]
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
 # "native"): the one folder where that mode is used, and whose declarations alone may depend on the
 # axioms it adds (`scripts/guards/AxiomGate.lean`).  Lean accepts those axioms only where
-# `trustEvalAsAxioms` is set: in this library and WireGuard's.  The library is the option's
-# examples on MinimalPSK; its root does not import the WireGuard example, a library of its own
-# (below).
+# `trustEvalAsAxioms` is set: in this library and the two of WireGuard.  The library is the
+# option's examples on MinimalPSK; its root does not import the WireGuard examples, each a library
+# of its own (below).
 [[lean_lib]]
 name = "Tamalean.Examples.Native"
 leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
@@ -142,6 +142,20 @@ text = true
 name = "Tamalean.Examples.Native.WireGuard"
 leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
 needs = ["wireguard_spthy"]
+
+# WireGuard over additive Diffie–Hellman: WireGuard's model with `builtins:
+# diffie-hellman-additive` (`Tamalean/Examples/Native/WireGuardAdditive/Model.lean`), a library of
+# its own as WireGuard's, outside the default targets, after `Tamalean.Examples.Native` for the
+# same reason.  It declares the file its model reads, so a change to it rebuilds the library.
+[[input_file]]
+name = "wireguard_additive_spthy"
+path = "Tamalean/Examples/Native/WireGuardAdditive/wireguard_additive.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.Native.WireGuardAdditive"
+leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
+needs = ["wireguard_additive_spthy"]
 
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
 # builds them (`testDriver`, as in Mathlib and Batteries); `lake build` does not.
