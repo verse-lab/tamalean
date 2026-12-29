@@ -2851,6 +2851,17 @@ def splitBounded (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern 
       | none => true
   | _ => true
 
+/-- **`t` is the normal form of an irreducible pattern of `irrs` written out of order**, at a table
+with a case that may keep the application (a sum's).  Such a case, evaluating a definition or a
+sort condition on `t`, writes it back as `t`, in normal form, next to that pattern, so the search
+does not evaluate it again (`evaluationMoves`). -/
+def outOfOrder (T : GTheory Sig) (irrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
+  | .func f args =>
+      match variantsOf T f args.length with
+      | some V => V.cases.any (·.mayKeep) && irrs.any fun p => normPat T p == .func f args
+      | none => false
+  | _ => false
+
 /-- **A graph source of the data is for applications of `f` in normal form**: a source whose
 goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
 source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
@@ -3825,7 +3836,8 @@ rejects a chain whose end cannot be what it is unified with (`hasImpossibleChain
 It is proposed where the search has no move on an equation (`acceptedMoves`), so a search that
 finds a proof without it takes the steps it took before, and a carrier without tables gets
 none.  It ends: a case has the constraint no more, and what it names instead are arguments of
-the application. -/
+the application, or, for a case that may keep it, the application next to an irreducible pattern
+out of order, which is not evaluated again. -/
 
 /-- `ms`, with the metavariables the definitions `defs` rename them to, link by link. -/
 def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
@@ -3840,7 +3852,8 @@ def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
 /-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
 of variants that splits more than equations (`splitVariantsOf`; not a ground equation's head),
 whose split is bounded (`splitBounded`), and to no irreducible pattern of the context as that
-resolves, where
+resolves, nor, at a table with a case that may keep the application, to the normal form of one
+(`outOfOrder`), where
 
 * the context records the equation of a metavariable `?x` with `t`, which is its definition
   (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
@@ -3867,10 +3880,11 @@ def evaluationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
       | .func _ _, .func g as =>
           (splitVariantsOf T g as.length).isSome && !rirrs.contains (.func g as)
-            && splitBounded T atoms (.func g as)
+            && !outOfOrder T rirrs (.func g as) && splitBounded T atoms (.func g as)
       | _, _ => false
     let sortTabled : Sig.GTermPattern → Bool := fun t => match res t with
       | .func g as => (sortTableOf T g as.length).any (·.forSorts) && !rirrs.contains (.func g as)
+          && !outOfOrder T rirrs (.func g as)
       | _ => false
     let asked := renamedTo defs defs.length
       (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups

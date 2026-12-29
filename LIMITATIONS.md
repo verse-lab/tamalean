@@ -36,8 +36,8 @@ nothing.
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: their redundancy criteria stop at deconstruction at
   the first argument of a commutative symbol (its table passes none of the kernel's checks for the
-  rest); the carrier has a table of variants at `mult` alone, and there is no source table over
-  every trace
+  rest); the carrier has tables of variants at `mult` and `exp` alone, and there is no source
+  table over every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
@@ -1705,11 +1705,10 @@ What it does not get:
   their own, not with the criteria.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
-- **Tables of variants at its symbols** but `mult`'s (§7.4). The carrier records none at `exp` and
-  `gmult` (its table's action is over `gmult`, and the table gives no variants there). The search
-  splits no equation at `add`, `exp` or `gmult`, and compares normal forms once both sides are
-  closed. An equation with a variable below one of them stays open where a table would have split
-  it.
+- **Tables of variants at its symbols** but `mult`'s and `exp`'s (§7.4). The carrier records none at
+  `gmult`, whose linear merge has `one`. The search splits no equation at `add` or `gmult`, and
+  compares normal forms once both sides are closed. An equation with a variable below one of them
+  stays open where a table would have split it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
@@ -1762,6 +1761,11 @@ proof written by hand):
   equations, which no procedure decides. On `f(?0, n)` equal to a name `m`, a sum for `?0`
   distributes, and each part's product is split again. Nor does the frontend prove those three
   laws of the tables for a model with this table.
+- **An action** gets Tamarin's variants of exponentiation, with a ring's zero exponent and, where it
+  distributes over an AC symbol, a base that is an application of that symbol, distributed
+  (`SymbolNormalizer.actionTableOf`); a group's over no symbol gets exactly Tamarin's five cases.
+  Its product and the symbol it distributes over must be the table's entries
+  (`SymbolNormalizer.expsAtB`, `SymbolNormalizer.overAtB`).
 - The theory's equations besides AC must be ones the table agrees on, syntactically: those its
   entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
   order of its symbol's arguments (`linPats`).

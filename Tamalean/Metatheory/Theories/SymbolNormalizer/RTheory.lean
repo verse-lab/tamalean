@@ -6,6 +6,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.RingVariants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.ActionVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
@@ -21,7 +22,7 @@ symbols are unions (`RTheory.unions`: the search matches an equation at one), an
 `NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads
 (`NormalizedEquationalTheory.lean`).  It records the
 tables of variants of the symbols with rules at the root, of the sums and of the rings' products
-(`SymbolNormalizer.variants`) and of its groups' actions (`SymbolNormalizer.actionVariants`), on
+(`SymbolNormalizer.variants`) and of its actions (`SymbolNormalizer.actionVariants`), on
 which the search splits.
 -/
 
@@ -719,7 +720,7 @@ theorem towerHead_sound : ∀ f, P.towerHead f = true →
           · exact .inr ⟨_, rfl⟩
   · cases hf
 
-/-! ## The variants of a group's action -/
+/-! ## The variants of an action -/
 
 /-- A kept symbol's application is its own normal form. -/
 theorem top_of_keepsArgs {P : SymbolNormalizer TSig} {f : TSig.FunSym} (h : P.keepsArgs f = true)
@@ -730,25 +731,10 @@ theorem top_of_keepsArgs {P : SymbolNormalizer TSig} {f : TSig.FunSym} (h : P.ke
   cases k <;> simp at hk
   exact top_kept (lookup_of_mem hm) args
 
-/-- A term is no argument of its own application. -/
-private theorem ne_func_left (f : TSig.FunSym) (t r : GTerm TSig) : t ≠ .func f [t, r] := by
-  intro h
-  have := congrArg sizeOf h
-  simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec] at this
-  omega
-
-/-- A term is no argument's argument of an application. -/
-private theorem ne_func_left_left (f g : TSig.FunSym) (a b c : GTerm TSig) :
-    a ≠ .func f [.func g [a, b], c] := by
-  intro h
-  have := congrArg sizeOf h
-  simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec] at this
-  omega
-
 theorem mem_actionVariants {V : SymbolVariants TSig} (hV : V ∈ P.actionVariants) :
-    ∃ f m i o n, P.lookup f = some (.root (.action (.group m i o) n none)) ∧
-      P.groupAtB m i o = true ∧ P.keepsArgs n = true ∧ V = SymbolNormalizer.actionTable f m o n ∧
-      V.inTheory P.isOpaque = true := by
+    ∃ f X n over, P.lookup f = some (.root (.action X n over)) ∧ P.expsAtB X = true ∧
+      P.keepsArgs n = true ∧ P.overAtB f n X over = true ∧
+      V = SymbolNormalizer.actionTableOf f X n over ∧ V.inTheory P.isOpaque = true := by
   obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_filterMap.mp hV
   dsimp only at hk
   split at hk
@@ -756,234 +742,71 @@ theorem mem_actionVariants {V : SymbolVariants TSig} (hV : V ∈ P.actionVariant
     · next hc =>
         cases hk
         simp only [Bool.and_eq_true] at hc
-        exact ⟨f, _, _, _, _, lookup_of_mem hm, hc.1.1, hc.1.2, rfl, hc.2⟩
+        exact ⟨f, _, _, _, lookup_of_mem hm, hc.1.1.1, hc.1.1.2, hc.1.2, rfl, hc.2⟩
     · cases hk
   · cases hk
 
-section Action
-
-open SymbolNormalizer (actionTable actionUnitExponent actionNeutralBase actionCollapse actionTower
-  actionIrreducible)
-open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
-
-variable {f m i o n : TSig.FunSym} (hf : P.lookup f = some (.root (.action (.group m i o) n none)))
-
-include hf in
-theorem top_groupAction (b e : GTerm TSig) :
-    P.top f [b, e] = Theories.DHMonoid.expTop f o n (Theories.DHGroup.gmul m i o) b e := by
-  rw [top_root hf]; rfl
-
-include hf in
-/-- **A normal application of a group's action** has normal arguments, an exponent other than the
-unit, and a base neither the absorbing base nor an application of the action. -/
-theorem canon_groupAction {b e : GTerm TSig} :
-    Canon P.top (.func f [b, e]) ↔ Canon P.top b ∧ Canon P.top e ∧ e ≠ .func o [] ∧
-      b ≠ .func n [] ∧ ¬ Spine.IsApp f b := by
-  rw [canon_func, top_groupAction hf]
-  constructor
-  · rintro ⟨hargs, hfix⟩
-    have he1 : e ≠ .func o [] := by
-      rintro rfl
-      rw [expTop_one] at hfix
-      exact ne_func_left _ _ _ hfix
-    have hbn : b ≠ .func n [] := by
-      rintro rfl
-      rw [expTop_neutral he1] at hfix
-      simp at hfix
-    have hba : ¬ Spine.IsApp f b := by
-      rintro ⟨b', e', rfl⟩
-      rw [expTop_exp he1] at hfix
-      split at hfix
-      · exact ne_func_left_left _ _ _ _ _ hfix
-      · simp only [GTerm.func.injEq, List.cons.injEq] at hfix
-        exact ne_func_left _ _ _ hfix.2.1
-    exact ⟨hargs b (by simp), hargs e (by simp), he1, hbn, hba⟩
-  · rintro ⟨hb, he, he1, hbn, hba⟩
-    refine ⟨fun a ha => ?_, expTop_other he1 hbn hba⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with rfl | rfl <;> assumption
-
-variable (hg : P.groupAtB m i o = true)
-
-include h hf hg in
-/-- **The covering law of a group's action's variants**, in every closed set of normal forms: the
-five cases of the action at two normal forms, with the values of the metavariables subterms of
-the arguments or the normal form of a product of two of them. -/
-theorem actionTable_coverIn :
-    (actionTable f m o n).CoverIn (norm P.top) (fun g => !P.isOpaque g) := by
-  obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
-  have tm : ∀ a b, P.top m [a, b] = Theories.DHGroup.gmul m i o a b := top_group hop
-  have ti : ∀ a, P.top i [a] = Theories.DHGroup.ginv m i o a := top_inverse hi hop
-  have tu : P.top o [] = .func o [] := top_kept hu []
-  have ht := topCanon h
-  intro Q hQ args hl hargs
-  match args, hl with
-  | [b, e], _ =>
-  have hPb := hargs b (by simp)
-  have hPe := hargs e (by simp)
-  have hb := hQ.normal b hPb
-  have he := hQ.normal e hPe
-  have hcb : Canon P.top b := hb ▸ canon_norm ht b
-  have hce : Canon P.top e := he ▸ canon_norm ht e
-  have hexp : norm P.top (.func f [b, e]) =
-      Theories.DHMonoid.expTop f o n (Theories.DHGroup.gmul m i o) b e := by
-    rw [norm_func]; simp [hb, he, top_groupAction hf]
-  by_cases he1 : e = .func o []
-  · -- the exponent is the unit
-    subst he1
-    refine ⟨actionUnitExponent o, by simp [actionTable], fun _ => b, fun _ _ => hPb, ?_⟩
-    refine ⟨by simp [actionUnitExponent, hb, he], by simp [actionUnitExponent],
-      by simp [actionUnitExponent], ?_⟩
-    simp only [actionTable, actionUnitExponent, GTermPattern.eval_metaVar]
-    rw [hexp, expTop_one, hb]
-  by_cases hbn : b = .func n []
-  · -- the base is the absorbing base
-    subst hbn
-    refine ⟨actionNeutralBase n, by simp [actionTable], fun _ => e, fun _ _ => hPe, ?_⟩
-    refine ⟨by simp [actionNeutralBase, hb, he], by simp [actionNeutralBase],
-      by simp [actionNeutralBase], ?_⟩
-    simp only [actionTable, actionNeutralBase, GTermPattern.eval_func, List.map_nil]
-    rw [hexp, expTop_neutral he1, hb]
-  by_cases hba : Spine.IsApp f b
-  · -- the base is an application of the action
-    obtain ⟨b', e', rfl⟩ := hba
-    obtain ⟨hb', he', _, hb'n, hb'a⟩ := (canon_groupAction hf).mp hcb
-    have hnb' := canon_norm_eq hb'
-    have hPb' : Q b' := hQ.sub _ _ hPb (.func (by simp) (.refl _))
-    have hPe' : Q e' := hQ.sub _ _ hPb (.func (by simp) (.refl _))
-    have hmul : norm P.top (.func m [e', e]) = Theories.DHGroup.gmul m i o e' e := by
-      rw [norm_func]; simp [canon_norm_eq he', he, tm]
-    have hcm := canon_gmul tm ti tu he' hce
-    by_cases hm : Theories.DHGroup.gmul m i o e' e = .func o []
-    · -- the tower collapses
-      refine ⟨actionCollapse f m o, by simp [actionTable], fun x => [b', e', e].getD x.val b',
-        fun x _ => ?_, ?_⟩
-      · rcases x with ⟨_ | _ | _ | _⟩ <;> simp [hPb', hPe', hPe]
-      refine ⟨by simp [actionCollapse, hb, he], ?_, by simp [actionCollapse, hb], ?_⟩
-      · simp only [actionCollapse, List.mem_singleton, forall_eq, GTermPattern.eval_func,
-          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-        simp only [List.getD_cons_succ, List.getD_cons_zero]
-        rw [hmul, hm, canon_norm_eq (canon_groupUnit tu)]
-      · simp only [actionTable, actionCollapse, GTermPattern.eval_metaVar, List.getD_cons_zero]
-        rw [hexp, expTop_exp he1, hnb']
-        split
-        · rfl
-        · contradiction
-    · -- the tower is the irreducible `f(b', e'·e)`
-      have hPF : Q (Theories.DHGroup.gmul m i o e' e) :=
-        hmul ▸ hQ.app m [e', e] (by simp [isOpaque_of_lookup hop]) (by simp [hPe', hPe])
-      refine ⟨actionTower f m, by simp [actionTable],
-        fun x => [b', e', e, Theories.DHGroup.gmul m i o e' e].getD x.val b', fun x _ => ?_, ?_⟩
-      · rcases x with ⟨_ | _ | _ | _ | _⟩ <;> simp [hPb', hPe', hPe, hPF]
-      refine ⟨by simp [actionTower, hb, he], ?_, ?_, ?_⟩
-      · simp only [actionTower, List.mem_singleton, forall_eq, GTermPattern.eval_func,
-          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-        simp only [List.getD_cons_succ, List.getD_cons_zero]
-        rw [hmul, canon_norm_eq hcm]
-      · simp only [actionTower, List.mem_cons, List.not_mem_nil,
-          or_false, forall_eq_or_imp, forall_eq, GTermPattern.eval_func,
-          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-        simp only [List.getD_cons_succ, List.getD_cons_zero]
-        exact ⟨hb, canon_norm_eq ((canon_groupAction hf).mpr ⟨hb', hcm, hm, hb'n, hb'a⟩)⟩
-      · simp only [actionTable, actionTower, GTermPattern.eval_func,
-          GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-        simp only [List.getD_cons_succ, List.getD_cons_zero]
-        rw [hexp, expTop_exp he1]
-        simp only [hm, ↓reduceIte]
-        rw [canon_norm_eq ((canon_groupAction hf).mpr ⟨hb', hcm, hm, hb'n, hb'a⟩)]
-  · -- `f(b, e)` is irreducible
-    have hirr : norm P.top (.func f [b, e]) = .func f [b, e] := by
-      rw [hexp, expTop_other he1 hbn hba]
-    refine ⟨actionIrreducible f, by simp [actionTable], fun x => [b, e].getD x.val b,
-      fun x _ => ?_, ?_⟩
-    · rcases x with ⟨_ | _ | _⟩ <;> simp [hPb, hPe]
-    refine ⟨by simp [actionIrreducible, hb, he], by simp [actionIrreducible], ?_, ?_⟩
-    · simp only [actionIrreducible, List.mem_singleton, forall_eq, GTermPattern.eval_func,
-        GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-      simp only [List.getD_cons_succ, List.getD_cons_zero]
-      exact hirr
-    · simp only [actionTable, actionIrreducible, GTermPattern.eval_func,
-        GTermPattern.eval_metaVar, List.map_cons, List.map_nil]
-      simp only [List.getD_cons_succ, List.getD_cons_zero]
-
-include h hf hg in
-/-- **The rewriting law of a group's action's variants**: an application whose exponent is the
-unit, whose base is the absorbing base, or whose base is an application of the action is
-rewritten, to its base, to the absorbing base, or down the tower, and none of them is the
-application.  The last case reads that the base is an application in normal form, the
-normal-form condition on the base pattern `f(?0, ?1)`. -/
-theorem actionTable_rewrites (hn : P.keepsArgs n = true) :
-    (actionTable f m o n).Rewrites (norm P.top) := by
-  have ht := topCanon h
-  have hidem : ∀ t, norm P.top (norm P.top t) = norm P.top t :=
-    fun t => canon_norm_eq (canon_norm ht t)
-  have ho : norm P.top (.func o []) = .func o [] := by
-    rw [norm_func]; exact top_kept (groupAt_of_check hg).2.2 []
-  have hnn : norm P.top (.func n []) = .func n [] := by
-    rw [norm_func]; exact top_of_keepsArgs hn []
-  have hexp : ∀ {b e : GTerm TSig}, norm P.top b = b → norm P.top e = e →
-      norm P.top (.func f [b, e]) =
-        Theories.DHMonoid.expTop f o n (Theories.DHGroup.gmul m i o) b e := fun hb he => by
-    rw [norm_func]; simp [hb, he, top_groupAction hf]
-  -- the base is an application of the action in normal form: down the tower
-  have htower : ∀ c : Variant TSig,
-      c.args = [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] →
-      .func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] ∈ c.normal → ∀ σ : TermValuation TSig,
-      (∀ p ∈ c.args, p ∈ c.normal → Variant.RootNormal (norm P.top) σ p) →
-      norm P.top (.func f (c.args.map fun p => norm P.top (p.eval σ))) ≠
-        .func f (c.args.map fun p => norm P.top (p.eval σ)) := by
-    intro c hargs hn σ hroot
-    have hr := hroot _ (by simp [hargs]) hn
-    simp only [Variant.RootNormal, GTermPattern.eval_func, GTermPattern.eval_metaVar,
-      List.map_cons, List.map_nil] at hr
-    simp only [hargs, List.map_cons, List.map_nil, GTermPattern.eval_metaVar,
-      GTermPattern.eval_func, hr]
-    generalize norm P.top (σ ⟨0⟩) = b' at hr ⊢
-    generalize norm P.top (σ ⟨1⟩) = e' at hr ⊢
-    have hB : norm P.top (.func f [b', e']) = .func f [b', e'] := by
-      rw [← hr, hidem]
-    rw [hexp hB (hidem _)]
-    by_cases he : norm P.top (σ ⟨2⟩) = .func o []
-    · rw [he, expTop_one]
-      exact ne_func_left _ _ _
-    · rw [expTop_exp he]
-      split
-      · exact ne_func_left_left _ _ _ _ _
-      · intro h
-        simp only [GTerm.func.injEq, List.cons.injEq, true_and] at h
-        exact ne_func_left _ _ _ h.1
-  intro c hc hk _ σ hroot
-  simp only [actionTable, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl
-  · -- the exponent is the unit: the base
-    simp only [actionTable, actionUnitExponent, List.map_cons, List.map_nil,
-      GTermPattern.eval_metaVar, GTermPattern.eval_func, ho]
-    rw [hexp (hidem _) ho, expTop_one]
-    exact ne_func_left _ _ _
-  · -- the base is the absorbing base: the absorbing base
-    simp only [actionTable, actionNeutralBase, List.map_cons, List.map_nil,
-      GTermPattern.eval_metaVar, GTermPattern.eval_func, hnn]
-    rw [hexp hnn (hidem _)]
-    by_cases he : norm P.top (σ ⟨1⟩) = .func o []
-    · rw [he, expTop_one]
-      exact fun h => by simp at h
-    · rw [expTop_neutral he]
-      exact fun h => by simp at h
-  · exact htower _ rfl (by simp [actionCollapse]) σ hroot
-  · exact htower _ rfl (by simp [actionTower]) σ hroot
-  · simp [Variant.keepsApplication, actionIrreducible, actionTable] at hk
-
-end Action
+/-- A ring's product, from the check of an action's exponents. -/
+theorem lookup_of_expsAtB {a ng z m o : TSig.FunSym}
+    (hX : P.expsAtB (.ring a ng z m o) = true) : P.lookup m = some (.ring a ng z o) := by
+  simp only [SymbolNormalizer.expsAtB] at hX
+  split at hX
+  · next hl =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hX
+      obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hX
+      exact hl
+  · cases hX
 
 include h in
-/-- **The tables of a table's group actions have their laws.** -/
+/-- **An action's exponents, from the check, have what the action needs** (`expsAtB`). -/
+theorem expsLaws_of_check {X : Exponents TSig} (hX : P.expsAtB X = true) : ExpsLaws P E X := by
+  cases X with
+  | group m i o =>
+      obtain ⟨hop, hi, hu⟩ := groupAt_of_check hX
+      exact expsLaws_group hop hi hu (group_hasGroup h hop)
+  | ring a ng z m o =>
+      have hm := lookup_of_expsAtB hX
+      obtain ⟨ha, ho, hd, har, -⟩ := h.symbols m _ hm
+      obtain ⟨hng, hz, -⟩ := h.symbols a _ ha
+      exact expsLaws_ring (hd := hd) (har := har) hm (ringOps hm ha hng hz ho)
+        (ring_eqs_sub h hm hd har) ha hng hz ho
+
+include h in
+/-- **What an action distributes over, from the check, has what the action needs** (`overAtB`). -/
+theorem overLaws_of_check {X : Exponents TSig} {n f : TSig.FunSym} {over : Option TSig.FunSym}
+    (hX : P.expsAtB X = true) (hov : P.overAtB f n X over = true) : OverLaws P E f X n over := by
+  rintro g rfl
+  simp only [SymbolNormalizer.overAtB] at hov
+  split at hov
+  · next u hl =>
+      obtain rfl : u = n := by simpa using hov
+      exact ⟨none, ⟨hl, .inl rfl⟩, (h.symbols g _ hl).2.2, fun _ h' => by cases h'⟩
+  · next u g' k i hh o a ng z m o' hl =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hov
+      obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, hha⟩, rfl⟩ := hov
+      subst hh
+      refine ⟨_, ⟨hl, .inr ⟨a, rfl⟩⟩, (h.symbols g _ hl).2.2, ?_⟩
+      rintro h' hh' x y w hx hy hw
+      cases hh'
+      have hm := lookup_of_expsAtB hX
+      obtain ⟨ha, ho, hd, har, -⟩ := h.symbols m _ hm
+      obtain ⟨hng, hz, -⟩ := h.symbols a _ ha
+      refine ⟨(sumLaws_group ha hng hz (group_hasGroup h ha)).canon _ _ hx hy, ?_⟩
+      rw [baseTop_of_lookup ha, baseTop_of_lookup ha]
+      exact ring_dist (hd := hd) (har := har) (ringOps hm ha hng hz ho) hx hy hw
+  · cases hov
+
+include h in
+/-- **The tables of a table's actions have their laws.** -/
 theorem actionVariants_sound {V : SymbolVariants TSig} (hV : V ∈ P.actionVariants) :
     V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
       V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) := by
-  obtain ⟨f, m, i, o, n, hf, hg, hn, rfl, hin⟩ := mem_actionVariants hV
-  exact ⟨(actionTable_coverIn h hf hg).cover
-      (SymbolVariants.normalClosed_of_topCanon (topCanon h) _),
-    actionTable_coverIn h hf hg, hin, actionTable_rewrites h hf hg hn⟩
+  obtain ⟨f, X, n, over, hf, hX, hn, hov, rfl, hin⟩ := mem_actionVariants hV
+  have hc := actionTableOf_coverIn (topCanon h) hf (expsLaws_of_check h hX)
+    (lookup_of_keepsArgs hn) (overLaws_of_check h hX hov)
+  exact ⟨hc.cover (SymbolVariants.normalClosed_of_topCanon (topCanon h) _), hc, hin,
+    actionTableOf_rewrites (topCanon h) hf (expsLaws_of_check h hX) (lookup_of_keepsArgs hn)
+      (overLaws_of_check h hX hov)⟩
 
 /-! ## The rewrite theory -/
 

@@ -374,6 +374,21 @@ theorem splitBounded_of_noKeep {T : GTheory Sig}
           exact splitBounded_of_table hV (hk V (List.mem_of_find?_eq_some hV)) atoms
   | .metaVar _ | .fresh _ | .const _ => rfl
 
+/-- **Over a carrier whose tables have no case that may keep the application, no pattern is out of
+order** (`outOfOrder`). -/
+theorem outOfOrder_of_noKeep {T : GTheory Sig}
+    (hk : ∀ V ∈ T.variants, ∀ c ∈ V.cases, c.mayKeep = false) (irrs : List Sig.GTermPattern)
+    (t : Sig.GTermPattern) : outOfOrder T irrs t = false := by
+  match t with
+  | .func f as =>
+      cases hV : variantsOf T f as.length with
+      | none => simp [outOfOrder, hV]
+      | some V =>
+          have hany : V.cases.any (·.mayKeep) = false := List.any_eq_false.mpr fun c hc => by
+            simp [hk V (List.mem_of_find?_eq_some hV) c hc]
+          simp [outOfOrder, hV, hany]
+  | .metaVar _ | .fresh _ | .const _ => rfl
+
 /-- **No `KU` is split before its chase over a carrier without a table of variants**
 (`kuSplit?`): the split reads the table. -/
 theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]

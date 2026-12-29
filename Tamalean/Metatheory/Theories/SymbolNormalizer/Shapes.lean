@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Action
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.RTheory
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 

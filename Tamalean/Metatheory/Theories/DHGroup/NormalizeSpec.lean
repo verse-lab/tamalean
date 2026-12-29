@@ -314,8 +314,8 @@ end Steps
 abbrev mv (i : Nat) : GTermPattern TSig := .metaVar ⟨i⟩
 
 /-- **The variants of exponentiation**: the table of its group action
-(`SymbolNormalizer.actionTable`), with the table's laws (`SymbolNormalizer.actionTable_coverIn`,
-`SymbolNormalizer.actionTable_rewrites`). -/
+(`SymbolNormalizer.actionTable`), with the table's laws (`SymbolNormalizer.actionTableOf_coverIn`,
+`SymbolNormalizer.actionTableOf_rewrites`). -/
 abbrev expVariants (S : Symbols TSig) : SymbolVariants TSig :=
   Tamalean.Engine.SymbolNormalizer.actionTable S.exp S.mult S.one S.neutral
 

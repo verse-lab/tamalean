@@ -24,9 +24,14 @@ table, as those of any theory described per symbol do.  On a model over it:
 4. **the closer of irreducible applications** refutes a product with the zero, a sum or a negation
    as an argument, but not a normal product of three atoms;
 5. **the split is bounded** as a sum's (`Search.splitBounded`): `mult(?0, ?1)` equal to a name is
-   split only once `?1` is sorted.
+   split only once `?1` is sorted; and a definition by a product is evaluated once, since its case
+   out of order writes it back next to an irreducible pattern that stands for it
+   (`Search.outOfOrder`);
+6. **the action** `exp` has a table (`SymbolNormalizer.actionTableOf`): Diffie–Hellman's five
+   cases, with the zero exponent and a base that is a product `gmult`, distributed;
+   `isFresh(exp(~5, ~6))` closes, and `exp(?0, ?1)` equal to a name splits into seven cases.
 
-Without the table the search has no move at the leaves of 2 and 3.
+Without the tables the search has no move at the leaves of 2, 3 and 6.
 -/
 
 @[expose] public section
@@ -55,6 +60,8 @@ abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def mult (a b : Pat) : Pat := .func Fun.mult [a, b]
 private def add (a b : Pat) : Pat := .func Fun.add [a, b]
 private def neg (a : Pat) : Pat := .func Fun.neg [a]
+private def exp (a b : Pat) : Pat := .func Fun.exp [a, b]
+private def gmult (a b : Pat) : Pat := .func Fun.gmult [a, b]
 
 /-- The constraints of a context are as the checker writes them. -/
 private def asWritten (ctx : Ctx S) : Bool :=
@@ -72,13 +79,14 @@ private def ends (ctx : Ctx S) : List (List String) :=
 
 /-! ## 1. The ring's product -/
 
-/-- `mult` has one table of twelve cases, of which those of a sum on the left and of two atoms out
-of order may keep the application. -/
+/-- `mult` has a table of twelve cases, of which those of a sum on the left and of two atoms out
+of order may keep the application; `exp` has one of seven (§6). -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length, V.forSorts)) =
-    [(Fun.mult, 2, 12, false)] := by decide +kernel
+    [(Fun.mult, 2, 12, false), (Fun.exp, 2, 7, false)] := by decide +kernel
 
 example : registry.theory.variants.map (·.cases.map (·.mayKeep)) =
-    [[false, false, false, true, false, true, false, false, false, false, false, false]] := by
+    [[false, false, false, true, false, true, false, false, false, false, false, false],
+      [false, false, false, false, false, false, false]] := by
   decide +kernel
 
 /-! ## 2. `isFresh(mult(~5, ~6))` -/
@@ -147,5 +155,58 @@ example : asWritten sortedLeaf = true := by decide +kernel
 
 -- `?1` is a name: the split
 #guard tags sortedLeaf == ["variants"]
+
+private def defLeaf : Ctx S :=
+  [eq (mult (fr 5) (fr 6)) (mv 2), .irreducible (.func Fun.exp [fr 7, mv 2]), .last ⟨0⟩]
+
+example : asWritten defLeaf = true := by decide +kernel
+
+-- two cases, in order and out of order; neither is evaluated again
+#guard ends defLeaf == [["defVariants"], ["defVariants"]]
+
+#guard tags (.irreducible (mult (fr 6) (fr 5)) :: defLeaf) == []
+
+/-! ## 6. The action -/
+
+private def expFresh : Ctx S := [isFresh (exp (fr 5) (fr 6)), .last ⟨0⟩]
+
+example : asWritten expFresh = true := by decide +kernel
+
+#guard tags expFresh == ["sortVariants"]
+
+#guard ends expFresh == []
+
+private def expLeaf : Ctx S := [eq (exp (mv 0) (mv 1)) (fr 5), .last ⟨0⟩]
+
+example : asWritten expLeaf = true := by decide +kernel
+
+#guard tags expLeaf == ["variants"]
+
+/-- Seven cases: the unit exponent, the zero exponent, the base `DH_neutral`, a tower that
+collapses or not, a base that is a product, and the irreducible application… -/
+example :
+    (checkReduction registry expLeaf (.variants (exp (mv 0) (mv 1)) (fr 5))).map
+      List.length = some 7 := by decide +kernel
+
+-- …the sixth distributes over the product
+#guard ((checkReduction registry expLeaf (.variants (exp (mv 0) (mv 1)) (fr 5))).bind
+    (·[5]?)).map (fun ctx => Search.eqTermList (Search.readCtx ctx)) ==
+  some [(mv 0, gmult (mv 2) (mv 3)), (gmult (exp (mv 2) (mv 1)) (exp (mv 3) (mv 1)), fr 5),
+    (exp (mv 0) (mv 1), fr 5)]
+
+-- the closer refutes an irreducible tower, product base or zero exponent
+example : irreducibleClash registry
+    [.irreducible (exp (mv 0) (.func Fun.DH_zero [])), .last ⟨0⟩] = true := by
+  decide +kernel
+
+example : irreducibleClash registry
+    [.irreducible (exp (exp (mv 0) (mv 1)) (mv 2)), .irreducible (exp (mv 0) (mv 1)),
+      .last ⟨0⟩] = true := by
+  decide +kernel
+
+example : irreducibleClash registry
+    [.irreducible (exp (gmult (mv 0) (mv 1)) (mv 2)), .irreducible (gmult (mv 0) (mv 1)),
+      .last ⟨0⟩] = true := by
+  decide +kernel
 
 end Tamalean.Test.Search.ModuleVariants

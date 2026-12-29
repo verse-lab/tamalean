@@ -35,9 +35,10 @@ one at which the table records a group gets none (`grouped`).  A ring's product 
 sum and those of the zero, a sum and a negation as an argument (`ringTable?`), with its laws in
 `Tamalean/Metatheory/Theories/SymbolNormalizer/RingVariants.lean`.
 
-A group's action over no symbol (`RootForm.action`) gives its symbol Tamarin's variants of
-exponentiation (`actionTable`, `actionVariants`), whose laws are proved once for every table too
-(`Tamalean/Metatheory/Theories/SymbolNormalizer/RTheory.lean`).
+An action (`RootForm.action`) gives its symbol Tamarin's variants of exponentiation
+(`actionTable`), with a ring's zero exponent and a base at the AC symbol it distributes over
+(`actionTableOf`, `actionVariants`), whose laws are proved once for every table too
+(`Tamalean/Metatheory/Theories/SymbolNormalizer/ActionVariants.lean`).
 -/
 
 @[expose] public section
@@ -386,16 +387,64 @@ def actionTable : SymbolVariants TSig :=
   { sym := f, arity := 2, cases := [actionUnitExponent o, actionNeutralBase n,
       actionCollapse f m o, actionTower f m, actionIrreducible f] }
 
+/-- The exponent is the zero `zr`: `f(?0, zr)` is `n`. -/
+def actionZeroExponent (zr : TSig.FunSym) : Variant TSig :=
+  { args := [.metaVar ⟨0⟩, .func zr []], result := .func n [] }
+
+/-- The base is the irreducible `g(?0, ?1)`, distributed:
+`f(g(?0, ?1), ?2) ↦ g(f(?0, ?2), f(?1, ?2))`. -/
+def actionDist (g : TSig.FunSym) : Variant TSig :=
+  { args := [.func g [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩]
+    normal := [.func g [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]
+    result :=
+      .func g [.func f [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .func f [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] }
+
 end Action
 
-/-- **The tables of variants of a table's group actions**: one per action over no symbol of a
-group of the table (`groupAtB`) whose absorbing base is kept, where the table mentions only the
-theory's symbols. -/
+/-- The case of a ring's zero exponent. -/
+def zeroExponentCases (n : TSig.FunSym) : Exponents TSig → List (Variant TSig)
+  | .group _ _ _ => []
+  | .ring _ _ zr _ _ => [actionZeroExponent n zr]
+
+/-- **The variants of an action** at `f`, of the exponents `X`, with the absorbing base `n`,
+distributing over `over`: Diffie–Hellman's five cases (`actionTable`), with a ring's zero exponent
+after the unit exponent, and a base that is an application of `over`, distributed, before the
+irreducible application. -/
+def actionTableOf (f : TSig.FunSym) (X : Exponents TSig) (n : TSig.FunSym)
+    (over : Option TSig.FunSym) : SymbolVariants TSig :=
+  { sym := f, arity := 2, cases := actionUnitExponent X.one :: zeroExponentCases n X ++
+      actionNeutralBase n :: actionCollapse f X.mult X.one :: actionTower f X.mult ::
+      over.toList.map (actionDist f) ++ [actionIrreducible f] }
+
+/-- **The exponents' product is the table's**: a group without a merge (`groupAtB`), or a ring. -/
+def expsAtB : Exponents TSig → Bool
+  | .group m i o => P.groupAtB m i o
+  | .ring a ng z m o =>
+      match P.lookup m with
+      | some (.ring a' ng' z' o') => decide (a' = a) && decide (ng' = ng) && decide (z' = z) &&
+          decide (o' = o)
+      | _ => false
+
+/-- **What the action at `f` distributes over is the table's**: no symbol, or an AC symbol with
+the unit `n`, without a merge or with the linear merge in `f`'s exponent over the ring's sum. -/
+def overAtB (f n : TSig.FunSym) (X : Exponents TSig) : Option TSig.FunSym → Bool
+  | none => true
+  | some g =>
+      match P.lookup g, X with
+      | some (.ac u none), _ => decide (u = n)
+      | some (.ac u (some (.linear g' k i h (some o)))), .ring a _ _ _ o' =>
+          decide (u = n) && decide (g' = f) && k == 2 && i == 1 && decide (h = a) && decide (o = o')
+      | _, _ => false
+
+/-- **The tables of variants of a table's actions**: one per action whose exponents' product
+(`expsAtB`) and the symbol it distributes over (`overAtB`) are the table's, whose absorbing base is
+kept, where the table mentions only the theory's symbols. -/
 def actionVariants : List (SymbolVariants TSig) :=
   P.entries.filterMap fun e => match e.2 with
-    | .root (.action (.group m i o) n none) =>
-        if P.groupAtB m i o && P.keepsArgs n && (actionTable e.1 m o n).inTheory P.isOpaque then
-          some (actionTable e.1 m o n)
+    | .root (.action X n over) =>
+        if P.expsAtB X && P.keepsArgs n && P.overAtB e.1 n X over &&
+            (actionTableOf e.1 X n over).inTheory P.isOpaque then
+          some (actionTableOf e.1 X n over)
         else none
     | _ => none
 
