@@ -20,7 +20,7 @@ meta import Tamalean.Metatheory.Theories
 * **What the model gets**: as over `diffie-hellman-additive`, its table's exempt slice of the
   redundancy criteria (the frontend says why in an info), the sources of the exposure analysis,
   and the bridge from the textbook attacker; and the tables of variants its table records at
-  `henc` and `hdec`.
+  `henc` and `hdec`; in the search, the moves of the plaintext group and the split at `hpk`.
 * **The rejections**: a symbol of the theory in an equation, and a second equational builtin.
 * **The `.spthy` reader** reads the builtin, and `certify_all_traces` proves the file's lemma.
 -/
@@ -131,6 +131,51 @@ example : nf (.func Fun.hadd [.func Fun.henc [a, .func Fun.hpk [s]],
 example : nf (.func Fun.sdec [.func Fun.senc [a, .func Fun.hdec [.func Fun.hzero [], s]],
     .func Fun.pzero []]) = a := by
   decide +kernel
+
+/-! ## The plaintext group and the kept arguments, in the search
+
+The table records the plaintext group, torsion-free, and the arguments its kept symbols keep; the
+ciphertext group, whose sum merges the ciphertexts under one key, it does not record. -/
+
+/-- The plaintext group is recorded, torsion-free, through the destructor layer of implicit
+pairing. -/
+example : registry.theory.groups.map (fun G => (G.op, registry.theory.torsionFree G)) =
+    [(Fun.padd, true)] := by
+  decide +kernel
+
+/-- `hpk` keeps its argument. -/
+example : registry.theory.keepsArgs Fun.hpk = true := by decide +kernel
+
+open Refutation Refutation.Checker
+
+private abbrev Pat := protocolSig.GTermPattern
+private def mv (n : Nat) : Pat := .metaVar ⟨n⟩
+private def isFresh (p : Pat) : Constraint protocolSig := .termCondition (.isFresh p)
+private def paddP (p q : Pat) : Pat := .func Fun.padd [p, q]
+private def hpkP (p : Pat) : Pat := .func Fun.hpk [p]
+
+/-- The tags of the moves the search accepts. -/
+private def tags (ctx : Ctx protocolSig) : List String :=
+  (Search.acceptedMoves registry {} ctx {}).map (Search.reductionTag ·.1)
+
+/-- What the search does with fuel `10`: closed, or the open leaves with their moves. -/
+private def run (ctx : Ctx protocolSig) : String :=
+  match Search.synthPlanE registry {} 10 ctx with
+  | .ok p => s!"closed: {Search.planRender p}"
+  | .error ls => String.intercalate " || " (ls.map fun l =>
+      s!"{(l.path.reverse.map (Search.reductionTag ·.move))} {
+        l.ctx.map (Search.constraintText Graph.Printer.plain)}")
+
+-- `isFresh(?x + ?y)` over plaintexts: named, then solved for `?y` (the group law)
+#guard tags [isFresh (paddP (mv 0) (mv 1))] == ["nameTerm"]
+#guard run [isFresh (paddP (mv 0) (mv 1))] ==
+  "[solveFor, nameTerm] [?1 = padd(?2, pneg(?0)), isFresh(?2)]"
+-- `?x + ?x = ~a + ~a`: its root `?x = ~a` (torsion-free)
+#guard tags [isFresh (mv 1), .eqTerm (paddP (mv 0) (mv 0)) (paddP (mv 1) (mv 1))] == ["root"]
+#guard run [isFresh (mv 1), .eqTerm (paddP (mv 0) (mv 0)) (paddP (mv 1) (mv 1))] ==
+  "[root] [?0 = ?1, isFresh(?1)]"
+-- `hpk(?x) = hpk(~a)`: split at `hpk`
+#guard tags [isFresh (mv 1), .eqTerm (hpkP (mv 0)) (hpkP (mv 1))] == ["decomposeTermEq"]
 
 end He
 
