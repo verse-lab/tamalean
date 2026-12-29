@@ -4,7 +4,6 @@ public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.Weight
 import Tamalean.Metatheory.Theories.DHGroup.Signed
-import Tamalean.Metatheory.Theories.DHGroup.Conservative
 import Tamalean.Metatheory.Theories.DHGroup.Factors
 import Tamalean.Metatheory.Theory.SortedInsertSound
 import Tamalean.Metatheory.Theory.BagCountSound
@@ -122,6 +121,11 @@ theorem weight_cancelCommon : ∀ P Q : List (GTerm TSig),
       · have ih := weight_cancelCommon ps Q
         simp only [cancelCommon, hp, ↓reduceIte, List.map_cons, List.sum_cons]
         omega
+
+/-- Cancelling against no denominator keeps the numerator. -/
+theorem cancelCommon_nil_right : ∀ P : List (GTerm TSig), cancelCommon P [] = (P, [])
+  | [] => rfl
+  | p :: ps => by simp [cancelCommon, cancelCommon_nil_right ps]
 
 /-- **The canonical pair of a signed bag** has at most its atoms, and a denominator only where
 the bag has one. -/
