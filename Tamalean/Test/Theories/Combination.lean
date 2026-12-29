@@ -14,8 +14,8 @@ public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 /-!
 # Unions of builtin theories, checked against Tamarin
 
-Three of Tamarin's builtins: xor, multiset union and Diffie–Hellman, as today's rewrite theories
-(`Xor.rtheory`, `RTheory.ofAC (acSpec₁ mun)`, `DHGroup.rtheory`), unchanged.  Each pair is combined
+Three of Tamarin's builtins: xor, multiset union and Diffie–Hellman, as rewrite theories
+(`Xor.rtheory`, the AC engine's `RTheory.ofAC (acSpec₁ mun)`, `DHGroup.rtheory`).  Each pair is combined
 by the one generic construction `joinTop` (`Engine/Theory/Join.lean`), with its certificate from
 the generic `Join.isNormalizingFor` (`Metatheory/Theory/JoinSound.lean`).  The three together, with a
 destructor equation on top, form one rewrite theory (`R3`).
@@ -305,14 +305,9 @@ example : R3.rNorm (β₀ (R3.rNorm (xor a (mun b (xor a c))))) =
 Normal construction and the origin of the attacker's knowledge read it for the model's theory
 symbols (`GTheory.LayerAtomsLaw`). -/
 
-theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top := by
-  have h := Tamalean.Metatheory.Theories.Xor.xorTop_layerAtomsClosed (TSig := sig) (xr := CFun.xor)
-    (zr := CFun.zero)
-  have he : Tamalean.Metatheory.Theories.Xor.xorLayer (TSig := sig) CFun.xor CFun.zero =
-      fun f => !X.isOpaque f := by
-    funext f; cases f <;> decide
-  rw [he] at h
-  exact h
+theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top :=
+  Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed
+    (Tamalean.Metatheory.Theories.Xor.laws _ _)
 theorem D_layer : LayerAtomsClosed (fun f => !D.isOpaque f) D.top :=
   Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed dh
 theorem M_layer : LayerAtomsClosed (fun f => !M.isOpaque f) M.top := AC.ofAC_layerAtomsClosed _

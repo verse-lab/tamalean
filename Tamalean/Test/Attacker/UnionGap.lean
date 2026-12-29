@@ -393,7 +393,7 @@ output's, and the analysis rejects the model, as it must: it has no law to follo
 /-- The open positions of the model's carrier: both arguments of the union, and those the pair
 projections reach. -/
 def unionOpen : Exposure.OpenTable protocolSig :=
-  Exposure.theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors
+  Exposure.theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors
 
 example : (unionOpen Fun.mun 0 2, unionOpen Fun.mun 1 2, unionOpen Fun.pair 0 2,
     unionOpen Fun.pair 1 2) = (true, true, true, true) := by decide

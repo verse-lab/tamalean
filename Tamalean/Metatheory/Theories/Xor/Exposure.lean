@@ -12,8 +12,8 @@ public import Mathlib.Data.List.GetD
 # The exposure law for Tamarin's xor theory with a model's destructors
 
 `Tamalean.Engine.Proof.Invariants.TheoryExposure` proves the exposure law for any certified theory with
-destructors from the theory's layer-atom law.  For Tamarin's `xor` that law is
-`xorTop_layerAtomsClosed` (the normal form keeps the summands of odd multiplicity, so it
+destructors from the theory's layer-atom law.  For Tamarin's `xor` that law is its table's
+(`rtheory_layerAtomsClosed`; the normal form keeps the summands of odd multiplicity, so it
 cancels atoms and never adds one).  A model over xor gets its exposure law from here for
 its carrier `GTheory.ofRTheory (RTheory.withDestructors (rtheory xr zr) D …)` (the base
 registry, for a model with ground equations), with the open table
@@ -35,7 +35,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (xr zr : 
 /-- The layer-atom law of `rtheory`, read with the theory's own gate. -/
 theorem rtheory_layerAtomsClosed :
     LayerAtomsClosed (fun f => !(rtheory xr zr).isOpaque f) (rtheory xr zr).top :=
-  xorTop_layerAtomsClosed
+  SymbolNormalizer.layerAtomsClosed (laws xr zr)
 
 /-- **The exposure law of Tamarin's xor theory with destructors `D`**, for the table
 `theoryOpen (rtheory xr zr) D`. -/

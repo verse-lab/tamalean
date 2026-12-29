@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Action
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 
 /-!
 # The builder's primitives, proved once
@@ -55,32 +56,6 @@ variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig
 section Cancel
 
 variable {f u : TSig.FunSym} {inT : TSig.FunSym → Bool}
-
-theorem cancel_mergeable {a b : GTerm TSig} :
-    Mergeable (Merge.cancel (TSig := TSig)) a b ↔ a = b := by
-  constructor
-  · rintro ⟨k, ha, hb⟩
-    simp only [Merge.cancel, Option.some.injEq] at ha hb
-    exact List.singleton_inj.mp (ha.trans hb.symm)
-  · rintro rfl; exact ⟨[a], rfl, rfl⟩
-
-/-- **Cancelling has the laws of a merge**: two equal atoms equal the unit by `f(x, x) = u`. -/
-theorem cancel_laws {Q : GTerm TSig → Prop}
-    (he : ((.func f [x, x], .func u []) : GTermPattern TSig × GTermPattern TSig) ∈ E) :
-    MergeLaws (Merge.cancel (TSig := TSig)) E f u inT Q where
-  equal a b hab := by
-    obtain rfl := cancel_mergeable.mp hab
-    show EquationalEq E (.func f [a, a]) (.func u [])
-    simpa using EquationalEq.equation he (fun _ => a)
-  closed _ _ _ _ _ _ h := by cases h
-  key_combine _ _ _ _ _ _ _ _ h := by cases h
-  comm _ _ _ _ _ := rfl
-  assoc a b c k _ _ _ ha hb hc := by
-    simp only [Merge.cancel, Option.some.injEq] at ha hc
-    obtain rfl := List.singleton_inj.mp (ha.trans hc.symm)
-    rfl
-  atom _ _ _ _ _ _ h := by cases h
-  layer _ _ _ _ h := by cases h
 
 /-- What a list adds up to with itself: nothing. -/
 theorem denEq_double (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u inT fun _ => True)

@@ -146,7 +146,7 @@ theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
       (RTheory.withDestructors (rtheory xr zr) D hc hd)) xr zr where
   xor := xorCarrier_withDestructors xr zr D hc hd
   canon t := Bag.canon_Nm xr zr D hd t
-  acCanon _ := rfl
+  acCanon _ := by rw [acSpec_eq xr zr]; rfl
 
 namespace CancelCarrier
 

@@ -547,10 +547,12 @@ def groupAtB (op i u : TSig.FunSym) : Bool :=
     | _ => false)
 
 /-- **The groups**: one per entry of a group without a merge whose inverse and unit are the
-group's (`groupAtB`). -/
+group's (`groupAtB`), and one per entry that cancels equal atoms with its unit kept, every element
+its own inverse. -/
 def groups : List (SymbolGroup TSig) :=
   P.entries.filterMap fun e => match e.2 with
     | .group i u none => if P.groupAtB e.1 i u then some ⟨e.1, some i, u⟩ else none
+    | .ac u (some .cancel) => if P.lookup u matches some .kept then some ⟨e.1, none, u⟩ else none
     | _ => none
 
 /-- **The tower heads**: the symbols of a group's action that distributes over no symbol. -/

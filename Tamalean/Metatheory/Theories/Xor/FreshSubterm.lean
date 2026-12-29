@@ -31,14 +31,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] (xr zr : TSig.FunSym)
 
 /-- **`xorTop` never invents a fresh atom as a subterm.** -/
-theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) :=
-  (rtheory_composable xr zr).normFreshSubterm
+theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) := by
+  rw [← rtheory_top]; exact (rtheory_composable xr zr).normFreshSubterm
 
 theorem xorNorm_normFreshSubterm : NormFreshSubterm (xorNorm (TSig := TSig) xr zr) :=
   xorTop_normFreshSubterm xr zr
 
 theorem rtheory_normFreshSubterm : NormFreshSubterm (rtheory xr zr).rNorm :=
-  xorTop_normFreshSubterm xr zr
+  (rtheory_composable xr zr).normFreshSubterm
 
 /-- A fresh atom in an xor normal form was in the term: the closed form. -/
 theorem fresh_subterm_of_xorNorm {n : Nat} (t : GTerm TSig)
@@ -58,6 +58,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem theory_normFreshSubterm (xr zr : Sig.FunSym) :
     NormFreshSubterm (theory Sig xr zr).normTerm :=
-  xorTop_normFreshSubterm xr zr
+  rtheory_normFreshSubterm xr zr
 
 end Tamalean.Metatheory.Theories.Xor

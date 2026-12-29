@@ -4,6 +4,7 @@ import Tamalean.Metatheory.Theories.Multiset.Attacker
 import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Theory.UnionNormalForm
 public import Tamalean.Metatheory.Theories.Multiset.Theory
+public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
 public import Mathlib.Data.List.GetD
 
 public section
@@ -26,11 +27,11 @@ out, Tamarin's chain step at a union (`oneElementOutStep`, in
 
 The criterion is about normal forms, and this file is what it reads of the multiset theory's:
 
-* `unionAt`: `mun` is a union of the theory's rewrite theory, `RTheory.ofAC (AC.acSpec₁ mun)`: it
-  is declared associative-commutative, and the normalizer at `mun` flattens both arguments and
-  sorts.  A model's destructor equations and ground equations are layered on that theory, and
-  keep it (`RTheory.withDestructors_unionAt`);
-* `unionCarrier`: so `mun` is a union of the theory's carrier (`GTheory.UnionCarrier`): the
+* `unionAt` (`Multiset.SymbolNormalizer`): `mun` is a union of the theory's rewrite theory, its
+  table's: it is declared associative-commutative, and the normalizer at `mun` flattens both
+  arguments and sorts.  A model's destructor equations and ground equations are layered on that
+  theory, and keep it (`RTheory.withDestructors_unionAt`);
+* `unionCarrier`: `mun` is a union of the theory's AC carrier (`GTheory.UnionCarrier`): the
   normal form of `x ++ y` is a union whose elements (`AC.bag mun`) are the elements of the
   normal forms of `x` and of `y`, each element can be taken out of a union in normal form, the
   elements of a normal form are normal forms and none is a union, the two parts of a union in
@@ -43,18 +44,12 @@ open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
 open Tamalean.Engine.Theories.Multiset
 
-/-- **`mun` is a union of the multiset theory's rewrite theory**: the one symbol it declares
-associative-commutative. -/
-theorem unionAt {TSig : GTermSignature} [Destructors TSig] (mun : TSig.FunSym) :
-    (RTheory.ofAC (AC.acSpec₁ mun)).UnionAt mun :=
-  RTheory.ofAC_unionAt _ (d := ⟨mun⟩) (by simp [AC.declFor_acSpec₁])
-
 /-- **`mun` is a union of the multiset theory's carrier.** -/
 theorem unionCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) :
     (theory Sig S).UnionCarrier S.mun :=
   GTheory.UnionCarrier.of_normTerm_eq (GTheory.ofRTheory_ofAC_normTerm (AC.acSpec₁ S.mun)).symm
-    ((unionAt S.mun).carrier
+    ((RTheory.ofAC_unionAt _ (d := ⟨S.mun⟩) (by simp [AC.declFor_acSpec₁])).carrier
       (RTheory.unionRoots _ (by simp [RTheory.rootsKeptB, RTheory.ofAC]) S.mun))
 
 end Tamalean.Metatheory.Theories.Multiset

@@ -17,7 +17,7 @@ The **xor layer** is `{xr, zr}`, exactly the heads at which `rtheory` is not arg
 The layer atoms of a term are the maximal subterms reachable through `xr`/`zr` whose head is
 not `xr`/`zr`.
 
-* `xorTop_layerAtomsClosed`: **xor normalization never invents a layer atom**, by its table
+* **xor normalization never invents a layer atom**, by its table
   (`SymbolNormalizer.layerAtomsClosed`): cancellation removes atoms; it never creates one.  The law
   passes through the destructor layer unchanged (`withDestructors_xorAtomsClosed`, via
   `destrTop_layerAtomsClosed`).  A summand's layer atoms are layer atoms of the term it was
@@ -50,7 +50,7 @@ variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 abbrev xorLayer : TSig.FunSym → Bool := fun f => !(rtheory xr zr).isOpaque f
 
 theorem xorLayer_iff {f : TSig.FunSym} : xorLayer xr zr f = true ↔ f = xr ∨ f = zr := by
-  by_cases h1 : f = xr <;> by_cases h2 : f = zr <;> simp [xorLayer, rtheory, h1, h2]
+  by_cases h1 : f = xr <;> by_cases h2 : f = zr <;> simp [xorLayer, h1, h2]
 
 theorem xorLayer_xr : xorLayer xr zr xr = true := (xorLayer_iff xr zr).mpr (.inl rfl)
 theorem xorLayer_zr : xorLayer xr zr zr = true := (xorLayer_iff xr zr).mpr (.inr rfl)
@@ -82,21 +82,13 @@ theorem xorAtoms_of_mem_xflat : ∀ (t : GTerm TSig) {e u : GTerm TSig},
       rw [xflat_atom hat, List.mem_singleton] at he
       subst he; exact hu
 
-/-- **The layer-atom law for xor**, by its table: at `xr` or `zr`, every layer atom of
-`xorTop f args` is a layer atom of some argument. -/
-theorem xorTop_layerAtomsClosed : LayerAtomsClosed (xorLayer xr zr) (xorTop xr zr) :=
-  SymbolNormalizer.rtheoryWith_layerAtomsClosed (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
-    (xorTop xr zr) (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
-    (shapeSafe_eq xr zr).symm
-
 variable (xr zr)
 
 /-- …and for xor together with any disjoint destructor set. -/
 theorem withDestructors_xorAtomsClosed (D : DestructorRules TSig)
     (hd : D.DisjointFrom (rtheory xr zr)) :
     LayerAtomsClosed (xorLayer xr zr) (destrTop (rtheory xr zr) D) :=
-  destrTop_layerAtomsClosed (rtheory xr zr) D hd
-    xorTop_layerAtomsClosed
+  destrTop_layerAtomsClosed (rtheory xr zr) D hd (SymbolNormalizer.layerAtomsClosed (laws xr zr))
 
 /-- **The collapse case, once and for all**: for a predicate transparent through the xor
 layer, `P` of the combined normal form of an xor-headed application is `P` of the normal form

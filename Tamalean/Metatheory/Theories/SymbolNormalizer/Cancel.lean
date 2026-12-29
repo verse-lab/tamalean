@@ -28,34 +28,6 @@ open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Normalization
 
 variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {op u : TSig.FunSym}
 
-/-- **A cancelling entry normalizes as xor**, whatever else the table holds. -/
-theorem top_cancel (hop : (op, .ac u (some .cancel)) ∈ P.entries) (args : List (GTerm TSig)) :
-    P.top op args = xorTop op u op args := by
-  rw [Xor.top_eq, top_of_lookup (lookup_of_mem hop), top_of_lookup (Xor.lookup_xr op u)]
-  rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
-
-theorem xorTop_of_ne {f : TSig.FunSym} (hf : f ≠ op) (args : List (GTerm TSig)) :
-    xorTop op u f args = .func f args := by
-  match args with
-  | [] => rfl
-  | [_] => rfl
-  | [_, _] => simp [xorTop, hf]
-  | _ :: _ :: _ :: _ => rfl
-
-/-- **A term canonical for the table is canonical for xor** at the cancelling entry. -/
-theorem canon_xorTop (hop : (op, .ac u (some .cancel)) ∈ P.entries) :
-    ∀ {t : GTerm TSig}, Normalization.Canon P.top t → Normalization.Canon (xorTop op u) t
-  | .fresh _, _ => trivial
-  | .const _, _ => trivial
-  | .func g bs, h => by
-      obtain ⟨hbs, hfix⟩ := canon_func.mp h
-      refine canon_func.mpr ⟨fun b hb => canon_xorTop hop (hbs b hb), ?_⟩
-      by_cases hg : g = op
-      · subst hg
-        rw [← top_cancel hop]
-        exact hfix
-      · exact xorTop_of_ne hg bs
-
 /-! ## Entries that keep every closed property -/
 
 /-- A cancelling entry, binary with a constant unit. -/
@@ -147,13 +119,13 @@ local notation "N" => norm (destrTop (rtheory P E rules h) D)
 include hc in
 /-- **The carrier's normal forms are canonical for xor** at the cancelling entry. -/
 theorem canon_withDestructors (t : Sig.GTerm) : Xor.Canon op u (N t) :=
-  (Xor.canon_iff op u _).mpr (canon_xorTop hop
+  (Xor.canon_iff op u _).mpr (canon_xorTop (lookup_of_mem hop)
     (canon_c_to_r (rtheory P E rules h) D hd (canon_norm (destrTop_topCanon _ D hc hd) t)))
 
 /-- At the cancelling entry the model's normalizer is `xorTop` on the normalized arguments. -/
 theorem norm_cancel (a b : Sig.GTerm) : N (.func op [a, b]) = xorTop op u op [N a, N b] := by
   rw [norm_func, destrTop_of_none _ D (ruleFor_of_inTheory _ D hd (isOpaque_of_mem hop))]
-  exact top_cancel hop _
+  exact top_cancel (lookup_of_mem hop) _
 
 include hc
 

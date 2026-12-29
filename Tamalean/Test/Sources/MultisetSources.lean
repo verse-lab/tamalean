@@ -81,7 +81,7 @@ example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGr
 `sdec` projects, and both components of a pair; the key of an encryption and the argument of a
 hash are closed. -/
 example : registry_exposureOpen =
-    theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors := rfl
+    theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors := rfl
 
 example :
     [registry_exposureOpen Fun.mun 0 2, registry_exposureOpen Fun.mun 1 2,
@@ -104,7 +104,7 @@ example : registry_exposureTable =
 /-- The heads the analysis reads as argument-wise: the carrier's, and the head of a ground
 equation the open table closes, of which this model has none… -/
 example : registry_exposureArgwise =
-    groundArgwise (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors registry.theory.argwise := rfl
+    groundArgwise (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors registry.theory.argwise := rfl
 
 example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f :=
   GTermSignature.forall_of_funSymbols
@@ -288,7 +288,7 @@ example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGr
 /-- The model's open table is that of its layer with the ground equation, which opens what the
 layer without it opens: a ground equation projects nothing. -/
 example : registry_exposureOpen =
-    theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) equationRules := rfl
+    theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) equationRules := rfl
 
 example : [registry_exposureOpen Fun.verify 0 3, registry_exposureOpen Fun.verify 1 3,
     registry_exposureOpen Fun.verify 2 3] = [false, false, false] := by decide
