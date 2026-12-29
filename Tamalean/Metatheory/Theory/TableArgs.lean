@@ -50,13 +50,14 @@ def splitTableOf (R : RTheory TSig) (f : TSig.FunSym) (n : Nat) :
   (R.variants.find? fun V => decide (V.sym = f) && V.arity == n).filter (!·.equationsOnly)
 
 /-- **The argument patterns of a case of the theory's tables, as the closer of irreducible
-applications reads them over every layer of further equations** (`Search.caseArgsB`): each one
-of the case's normal-form patterns at a symbol with a table of the theory that the search splits
-on (`splitTableOf`), a metavariable, or a closed pattern that is its own normal form.  Diffie–
+applications reads them over every layer of further equations** (`Search.caseArgsB`): the case
+is not marked as one that may keep the application (`Variant.mayKeep`), and each one of the
+case's normal-form patterns at a symbol with a table of the theory that the search splits on
+(`splitTableOf`), a metavariable, or a closed pattern that is its own normal form.  Diffie–
 Hellman's cases of `exp`: `exp(?0, ?1)` under the case's normal-form condition, `?0`, `one`,
 `DH-neutral`. -/
 def caseArgsB (R : RTheory TSig) (c : Variant TSig) : Bool :=
-  c.args.all fun p =>
+  !c.mayKeep && c.args.all fun p =>
     if c.normal.contains p then
       match p with
       | .func g qs => (R.splitTableOf g qs.length).isSome

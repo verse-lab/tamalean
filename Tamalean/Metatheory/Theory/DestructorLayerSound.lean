@@ -996,7 +996,7 @@ values' normal forms (`norm_c_constructor`), which the rule matches (`dmatchList
 application reduces to the right-hand side, which is not it (`match_result_ne`). -/
 theorem destrTop_ruleVariants_rewrites {r : GRewriteRule TSig} (hr : r ∈ D.rules) :
     (GroundRules.ruleVariants r).Rewrites (norm (destrTop R D)) := by
-  intro c hc' hk σ _
+  intro c hc' hk _ σ _
   simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hc'
   rcases hc' with rfl | rfl
   · -- the rule's case: the application reduces

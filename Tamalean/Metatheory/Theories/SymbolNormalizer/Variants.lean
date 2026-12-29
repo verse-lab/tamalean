@@ -12,15 +12,15 @@ The tables of variants of a table's rules at the root (`SymbolNormalizer.variant
 rewrite theory records them with (`RTheory.variants`), for every table with its laws
 (`LawfulSymbolNormalizer`):
 
-* the covering law in every closed set of normal forms (`variants_coverIn`): on normal arguments
+* the covering law in every closed set of normal forms (`rootTable_coverIn`): on normal arguments
   the first rule that matches gives the result, a normal form by the rule's law
   (`RootLaws.normal`), at the values of the match, subterms of the arguments; where none matches
   the application is a normal form;
-* the rewriting law (`variants_rewrites`): the normal forms of a rule's argument patterns, those
+* the rewriting law (`rootTable_rewrites`): the normal forms of a rule's argument patterns, those
   that are applications normal at their roots, are the patterns at normal values, since below
   their roots only symbols normalization leaves alone occur; so the rule matches, the first rule
   that matches rewrites, and its two sides are apart (`apart_sound`);
-* only the theory's symbols (`variants_inTheory`).
+* only the theory's symbols, which `rootTable?` checks.
 -/
 
 @[expose] public section
@@ -235,23 +235,20 @@ theorem metas_argMetas {n : Nat} {m : TermMetaId} :
 variable {P : SymbolNormalizer TSig} {E rules : Equations TSig}
   (h : LawfulSymbolNormalizer P E rules) (ht : TopCanon P.top)
 
-/-- What a table of `SymbolNormalizer.variants` is: the table of a symbol's rules at the root, at
-its declared arity, which passes the checks. -/
-theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
-    ∃ f rs, P.lookup f = some (.root (.rules rs)) ∧ V = rootTable P f (TSig.funArity f) rs ∧
-      rs.all (fun e => isApp e.1) = true ∧
+/-- What a table of a symbol's rules at the root is: the table at its declared arity, which
+passes the checks. -/
+theorem rootTable?_spec {f : TSig.FunSym} {rs : List (GTermPattern TSig × GTermPattern TSig)}
+    {V : SymbolVariants TSig} (hV : rootTable? P f rs = some V) :
+    V = rootTable P f (TSig.funArity f) rs ∧ rs.all (fun e => isApp e.1) = true ∧
       (firingRules f (TSig.funArity f) rs).all (ruleOk P) = true ∧
       V.inTheory P.isOpaque = true := by
-  obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_filterMap.mp hV
-  match k, hk with
-  | .root (.rules rs), hk =>
-      simp only [rootTable?] at hk
-      split at hk
-      · rename_i hc
-        cases hk
-        simp only [Bool.and_eq_true] at hc
-        exact ⟨f, rs, lookup_of_mem hm, rfl, hc.1.1, hc.1.2, hc.2⟩
-      · cases hk
+  simp only [rootTable?] at hV
+  split at hV
+  · rename_i hc
+    cases hV
+    simp only [Bool.and_eq_true] at hc
+    exact ⟨rfl, hc.1.1, hc.1.2, hc.2⟩
+  · cases hV
 
 /-- Every metavariable of a rule's case is one of the rule's left side. -/
 theorem metas_ruleVariant {e : GTermPattern TSig × GTermPattern TSig} {f : TSig.FunSym}
@@ -274,9 +271,10 @@ include h ht in
 /-- **The covering law** of a table of a symbol's rules at the root, in every closed set of normal
 forms: the case of the first rule that matches, at the values of the match, or the case where
 none does, at the arguments. -/
-theorem variants_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
-    (hV : V ∈ SymbolNormalizer.variants P) : V.CoverIn (norm P.top) inTh := by
-  obtain ⟨f, rs, hl, rfl, happ, hok, -⟩ := mem_variants hV
+theorem rootTable_coverIn {f : TSig.FunSym} {rs : List (GTermPattern TSig × GTermPattern TSig)}
+    (hl : P.lookup f = some (.root (.rules rs))) (inTh : TSig.FunSym → Bool)
+    {V : SymbolVariants TSig} (hV : rootTable? P f rs = some V) : V.CoverIn (norm P.top) inTh := by
+  obtain ⟨rfl, happ, hok, -⟩ := rootTable?_spec hV
   intro Q hQ args hlen hargs
   have hnorm : ∀ a ∈ args, norm P.top a = a := fun a ha => hQ.normal a (hargs a ha)
   have hcanon : ∀ a ∈ args, Canon P.top a := fun a ha =>
@@ -361,10 +359,11 @@ include h ht in
 /-- **The rewriting law** of a table of a symbol's rules at the root: the arguments of a rule's
 case, normalized, are its patterns at normal values, so a rule matches, and the first one that
 does rewrites the application to its right side, apart from its left. -/
-theorem variants_rewrites {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
-    V.Rewrites (norm P.top) := by
-  obtain ⟨f, rs, hl, rfl, happ, hok, -⟩ := mem_variants hV
-  intro c hc hk σ hroot
+theorem rootTable_rewrites {f : TSig.FunSym} {rs : List (GTermPattern TSig × GTermPattern TSig)}
+    (hl : P.lookup f = some (.root (.rules rs))) {V : SymbolVariants TSig}
+    (hV : rootTable? P f rs = some V) : V.Rewrites (norm P.top) := by
+  obtain ⟨rfl, happ, hok, -⟩ := rootTable?_spec hV
+  intro c hc hk _ σ hroot
   simp only [rootTable, List.mem_append, List.mem_map, List.mem_singleton] at hc
   rcases hc with ⟨e, he, rfl⟩ | rfl
   · obtain ⟨heR, hfF⟩ := List.mem_filter.mp he
@@ -426,16 +425,5 @@ theorem variants_rewrites {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer
     intro heq
     exact apart_sound b'.val e'.1 e'.2 hok'.1.2 (hev.trans heq.symm)
   · simp [Variant.keepsApplication, keepVariant, rootTable] at hk
-
-include h ht in
-/-- **The laws a rewrite theory records its tables with** (`RTheory.variants`), for the tables of
-`SymbolNormalizer.variants`. -/
-theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
-    V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
-      V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) :=
-  ⟨(variants_coverIn h ht (fun f => !P.isOpaque f) hV).cover
-      (SymbolVariants.normalClosed_of_topCanon ht _),
-    variants_coverIn h ht _ hV, (mem_variants hV).choose_spec.choose_spec.2.2.2.2,
-    variants_rewrites h ht hV⟩
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer

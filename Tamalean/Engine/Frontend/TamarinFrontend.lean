@@ -149,9 +149,10 @@ Surface conventions:
   trace.  The parts and their checks are `T`'s, proved once with `T`, where it has them (a
   `TableParts T` instance), and else decided for the model.  It gets no source table, and the tables
   of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
-  table rewrites at the root by rules, `SymbolNormalizer.variants`), without the theorems about them
-  that completeness reads (`emitCarrierLaws`).  Not supported yet: a second base theory beside `T`,
-  and a base theory `T` with attacker rules;
+  table rewrites at the root by rules and at its sums with a unit and no group,
+  `SymbolNormalizer.variants`), without the theorems about them that completeness reads
+  (`emitCarrierLaws`).  Not supported yet: a second base theory beside `T`, and a base theory `T`
+  with attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
