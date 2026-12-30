@@ -35,11 +35,13 @@ nothing.
   and additively homomorphic encryption (`builtins: additive-homomorphic-encryption`, neither),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements, or over additively homomorphic encryption: their
-  redundancy criteria stop at deconstruction at the first argument of a commutative symbol (their
-  tables pass none of the kernel's checks for the rest); the module's carrier has tables of
-  variants at `mult`, `gmult` and `exp` alone, and there is no source table over every trace
-  ([§7.3](#73-the-module-as-a-builtin), [§7.5](#75-additively-homomorphic-encryption-as-a-builtin)).
+- Models over the module of group elements: the carrier has tables of variants at `mult`, `gmult`
+  and `exp` alone, and there is no source table, neither over every trace nor for the traces the
+  criteria keep ([§7.3](#73-the-module-as-a-builtin)).
+- Models over additively homomorphic encryption: their redundancy criteria stop at deconstruction
+  at the first argument of a commutative symbol (their table passes none of the kernel's checks for
+  the rest), and there is no source table over every trace
+  ([§7.5](#75-additively-homomorphic-encryption-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -429,7 +431,7 @@ Limits of the tables:
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
   models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too, and so
-  does the module of group elements, which has no table at all. A destructor layer with ground equations (`builtins: signing`)
+  does the module of group elements, which has criteria but no table at all. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -1706,22 +1708,23 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the layer-atom law of the module's table
   (`NormalizedEquationalTheory.layerAtomsClosed`);
+- the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
+  not following themselves (`DHModule.DeductionRequirements.criteriaOfCheck`): sound with no gap
+  left for a theory whose symbols are the module's, which the kernel checks at the model with the
+  model's rules (`holds_iff_module`), so `certify` searches the traces they keep. Where a check
+  fails, the model gets its table's slices instead (its table parts, `TableParts`), and the frontend
+  says so in an info. On `Tamalean/Examples/DHModule` it proves `ni_agreement_init`; forward
+  secrecy still needs its helper `honest_key_secret`, as over every trace;
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
   swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
   `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
-  evidence, which the frontend declares for the bridge alone. The model's lemmas are stated against the textbook attacker, as every model's are.
+  evidence, which comes with the criteria. The model's lemmas are stated against the textbook attacker, as every model's are.
 
 What it does not get:
 
-- **Redundancy criteria beyond the commutative criterion.** The module's table passes none of the
-  kernel's checks (its entries at `gmult` are no primitive the check recognizes), so the model gets
-  the table's exempt slice (its table parts, proved once with the builtin, `TableParts`): the
-  criteria up to deconstruction at the first argument of a commutative symbol, with the layer-atom
-  law alone and no order closure. The
-  frontend says so in an info. Normal construction's requirements for the bridge are declared on
-  their own, not with the criteria.
-- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
-  model has no source table; its sources are the exposure analysis's.
+- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, and
+  the frontend computes no table for the traces the criteria keep either; the model's sources are
+  the exposure analysis's.
 - **Tables of variants at its symbols** but `mult`'s, `gmult`'s and `exp`'s (§7.4). The search
   splits no equation at `add`, and compares normal forms once both sides are closed. An equation
   with a variable below it stays open where a table would have split it.
@@ -1916,8 +1919,8 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-additive`) | its table's exempt slice: up to deconstruction at the first argument of a commutative symbol (an info says why) | ✓ | the exposure analysis's, over every trace |
-| additively homomorphic encryption (`additive-homomorphic-encryption`) | as for the module | ✓ | as for the module |
+| the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
+| additively homomorphic encryption (`additive-homomorphic-encryption`) | its table's exempt slice: up to deconstruction at the first argument of a commutative symbol (an info says why) | ✓ | the exposure analysis's, over every trace |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):

@@ -10,8 +10,10 @@ meta import Tamalean.Examples.DHModule.Model
 Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`)
 passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
-(`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
-traces the criteria keep.
+(`NormalForm.ClosureGap`, `NormalForm.OrderGap`), its lemmas over every trace may be proved over the
+traces the criteria keep.  Both gaps are proved for a theory whose symbols are the module's, so
+the case study's soundness has no hypothesis (`holds_iff_module`), and `certify` proves a lemma
+with the criteria the frontend declares.
 -/
 
 public section
@@ -113,14 +115,6 @@ info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_o
 #guard_msgs in
 #print axioms Requirements.closureCoreSwap_of_others
 
-/-- The same, with `OrderGap`'s core narrowed to conclusions with a fresh name (`OrderCoreRest`). -/
-example (h₁ : ClosureCoreSwapAt registry requirements.tests
-      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
-    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
-    (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_rest moduleCarrier (by decide +kernel) [head] h₁ h₂
-    constructionLaws hb
-
 /--
 info: 'Tamalean.Metatheory.Theories.NormalForm.orderCore_of_rest' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
@@ -174,38 +168,27 @@ theorem outside : ClosureCoreSwapAt registry requirements.tests
     fun g => ¬ ModSym theorySymbols g :=
   requirements.closureCoreSwapAt_outside fun g hg => (inT_or_modSym g).resolve_right hg
 
-/-- The same, with the closures at `mult` and `exp` proved from the cores at `add` and `gmult`. -/
-example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
-    (hgm : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.gmult))
-    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
-    (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_exp fullCarrier (fun _ h => by
+/-- The theory's symbols are the module's. -/
+theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true) :
+    ModSym theorySymbols g := by
+  refine (inT_or_modSym g).resolve_left fun h => ?_
+  rw [h] at hg
+  cases hg
+
+/-- **Soundness, with no gap left**: over the case study, a bridgeable lemma holds over every
+trace iff it holds over the traces the criteria keep. -/
+example {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_module fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] hadd hgm outside h₂ constructionLaws hb
+    (by decide +kernel) [head] modSyms constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add_gmult' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_module' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_add_gmult
-
-/-- The same, with the cores at every symbol of the module proved. -/
-example (h₁ : ClosureCoreSwapAt registry requirements.tests fun g => ¬ ModSym theorySymbols g)
-    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
-    (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_outside fullCarrier (fun _ h => by
-      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] h₁ h₂ constructionLaws hb
-
-/--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_outside' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_outside
+#print axioms DeductionRequirements.holds_iff_module
 
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
@@ -261,5 +244,13 @@ info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axi
 -/
 #guard_msgs in
 #print axioms constructionLaws
+
+/-! The frontend declares the criteria for the model (`registryModuleRequirements`), and `certify`
+proves its agreement lemma over the traces they keep. -/
+
+example : HasRedundancyCriteria registry := inferInstance
+
+theorem ni_agreement_init : Lemmas.ni_agreement_init := by
+  certify
 
 end Tamalean.Test.Theories.DHModuleDeduction
