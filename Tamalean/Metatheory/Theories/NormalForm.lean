@@ -5,6 +5,10 @@ public import Tamalean.Metatheory.Theories.NormalForm.Mode
 public import Tamalean.Metatheory.Theories.NormalForm.ModeKept
 public import Tamalean.Metatheory.Theories.NormalForm.OrderRest
 public import Tamalean.Metatheory.Theories.NormalForm.Closures
+public import Tamalean.Metatheory.Theories.NormalForm.Group
+public import Tamalean.Metatheory.Theories.NormalForm.GroupNeg
+public import Tamalean.Metatheory.Theories.NormalForm.GroupSum
+public import Tamalean.Metatheory.Theories.NormalForm.RingProduct
 
 /-!
 # A subset of Tamarin's normal-form tests over any theory
