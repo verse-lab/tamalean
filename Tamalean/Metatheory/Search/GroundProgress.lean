@@ -458,7 +458,7 @@ theorem leafCloses_of_irreducibleSide {registry : GRuleRegistry Sig} [RegistryCa
 
 /-- **The search proposes the decomposition of an equation that fails whose sides two irreducible
 applications of one symbol and arity denote** (`irreducibleEq`), the ones it finds
-(`irreducibleCover`). -/
+(`irreducibleCover`), where the context lacks an equation of their arguments (`heldEq`). -/
 theorem irreducibleEq_mem_variantEquationMoves {registry : GRuleRegistry Sig}
     [RegistryCarrier registry] {ctx : Ctx Sig}
     {memo : Memo Sig} {l r : Sig.GTermPattern} {f : Sig.FunSym} {is js : List Sig.GTermPattern}
@@ -472,7 +472,10 @@ theorem irreducibleEq_mem_variantEquationMoves {registry : GRuleRegistry Sig}
     (hcr : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) r =
         some (.func f js))
-    (hlen : is.length = js.length) :
+    (hlen : is.length = js.length)
+    (hnew : (is.zip js).any (fun e => !heldEq registry.theory
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) ctx
+        e.1 e.2) = true) :
     Reduction.irreducibleEq l r (.func f is) (.func f js) ∈
       variantEquationMoves registry ctx memo := by
   have hv : registry.theory.variants.isEmpty = false := by
@@ -483,7 +486,7 @@ theorem irreducibleEq_mem_variantEquationMoves {registry : GRuleRegistry Sig}
   simp only [hv, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_left _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨(l, r),
     List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hpair, by simpa [equated] using hne⟩, ?_⟩))
-  simp [hcl, hcr, hlen]
+  simpa [hcl, hcr, hlen] using hnew
 
 /-- **The search accepts the decomposition of two irreducible applications of one symbol, or the
 leaf has every equation of their arguments.** -/
@@ -788,8 +791,9 @@ theorem tabled_of_sameValue {registry : GRuleRegistry Sig} [RegistryCarrier regi
 
 /-- **Two irreducible applications of one symbol that the sides of an equation that fails are**:
 the search's decomposition of them (`irreducibleEq`) is a move, or the leaf has every equation of
-their arguments, one of which fails, and is smaller (`ih`): where none fails, the applications are
-`equated`, by congruence (`equated_func_congr`), and so are the sides. -/
+their arguments, as the checker writes it or after its definitions (`heldEq`), one of which fails,
+and is smaller (`ih`): where none fails, the applications are `equated`, by congruence
+(`equated_func_congr`), and so are the sides. -/
 theorem groundSameHead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {Res : Prop} {G : GroundRules Sig.toGTermSignature}
@@ -818,16 +822,25 @@ theorem groundSameHead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   have hne' : equated registry (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) a b = false := by
     rw [← ctxDefs_readCtx]; exact hne
-  rcases irreducibleEq_accept_or (registry := registry)
-    (D := D) (next := next) hpair hi hj hlen hsl hsr with
-    ⟨m, hacc⟩ | hall
-  · exact absurd hm (acceptedMoves_ne_nil_of_variantEquation
-      (irreducibleEq_mem_variantEquationMoves hpair hne' hvar hca hcb hlen) hacc)
-  · have hmap : ∀ {cs : List Sig.GTermPattern}, resolvedIn registry ctx (.func f cs) =
-        .func f (cs.map (resolvedIn registry ctx)) := fun {cs} => resolveN_func_map _ f cs
-    by_cases hfail : ∃ x ∈ is.zip js, equated registry (ctxDefs registry.theory (readCtx ctx))
-        ((ctxDefs registry.theory (readCtx ctx)).length + 1) x.1 x.2 = false
-    · obtain ⟨x, hx, hxf⟩ := hfail
+  have hmap : ∀ {cs : List Sig.GTermPattern}, resolvedIn registry ctx (.func f cs) =
+      .func f (cs.map (resolvedIn registry ctx)) := fun {cs} => resolveN_func_map _ f cs
+  by_cases hfail : ∃ x ∈ is.zip js, equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) x.1 x.2 = false
+  · obtain ⟨x, hx, hxf⟩ := hfail
+    have h₁ : sizeOf (resolvedIn registry ctx x.1) < sizeOf a := by
+      rw [← hia, hmap]
+      exact sizeOf_lt_func (List.mem_map_of_mem (List.of_mem_zip hx).1)
+    have h₂ : sizeOf (resolvedIn registry ctx x.2) < sizeOf b := by
+      rw [← hjb, hmap]
+      exact sizeOf_lt_func (List.mem_map_of_mem (List.of_mem_zip hx).2)
+    by_cases hnew : (is.zip js).any (fun e => !heldEq registry.theory
+        (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) ctx
+          e.1 e.2) = true
+    · rcases irreducibleEq_accept_or (registry := registry)
+        (D := D) (next := next) hpair hi hj hlen hsl hsr with
+        ⟨m, hacc⟩ | hall
+      · exact absurd hm (acceptedMoves_ne_nil_of_variantEquation
+          (irreducibleEq_mem_variantEquationMoves hpair hne' hvar hca hcb hlen hnew) hacc)
       -- the leaf has the arguments' equation as the checker writes it: their patterns have no
       -- destructor, so it fails as theirs does and is no larger (`GroundHeads.size`)
       have hargs : ∀ {cs : List Sig.GTermPattern}, Constraint.irreducible (.func f cs) ∈ ctx →
@@ -839,20 +852,41 @@ theorem groundSameHead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       obtain ⟨a', b', hin', heq', hsa, hsb⟩ := eqTerm_of_toNormal_mem hG.size
         (hargs hi _ (List.of_mem_zip hx).1) (hargs hj _ (List.of_mem_zip hx).2) (hall x hx)
       refine ih a' b' hin' (heq'.trans hxf) ?_
-      have h₁ : sizeOf (resolvedIn registry ctx x.1) < sizeOf a := by
-        rw [← hia, hmap]
-        exact sizeOf_lt_func (List.mem_map_of_mem (List.of_mem_zip hx).1)
-      have h₂ : sizeOf (resolvedIn registry ctx x.2) < sizeOf b := by
-        rw [← hjb, hmap]
-        exact sizeOf_lt_func (List.mem_map_of_mem (List.of_mem_zip hx).2)
       omega
-    · simp only [not_exists, not_and, Bool.not_eq_false] at hfail
-      have hc := equated_func_congr (registry := registry) f hlen hfail
-      have := equated_resolveN (registry := registry) (ctx := readCtx ctx) (.func f is) (.func f js)
-      simp only [resolvedIn] at hia hjb
-      rw [hia, hjb, hc] at this
-      rw [this] at hne
-      cases hne
+    -- the search left the decomposition out: the leaf has the failing equation of `x` after its
+    -- definitions (`heldEq`), with sides of the same size
+    have hheld : heldEq registry.theory
+        (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) ctx
+          x.1 x.2 = true := by
+      by_contra hc
+      exact hnew (List.any_eq_true.mpr ⟨x, hx, by simpa using hc⟩)
+    have hxf' := hxf
+    simp only [equated, ctxDefs_readCtx, Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hxf'
+    simp only [heldEq, Bool.or_eq_true, beq_iff_eq, List.any_eq_true] at hheld
+    rcases hheld with (h | h) | ⟨c, hc, hcm⟩
+    · exact absurd h hxf'.1
+    · rw [hxf'.2] at h; cases h
+    split at hcm
+    · rename_i p q
+      have hin : Constraint.eqTerm p q ∈ readCtx ctx := Ctx.mem_expand_of_mem hc rfl
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcm
+      rcases hcm with ⟨hp, hq⟩ | ⟨hp, hq⟩
+      · refine ih p q hin ?_ ?_
+        · rw [← hxf]; simp only [equated, ctxDefs_readCtx, hp, hq]
+        · simp only [resolvedIn, ctxDefs_readCtx, hp, hq] at h₁ h₂ ⊢
+          omega
+      · refine ih p q hin ?_ ?_
+        · rw [← hxf, equated_comm]; simp only [equated, ctxDefs_readCtx, hp, hq]
+        · simp only [resolvedIn, ctxDefs_readCtx, hp, hq] at h₁ h₂ ⊢
+          omega
+    · cases hcm
+  · simp only [not_exists, not_and, Bool.not_eq_false] at hfail
+    have hc := equated_func_congr (registry := registry) f hlen hfail
+    have := equated_resolveN (registry := registry) (ctx := readCtx ctx) (.func f is) (.func f js)
+    simp only [resolvedIn] at hia hjb
+    rw [hia, hjb, hc] at this
+    rw [this] at hne
+    cases hne
 
 /-- **An equation that fails, one side of which is an application of a rule head, has a move, is
 closed, or is a residual case** (`GroundResidual`, which `hground` reads as the result `Res`, or

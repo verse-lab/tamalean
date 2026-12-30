@@ -3673,6 +3673,16 @@ def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
     | .func _ _ => sameValue T (res t) (res p)
     | _ => false
 
+/-- **The context has the equation of `a` and `b` already**, after the definitions `res`: the
+two are one pattern there or the open comparison equates them, or they are the sides, in either
+order, of an equation of `ctx`. -/
+def heldEq (T : GTheory Sig) (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (a b : Sig.GTermPattern) : Bool :=
+  res a == res b || openEq T (res a) (res b) || ctx.any fun c => match c with
+    | .formula (.atom true (.mEq p q)) =>
+        (res p == res a && res q == res b) || (res p == res b && res q == res a)
+    | _ => false
+
 mutual
 
 /-- **The applications at which the occurs check stops on its way to `?x`** in a pattern: the
@@ -3722,8 +3732,9 @@ def groupTargets (T : GTheory Sig) (ps : List Sig.GTermPattern) : List Sig.GTerm
 
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
-`irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
-`variants` on each side that resolves to an
+`irreducibleEq` when both sides denote irreducible applications of one symbol and the context
+lacks an equation of their arguments (`heldEq`), and otherwise `variants` on each side that
+resolves to an
 application with a table of variants that no irreducible pattern covers yet, once per path and
 side (`Memo.variantSplit`), where the split is bounded (`splitBounded`).  None under a carrier
 without tables.
@@ -3780,7 +3791,11 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
     let decompositions := pending.filterMap fun (l, r) =>
       match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
       | some (.func f as), some (.func g bs) =>
-          if f == g && as.length == bs.length then
+          -- a decomposition whose argument equations the context has already, after its
+          -- definitions, is left out: its case has the context's solutions, and a failing
+          -- argument equation is the context's own, which the moves on it cover
+          if f == g && as.length == bs.length
+              && (as.zip bs).any (fun e => !heldEq T res ctx e.1 e.2) then
             some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
           else none
       | _, _ => none

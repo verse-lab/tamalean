@@ -31,7 +31,10 @@ table, as those of any theory described per symbol do.  On a model over it:
    cases, with the zero exponent and a base that is a product `gmult`, distributed;
    `isFresh(exp(~5, ~6))` closes, and `exp(?0, ?1)` equal to a name splits into seven cases;
 7. **the group's product** `gmult` has a table (`SymbolNormalizer.acTable?`): the six cases of a
-   sum, the linear merge, and with `one` an atom merging with its power or with itself.
+   sum, the linear merge, and with `one` an atom merging with its power or with itself;
+8. **two irreducible exponentiations are decomposed once** where the context defines their
+   exponents: once it has the equation of the exponents after its definitions, the decomposition
+   adds nothing and is not taken again (`Search.heldEq`).
 
 Without the tables the search has no move at the leaves of 2, 3, 6 and 7.
 -/
@@ -244,5 +247,23 @@ example : irreducibleClash registry [.irreducible (gmult (mv 0) (mv 0)), .last �
 
 example : irreducibleClash registry [.irreducible (gmult (mv 0) (mv 1)), .last ⟨0⟩] = false := by
   decide +kernel
+
+/-! ## 8. A decomposition the context has -/
+
+/-- `exp(~7, ?1)` and `exp(~7, ?2)` irreducible, with `?1` and `?2` defined by products, which
+the normal-form conditions keep, and the equation of the two after the definitions. -/
+private def towerLeaf : Ctx S :=
+  [eq (exp (fr 7) (mult (mv 3) (fr 5))) (exp (fr 7) (mult (fr 5) (fr 6))),
+    eq (mv 1) (mult (mv 3) (fr 5)), eq (mv 2) (mult (fr 5) (fr 6)),
+    .irreducible (exp (fr 7) (mv 1)), .irreducible (exp (fr 7) (mv 2)), .last ⟨0⟩]
+
+example : asWritten towerLeaf = true := by decide +kernel
+
+#guard (tags towerLeaf).contains "irreducibleEq"
+
+-- the decomposition adds `?1 = ?2`, which the substitutions of `?1` and `?2` write as the
+-- context's own equation of the exponents: it is not taken again
+#guard !(tags (eq (mult (mv 3) (fr 5)) (mult (fr 5) (fr 6)) :: towerLeaf)).contains
+  "irreducibleEq"
 
 end Tamalean.Test.Search.ModuleVariants
