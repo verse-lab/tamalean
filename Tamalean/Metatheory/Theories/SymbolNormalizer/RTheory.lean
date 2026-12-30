@@ -5,7 +5,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.SumVariants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.RingVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
@@ -20,7 +20,7 @@ From `LawfulSymbolNormalizer` alone: `SymbolNormalizer.top` is canonical on cano
 symbols are unions (`RTheory.unions`: the search matches an equation at one), and
 `NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads
 (`NormalizedEquationalTheory.lean`).  It records the
-tables of variants of the symbols with rules at the root and of the sums
+tables of variants of the symbols with rules at the root, of the sums and of the rings' products
 (`SymbolNormalizer.variants`) and of its groups' actions (`SymbolNormalizer.actionVariants`), on
 which the search splits.
 -/

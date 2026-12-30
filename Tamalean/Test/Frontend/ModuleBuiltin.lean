@@ -123,19 +123,25 @@ example : registryTextbook.requirements = registryDestructorConstructions := rfl
 
 example : NormalConstruction.Requirements registry := registryNormalConstruction
 
-/-! The laws of the carrier the completeness proofs read, as for every model (`emitCarrierLaws`):
-its tables, of the module's symbols none, the shape law, genericity, that it keeps names and
-the heads of its tables. -/
+/-! The laws of the carrier the completeness proofs read, where they elaborate (`emitCarrierLaws`):
+the shape law, genericity and that it keeps names.  The carrier's one table, of the ring's product
+`*`, has cases whose normal-form patterns are sums and negations, at which the carrier has no
+table, so the frontend proves none of the laws of its tables. -/
 
-example : Refutation.Search.TableLaws registry := registry_tableLaws
 example : Refutation.Search.SearchFacts registry := registry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 example : GTheory.NamesKept registry.theory := registry_namesKept
-example : GTheory.TableHeadsKept registry.theory := registry_tableHeads
+
+/-- error: Unknown identifier `registry_tableLaws` -/
+#guard_msgs in
+example : Refutation.Search.TableLaws registry := registry_tableLaws
+/-- error: Unknown identifier `registry_tableHeadsTabled` -/
+#guard_msgs in
 example : GTheory.TableHeadsTabled registry.theory := registry_tableHeadsTabled
 
-/-- The carrier records no table of variants. -/
-example : registry.theory.variants = [] := by decide +kernel
+/-- The carrier's table of variants: the ring's product, with twelve cases. -/
+example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
+    [(Fun.mult, 2, 12)] := by decide +kernel
 
 /-! ## What the terms parse to and normalize to -/
 

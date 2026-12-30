@@ -28,8 +28,8 @@ without a merge, or with a linear merge into a kept symbol `g`, every merge yiel
 `g`, so past the unit on either side the sum is an irreducible sum or an application of `g`
 (`sortTable_coverIn`), never a name.
 
-With the tables of rules at the root (`Variants.lean`), every table of `SymbolNormalizer.variants`
-has the laws (`variants_sound`).
+With the tables of rules at the root (`Variants.lean`) and of a ring's product
+(`RingVariants.lean`), every table of `SymbolNormalizer.variants` has the laws (`variants_sound`).
 -/
 
 @[expose] public section
@@ -736,53 +736,5 @@ theorem sortTable_rewrites {V : SymbolVariants TSig} (hV : sortTable? P f u m = 
     · simp only [List.mem_singleton] at hc
       subst hc
       simp [sumMerged] at hmk
-
-/-! ## Every table of a table -/
-
-/-- What a table of `SymbolNormalizer.variants` is: the table of a symbol's rules at the root, or of
-a sum, or a sum's for sort conditions. -/
-theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
-    (∃ f rs, P.lookup f = some (.root (.rules rs)) ∧ rootTable? P f rs = some V) ∨
-      (∃ f u m, P.lookup f = some (.ac u m) ∧ acTable? P f u m = some V) ∨
-      ∃ f u m, P.lookup f = some (.ac u m) ∧ sortTable? P f u m = some V := by
-  obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_flatMap.mp hV
-  have hl := lookup_of_mem hm
-  cases k with
-  | root r =>
-      cases r with
-      | rules rs => exact .inl ⟨f, rs, hl, Option.mem_toList.mp hk⟩
-      | fn _ => simp at hk
-      | action _ _ _ => simp at hk
-  | ac u m =>
-      dsimp only at hk
-      split at hk
-      · simp at hk
-      cases ha : acTable? P f u m with
-      | none => simp [ha] at hk
-      | some W =>
-          rw [ha, List.mem_cons] at hk
-          rcases hk with rfl | hk
-          · exact .inr (.inl ⟨f, u, m, hl, ha⟩)
-          · exact .inr (.inr ⟨f, u, m, hl, Option.mem_toList.mp hk⟩)
-  | _ => simp at hk
-
-include h ht in
-/-- **The laws a rewrite theory records its tables with** (`RTheory.variants`), for the tables of
-`SymbolNormalizer.variants`. -/
-theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
-    V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
-      V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) := by
-  rcases mem_variants hV with ⟨f, rs, hl, hV⟩ | ⟨f, u, m, hl, hV⟩ | ⟨f, u, m, hl, hV⟩
-  · obtain ⟨-, -, -, hin⟩ := rootTable?_spec hV
-    exact ⟨(rootTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
-        (SymbolVariants.normalClosed_of_topCanon ht _), rootTable_coverIn h ht hl _ hV, hin,
-      rootTable_rewrites h ht hl hV⟩
-  · obtain ⟨-, -, -, hin⟩ := acTable?_spec hV
-    exact ⟨(acTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
-        (SymbolVariants.normalClosed_of_topCanon ht _), acTable_coverIn h ht hl _ hV, hin,
-      acTable_rewrites h ht hl hV⟩
-  · obtain ⟨-, -, -, hin⟩ := sortTable?_spec hV
-    exact ⟨(sortTable_coverIn h ht hl hV).cover (SymbolVariants.normalClosed_of_topCanon ht _),
-      sortTable_coverIn h ht hl hV, hin, sortTable_rewrites h ht hl hV⟩
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer
