@@ -208,6 +208,16 @@ Limits:
   `?x·?x·~b = ~a` with `isFresh(~a)` has one (`~a = ~b`, `?x = one`), and the search stops there
   (`Tamalean/Test/Checker/GroupMoves.lean`). No trace is built from a leaf with an open exponent
   equation.
+- A table's group whose product merges atoms of one key, by a linear merge into `g`
+  (`hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` of
+  `Tamalean/Test/Theories/HEncGroup.lean`), is recorded with `g` keyed (`SymbolGroup.keyed`), and
+  as not torsion-free, so with no `changeVar` or `root`. No degree counts an application of `g`,
+  and the counting closers take none for an atom. The group's steps take two keyed atoms for two
+  atoms: where their keys may coincide, the solution that makes them one is not found. On
+  `hadd(henc(?1, ?k), henc(?2, ~3)) = henc(~4, ~3)` the search finds the solutions in which an
+  encryption is `hzero` (`?1 = pzero`), and ends at a leaf with no move that holds the one with
+  `?k = ~3` and `padd(?1, ?2) = ~4`. A group with any other merge gets no record
+  (`Tamalean/Test/Search/TableVariants.lean`).
 - The search never solves for a sorted variable (`~x`, `$A`), or one the definitions identify with
   one: a fresh name is no product. Where such an equation has no solution (`~z = ~x·~y`,
   `~z = ~x⁻¹`, `~z = ~x ⊕ ~y`), the degree test below closes it, and Lean's context too (§4.1).

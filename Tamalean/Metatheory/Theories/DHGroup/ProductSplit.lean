@@ -50,19 +50,21 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-! ## The group of exponents, as the carrier records it -/
 
 /-- **The groups of the split**: those the carrier records at the DH group's `mult`, `inv` and
-`one`. -/
+`one`, with no keyed atoms. -/
 def splitGroups (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) :
     List (SymbolGroup Sig.toGTermSignature) :=
   registry.theory.groups.filter fun G =>
-    decide (G.op = S.mult) && decide (G.inv = some S.inv) && decide (G.unit = S.one)
+    decide (G.op = S.mult) && decide (G.inv = some S.inv) && decide (G.unit = S.one) &&
+      G.keyed.isEmpty
 
 theorem mem_splitGroups {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature}
     {G : SymbolGroup Sig.toGTermSignature} (h : G ∈ splitGroups registry S) :
-    G ∈ registry.theory.groups ∧ G = ⟨S.mult, some S.inv, S.one⟩ := by
-  simp only [splitGroups, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨hG, ⟨h₁, h₂⟩, h₃⟩ := h
+    G ∈ registry.theory.groups ∧ G = ⟨S.mult, some S.inv, S.one, []⟩ := by
+  simp only [splitGroups, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq,
+    List.isEmpty_iff] at h
+  obtain ⟨hG, ⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩ := h
   refine ⟨hG, ?_⟩
   cases G
   simp_all
@@ -74,7 +76,7 @@ def productOrInv (S : Symbols Sig.toGTermSignature) : Sig.GTerm → Bool
   | _ => false
 
 theorem headedT_eq {S : Symbols Sig.toGTermSignature} (t : Sig.GTerm) :
-    (SymbolGroup.mk S.mult (some S.inv) S.one).headedT t = productOrInv S t := by
+    (SymbolGroup.mk S.mult (some S.inv) S.one []).headedT t = productOrInv S t := by
   match t with
   | .func f [_, _] => simp [SymbolGroup.headedT, productOrInv]
   | .func f [_] => simp [SymbolGroup.headedT, productOrInv, eq_comm]
@@ -85,7 +87,7 @@ theorem headedT_eq {S : Symbols Sig.toGTermSignature} (t : Sig.GTerm) :
 
 /-- **The atoms of the group's degree are the leaves of the signed bag.** -/
 theorem mem_atomsT_iff {S : Symbols Sig.toGTermSignature} {u : Sig.GTerm} :
-    ∀ t : Sig.GTerm, u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one).atomsT t ↔ u ∈ leaves S t := by
+    ∀ t : Sig.GTerm, u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one []).atomsT t ↔ u ∈ leaves S t := by
   intro t
   induction t using GTerm.inductionOn with
   | fresh n => simp [SymbolGroup.atomsT, leaves, gflat]
@@ -120,7 +122,7 @@ theorem mem_atomsT_iff {S : Symbols Sig.toGTermSignature} {u : Sig.GTerm} :
 
 /-- An atom the split reads off a term is a leaf of its signed bag. -/
 theorem leaves_of_splitAtoms {S : Symbols Sig.toGTermSignature} {u t : Sig.GTerm}
-    (h : u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one).splitAtoms t) : u ∈ leaves S t := by
+    (h : u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one []).splitAtoms t) : u ∈ leaves S t := by
   unfold SymbolGroup.splitAtoms at h
   split at h
   · exact (mem_atomsT_iff t).mp (List.mem_filter.mp h).1

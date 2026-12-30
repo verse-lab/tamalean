@@ -217,7 +217,7 @@ def heads (S : Symbols TSig) : HeadTable TSig where
 
 /-- The group of exponents at the symbols. -/
 abbrev exponentGroup (S : Symbols Sig.toGTermSignature) : SymbolGroup Sig.toGTermSignature :=
-  ⟨S.mult, some S.inv, S.one⟩
+  ⟨S.mult, some S.inv, S.one, []⟩
 
 /-- **A forbidden exponentiation, read off a node**: the node is of `d_exp_0`, its conclusion,
 after the context's definitions and normalized, is `g^c` with `g` a public name, every atom

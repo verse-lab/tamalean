@@ -206,16 +206,16 @@ count at the head of every symbol the carrier normalizes argument-wise, which th
 
 /-- The degree of `t` in the group of xor at `xr`, `zr`: the number of its summands. -/
 @[expose] def xdeg (xr zr : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk xr none zr).degree (fun _ => true) t
+  (SymbolGroup.mk xr none zr []).degree (fun _ => true) t
 
 /-- The degree of `t` at the head `f`: the number of its summands with that head. -/
 @[expose] def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk xr none zr).degree (headed f) t
+  (SymbolGroup.mk xr none zr []).degree (headed f) t
 
 /-- **The degree law of the group of xor**, for every carrier with xor
 (`degreeLaw_of_count`). -/
 theorem XorCarrier.degreeLaw (h : XorCarrier T xr zr) :
-    (SymbolGroup.mk xr none zr).DegreeLaw T.normTerm :=
+    (SymbolGroup.mk xr none zr []).DegreeLaw T.normTerm :=
   degreeLaw_of_count h.count h.zero
 
 /-- The degree of a sum is the sum of its parts', modulo 2… -/

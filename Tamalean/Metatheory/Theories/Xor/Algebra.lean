@@ -315,7 +315,7 @@ of a sum's summands are those of its parts', added modulo 2, has the degree law
 
 /-- The degree of a term in the group of xor, of the summands of a kind, is their number. -/
 theorem degree_eq_countP (q : GTerm TSig → Bool) :
-    ∀ t : GTerm TSig, (SymbolGroup.mk xr none zr).degree q t = (xflat xr zr t).countP q
+    ∀ t : GTerm TSig, (SymbolGroup.mk xr none zr []).degree q t = (xflat xr zr t).countP q
   | .func f [a, b] => by
       have ha := degree_eq_countP q a
       have hb := degree_eq_countP q b
@@ -403,9 +403,9 @@ theorem degreeLaw_of_count {nrm : GTerm TSig → GTerm TSig}
     (hcount : ∀ a b u, (xflat xr zr (nrm (.func xr [a, b]))).count u =
       ((xflat xr zr (nrm a)).count u + (xflat xr zr (nrm b)).count u) % 2)
     (hzero : nrm (.func zr []) = .func zr []) :
-    (SymbolGroup.mk xr none zr).DegreeLaw nrm where
+    (SymbolGroup.mk xr none zr []).DegreeLaw nrm where
   mul q a b := by
-    show (SymbolGroup.mk xr none zr).degree q (nrm (.func xr [a, b])) % 2 = (_ + _) % 2
+    show (SymbolGroup.mk xr none zr []).degree q (nrm (.func xr [a, b])) % 2 = (_ + _) % 2
     rw [degree_eq_countP, degree_eq_countP, degree_eq_countP]
     have := countP_mod_two_of_count q (hcount a b)
     omega
@@ -414,7 +414,7 @@ theorem degreeLaw_of_count {nrm : GTerm TSig → GTerm TSig}
     simp only [SymbolGroup.invT]
     omega
   unit q := by
-    show (SymbolGroup.mk xr none zr).degree q (nrm (.func zr [])) % 2 = 0
+    show (SymbolGroup.mk xr none zr []).degree q (nrm (.func zr [])) % 2 = 0
     rw [hzero]
     simp [SymbolGroup.degree]
 

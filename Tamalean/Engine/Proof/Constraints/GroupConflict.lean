@@ -192,7 +192,7 @@ def occursThrough (G : SymbolGroup Sig.toGTermSignature) (argwise : Sig.FunSym â
   | .fresh _ | .const _ => false
   | .func f args =>
       (((G.inv == some f && args.length == 1)
-        || (!(f == G.op || G.inv == some f || f == G.unit)
+        || (!(f == G.op || G.inv == some f || f == G.unit) && !G.keyed.contains f
           && (argwise f || irrs.contains (.func f args))))
       && occursThroughList G argwise irrs named x args)
       || (f == G.op && occursThroughOp G argwise irrs named x args)
