@@ -206,7 +206,7 @@ import all Tamalean.Examples.Minimal.Properties
 
 `certify` and `certify_all_traces` enter a goal by the seed of its lemma, `Seed.seedOf φ`, which
 the kernel evaluates, and the theorem that a trace realizes the seed where it violates the lemma
-(`Seed.holdsNonRedundant_of_seedOf`, `Seed.holds_of_seedOf`).  The tactic still reflects the goal
+(`Seed.holdsNonRedundant_of_seedOf`).  The tactic still reflects the goal
 into its seed (`reflectSeed`), and keeps the reflected seed where the two differ.  This file
 checks
 
@@ -234,12 +234,11 @@ the kernel evaluates it) is the seed the tactics reflect from the goal (`reflect
 non-redundant traces as `certify` enters it, or over every trace (`seed_of_lemma all`) as
 `certify_all_traces` does. -/
 elab "seed_of_lemma" all:(&" all")? : tactic => do
-  let overEveryTrace := all.isSome
   -- a lemma of a model, through its bridge, as `certify` takes it
   Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "seed_of_lemma"
-  let gc ← checkerGoal "seed_of_lemma" overEveryTrace (← getMainGoal)
+  let gc ← checkerGoal "seed_of_lemma" (← getMainGoal) (if all.isSome then .noCriteria else .refuse)
   let ofLemma? ← seedOfStatement? (← gc.getType)
-  let (fvars, hAnd, g2) ← enterCheckerStatement gc (nonRedundant := !overEveryTrace)
+  let (fvars, hAnd, g2) ← enterCheckerStatement gc
   let reflected ← g2.withContext do
     let s ← reflectSeed "seed_of_lemma" g2 fvars hAnd #[]
     literalCtx s.sig s.seed

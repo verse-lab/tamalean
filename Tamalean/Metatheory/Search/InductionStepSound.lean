@@ -24,8 +24,8 @@ restrictions that are not safe, so each hypothesis holds on it (`evalT_relativiz
 existentials are guarded, true on a prefix, has its relativization to the positions before the
 prefix's end true on the trace).  So the prefix realizes the step case of `ψ`
 (`realized_stepCase`), and a refutation of every step case proves the lemma, over the traces
-criteria keep that keep prefixes (`holdsNonRedundant_of_stepCases`) and over every trace
-(`holds_of_stepCases`).
+criteria keep that keep prefixes (`holdsNonRedundant_of_stepCases`), over every trace with no
+criteria.
 
 The definitions are in `Tamalean/Engine/Search/InductionStep.lean`.
 -/
@@ -544,21 +544,5 @@ theorem holdsNonRedundant_of_stepCasesUnder {registry : GRuleRegistry Sig}
   exact h ctx hctx (dt.take k) (GRuleRegistry.detailedTraces_take hv.1 k)
     (GDetailedTrace.freshUnique_take hv.2 k)
     (hR.take dt hv hn k) (safeRestrictions_take hready hRs k) hreal
-
-/-- **A refutation of every step case proves the lemma over every trace**, under the restrictions
-`Rs`. -/
-theorem holds_of_stepCases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {Rs : List (TraceFormula Sig)}
-    {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
-    (h : ∀ ctx ∈ stepCases Rs φ, ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
-      CtxRealized registry dt ctx → False) :
-    (φ.restricted Rs).Holds registry := by
-  intro dt htr hfu
-  rw [TraceFormula.evalT_restricted]
-  intro hRs
-  refine Classical.byContradiction fun hviol => ?_
-  obtain ⟨k, ctx, hctx, hreal⟩ := exists_stepCase_realized hready htr hRs hviol
-  exact h ctx hctx (dt.take k) (GRuleRegistry.detailedTraces_take htr k)
-    (GDetailedTrace.freshUnique_take hfu k) hreal
 
 end Tamalean.Metatheory.Refutation.Induction

@@ -1215,7 +1215,7 @@ elab "close_over_every_trace " p:term : tactic => do
     let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, none, some registry, none])
     match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, D, ctx, plan,
         toExpr true]) with
-    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d true
+    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d
     | .error e => throwError e
   replaceMainGoal []
 
@@ -1230,7 +1230,7 @@ example : Lemmas.got_origin = ModuloTheory.Holds registry gotOriginFormula := rf
 /-- **`got_origin`, over every trace of the registry's attacker**, by the plan on chains between
 positions, checked by the plan checker with the data of no criteria. -/
 theorem got_origin : Lemmas.got_origin := by
-  run_tac enterSeedOverEveryTrace
+  run_tac enterSeed "certify_all_traces" (entry := .noCriteria)
   close_over_every_trace gotOriginPlan
 
 set_option tamalean.certifyStats true in

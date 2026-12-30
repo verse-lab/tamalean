@@ -235,7 +235,8 @@ run_meta do
   mentions ``running_implies_fresh_textbook_normalized
     [``TextbookAttacker.holdsNormalized_iff] [] (all := some false)
   mentions ``running_implies_fresh_all_traces
-    [``TextbookAttacker.holds_iff] [``RedundancyCriteria.NonRedundant] (all := some true)
+    [``TextbookAttacker.holds_iff, ``RedundancyCriteria.holds_iff_none]
+    [``ModuloTheory.holds_iff_holdsNonRedundant] (all := some true)
   mentions ``executable_textbook [``TextbookAttacker.sat_of_moduloSat] []
   mentions ``executable_textbook_normalized [``TextbookAttacker.satNormalized_of_sat] []
 

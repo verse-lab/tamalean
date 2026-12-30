@@ -11,9 +11,9 @@ import Tamalean.Metatheory.Normalized.NodeSound
 `certify` refutes a lemma `φ` from its seed, `Seed.seedOf φ` (`Tamalean/Engine/Search/Seed.lean`).
 This module proves that the seed means the lemma's negation: on every trace of the model, a
 closed `φ` is false exactly where some valuation realizes the seed (`seedOf_spec`).  So a
-refutation of the seed proves the lemma, over non-redundant traces
-(`holdsNonRedundant_of_seedOf`) and over every trace (`holds_of_seedOf`), which is how the tactic
-enters a goal (`enterSeed`); and a trace that realizes the seed violates the lemma, which is what
+refutation of the seed proves the lemma over non-redundant traces
+(`holdsNonRedundant_of_seedOf`), over every trace with no criteria, which is how the tactic enters
+a goal (`enterSeed`); and a trace that realizes the seed violates the lemma, which is what
 the statements about where `certify`'s search ends need (`Tamalean/Metatheory/Search/Completeness.lean`).
 
 The proof follows `seedOf`:
@@ -1025,7 +1025,7 @@ theorem violates_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier regis
   (seedOf_spec hc htr).mpr h
 
 /-- **A refutation of the seed proves a closed lemma over the traces the criteria `R` keep**: how
-`certify` enters a goal over non-redundant traces (`enterSeed`). -/
+`certify` and `certify_all_traces` enter a goal (`enterSeed`). -/
 theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true)
@@ -1034,16 +1034,6 @@ theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarr
     φ.HoldsNonRedundant registry R :=
   TraceFormula.HoldsNonRedundant.intro fun dt htr hfu hn =>
     Classical.byContradiction fun hne => h dt htr hfu hn ((seedOf_spec hc htr).mp hne)
-
-/-- **A refutation of the seed proves a closed lemma over every trace**: how `certify_all_traces`
-enters a goal (`enterSeed`). -/
-theorem holds_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {φ : TraceFormula Sig}
-    (hc : (φ.toNNF true).closed = true)
-    (h : ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
-      CtxRealized registry dt (seedOf φ) → False) :
-    φ.Holds registry := fun dt htr hfu =>
-  Classical.byContradiction fun hne => h dt htr hfu ((seedOf_spec hc htr).mp hne)
 
 /-! ## The lemmas seeded in front of the seed -/
 
