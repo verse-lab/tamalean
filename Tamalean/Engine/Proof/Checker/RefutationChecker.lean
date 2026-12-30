@@ -946,7 +946,7 @@ def freshClashPattern (fs cs : Bool) (t : Sig.GTermPattern) : Bool :=
 /-- A positive message equation contradicts `isFresh fresh` when its other side is visibly a
 function application, as `freshClashPattern` tests it with the freshness law's two providers as
 flags.  Both equality orientations are accepted. -/
-def checkFreshFunctionEqualityF (fs cs : Bool) (fresh : Sig.GTermPattern) :
+@[nospecialize] def checkFreshFunctionEqualityF (fs cs : Bool) (fresh : Sig.GTermPattern) :
     Constraint Sig → Bool
   | .formula (.atom true (.mEq lhs rhs)) =>
       (decide (lhs = fresh) && freshClashPattern fs cs rhs) ||

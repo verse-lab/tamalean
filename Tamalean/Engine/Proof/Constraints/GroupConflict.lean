@@ -103,7 +103,7 @@ def resCond (res : Sig.GTermPattern → Sig.GTermPattern) :
 /-- **The sort of a pattern's normal forms**, by the sort conditions `sorts` (the context's,
 after its definitions): `some true` a fresh name, `some false` a public one; a name has its
 own. -/
-def knownSort (sorts : List (GTermCondition Sig.toGTermSignature)) :
+@[nospecialize] def knownSort (sorts : List (GTermCondition Sig.toGTermSignature)) :
     Sig.GTermPattern → Option Bool
   | .fresh _ => some true
   | .const _ => some false
@@ -114,7 +114,7 @@ def knownSort (sorts : List (GTermCondition Sig.toGTermSignature)) :
 of the two (`neqs`, the context's after its definitions), the theory's clash test, what is known
 of the heads of their normal forms (`knownHead`: an application and a name, or applications of two
 symbols), or their sorts (`knownSort`: a fresh name and a public one). -/
-def rootApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+@[nospecialize] def rootApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (irrs : List (Sig.FunSym × Sig.GTermPattern)) (sorted : List Sig.GTermPattern)
     (sorts : List (GTermCondition Sig.toGTermSignature)) (a b : Sig.GTermPattern) : Bool :=
   neqs.any (fun e =>
@@ -255,6 +255,7 @@ an integer, so their greatest common divisor and the modulus divide `1`.  And an
 such a term that is no name of the condition's sort (`apartFromName`) has coefficient `0` in the
 name, so the count of `u` is refuted as in an equation of the term with the name:
 `~a ⊕ ~b ⊕ $c` sorted public where `~a ≠ ~b`, whose atom `~a` nothing else may count. -/
+@[nospecialize]
 def atomConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   if T.groups.isEmpty then false else

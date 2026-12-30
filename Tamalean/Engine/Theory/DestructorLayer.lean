@@ -115,6 +115,19 @@ def ruleFor (f : TSig.FunSym) : Option (GRewriteRule TSig) :=
 def isRhsHead (f : TSig.FunSym) : Bool :=
   D.rules.any fun r => decide (GRewriteRule.rhsHead? r.rhs = some f)
 
+/-- `isRhsHead`'s compiled code: it compares the heads as symbols, where `Option`'s comparison
+builds a closure over the signature at each rule. -/
+def isRhsHeadImpl (f : TSig.FunSym) : Bool :=
+  D.rules.any fun r => match r.rhs with
+    | .func c _ => decide (c = f)
+    | _ => false
+
+@[csimp] theorem isRhsHead_eq_impl : @isRhsHead = @isRhsHeadImpl := by
+  funext TSig D f
+  simp only [isRhsHead, isRhsHeadImpl]
+  congr 1; funext r
+  cases r.rhs <;> simp [GRewriteRule.rhsHead?]
+
 /-- **`f` is a destructor of the layer**: it heads one of its destructor equations, `f(args) = x`
 with `x` a variable of an argument (`GRewriteRule.rhsIsArgVar`).  The head of a ground equation
 (`verify`) is reducible, and no destructor.  A model's destructors are those of its layer of

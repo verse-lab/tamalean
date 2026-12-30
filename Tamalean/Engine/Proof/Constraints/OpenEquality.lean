@@ -61,7 +61,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Split `l = r` along heads at which the carrier normalizes argument-wise, to depth `n`.
 The equation itself is always kept. -/
-def alignArgwise (argwise : Sig.FunSym → Bool) :
+@[nospecialize] def alignArgwise (argwise : Sig.FunSym → Bool) :
     Nat → Sig.GTermPattern → Sig.GTermPattern → List (Sig.GTermPattern × Sig.GTermPattern)
   | 0, l, r => [(l, r)]
   | n + 1, l, r => (l, r) :: match l, r with
@@ -77,6 +77,7 @@ the closer decline more often. -/
 def alignDepth : Nat := 8
 
 /-- The positive equations of a context, split along argument-wise heads. -/
+@[nospecialize]
 def ctxEqPairs (T : GTheory Sig) (ctx : Ctx Sig) : List (Sig.GTermPattern × Sig.GTermPattern) :=
   ctx.flatMap fun c => match c with
     | .formula (.atom true (.mEq a b)) => alignArgwise T.argwise alignDepth a b
@@ -95,18 +96,18 @@ for that reason has no solution when the metavariable sits below argument-wise s
 the occurs check then closes the branch, `occursClash` in `OccursCheck.lean`.) -/
 
 /-- Whether a metavariable already has a definition. -/
-def hasDef (defs : List (TermMetaId × Sig.GTermPattern)) (m : TermMetaId) : Bool :=
+@[nospecialize] def hasDef (defs : List (TermMetaId × Sig.GTermPattern)) (m : TermMetaId) : Bool :=
   defs.any fun d => d.1 == m
 
 /-- The substitution a list of definitions denotes; undefined metavariables stay. -/
-def defsSubst (defs : List (TermMetaId × Sig.GTermPattern)) (id : TermMetaId) :
+@[nospecialize] def defsSubst (defs : List (TermMetaId × Sig.GTermPattern)) (id : TermMetaId) :
     Sig.GTermPattern :=
   match defs.find? (fun d => d.1 == id) with
   | some d => d.2
   | none => .metaVar id
 
 /-- Substitute the definitions up to `n` times, stopping early at a fixed point. -/
-def resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
+@[nospecialize] def resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
     Nat → Sig.GTermPattern → Sig.GTermPattern
   | 0, p => p
   | n + 1, p =>
@@ -148,7 +149,7 @@ def orientWith (sorted : List TermMetaId) (defs : List (TermMetaId × Sig.GTermP
 
 /-- Accept one equation as a definition, unless its metavariable is already defined or the
 definition would be cyclic. -/
-def addDef (sorted : List TermMetaId) (defs : List (TermMetaId × Sig.GTermPattern))
+@[nospecialize] def addDef (sorted : List TermMetaId) (defs : List (TermMetaId × Sig.GTermPattern))
     (p : Sig.GTermPattern × Sig.GTermPattern) : List (TermMetaId × Sig.GTermPattern) :=
   match orientWith sorted defs p with
   | none => defs
@@ -199,6 +200,7 @@ equations and the sorts of their metavariables alone, so every context whose equ
 with the same ones reuses them (a context and its successors, its expansion).  With the term
 `sortedMetas ctx` in every step of the fold, as in `ctxDefs_eq_foldl`, no two contexts would
 reuse them. -/
+@[nospecialize]
 def ctxDefs (T : GTheory Sig) (ctx : Ctx Sig) : List (TermMetaId × Sig.GTermPattern) :=
   withPairSorted (sortedMetas ctx) (fun qs => qs.foldl (fun defs q => addDef q.1 defs q.2) [])
     (ctxEqPairs T ctx).reverse []
@@ -267,7 +269,7 @@ def closeUnderDefs (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 
 /-- **Equality of two open patterns modulo the theory**, by normalizing encodings in which
 every metavariable is a fresh atom above all atoms the patterns mention. -/
-def openEq (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
+@[nospecialize] def openEq (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
   let off := max p.freshCeil q.freshCeil
   decide (T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off))
 

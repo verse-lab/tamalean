@@ -37,9 +37,60 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine
 
+/-- Two fact symbols compared, borrowing the signature and the symbols (`symDecEq`). -/
+def factDecEq (Sig : @& GProtocolSignature) (a b : @& Sig.FactSym) : Decidable (a = b) :=
+  Sig.deqFact a b
+
+/-- Two action symbols compared, borrowing the signature and the symbols (`symDecEq`). -/
+def actionDecEq (Sig : @& GActionSignature) (a b : @& Sig.ActionSym) : Decidable (a = b) :=
+  Sig.deqAction a b
+
+@[csimp] theorem instDecidableEqFactSym_eq_factDecEq :
+    @instDecidableEqFactSym = @factDecEq := rfl
+
+@[csimp] theorem instDecidableEqActionSym_eq_actionDecEq :
+    @instDecidableEqActionSym = @actionDecEq := rfl
+
 -- The specification does not decide the equality of facts and actions; the engine does.
 deriving instance DecidableEq for GFact
 deriving instance DecidableEq for GAction
+
+/-- Two facts compared, borrowing them. -/
+def GFact.beqB {Sig : GProtocolSignature} {V : Type} [DecidableEq V] :
+    (a b : @& GFact Sig V) → Bool
+  | .In t, .In u | .Out t, .Out u | .Fr t, .Fr u | .KD t, .KD u | .KU t, .KU u | .K t, .K u =>
+      termBeqB t u
+  | .ProtoFact s as, .ProtoFact s' bs => decide (s = s') && termsBeqB as bs
+  | _, _ => false
+
+theorem GFact.beqB_iff {Sig : GProtocolSignature} {V : Type} [DecidableEq V] (a b : GFact Sig V) :
+    GFact.beqB a b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [GFact.beqB, termBeqB_iff, termsBeqB_iff]
+
+def GFact.decEqB {Sig : GProtocolSignature} {V : Type} [DecidableEq V] (a b : @& GFact Sig V) :
+    Decidable (a = b) :=
+  decidable_of_iff _ (GFact.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqGFact_eq_decEqB : @instDecidableEqGFact = @GFact.decEqB := by
+  funext Sig V _ a b; exact Subsingleton.elim _ _
+
+/-- Two actions compared, borrowing them. -/
+def GAction.beqB {Sig : GActionSignature} {V : Type} [DecidableEq V] :
+    (a b : @& GAction Sig V) → Bool
+  | .Fresh t, .Fresh u | .K t, .K u | .KU t, .KU u => termBeqB t u
+  | .ProtoAction s as, .ProtoAction s' bs => decide (s = s') && termsBeqB as bs
+  | _, _ => false
+
+theorem GAction.beqB_iff {Sig : GActionSignature} {V : Type} [DecidableEq V]
+    (a b : GAction Sig V) : GAction.beqB a b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [GAction.beqB, termBeqB_iff, termsBeqB_iff]
+
+def GAction.decEqB {Sig : GActionSignature} {V : Type} [DecidableEq V]
+    (a b : @& GAction Sig V) : Decidable (a = b) :=
+  decidable_of_iff _ (GAction.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqGAction_eq_decEqB : @instDecidableEqGAction = @GAction.decEqB := by
+  funext Sig V _ a b; exact Subsingleton.elim _ _
 
 -- ============================================================================
 -- Facts

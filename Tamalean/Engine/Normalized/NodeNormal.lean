@@ -75,7 +75,7 @@ end
 
 /-- **The normal form `q` of `t` is taken for it**: it applies no destructor, has every symbol at
 its arity, and mentions no metavariable and no name `t` does not. -/
-def normAccepts (q t : Sig.GTermPattern) : Bool :=
+@[nospecialize] def normAccepts (q t : Sig.GTermPattern) : Bool :=
   q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
     && q.leaves.all t.leaves.contains
 

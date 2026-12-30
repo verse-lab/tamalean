@@ -183,7 +183,7 @@ the nodes at a slot are looked up among them, and a fresh name is paired with th
 equations.  On WireGuard's forward secrecy the closer runs on every case of every move the search
 considers, on contexts of 450 constraints of which 77 are nodes and some hundred are equations:
 those three tests were most of its time. -/
-def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
+@[nospecialize] def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
   let nodes := slotNodes ctx
   let at_ := fun (s : TimeMetaId) => nodes.filterMap fun x => if x.1 = s then some x.2 else none
   let eqs := ctx.filter isMsgEq
@@ -1248,7 +1248,7 @@ The terms are compared after the context's definitions, read in normal form (`Re
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
 `KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
 slot `#i` with `#i = #s` (`kuUnique`). -/
-def kuMergedAway (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def kuMergedAway (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   let ctx := readCtx ctx
@@ -2393,7 +2393,7 @@ which returns `findChainCollision`'s chain), and the chain below the action's co
 from `first` (the lineage table, `LineageTable.first`, or its computation, `lineageFirst`).  The
 chain's metavariables are named from the supply `next` of the context up.  None with `tamarin`
 (`Heuristic.tamarinLineage`): Tamarin has no such move. -/
-def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat)))
     (ctx : Ctx Sig) (next : Supply) (tamarin : Bool := false) :
     List (Reduction Sig) :=
@@ -4411,7 +4411,7 @@ def equated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 of the context (one class of its slot equations, `slotClasses`, read off the view of the leaf
 `v`), the older first; and a slot at which it records two nodes, with itself.  It reads the
 context's nodes. -/
-def identifiedInstances (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
+@[nospecialize] def identifiedInstances (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
     List (TimeMetaId × TimeMetaId) :=
   let ruled := ctx.filterMap fun c => match c with
     | .node s _ => some s
@@ -4717,14 +4717,14 @@ mutual
 /-- **`p` with `?x` replaced by `t`, or `none` where `?x` does not occur in `p`**: the arguments
 without `?x` are `p`'s own (`substShared?_spec`: read back, it is `p.subst (substAt x t)`). -/
 def substShared? (x : TermMetaId) (t : Sig.GTermPattern) :
-    Sig.GTermPattern → Option Sig.GTermPattern
+    (p : @& Sig.GTermPattern) → Option Sig.GTermPattern
   | .metaVar m => if m = x then some t else none
   | .fresh _ | .const _ => none
   | .func f args => (substSharedList? x t args).map (.func f)
 /-- `substShared?` on each pattern of a list: `none` where none changes, and else the list with the
 patterns that do not change kept, the tail after the last that changes among them. -/
 def substSharedList? (x : TermMetaId) (t : Sig.GTermPattern) :
-    List Sig.GTermPattern → Option (List Sig.GTermPattern)
+    (ps : @& List Sig.GTermPattern) → Option (List Sig.GTermPattern)
   | [] => none
   | p :: ps =>
       match substShared? x t p, substSharedList? x t ps with
@@ -4739,8 +4739,9 @@ node's instance and a normal-form condition change exactly where `?x` occurs in 
 not occur in `t`, and keep their patterns without `?x` (`substShared?`) where the checker needs no
 normal form of them; a formula is replaced as the checker replaces it (`substFormula?`), and
 compared with itself where it changes, since a formula may bind `?x`. -/
+@[nospecialize]
 def _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteShared? (T : GTheory Sig)
-    (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Option (Constraint Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : (c : @& Constraint Sig) → Option (Constraint Sig)
   | .formula φ =>
       -- `?x` among the formula's metavariables, bound ones included (`φ.termMetas`), read without
       -- building them
@@ -4786,8 +4787,8 @@ def _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteShared? (T : 
 (`Constraint.substituteShared?`): the constraints that do not change, and the part of the context
 after the last that does, are the context's own (`substCtxShared?_getD`: read back, it is
 `ctx.map (Constraint.substituteNormal T x t)`). -/
-def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
-    Ctx Sig → Option (Ctx Sig)
+@[nospecialize] def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    (ctx : @& Ctx Sig) → Option (Ctx Sig)
   | [] => none
   | c :: cs =>
       match c.substituteShared? T x t, substCtxShared? T x t cs with

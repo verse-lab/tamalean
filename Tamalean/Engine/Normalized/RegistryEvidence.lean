@@ -49,6 +49,7 @@ def GRuleRegistry.kdFromOutputs (registry : GRuleRegistry Sig) [RegistryCarrier 
 
 /-- Decidable form of `kdFromOutputs`.  A protocol rule concludes no `KD`, so it is a fact about
 the attacker's rules. -/
+@[nospecialize]
 def GRuleRegistry.kdFromOutputsB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr =>
     !DeconstructionFirst.concludesKD lr.rule || decide (lr = AttackerRules.irecv Sig) ||
@@ -69,6 +70,7 @@ def GRuleRegistry.kuLogged (registry : GRuleRegistry Sig) [RegistryCarrier regis
     GFactPattern.KU p ∈ lr.rule.conclusions → GActionPattern.KU p ∈ lr.rule.actions
 
 /-- Decidable form of `kuLogged`. -/
+@[nospecialize]
 def GRuleRegistry.kuLoggedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with
@@ -87,6 +89,7 @@ def GRuleRegistry.kuConcluded (registry : GRuleRegistry Sig) [RegistryCarrier re
     GActionPattern.KU p ∈ lr.rule.actions → GFactPattern.KU p ∈ lr.rule.conclusions
 
 /-- Decidable form of `kuConcluded`. -/
+@[nospecialize]
 def GRuleRegistry.kuConcludedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap =>
     match ap with
@@ -106,7 +109,7 @@ def GRuleRegistry.inOnlyFromSend (registry : GRuleRegistry Sig) [RegistryCarrier
     GFactPattern.In p ∈ lr.rule.conclusions → lr = AttackerRules.isend Sig
 
 /-- Decidable form of `inOnlyFromSend`. -/
-def GRuleRegistry.inOnlyFromSendB (registry : GRuleRegistry Sig)
+@[nospecialize] def GRuleRegistry.inOnlyFromSendB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with
@@ -126,6 +129,7 @@ def GRuleRegistry.frOnlyFromFr (registry : GRuleRegistry Sig) [RegistryCarrier r
     GFactPattern.Fr p ∈ lr.rule.conclusions → lr = TextbookAttacker.fr Sig
 
 /-- Decidable form of `frOnlyFromFr`. -/
+@[nospecialize]
 def GRuleRegistry.frOnlyFromFrB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with

@@ -145,6 +145,7 @@ def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTer
     | some c' => if T.constructorStructural then c' else c'.toNormal T
 
 /-- **The constraint is the equation of `?x` with `t`**, in either orientation. -/
+@[nospecialize]
 def isSubstEquation (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
   decide (c = Constraint.eqTerm (.metaVar x) t) || decide (c = Constraint.eqTerm t (.metaVar x))
 

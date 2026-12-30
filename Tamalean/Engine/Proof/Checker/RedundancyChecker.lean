@@ -820,7 +820,7 @@ records at `s` that is of the construction rule of a symbol `g` among `syms` or 
 argument patterns `args` whose instances are normal forms under normal values (`evalNormal`),
 the condition its conclusion gets (`constructionCondition`): `irreducible (g(args))` where `g` is
 among `syms`, and `irreducibleAC (g(args))` where it is among `symsAC` only. -/
-def constructionNormalAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def constructionNormalAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (syms symsAC : List Sig.FunSym)
     (ctx : Ctx Sig) (s : TimeMetaId) : Option (Constraint Sig) :=
   ctx.findSome? fun c => match c with

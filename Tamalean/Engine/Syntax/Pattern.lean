@@ -71,6 +71,79 @@ instance instDecidableEqGActionPattern (Sig : GActionSignature) :
     DecidableEq (GActionPattern Sig) :=
   inferInstance
 
+/-- `instDecidableEqGTermPattern`'s compiled code: the comparison at `TermMetaId`, specialized,
+borrowing the signature and the patterns. -/
+def patDecEq (TSig : @& GTermSignature) (p q : @& GTermPattern TSig) : Decidable (p = q) :=
+  GTerm.decEq p q
+
+@[csimp] theorem instDecidableEqGTermPattern_eq_patDecEq :
+    @instDecidableEqGTermPattern = @patDecEq := by
+  funext TSig p q; exact Subsingleton.elim _ _
+
+/-! The compiled code of `GTerm.eval` and `GTerm.metas` (`@[csimp]`): the same recursions, which
+borrow the term; `evalB` is specialized to the valuation at each call. -/
+
+mutual
+@[specialize] def GTerm.evalB {TSig : GTermSignature} {V W : Type} :
+    (t : @& GTerm TSig V) → (V → GTerm TSig W) → GTerm TSig W
+  | .metaVar x, σ => σ x
+  | .fresh n, _ => .fresh n
+  | .const s, _ => .const s
+  | .func f args, σ => .func f (GTerm.evalListB args σ)
+
+@[specialize] def GTerm.evalListB {TSig : GTermSignature} {V W : Type} :
+    (ts : @& List (GTerm TSig V)) → (V → GTerm TSig W) → List (GTerm TSig W)
+  | [], _ => []
+  | t :: ts, σ => GTerm.evalB t σ :: GTerm.evalListB ts σ
+end
+
+mutual
+theorem GTerm.evalB_eq {TSig : GTermSignature} {V W : Type} :
+    ∀ (t : GTerm TSig V) (σ : V → GTerm TSig W), GTerm.evalB t σ = t.eval σ
+  | .metaVar _, _ | .fresh _, _ | .const _, _ => rfl
+  | .func f args, σ => by rw [GTerm.evalB, GTerm.eval, GTerm.evalListB_eq]
+
+theorem GTerm.evalListB_eq {TSig : GTermSignature} {V W : Type} :
+    ∀ (ts : List (GTerm TSig V)) (σ : V → GTerm TSig W), GTerm.evalListB ts σ = GTerm.evalList ts σ
+  | [], _ => rfl
+  | t :: ts, σ => by rw [GTerm.evalListB, GTerm.evalList, GTerm.evalB_eq, GTerm.evalListB_eq]
+end
+
+@[csimp] theorem GTerm.eval_eq_evalB : @GTerm.eval = @GTerm.evalB := by
+  funext TSig V W t σ; exact (GTerm.evalB_eq t σ).symm
+
+@[csimp] theorem GTerm.evalList_eq_evalListB : @GTerm.evalList = @GTerm.evalListB := by
+  funext TSig V W ts σ; exact (GTerm.evalListB_eq ts σ).symm
+
+mutual
+def GTerm.metasB {TSig : GTermSignature} {V : Type} : (t : @& GTerm TSig V) → List V
+  | .metaVar x => [x]
+  | .fresh _ | .const _ => []
+  | .func _ args => GTerm.metasListB args
+
+def GTerm.metasListB {TSig : GTermSignature} {V : Type} : (ts : @& List (GTerm TSig V)) → List V
+  | [] => []
+  | t :: ts => GTerm.metasB t ++ GTerm.metasListB ts
+end
+
+mutual
+theorem GTerm.metasB_eq {TSig : GTermSignature} {V : Type} :
+    ∀ t : GTerm TSig V, GTerm.metasB t = t.metas
+  | .metaVar _ | .fresh _ | .const _ => rfl
+  | .func _ args => by rw [GTerm.metasB, GTerm.metas, GTerm.metasListB_eq]
+
+theorem GTerm.metasListB_eq {TSig : GTermSignature} {V : Type} :
+    ∀ ts : List (GTerm TSig V), GTerm.metasListB ts = GTerm.metasList ts
+  | [] => rfl
+  | t :: ts => by rw [GTerm.metasListB, GTerm.metasList, GTerm.metasB_eq, GTerm.metasListB_eq]
+end
+
+@[csimp] theorem GTerm.metas_eq_metasB : @GTerm.metas = @GTerm.metasB := by
+  funext TSig V t; exact (GTerm.metasB_eq t).symm
+
+@[csimp] theorem GTerm.metasList_eq_metasListB : @GTerm.metasList = @GTerm.metasListB := by
+  funext TSig V ts; exact (GTerm.metasListB_eq ts).symm
+
 end Tamalean.Engine
 
 namespace Tamalean.Spec
@@ -80,7 +153,7 @@ open Tamalean.Engine
 namespace GTerm
 
 /-- Substitute the variables by terms: `eval`, its arguments swapped. -/
-def subst {TSig : GTermSignature} {V W : Type} (σ : V → GTerm TSig W) (t : GTerm TSig V) :
+@[inline] def subst {TSig : GTermSignature} {V W : Type} (σ : V → GTerm TSig W) (t : GTerm TSig V) :
     GTerm TSig W :=
   t.eval σ
 
@@ -577,6 +650,7 @@ end GTerm
 namespace GFact
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+@[specialize]
 def subst {Sig : GProtocolSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
     GFact Sig V → GFact Sig W
   | .In t => .In (t.subst σ)
@@ -689,6 +763,7 @@ end GFact
 namespace GAction
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+@[specialize]
 def subst {Sig : GActionSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
     GAction Sig V → GAction Sig W
   | .Fresh t => .Fresh (t.subst σ)

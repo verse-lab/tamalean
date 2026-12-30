@@ -47,7 +47,7 @@ where
 keyed (`SymbolGroup.keyed`, which no degree counts), at which the carrier normalizes argument-wise,
 or that the context says is irreducible (one of `rirrs`, the irreducible applications after the
 context's definitions). -/
-def groupApp (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
+@[nospecialize] def groupApp (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
     (rirrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
   | .func f args =>
       !(f == G.op || G.inv == some f || f == G.unit) && !G.keyed.contains f &&
@@ -83,6 +83,7 @@ def countApp (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
 /-- **A pattern the counting closers take for an atom of `G`** (`groupConflict`,
 `atomConflict`): one `groupAtom` takes for one, or a ground application in normal form
 (`groundAtom`).  The product split reads `groupAtom` alone. -/
+@[nospecialize]
 def countAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (sorted : List TermMetaId)
     (rirrs : List Sig.GTermPattern) (p : Sig.GTermPattern) : Bool :=
   groupAtom T G sorted rirrs p || groundAtom T G p
