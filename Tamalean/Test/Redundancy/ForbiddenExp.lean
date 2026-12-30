@@ -16,10 +16,10 @@ fresh name and every atom of `c` an atom of `e` (`DHGroup.forbiddenExp`, Tamarin
 checked here, by the kernel:
 
 * **the traces the criteria keep** and the model's forbidden pattern `forbiddenExp`;
-* **the elimination on a trace**, by `decide +kernel`: a protocol reveals `~x` and sends
+* **a forbidden step on a trace**, by `decide +kernel`: a protocol reveals `~x` and sends
   `'g'^~x`; the attacker raises `'g'^~x` to `~b*inv(~x)`, with a name `~b` of his own, which gives
-  `'g'^~b`: the step is forbidden, and the elimination builds `'g'^~b` by `ku_exp('g', ~b)`
-  instead;
+  `'g'^~b`: the step is forbidden, and the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the theorems' axioms.
 -/
 
@@ -109,29 +109,14 @@ example : (registry.replayFrom initialState raised).isSome = true ∧
       (forbiddenExp theorySymbols registryNormalDeduction.tests.inT) raised := by
   decide +kernel
 
-/-- **The elimination builds `'g'^~b` instead**: `pub('g')` and `ku_exp('g', ~b)` conclude
-what the forbidden step did, as `KU`, and the `coerce` of it is left out (the criteria before
-it place the `coerce` of `~x` just before its use). -/
-example : names (criteria.eliminate raised) =
-    ["fr", "Gen", "irecv", "irecv", "fr", "gen_fresh", "coerce", "ku_inv", "ku_mult", "pub",
-      "ku_exp", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate raised)).isSome = true ∧
-    (criteria.eliminate raised).kuFreeLabels = raised.kuFreeLabels ∧
-    ForbiddenDeconstruction.criterion
-      (forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
-      (criteria.eliminate raised) := by decide +kernel
-
 private theorem raised_valid : registry.ValidTrace raised :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_raised : registry.ValidTrace (criteria.eliminate raised) ∧
-    criteria.NonRedundant (criteria.eliminate raised) ∧
-    (criteria.eliminate raised).kuFreeLabels = raised.kuFreeLabels :=
-  criteria.eliminate_spec raised raised_valid
+/-- The criteria keep a valid trace with the labels of `raised`. -/
+theorem eliminate_raised : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = raised.kuFreeLabels :=
+  criteria.eliminate raised raised_valid
 
 end Reveal
 

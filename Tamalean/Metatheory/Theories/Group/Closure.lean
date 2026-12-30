@@ -833,8 +833,7 @@ include C in
 /-- **The closure of the known terms under the symbols of the group, locally**: for any tests
 that agree with the group's at its symbols and land off its layer elsewhere. -/
 def localClosure : LocalClosure registry (deduction op i u) where
-  block := closureBlock registry C.constructors
-  spec := by
+  exists_block := ⟨closureBlock registry C.constructors, by
     intro D hD hl acc t g args hacc hcrit honce hg hlen hargs hnew
     have hT := C.carrier
     have hidem := registry.theory.normTerm_idempotent
@@ -886,7 +885,7 @@ def localClosure : LocalClosure registry (deduction op i u) where
       obtain rfl := List.length_eq_zero_iff.mp hlen
       simp only [closureBlock, ↓reduceIte]
       obtain ⟨t', ext, hK⟩ := C.kuOne_extends hD (t := t) hcrit
-      exact ⟨t', ext, .inl (by rwa [hT.one])⟩
+      exact ⟨t', ext, .inl (by rwa [hT.one])⟩⟩
 
 end Local
 

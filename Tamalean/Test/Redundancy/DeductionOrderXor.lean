@@ -22,9 +22,9 @@ of a term deconstructed before into a `coerce`.  What is checked here, by the ke
 
 * **the requirements**, which the frontend emits (`registryDeductionOrder`), and the checker's
   evidence, which orders a deconstruction before a construction;
-* **the elimination on a trace**, by `decide +kernel`: a sum the attacker builds after it
-  received it, which the criterion keeps and N6 does not, and which the second pass turns into a
-  `coerce`;
+* **a trace**: a sum the attacker builds after it received it, which the criterion keeps and N6
+  does not, and which the second pass turns into a `coerce`, by `decide +kernel`; the criteria
+  keep a trace with its labels (`RedundancyCriteria.eliminate`);
 * **a chain that waits at a message variable, closed** (`Chains`): the secrecy of a name, under a
   protocol that wraps what it receives under a key the attacker has.  The chain from the wrapped
   message ends at the message `x` the protocol received, a message variable, at which the chain
@@ -123,27 +123,14 @@ example : names (registryDeductionOrder.eliminateAt true rebuilt) =
     ["fr", "fr", "Two", "irecv", "coerce", "irecv", "coerce", "irecv", "coerce", "isend"] := by
   decide +kernel
 
-/-- The model's elimination, which runs those of the criteria before it first, leaves out the
-`coerce`s of the names too, whose `KU` the sum's `coerce` does not need. -/
-example : names (criteria.eliminate rebuilt) =
-    ["fr", "fr", "Two", "irecv", "irecv", "irecv", "coerce", "isend"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate rebuilt)).isSome = true ∧
-    (criteria.eliminate rebuilt).kuFreeLabels = rebuilt.kuFreeLabels ∧
-    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate rebuilt) ∧
-    freshNamesCriterion (criteria.eliminate rebuilt) := by decide +kernel
-
 private theorem rebuilt_valid : registry.ValidTrace rebuilt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_rebuilt : registry.ValidTrace (criteria.eliminate rebuilt) ∧
-    criteria.NonRedundant (criteria.eliminate rebuilt) ∧
-    (criteria.eliminate rebuilt).kuFreeLabels = rebuilt.kuFreeLabels :=
-  criteria.eliminate_spec rebuilt rebuilt_valid
+/-- The criteria keep a valid trace with the labels of `rebuilt`. -/
+theorem eliminate_rebuilt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = rebuilt.kuFreeLabels :=
+  criteria.eliminate rebuilt rebuilt_valid
 
 end Order
 

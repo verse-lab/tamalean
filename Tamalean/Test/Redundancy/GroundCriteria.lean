@@ -24,11 +24,9 @@ checked here:
   criteria, with the pattern `kdFresh` and the ordering in the checker's evidence: `GrPair`,
   `GrDestr`, `FsAll` (all five subterm-convergent builtins) and the model below; a model with a
   ground equation over Diffie-Hellman does not;
-* the elimination of fresh names on a concrete trace of a model with `signing`: the attacker
-  receives `true`, the normal form of a valid signature check the model sends, and a signature
-  under public names, and coerces both.  The elimination constructs `true` by `ku_true` and the
-  signature from its public names; the result replays, has the same labels, and meets the
-  criteria;
+* a concrete trace of a model with `signing`: the attacker receives `true`, the normal form of
+  a valid signature check the model sends, and a signature under public names, and coerces both;
+  the criteria keep a trace with its labels (`RedundancyCriteria.eliminate`);
 * the coerce branch of `KU(sign('m', 'k'))`, `KD(sign('m', 'k'))` in a state, which `kdFresh`
   closes over non-redundant traces of that model;
 * why the check of the rules is needed (`GProtocolRule.argwiseGrounded`): the rule
@@ -161,29 +159,13 @@ example : (dt.filter fun st => touchesFreshFreeKD st).map (·.lawfulRule.rule.na
     ["irecv", "coerce", "irecv", "coerce"] := by
   decide
 
-/-- **The elimination removes the receptions and constructs the coerced messages** from public
-names: `true` by its construction rule, and the signature from `'m'` and `'k'`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["Publish", "ku_true", "pub", "pub", "ku_sign"] := by
-  decide
-
-/-- …which still replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and neither reads nor concludes a `KD` without a fresh name. -/
-example : ((criteria.eliminate dt).filter fun st => touchesFreshFreeKD st) = [] := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ### The `coerce` branch of `KU(sign('m', 'k'))` -/
 
