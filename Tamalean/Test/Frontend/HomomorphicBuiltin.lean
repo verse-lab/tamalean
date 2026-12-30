@@ -86,9 +86,10 @@ example : HasRedundancyCriteria registry := inferInstance
 
 example : NormalConstruction.Requirements registry := registryNormalConstruction
 
-/-- The carrier records the tables of variants of `henc` and `hdec`, of two and three cases. -/
+/-- The carrier records the tables of variants of `henc` and `hdec`, of two and three cases, and the
+four pair cases of `hadd`'s merge. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
-    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3)] := by decide +kernel
+    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3), (Fun.hadd, 2, 4)] := by decide +kernel
 
 /-! ## The normal form -/
 

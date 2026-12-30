@@ -1811,7 +1811,8 @@ and `pzero`, written as applications, and the equations AC of `padd` and `hadd`,
 inverses, `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` and `hdec(henc(x, hpk(y)), y) = x`.
 Its key symbol `hpk` is its own, not the `pk` of other builtins. A model over it gets and lacks
 exactly what a model over the module does (§7.3), from its own table (§7.4), but for the tables of
-variants: its table's rules at `henc` and `hdec` give one each, on which the search splits.
+variants: its table's rules at `henc` and `hdec` give one each, and its ciphertext group's merge
+gives one at `hadd`; the search splits on them.
 `Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
