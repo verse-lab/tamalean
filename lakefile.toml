@@ -162,3 +162,12 @@ name = "Tamalean.Test"
 leanOptions = { weak.tamalean.searchCompiled = true }
 globs = ["Tamalean.Test.*"]
 needs = ["minimal_spthy", "spthy_fixtures", "dh_spthy"]
+
+# A test that Lean compiles with a thread pool of one thread (`-j 1`): the waits of `certify` for
+# the searches it starts on the pool must let it start them.  It is also in `Tamalean.Test`, and
+# Lake builds a module with the settings of the last library that claims it.
+[[lean_lib]]
+name = "Tamalean.Test.Tactics.ParallelPartsOneThread"
+leanOptions = { weak.tamalean.searchCompiled = true }
+moreLeanArgs = ["-j", "1"]
+needs = ["spthy_fixtures"]
