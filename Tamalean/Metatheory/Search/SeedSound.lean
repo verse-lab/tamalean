@@ -18,10 +18,10 @@ the statements about where `certify`'s search ends need (`Tamalean/Metatheory/Se
 
 The proof follows `seedOf`:
 
-* the formula as `simp` leaves the goal means the formula (`simpGoal_evalT`);
+* the simplified formula means the formula (`simpGoal_evalT`);
 * the formula is its prefix of universals over its body (`peelPrefix_spec`), which holds where the
   body holds at every value of the prefix's variables (`closeAll_evalT`);
-* a formula with its variables renamed, as the reflection reads it back, means the formula, where
+* a formula with its variables renamed means the formula, where
   the valuations agree at the free variables up to normal forms (`reflectFormula_evalT`);
 * the antecedent's time equations, solved by substitution, hold where the substitution keeps the
   time points' values (`solveTimeEqs_sound`), and the slots cover every time point a conjunct or
@@ -154,7 +154,7 @@ theorem lookup_cons_ne {α β : Type} [DecidableEq α] {x y : α} (b : β) (l : 
     (h : y ≠ x) : ((x, b) :: l).lookup y = l.lookup y := by
   rw [List.lookup, show (y == x) = false from beq_false_of_ne h]
 
-/-- **A formula with its variables renamed, as the reflection reads it back, means the formula**,
+/-- **A formula with its variables renamed means the formula**,
 where the renaming gives each free message variable a pattern with the normal form of its value,
 whose metas are below `m`, and each free time point a slot below `n` with its value. -/
 theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : TraceFormula Sig) :
@@ -239,7 +239,7 @@ theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : T
         | exact forall_congr' key
         | exact exists_congr key
 
-/-! ## The goal as `simp` leaves it -/
+/-! ## The simplified formula -/
 
 theorem andGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (a b : TraceFormula Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -253,7 +253,7 @@ theorem impGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (a b : TraceFo
   unfold impGoal
   split <;> simp [TraceFormula.evalT]
 
-/-- **The formula as `simp` leaves the goal means the formula.** -/
+/-- **The simplified formula means the formula.** -/
 theorem simpGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : TraceFormula Sig) :
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation),
       (simpGoal ψ).evalT T dt tv iv ↔ ψ.evalT T dt tv iv := by
@@ -300,7 +300,7 @@ theorem freeTimes_impGoal (a b : TraceFormula Sig) :
     ∀ i ∈ freeTimes (impGoal a b), i ∈ freeTimes a ∨ i ∈ freeTimes b := by
   unfold impGoal; split <;> simp_all [freeTimes]
 
-/-- The formula as `simp` leaves the goal has no free message variable the formula has not. -/
+/-- The simplified formula has no free message variable the formula has not. -/
 theorem freeMetas_simpGoal (ψ : TraceFormula Sig) :
     ∀ x ∈ freeMetas (simpGoal ψ), x ∈ freeMetas ψ := by
   induction ψ with
@@ -329,7 +329,7 @@ theorem freeMetas_simpGoal (ψ : TraceFormula Sig) :
       exact ⟨ih x hx.1, hx.2⟩
   | allT i b ih | exT i b ih => intro x hx; exact ih x hx
 
-/-- The formula as `simp` leaves the goal has no free time point the formula has not. -/
+/-- The simplified formula has no free time point the formula has not. -/
 theorem freeTimes_simpGoal (ψ : TraceFormula Sig) :
     ∀ i ∈ freeTimes (simpGoal ψ), i ∈ freeTimes ψ := by
   induction ψ with
@@ -1025,7 +1025,7 @@ theorem violates_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier regis
   (seedOf_spec hc htr).mpr h
 
 /-- **A refutation of the seed proves a closed lemma over the traces the criteria `R` keep**: how
-`certify` and `certify_all_traces` enter a goal (`enterSeed`). -/
+every tactic enters a goal (`enterSeed`). -/
 theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true)

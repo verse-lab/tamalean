@@ -5,19 +5,17 @@ public import Tamalean.Engine.Proof.Checker.LemmaReuse
 /-!
 # The seed of a lemma
 
-`certify` refutes a lemma `φ` from a seeded context: the observations of `φ`'s antecedent, its
-other conjuncts, and the negation of its consequent.  The tactic builds that context from the goal
-by reflection (`reflectSeed`, in `RefutationTactic.lean`): it unfolds the interpreter in the goal
-with `simp`, introduces the lemma's universal prefix and its antecedent, and reads the propositions
-it gets back into formulas.  `seedOf φ` computes the same context from the formula `φ` alone, so
-that the statements about `certify` can start from the lemma and not from an arbitrary context
-(`Tamalean/Metatheory/Search/SeedSound.lean` proves that a trace realizes `seedOf φ` exactly when it
-violates `φ`).
+Every tactic that refutes a lemma `φ` (`certify`, `check`, `refute_enter`, …) starts from a seeded
+context: the observations of `φ`'s antecedent, its other conjuncts, and the negation of its
+consequent.  `seedOf φ` computes that context from the formula `φ`, and the tactics enter a goal
+by it (`enterSeed`, in `RefutationTactic.lean`), so that the statements about `certify` start from
+the lemma and not from an arbitrary context (`Tamalean/Metatheory/Search/SeedSound.lean` proves
+that a trace realizes `seedOf φ` exactly when it violates `φ`).
 
-`seedOf` follows the reflection step by step:
+`seedOf` reads the formula so:
 
-* **The goal as `simp` leaves it** (`simpGoal`).  `simp` turns an equation whose two sides are one
-  expression into `True`, and drops `True` from a conjunction and from the left of an implication.
+* **The formula, simplified** (`simpGoal`): an equation whose two sides are one expression becomes
+  `True`, and `True` is dropped from a conjunction and from the left of an implication.
 * **The prefix** (`peelPrefix`): the leading universals over messages (`allM .msg`) and time points
   (`allT`), up to the first implication, or a negation, whose left side is the antecedent.
 * **The antecedent** is split into its conjuncts.  Its observations (`action`) are seeded first,
@@ -26,18 +24,16 @@ violates `φ`).
   (`solveTimeEqs`): of the two time points, the one an earlier observation has is kept.
 * **The slots**: one for each distinct time point of the observations, in order; then, when another
   conjunct mentions a time point at all, one for each other time point of the prefix that is left
-  after the substitution, in the order of the prefix.  (Each valuation lookup in the unfolded goal
-  is a chain of `if`s through every time point of the prefix, so the reflection finds all of them
-  in such a conjunct.)
+  after the substitution, in the order of the prefix.
 * **The variables**: the prefix's message variables are the metas `⟨0⟩, ⟨1⟩, …`, in order, and
   its time points the slots; a quantifier inside a formula gets the next meta or slot, numbered
   by its depth (`reflectFormula`).  A ground term becomes the pattern of its names and applications
-  (`GTerm.toPattern`).
+  (`GTerm.toPattern`).  A plan or a step given by hand names the variables so.
 * **The seed**: the observations, then the other conjuncts, each in negation normal form with its
   time equalities oriented (`canonTEqAll`), then the negated consequent in negation normal form.
 
 A formula of another shape (no antecedent after the prefix) gets the seed of its negation as one
-formula.  The reflection fails on such a goal, so `certify` never uses that seed.
+formula.
 -/
 
 @[expose] public section
@@ -50,7 +46,7 @@ open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-! ## Term patterns, as the reflection reads them back -/
+/-! ## Term patterns with their variables renamed -/
 
 mutual
 
@@ -78,24 +74,22 @@ def renameAction (σ : List (TermMetaId × Sig.GTermPattern)) :
   | .KU t => .KU (renamePat σ t)
   | .ProtoAction a ps => .ProtoAction a (renamePats σ ps)
 
-/-! ## The goal as `simp` leaves it -/
+/-! ## The simplified formula -/
 
-/-- A conjunction as `simp` leaves it: `True ∧ p` and `p ∧ True` are `p`. -/
+/-- A conjunction, simplified: `True ∧ p` and `p ∧ True` are `p`. -/
 def andGoal : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
   | .tt, b => b
   | a, .tt => a
   | a, b => .and a b
 
-/-- An implication as `simp` leaves it: `True → p` is `p`. -/
+/-- An implication, simplified: `True → p` is `p`. -/
 def impGoal : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
   | .tt, b => b
   | a, b => .imp a b
 
-/-- **The formula as `simp` leaves the goal it states** when the tactic unfolds the interpreter
-(`unfoldInterpreter`).  `simp` turns an equation into `True` where its two sides are one
-expression: a message equation whose two sides read back as one pattern, and a time equation
-whose two sides are one time point.  `simp` also drops `True` from a conjunction and from the left
-of an implication (`true_and`, `and_true`, `true_implies`). -/
+/-- **The formula, simplified**: an equation whose two sides are one expression becomes `True` (a
+message equation whose two sides rename to one pattern, and a time equation whose two sides are
+one time point), and `True` is dropped from a conjunction and from the left of an implication. -/
 def simpGoal : TraceFormula Sig → TraceFormula Sig
   | .mEq a b => if renamePat [] a = renamePat [] b then .tt else .mEq a b
   | .tEq i j => if i = j then .tt else .tEq i j
@@ -109,15 +103,14 @@ def simpGoal : TraceFormula Sig → TraceFormula Sig
   | .exT i b => .exT i (simpGoal b)
   | φ => φ
 
-/-! ## Reflecting a formula -/
+/-! ## Renaming a formula's variables -/
 
 /-- The slot a time point stands for in `ρ` (the newest binding first); a time point not bound
 keeps its own number. -/
 def slotOf (ρ : List (TimeMetaId × TimeMetaId)) (i : TimeMetaId) : TimeMetaId :=
   (ρ.lookup i).getD i
 
-/-- **A formula with its variables renamed, as the reflection reads it back**
-(`reflectFormula`): a free message variable becomes its pattern in `σ`, a free time point its
+/-- **A formula with its variables renamed**: a free message variable becomes its pattern in `σ`, a free time point its
 slot in `ρ`, and a quantifier binds the next meta `⟨m⟩` or the next slot `⟨n⟩`. -/
 def reflectFormula (σ : List (TermMetaId × Sig.GTermPattern)) (ρ : List (TimeMetaId × TimeMetaId))
     (m n : Nat) : TraceFormula Sig → TraceFormula Sig
@@ -163,8 +156,7 @@ inductive Binder where
   deriving DecidableEq
 
 /-- **The lemma's universal prefix and its body**: the leading universals over messages and time
-points, which the tactic introduces before the antecedent (`introPrefixAndAntecedent`).  A
-universal over fresh or public names stops it: its sort is a hypothesis of the unfolded goal. -/
+points, before the antecedent.  A universal over fresh or public names stops it. -/
 def peelPrefix : TraceFormula Sig → List Binder × TraceFormula Sig
   | .allM .msg x b => let r := peelPrefix b; (.msg x :: r.1, r.2)
   | .allT i b => let r := peelPrefix b; (.time i :: r.1, r.2)
@@ -177,7 +169,7 @@ def antecedent? : TraceFormula Sig → Option (TraceFormula Sig × TraceFormula 
   | .neg a => some (a, .ff)
   | _ => none
 
-/-- The conjuncts of a formula, from left to right (`splitAntecedent`). -/
+/-- The conjuncts of a formula, from left to right. -/
 def conjuncts : TraceFormula Sig → List (TraceFormula Sig)
   | .and a b => conjuncts a ++ conjuncts b
   | φ => [φ]
@@ -238,7 +230,7 @@ def solveStep (ts : List TimeMetaId) (obs : List Nat)
       else (acc.1, acc.2 ++ [c])
   | _ => (acc.1, acc.2 ++ [c])
 
-/-- **The antecedent's time equations, solved by substitution** (`timeAliases`), as Tamarin solves
+/-- **The antecedent's time equations, solved by substitution**, as Tamarin solves
 an equation between temporal variables, one conjunct after the other (`solveStep`).  Returns the
 substitutions, in order, and the other conjuncts. -/
 def solveTimeEqs (ts : List TimeMetaId) (obs : List Nat) (cs : List (TraceFormula Sig)) :
@@ -249,11 +241,9 @@ def solveTimeEqs (ts : List TimeMetaId) (obs : List Nat) (cs : List (TraceFormul
 def pushNew (l : List Nat) (x : Nat) : List Nat := if x ∈ l then l else l ++ [x]
 
 /-- **The slots, as positions of the prefix's time points**: the observations' time points after
-the substitutions, each once, in order (`prepareAntecedent`); then, when another conjunct
-mentions a time point, every time point of the prefix that the substitutions keep, in order
-(`extendTimepoints`); then every such time point the consequent mentions.  (The reflection fails
-where the consequent mentions a time point without a slot, so that last part only completes the
-seed of a lemma `certify` refuses.) -/
+the substitutions, each once, in order; then, when another conjunct mentions a time point, every
+time point of the prefix that the substitutions keep, in order; then every such time point the
+consequent mentions. -/
 def slotPositions (n : Nat) (al : List (Nat × Nat)) (obs : List Nat) (others : List Bool)
     (conseq : List Nat) : List Nat :=
   let kept := (List.range n).filter fun p => applySubst al p = p
@@ -282,8 +272,8 @@ def observation? : TraceFormula Sig → Option (GActionPattern Sig.toGActionSign
   | _ => none
 
 /-- **The seed of a body `hyp ==> conseq` under the prefix `bs`**: the observations of `hyp`, its
-other conjuncts and the negated consequent, the prefix's variables renamed as the reflection
-numbers them. -/
+other conjuncts and the negated consequent, the prefix's variables renamed to metas and
+slots. -/
 def seedOfParts (bs : List Binder) (hyp conseq : TraceFormula Sig) : Ctx Sig :=
   let xs := msgBinders bs
   let ts := timeBinders bs
@@ -301,10 +291,9 @@ def seedOfParts (bs : List Binder) (hyp conseq : TraceFormula Sig) : Ctx Sig :=
       true))) ++
     [.formula ((reflectFormula σ ρ xs.length slots.length conseq).toNNF false)]
 
-/-- **The seed of the lemma `φ`**: the context `certify` refutes `φ` from, the observations of its
-antecedent, its other conjuncts and its negated consequent, as the tactic reflects them from the
-goal (`reflectSeed`).  A formula with no antecedent after its prefix, which the tactic refuses,
-gets its negation as one formula. -/
+/-- **The seed of the lemma `φ`**: the context the tactics refute `φ` from, the observations of
+its antecedent, its other conjuncts and its negated consequent.  A formula with no antecedent
+after its prefix gets its negation as one formula. -/
 def seedOf (φ : TraceFormula Sig) : Ctx Sig :=
   match antecedent? (peelPrefix (simpGoal φ)).2 with
   | some (hyp, conseq) => seedOfParts (peelPrefix (simpGoal φ)).1 hyp conseq

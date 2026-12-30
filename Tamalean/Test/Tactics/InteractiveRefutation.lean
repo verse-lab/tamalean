@@ -14,12 +14,9 @@ whole-plan `check`, but build the refutation **one reduction at a time** with
 read as a tactic sequence: each `.reduce r [cases]` becomes `rstep_raw r` (one subgoal
 per case), each `.close .contra` becomes `rclose`.
 
-Note on metavariable numbering: with no plan to name the observation patterns,
-`refute_enter` numbers the universal term variables in binder order.  For
-`All a b c d n …` that is `a=0, b=1, c=2, d=3, n=4`; the reductions below reference
-that numbering (read it off the goal after `refute_enter`).  This differs from the
-hand-tuned numbering the plan authors chose in `regQ_ab`/`regQ_cd`, but is
-equivalent — and predictable.
+The seed numbers the universal term variables in the order they are quantified.  For
+`All a b c d n …` that is `a=0, b=1, c=2, d=3, n=4`; the reductions below reference that
+numbering (read it off the goal after `refute_enter`), as `registerPlan` does.
 -/
 
 public section
@@ -34,9 +31,9 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
 open Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
-/-- `Register(a,b,n)` in the seed's binder-order numbering (`a=0,b=1,n=4`). -/
+/-- `Register(a,b,n)` in the seed's numbering (`a=0,b=1,n=4`). -/
 private def obsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
-/-- `Register(c,d,n)` in the seed's binder-order numbering (`c=2,d=3,n=4`). -/
+/-- `Register(c,d,n)` in the seed's numbering (`c=2,d=3,n=4`). -/
 private def obsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
 
 -- The register-collision lemma, built interactively.  This is `registerPlan`
@@ -189,7 +186,7 @@ theorem noninjective_agreement_A_certified :
 /-!
 ### Disjunctive consequents, escapes and ordered witnesses
 
-`certify` reflects the whole consequent and seeds its negated NNF: a disjunction becomes a
+`certify` seeds the negated NNF of the whole consequent: a disjunction becomes a
 conjunction of the negated disjuncts, in either order; the escape used by the security lemmas,
 `Ex X #r. Reveal(X)@r & Honest(X)@i`, becomes a universal over a disjunction of negative
 atoms; and a witness with an ordering, `Ex #j. … & #j < #i`, a universal the context's
