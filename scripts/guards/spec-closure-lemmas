@@ -4,17 +4,20 @@
 #
 #   scripts/guards/spec-closure-lemmas [--tests]
 #
-# Run from the repository root, after building the modules it checks.  The modules are those of
-# `Tamalean/Examples` that read a `.spthy` file (`tamarin_theory_file`); with `--tests`, those of
-# `Tamalean/Test` too, where a module that states no such lemma (one that tests an error) is only
-# reported.
+# Run from the repository root.  The modules are those of `Tamalean/Examples` that read a `.spthy`
+# file (`tamarin_theory_file`); with `--tests`, those of `Tamalean/Test` too, where a module that
+# states no such lemma (one that tests an error) is only reported.  It builds them first, so the
+# libraries outside the default targets are checked too.
 cd "$(dirname "$0")/../.." || exit 1
 dirs=(Tamalean/Examples)
 flags=()
 if [[ "${1:-}" == --tests ]]; then dirs+=(Tamalean/Test); flags+=(--allow-empty); fi
+names=()
 mods=()
 while IFS= read -r f; do
   m=${f%.lean}
+  names+=("${m//\//.}")
   mods+=(--module "${m//\//.}")
 done < <(grep -rlE '^ *tamarin_theory_file ' "${dirs[@]}" | grep '\.lean$' | sort)
+lake build --wfail "${names[@]}" || exit 1
 exec lake env lean --run scripts/guards/SpecClosure.lean --lemmas ${flags[@]+"${flags[@]}"} "${mods[@]}"
