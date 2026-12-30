@@ -1999,6 +1999,13 @@ written. **Not done:** Tamarin's other conditions on these rules (a chain that s
 the attacker already knows), and recording that a construction's conclusion and the `KD` premise
 of `d_exp_0` are irreducible.
 
+**Bounded chains of deconstructions** (Tamarin's N12, `maxApplications` in
+`Theory/Tools/IntruderRules.hs`) is not done. Tamarin bounds how many times in a row a
+deconstruction rule from a user's equation applies, where the rule's conclusion unifies with the
+term it takes apart. Subterm-convergent equations, the only ones the frontend reads, give no such
+rule. For other equations nothing bounds these chains here: the search may run longer than
+Tamarin's, and what it proves is unaffected.
+
 **Union elements** (`RedundancyUnion.lean`) follows Tamarin's solver (no numbered condition):
 Tamarin never solves the `KU` of a union by a rule in trace mode, and `insertAction` adds the `KU`
 of each flattened argument earlier (`Tamalean/Test/Spthy/spthy/union_elements.spthy`). The criterion
