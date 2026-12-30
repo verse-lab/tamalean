@@ -44,7 +44,7 @@ Where `check`/`check_open_partial` check a whole `Plan` value at once, these
 tactics expose the checker's **per-step transition** as individual Lean tactics,
 so a refutation is built one reduction at a time with the constraint store visible
 in the info view.  Every plan and every step is checked with an explicit case for every case of
-every reduction (`checkLeafPlan`, `checkReductionR_step`): the kernel runs the reflected closer a
+every reduction (`checkLeafPlan`): the kernel runs the reflected closer a
 leaf names, on the constraints it names, and a leaf no reflected closer closes (one of a plan by
 hand) is closed in Lean's context.
 
@@ -62,7 +62,7 @@ open leaves are the new goals (`leafPlanProof`), by whom `tamalean.check` says.
 * `rstep r [using S]` — the reduction `r`, then the search's simplification.
 * `rstep_raw r [using S]` — apply one `Reduction` alone, every case explicit: a case the search's
   syntactic closer closes is closed at once by that reflected closer, and every other is a
-  subgoal; backed by the verified `checkReductionR_step`.
+  subgoal; checked as the plan of the reduction with a leaf in Lean's context for every case.
 * `rclose [using S]` — close the current leaf if a closer of the search closes it, as a plan of
   one leaf (`closeWithLeafPlan`); on a leaf stated without the trace's hypotheses, by a closer
   sound on every trace (`NamedCloser.closes_anyTrace`).
@@ -121,8 +121,8 @@ context are closed there (`closeWithLeafPlan`).
   search is the one the part has alone, so the plans, the messages and the first error are the
   same whatever the number of threads.
 
-All soundness rests on verified lemmas: `checkReductionR_step` for one reduction (`rstep_raw`),
-`checkTree_sound` for a plan or a step, over every trace or not, and for a piece of a large plan
+All soundness rests on verified lemmas: `checkTree_sound` for a plan, a step or one reduction
+(`rstep_raw`), over every trace or not, and for a piece of a large plan
 the kernel checks in a declaration of its own (`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
@@ -791,7 +791,7 @@ def mkMemForallOf (ty P : Expr) (elems pfs : Array Expr) : MetaM Expr := do
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
-`checkReductionR_step`'s `hcases` argument expects. -/
+`checkTree_sound`'s `hleaves` argument expects. -/
 def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr := do
   let ctxTy ← mkAppM ``Ctx #[sig]
   let P ← withLocalDeclD `l ctxTy fun l => do
@@ -1568,6 +1568,42 @@ def stepData (tactic : String) (registry : Expr) (using? : Option Expr := none)
     (heuristic? : Option Expr := none) : MetaM LeafData := do
   leafData tactic registry (some (← recoverNonRedundantHyp).1) using? heuristic?
 
+/-- **A proof by `checkTree_sound`** of `CtxRealized registry dt ctx → False`, from the trace, the
+proof that it is valid, the checker's arguments, the criteria with their hypothesis (`none`: over
+every trace, the data of no criteria), the graph sources with the traces their certificate is over
+and the certificate (`none`: no graph source), the proof that the trace is one of those traces
+where they are not the criteria's, the frame, the plan, the supply, the context, the leaves, the
+check (`next.Bounds ctx ∧ checkTreeFrom … = some leaves`, or a form of it the kernel unfolds to,
+as `checkLeafPlan`'s with the frame `Frame.ofPlan plan`) and the proof that no leaf is realized. -/
+def treeSoundProof (sig registry dt hv : Expr) (A : CheckerArgs)
+    (criteria? : Option (Expr × FVarId)) (graph? : Option (Expr × Expr × Expr))
+    (hnr? : Option Expr) (frame plan next ctx leaves hchk hleaves : Expr) : MetaM Expr := do
+  let dI ← destructorsE registry
+  let evs ← synthInstance (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
+    #[none, none, none, none, some A.R, some A.ev])
+  let hn := match criteria? with
+    | some (_, hn) => Expr.fvar hn
+    | none => mkConst ``trivial
+  let (S, NR, hS, hnr) ← match graph? with
+    | some (S, NR, hS) => pure (S, NR, hS, hnr?.getD hn)
+    | none =>
+        let S := mkApp (mkConst ``List.nil [Level.zero]) (mkApp (mkConst ``GraphSource) sig)
+        let NR := Expr.lam `_ (← inferType dt) (mkConst ``True) .default
+        pure (S, NR, mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.extendsOn_nil)
+          #[sig, dI, registry, A.C, A.E, NR], mkConst ``trivial)
+  return mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkTree_sound)
+    #[sig, dI, registry, A.C, A.E, A.R, A.ev, evs, S, NR, hS, dt, hv, hn, hnr,
+      frame, plan, next, ctx, leaves, hchk, hleaves]
+
+/-- `Frame.ofPlan plan`, the frame that reads the whole context, and the root's supply
+`Supply.ofCtx ctx` with the proof that it bounds `ctx`, conjoined with `hchk`: what
+`treeSoundProof` takes of a plan `checkLeafPlan` checks from the root. -/
+def rootTreeArgs (plan ctx hchk : Expr) : MetaM (Expr × Expr × Expr) := do
+  let frame ← mkAppM ``Frame.ofPlan #[plan]
+  let next ← mkAppM ``Supply.ofCtx #[ctx]
+  let hb ← mkAppM `Tamalean.Engine.Refutation.Checker.Supply.ofCtx_bounds #[ctx]
+  return (frame, next, ← mkAppM ``And.intro #[hb, hchk])
+
 /-- What became of one case of a step (`applyReductionCore`). -/
 inductive CaseOutcome where
   /-- The case is a goal: the search does not judge it closed. -/
@@ -1629,10 +1665,10 @@ on the constraints the search names (`Search.leafHint`, `NamedCloser.closes`); t
 left.  Assumes it runs inside `g.withContext`.  Fails if the reduction does not apply.  This is
 the verified core of `rstep_raw` and of `refute`'s steps.
 
-The reduction is checked over non-redundant traces, with `checkReductionR`, through
-`checkReductionR_step`, or, where the registry has graph sources (`L`), with them first, as
-`certify`'s plans are (`checkReductionG`, `checkReductionG_step`).  The step and the closers are
-checked by the kernel, compiled code or `sorry`, as `tamalean.check` says. -/
+The step is checked over non-redundant traces as a plan, the reduction with every case a leaf in
+Lean's context, with `checkLeafPlan`, through `checkTree_sound`, where the registry has graph
+sources (`L`) with them first, as `certify`'s plans are.  The step and the closers are checked by
+the kernel, compiled code or `sorry`, as `tamalean.check` says. -/
 def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (rExpr : Expr) (L : LeafData) : TacticM (Array CaseOutcome) := do
   let (R, hn) ← recoverNonRedundantHyp
@@ -1664,7 +1700,15 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
       cs.toArray.mapM fun c => do
         mkListLit cTy (← c.mapM fun x => (constraintE sc x : MetaM Expr))
   let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
-  let eqn ← mkEq scrut (← mkAppM ``Option.some #[litList])
+  -- the step as a plan: the reduction, every case a leaf in Lean's context
+  let leanLeaf := mkApp2 (mkConst ``LeafPlan.leaf) sig (mkConst ``LeafHint.lean)
+  let planE := mkApp3 (mkConst ``LeafPlan.reduce) sig rExpr
+    (← mkListLit (mkApp (mkConst ``LeafPlan) sig) (litCtxs.toList.map fun _ => leanLeaf))
+  let D := match graph? with
+    | none => A.D
+    | some (D, _) => D
+  let eqn ← mkEq (mkAppN (mkConst ``checkLeafPlan) #[sig, dI, registry, A.C, A.E, D, ctx, planE])
+    (← mkAppM ``Option.some #[litList])
   let hred ← match mode with
     | .kernel => unlimited <| mkDecideProof eqn
     | .native => do mkAppM ``of_decide_eq_true #[← nativeTrue "a step's cases" (← mkDecide eqn)]
@@ -1697,17 +1741,10 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
         else outcomes := outcomes.push (.gap m.mvarId!)
     | _ => outcomes := outcomes.push (.gap m.mvarId!)
   let hcases ← mkMemForall registry dt sig litCtxs pfs
-  match graph? with
-  | none =>
-      g.assign (← mkAppM `Tamalean.Metatheory.Refutation.Checker.checkReductionR_step
-        #[registry, R, hv, .fvar hn, ctx, rExpr, litList, hred, hcases])
-  | some (_, G) =>
-      let evs ← synthInstance
-        (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
-          #[none, none, none, none, some R, some A.ev])
-      g.assign (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkReductionG_step)
-        #[sig, dI, registry, A.C, A.E, R, A.ev, evs, G.sources, G.cert, dt,
-          hv, .fvar hn, ctx, rExpr, litList, hred, hcases])
+  let (frame, next, hroot) ← rootTreeArgs planE ctx hred
+  g.assign (← treeSoundProof sig registry dt hv A (some (R, hn))
+    (graph?.map fun (_, G) => (G.sources, G.NR, G.cert)) (graph?.bind (·.2.hnr?)) frame planE next
+    ctx litList hroot hcases)
   return outcomes
 
 /-- The goals a step leaves: its open cases, and the cases the search judged closed that the kernel
@@ -1957,42 +1994,6 @@ and the milliseconds of the kernel's checks; `none` where it finds no frame. -/
 /-- The implementation of the framed check, where one is registered
 (`Tamalean.Engine.Tactics.FramedCheck` registers its own). -/
 initialize framedProofRef : IO.Ref (Option FramedProof) ← IO.mkRef none
-
-/-- **A proof by `checkTree_sound`** of `CtxRealized registry dt ctx → False`, from the trace, the
-proof that it is valid, the checker's arguments, the criteria with their hypothesis (`none`: over
-every trace, the data of no criteria), the graph sources with the traces their certificate is over
-and the certificate (`none`: no graph source), the proof that the trace is one of those traces
-where they are not the criteria's, the frame, the plan, the supply, the context, the leaves, the
-check (`next.Bounds ctx ∧ checkTreeFrom … = some leaves`, or a form of it the kernel unfolds to,
-as `checkLeafPlan`'s with the frame `Frame.ofPlan plan`) and the proof that no leaf is realized. -/
-def treeSoundProof (sig registry dt hv : Expr) (A : CheckerArgs)
-    (criteria? : Option (Expr × FVarId)) (graph? : Option (Expr × Expr × Expr))
-    (hnr? : Option Expr) (frame plan next ctx leaves hchk hleaves : Expr) : MetaM Expr := do
-  let dI ← destructorsE registry
-  let evs ← synthInstance (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
-    #[none, none, none, none, some A.R, some A.ev])
-  let hn := match criteria? with
-    | some (_, hn) => Expr.fvar hn
-    | none => mkConst ``trivial
-  let (S, NR, hS, hnr) ← match graph? with
-    | some (S, NR, hS) => pure (S, NR, hS, hnr?.getD hn)
-    | none =>
-        let S := mkApp (mkConst ``List.nil [Level.zero]) (mkApp (mkConst ``GraphSource) sig)
-        let NR := Expr.lam `_ (← inferType dt) (mkConst ``True) .default
-        pure (S, NR, mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.extendsOn_nil)
-          #[sig, dI, registry, A.C, A.E, NR], mkConst ``trivial)
-  return mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.checkTree_sound)
-    #[sig, dI, registry, A.C, A.E, A.R, A.ev, evs, S, NR, hS, dt, hv, hn, hnr,
-      frame, plan, next, ctx, leaves, hchk, hleaves]
-
-/-- `Frame.ofPlan plan`, the frame that reads the whole context, and the root's supply
-`Supply.ofCtx ctx` with the proof that it bounds `ctx`, conjoined with `hchk`: what
-`treeSoundProof` takes of a plan `checkLeafPlan` checks from the root. -/
-def rootTreeArgs (plan ctx hchk : Expr) : MetaM (Expr × Expr × Expr) := do
-  let frame ← mkAppM ``Frame.ofPlan #[plan]
-  let next ← mkAppM ``Supply.ofCtx #[ctx]
-  let hb ← mkAppM `Tamalean.Engine.Refutation.Checker.Supply.ofCtx_bounds #[ctx]
-  return (frame, next, ← mkAppM ``And.intro #[hb, hchk])
 
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan of `data` whose leaves in
 Lean's context are `obs`, through `checkTree_sound` (`treeSoundProof`), over the traces of
@@ -2477,8 +2478,7 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Optio
 
 Each asks the search, compiled, what to do at the current leaf (`Search.tacticStep`,
 `Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
-literal reduction, re-derived through `checkReductionR_step`, or a literal
-plan with an explicit leaf for every case, checked through `checkTree_sound`, whose leaves
+literal reduction, or a literal plan with an explicit leaf for every case, checked through `checkTree_sound`, whose leaves
 hinted to Lean's context are closed there (`closeWithLeafPlan`). -/
 
 /-- One step of the search from the live goal (`stepCore`): close the leaf if the contradiction

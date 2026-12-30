@@ -274,14 +274,6 @@ info: 'Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise' depends on axioms:
 #print axioms Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionFromG_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms checkReductionFromG_sound
-
-/--
 info: 'Tamalean.Engine.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in

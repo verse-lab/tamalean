@@ -311,8 +311,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOnUnder, .theorem),
     (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithExtendOnUnder, .theorem),
     (`Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_under, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkReductionR_step, .theorem),
-    (`Tamalean.Metatheory.Refutation.Checker.checkReductionG_step, .theorem),
     (`Tamalean.Metatheory.Refutation.Leaf.ConcAt, .definition),
     (`Tamalean.Metatheory.Refutation.Leaf.InState, .definition),
     (`Tamalean.Metatheory.Refutation.Leaf.LeafTheory, .inductive),
