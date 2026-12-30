@@ -292,9 +292,10 @@ the default: one, the cases of each step in turn.  More: the later cases of a st
 as a task of Lean's thread pool while the first is explored, down to `tamalean.searchTaskDepth`,
 and the results are taken in the cases' order; the pool's size bounds how many run at once
 (`lean -j`, by default every hardware thread; `lean` does not read `LEAN_NUM_THREADS`).  The plan,
-the leaves of a failure and the first attack found are the same whatever the number.  For
-measurements: on WireGuard's lemmas the search is slower with several threads than with one, and
-its CPU grows with the number of threads. -/
+the leaves of a failure and the first attack found are the same whatever the number.  A search for
+a trace, on an exists-trace lemma or for an attack, runs in turn: it stops at the first trace, and
+tasks would explore the cases after it for nothing.  Where a lemma's search stops at an attack, its
+tasks run on to their end. -/
 register_option tamalean.searchThreads : Nat := {
   defValue := 1
   descr := "the search explores the cases of its steps as tasks of Lean's thread pool where this \
@@ -3730,9 +3731,10 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let (sig, registry, _, ctx) ← parseInteractiveGoal leaf
           let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
           -- the registry's graph sources, as `certify` reads them, with the handwritten ones of
-          -- a `using` clause in front
-          let D := (← stepData "certify" registry (← elabUsing sig usingStx?)
-            (← certifyHeuristic? sig registry rankedStx?)).D
+          -- a `using` clause in front; its cases in turn (`tamalean.searchThreads`)
+          let D := (← withOptions (tamalean.searchThreads.set · 1) do
+            stepData "certify" registry (← elabUsing sig usingStx?)
+              (← certifyHeuristic? sig registry rankedStx?)).D
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
