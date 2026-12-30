@@ -12,6 +12,7 @@ public import Tamalean.Metatheory.Theories.NonCancelling
 public import Tamalean.Metatheory.Theories.Exempt
 public import Tamalean.Metatheory.Theories.Extracting
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
+public import Tamalean.Metatheory.Theories.TheoryCriteria
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Extracting

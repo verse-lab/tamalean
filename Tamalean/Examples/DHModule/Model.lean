@@ -44,8 +44,8 @@ cannot load it.
 * the sources over every trace: the exposure analysis with a fresh name as its target
   (`registry_exposureGraphSource`), and with each protocol symbol, `sign`, `pk` and `format`
   (`registry_headSources`), certified from the module's layer-atom law;
-* the built-in criteria, from the module's closures and the checks the kernel decides at the
-  model (`registryModuleRequirements`, `DHModule.DeductionRequirements.criteriaOfCheck`), under
+* the built-in criteria, which the module states it enables, from its closures, with its check,
+  which the kernel decides at the model (`registryTheoryCriteriaOk`, `DHModule.criteria`), under
   which `certify` proves `ni_agreement_init` too (`Agreement.lean`); forward secrecy still needs
   `certify_all_traces` with its helper;
 * the bridge from the textbook attacker (`registryTextbook`), whose swap of stuck terms reads the

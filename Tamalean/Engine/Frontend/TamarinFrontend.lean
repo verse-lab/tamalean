@@ -128,9 +128,10 @@ Surface conventions:
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
   the exposure analysis's sources of fresh names and protocol symbols over every trace, certified
-  from the module's layer-atom law.  It gets the built-in criteria from the module's closures, with
-  the checks the kernel decides here (`emitModuleCriteria`), so `certify` proves its lemmas over the
-  traces they keep; where a check fails, its table's exempt slice (`emitTheoryParts`; its theory
+  from the module's layer-atom law.  It gets the criteria the module states it enables
+  (`TheoryCriteria`, from the module's closures), with the module's check, which the kernel
+  decides here (`emitTheoryCriteria`), so `certify` proves its lemmas over the traces they keep;
+  where the check fails, its table's exempt slice (`emitTheoryParts`; its theory
   passes none of the kernel's checks, as its table parts proved once say, `TableParts`); no source
   table (the chains of the theory's deconstructions do not end over every trace); no tables of
   variants at the module's symbols (the carrier records none, so the search compares normal forms
@@ -163,10 +164,11 @@ Surface conventions:
   them where one extracts over the group (`Slice.over`): its first such group only, and a rule
   over it only as decryption's two rules (`SymbolNormalizer.overShape`); otherwise, or where a
   declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s, proved once with `T`, where it has them (a
-  `TableParts T` instance), and else decided for the model.  It gets no source table, and the tables
-  of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
-  table rewrites at the root by rules and at its sums with a unit and no group,
-  `SymbolNormalizer.variants`), without the theorems about them that completeness reads
+  `TableParts T` instance), and else decided for the model.  A `T` that states the criteria it
+  enables (a `TheoryCriteria T` instance) gets them first, as the module does.  It gets no source
+  table, and the tables of variants `T`'s rewrite theory records (for a theory described per
+  symbol, at the symbols its table rewrites at the root by rules and at its sums with a unit and no
+  group, `SymbolNormalizer.variants`), without the theorems about them that completeness reads
   (`emitCarrierLaws`).  A base theory, builtin or supplied, whose table has an entry that gives its
   symbol no search moves is rejected (`checkTableMoves`).  Not supported yet: a second base theory
   beside `T`, and a base theory `T` with attacker rules;
@@ -2276,71 +2278,67 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
       | .ok r => return r
       | .error _ => return none
 
-/-- **The built-in criteria over the module** (`DHModule.DeductionRequirements`): normal
-construction from the module's layer-atom law, the requirements by the checks the kernel decides
-here, the carrier's module and construction laws, and the check that the theory's symbols are the
-module's (`DeductionRequirements.symbolsOkB`); the criteria are the generic ones from the module's
-closures (`DeductionRequirements.criteriaOfCheck`).  Where a declaration fails, what it proves,
-with nothing declared. -/
-def emitModuleCriteria (registry : String) (ground : Bool) : CommandElabM (Option String) := do
-  let base := s!"{theoryClass}.rtheory theorySymbols"
-  let law := s!"{theoryClass}.layerAtomsClosed theorySymbols"
+/-- **The criteria the model's base theory `c` enables** (`TheoryCriteria`), where it states them:
+the model over the theory (`{registry}OverTheory`: the layer of its equations, normal construction
+from the theory's layer-atom law, the merges' facts), the theory's check, which the kernel decides
+here (`TheoryCriteria.okB`), and the built-in criteria from the requirements the theory gives
+(`TheoryCriteria.criteria`).  `none` where the theory states no criteria; else what failed, with
+nothing declared, or `none` where the criteria were declared. -/
+def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
+    CommandElabM (Option (Option String)) := do
+  let tc := "Tamalean.Metatheory.Theories.TheoryCriteria"
   let saved ← get
   let normal := s!"{registry}NormalConstruction"
-  unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
-    unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
-      set saved
-      return some "normal construction's requirements"
-  let dm := "Tamalean.Metatheory.Theories.DHModule"
-  let layer := layerRules ground
-  let req := s!"{registry}ModuleRequirements"
-  let carrier := s!"{registry}ModuleCarrier"
-  let laws := s!"{registry}ConstructionLaws"
+  let over := s!"{registry}OverTheory"
+  let ok := s!"{registry}TheoryCriteriaOk"
   let merges := s!"{registry}_mergeFacts"
-  let args := s!"{carrier} [{registry}PairingHead] (by decide +kernel) {laws}"
-  let criteria := "(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := " ++
-    s!"{registry}))"
-  let cmds := #[
-    (pairingHeadCmd registry, "the pairing head's requirements"),
-    (s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
-      "the merges' facts"),
-    (s!"def {req} : {dm}.DeductionRequirements {registry} theorySymbols :=\n" ++
-      s!"  ⟨{normal}, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩, by decide +kernel,\n" ++
-      "    by decide +kernel⟩",
-      "the checks of the criteria's requirements (`DHModule.DeductionRequirements`)"),
-    (s!"theorem {carrier} : {dm}.FullCarrier ({registry}).theory theorySymbols :=\n" ++
-      s!"  ⟨_, rfl, ({dm}.table_overAll theorySymbols).withDestructors _ _ _⟩",
-      "that the carrier computes the module (`DHModule.FullCarrier`)"),
-    (s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
-      s!"  {dm}.constructionLaws_withDestructors theorySymbols (by decide) {layer} _ (by decide)",
-      "the carrier's construction laws"),
-    (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-      s!"  criteria := {req}.criteriaOfCheck {args}",
-      "that the theory's symbols are the module's (`DeductionRequirements.symbolsOkB`)"),
-    (s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
-      s!"  {req}.evidenceOfCheck {args} {merges}", "the criteria's evidence"),
-    (s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
-      s!"  {req}.evidenceOfCheck_sound {args} {merges}", "the criteria's evidence")]
-  for (src, what) in cmds do
-    unless ← tryEmitCmd ("set_option Elab.async false in\n" ++ src) do
-      set saved
-      return some what
-  return none
+  let fail (what : String) : CommandElabM (Option (Option String)) := do
+    set saved
+    return some (some what)
+  unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
+    let (base, law) := baseLayerLaw (some c)
+    unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
+      return ← fail "normal construction's requirements"
+  for (src, what) in [(pairingHeadCmd registry, "the pairing head's requirements"),
+      (s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
+        "the merges' facts"),
+      (s!"def {over} : Tamalean.Metatheory.Theories.OverTheory {registry} theorySymbols :=\n" ++
+        s!"  ⟨{layerRules ground}, _, rfl, {normal}, {merges}⟩",
+        "the model over the theory")] do
+    unless ← tryEmitCmd src do return ← fail what
+  unless ← tryEmitCmd s!"example := {tc}.okB (T := {c}) {over}" do
+    set saved
+    return none
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {ok} : {tc}.okB (T := {c}) {over} = true := by decide +kernel") do
+    return ← fail "the theory's check of the model (`TheoryCriteria.okB`)"
+  let args := s!"(T := {c}) {over} {ok} [{registry}PairingHead]"
+  let criteria := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
+  for src in [s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+        s!"  criteria := {tc}.criteria {args}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
+        s!"  {tc}.evidence {args}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
+        s!"  {tc}.evidence_sound {args}"] do
+    unless ← tryEmitCmd src do return ← fail "the criteria's evidence"
+  return some none
 
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
-an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over
-the module gets the module's own (`emitModuleCriteria`); one over a theory without a criteria
-package of its own (`withoutPackage`: additively homomorphic encryption, a theory it supplies, or
-the module where a check of its criteria fails, which an info says) gets them from its table's
-theories' slices
-(`emitTheoryParts`), the base theory `base`'s where it has them proved once. -/
+an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model whose
+base theory `base` states the criteria it enables gets them (`emitTheoryCriteria`), and where they
+fail, an info says what; otherwise, one over a theory without a criteria package of its own
+(`withoutPackage`: the module, additively homomorphic encryption, a theory it supplies) gets them
+from its table's theories' slices (`emitTheoryParts`), the base theory's where it has them proved
+once. -/
 def emitCriteriaOrWhy (registry : String) (theory base : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
-  if theory == some "diffie-hellman-additive" then
-    let some what ← emitModuleCriteria registry ground | return true
-    logInfo m!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, but the frontend \
-      could not prove {what} for the module's own criteria (`emitModuleCriteria`).  It gets its \
-      table's slices instead."
+  if let some c := base then
+    match ← emitTheoryCriteria registry ground c with
+    | some none => return true
+    | some (some what) =>
+        logInfo m!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, whose criteria \
+          (`TheoryCriteria`) the frontend could not declare: {what} failed."
+    | none => pure ()
   if withoutPackage theory then
     let over := if suppliedTheory? theory then "a theory the model supplies"
       else s!"`{theory.getD ""}`"
@@ -3354,8 +3352,8 @@ synchronously, so that a failure is caught here; the model then gets the reason 
 `TextbookDiagnostic` instead.
 
 A model over a theory without a criteria package of its own gets no normal-construction evidence
-with its table's slices (`emitTheoryParts`), only with the module's criteria where their checks
-pass (`emitModuleCriteria`); the origin of the attacker's knowledge reads it, so where it is
+with its table's slices (`emitTheoryParts`), only with the criteria its theory states where their
+check passes (`emitTheoryCriteria`); the origin of the attacker's knowledge reads it, so where it is
 missing it is declared here, on its own, from the theory's layer-atom law
 (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :

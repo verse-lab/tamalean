@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.DHModule.ClosureExp
 public import Tamalean.Metatheory.Theories.NormalForm.Closures
+public import Tamalean.Metatheory.Theories.TheoryCriteria
 
 /-!
 # The criteria over the module from its closures
@@ -128,26 +129,15 @@ theorem inT_iff (h : C.symbolsOkB = true) (g : Sig.FunSym) :
   rw [hg, decide_eq_true_iff]
   simp [modSymbols, ModSym, RingSym, or_assoc]
 
-/-- **The criteria over the module** at a model whose theory's symbols are the module's, which the
-kernel decides (`symbolsOkB`). -/
-def criteriaOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
-    (h₃ : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
-  C.moduleCriteria hmod (fun f hf => (C.inT_iff h f).2 (.inl hf))
+/-- **The criteria the module enables** at a model whose theory's symbols are the module's, which
+the kernel decides (`symbolsOkB`): the requirements of deconstruction before construction from
+the module's closures, and those of fresh names from the carrier's construction laws. -/
+def enabledOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
+    (h₃ : registry.theory.ConstructionLaws) : Enabled registry heads :=
+  let cl := C.closures hmod (fun f hf => (C.inT_iff h f).2 (.inl hf))
     ⟨(C.inT_iff h _).2 (.inr (.inl rfl)), (C.inT_iff h _).2 (.inr (.inr (.inl rfl))),
-      (C.inT_iff h _).2 (.inr (.inr (.inr rfl)))⟩ heads (fun g hg => (C.inT_iff h g).1 hg) h₃
-
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def evidenceOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
-    (h₃ : registry.theory.ConstructionLaws) (hm : MergeFacts registry) :
-    Refutation.Checker.ReductionEvidence (C.criteriaOfCheck hmod heads h h₃) :=
-  C.moduleEvidence hmod _ _ heads _ h₃ hm
-
-theorem evidenceOfCheck_sound (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
-    (h₃ : registry.theory.ConstructionLaws) (hm : MergeFacts registry) :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
-      (C.criteriaOfCheck hmod heads h h₃) (C.evidenceOfCheck hmod heads h h₃ hm) :=
-  C.moduleEvidence_sound hmod _ _ heads _ h₃ hm
+      (C.inT_iff h _).2 (.inr (.inr (.inr rfl)))⟩ heads (fun g hg => (C.inT_iff h g).1 hg)
+  ⟨C.order heads (theoryClosure cl.closureGap) (orderClosure cl.orderGap), C.fresh h₃⟩
 
 end DeductionRequirements
 

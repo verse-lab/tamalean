@@ -24,8 +24,8 @@ encryption on top, written in the `tamarin_theory` language:
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
   the exposure analysis over every trace, the built-in criteria from the module's closures
-  (`DHModule.DeductionRequirements.criteriaOfCheck`; where a check fails, its table's slices,
-  with an info), and the bridge from the textbook attacker,
+  (`DHModule.criteria`, the criteria the module states it enables; where its check fails, its
+  table's slices, with an info), and the bridge from the textbook attacker,
   with the module's law of the swap of stuck terms.  An exists-trace lemma, that
   the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
   against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
@@ -255,10 +255,11 @@ example : HasRedundancyCriteria FbModSign.registry := inferInstance
 
 `Unwrap` outputs `x` from under an exponentiation it receives, a position normalization need not
 keep, so the check of deconstruction before construction with fresh names fails
-(`FreshNames.constructOkB`).  The model gets its table's slices, and an info says which check. -/
+(`FreshNames.constructOkB`, part of the module's check `DHModule.okB`).  The model gets its table's
+slices, and an info says so. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, but the frontend could not prove the checks of the criteria's requirements (`DHModule.DeductionRequirements`) for the module's own criteria (`emitModuleCriteria`).  It gets its table's slices instead.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive`, whose criteria (`TheoryCriteria`) the frontend could not declare: the theory's check of the model (`TheoryCriteria.okB`) failed.
 ---
 info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
