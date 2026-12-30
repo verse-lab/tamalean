@@ -72,6 +72,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Decidable form of `frFromFresh`, checkable by `decide` on a concrete
 registry (vacuous on protocol rules, holds for the attacker rules). -/
+@[nospecialize]
 def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr =>
     (lr.rule.conclusions.all fun fp =>

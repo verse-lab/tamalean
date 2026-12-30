@@ -58,6 +58,15 @@ namespace Tamalean.Engine
 deriving instance DecidableEq for GTermCondition
 deriving instance Repr for RuleRole
 
+/-- Two side conditions compared, borrowing them. -/
+def GTermCondition.beqB {TSig : GTermSignature} : (a b : @& GTermCondition TSig) → Bool
+  | .isFresh p, .isFresh q | .isConst p, .isConst q => termBeqB p q
+  | _, _ => false
+
+theorem GTermCondition.beqB_iff {TSig : GTermSignature} (a b : GTermCondition TSig) :
+    GTermCondition.beqB a b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [GTermCondition.beqB, termBeqB_iff]
+
 -- ============================================================================
 -- Side conditions
 -- ============================================================================
@@ -72,7 +81,7 @@ namespace GTermCondition
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
-def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+@[specialize] def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
     GTermCondition TSig → GTermCondition TSig
   | .isFresh t => .isFresh (t.subst σ)
   | .isConst t => .isConst (t.subst σ)
@@ -218,5 +227,43 @@ instance : DecidableEq (GLawfulProtocolRule Sig) := fun a b =>
     isTrue (by cases a; cases b; simp_all)
   else
     isFalse (by intro hab; subst b; exact h ⟨rfl, rfl⟩)
+
+/-- Two rules compared, borrowing them. -/
+def GProtocolRule.beqB (a b : @& GProtocolRule Sig) : Bool :=
+  a.name == b.name && listBeqB (fun x y => decide (x = y)) a.params b.params &&
+    listBeqB GFact.beqB a.premises b.premises && listBeqB GAction.beqB a.actions b.actions &&
+    listBeqB GFact.beqB a.conclusions b.conclusions &&
+    listBeqB GTermCondition.beqB a.sideConditions b.sideConditions
+
+theorem GProtocolRule.beqB_iff (a b : GProtocolRule Sig) :
+    GProtocolRule.beqB a b = true ↔ a = b := by
+  cases a; cases b
+  simp [GProtocolRule.beqB, listBeqB_iff GFact.beqB_iff, listBeqB_iff GAction.beqB_iff,
+    listBeqB_iff GTermCondition.beqB_iff,
+    listBeqB_iff (f := fun x y : TermMetaId => decide (x = y)) (by simp), and_assoc]
+
+def GProtocolRule.decEqB (a b : @& GProtocolRule Sig) : Decidable (a = b) :=
+  decidable_of_iff _ (GProtocolRule.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqGProtocolRule_eq_decEqB :
+    @instDecidableEqGProtocolRule = @GProtocolRule.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
+
+/-- Two lawful rules compared, borrowing them. -/
+def GLawfulProtocolRule.beqB (a b : @& GLawfulProtocolRule Sig) : Bool :=
+  GProtocolRule.beqB a.rule b.rule && decide (a.role = b.role)
+
+theorem GLawfulProtocolRule.beqB_iff (a b : GLawfulProtocolRule Sig) :
+    GLawfulProtocolRule.beqB a b = true ↔ a = b := by
+  cases a; cases b
+  simp only [GLawfulProtocolRule.beqB, Bool.and_eq_true, GProtocolRule.beqB_iff,
+    decide_eq_true_eq, GLawfulProtocolRule.mk.injEq]
+
+def GLawfulProtocolRule.decEqB (a b : @& GLawfulProtocolRule Sig) : Decidable (a = b) :=
+  decidable_of_iff _ (GLawfulProtocolRule.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqGLawfulProtocolRule_eq_decEqB :
+    @instDecidableEqGLawfulProtocolRule = @GLawfulProtocolRule.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
 
 end Tamalean.Engine.Refutation.Checker

@@ -1567,7 +1567,8 @@ slot `s` with a node of the construction rule of a symbol the criteria's data na
 to the arrangement of AC factors), whose normal-form condition the context does not have yet
 (`Checker.constructionNormalAt?`).  None over a carrier without a table of variants and without
 a group, where the checker refuses the reduction. -/
-@[expose] def constructionNormalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[expose, nospecialize]
+def constructionNormalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   if (D.constructionNormal.isEmpty && D.constructionNormalAC.isEmpty)

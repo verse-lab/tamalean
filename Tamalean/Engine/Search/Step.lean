@@ -182,7 +182,7 @@ structure SearchState (Sig : GProtocolSignature) (T : Type) where
 patterns of the criteria (`leafCloses`, `patternCloses`), the cheap part of the contradiction test
 (`Search.contradiction?`), without the closing suffix.  Both read the view of the leaf `v`, by
 default the context's. -/
-@[expose] def closesInside (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[expose, nospecialize] def closesInside (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) {T : Type} (S : SearchState Sig T)
     (v : LeafView Sig := LeafView.of S.ctx) : Bool :=
   leafCloses registry S.ctx v || patternCloses D S.ctx v

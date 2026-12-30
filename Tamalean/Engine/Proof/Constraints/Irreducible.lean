@@ -149,7 +149,7 @@ application of `g` (one of the irreducible applications `irrs`, or an applicatio
 at which the normalizer is argument-wise); the head of its normal form, for a constant (a
 nullary application, as a ground equation's right-hand side `true()`); `none` where it does not
 know.  It normalizes constants only. -/
-def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
+@[nospecialize] def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
     (sorted : List Sig.GTermPattern) (q : Sig.GTermPattern) : Option (Option Sig.FunSym) :=
   if sorted.contains q then some none else
   match irrs.find? (fun fp => decide (fp.2 = q)) with
@@ -340,7 +340,7 @@ With the context's definitions substituted (`ctxDefs`), and patterns compared as
 The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
 closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
 carrier's tables (`irreducibleClash_sound`). -/
-def irreducibleClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def irreducibleClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : Bool :=
   (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
   let irrs := irreducibleApps ctx

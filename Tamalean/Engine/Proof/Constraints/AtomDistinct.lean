@@ -84,6 +84,7 @@ def pairwiseDistinct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 /-- `l = r` (after substituting the definitions) cannot hold: both sides are over fresh
 names only, pairwise known distinct, and the open comparison separates them.  A side's fresh
 name is allowed where neither side has a metavariable. -/
+@[nospecialize]
 def distinctClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (l r : Sig.GTermPattern) : Bool :=
@@ -102,6 +103,7 @@ def isApp : Sig.GTerm → Bool
 definitions it is built over pairwise-distinct fresh names only, and its open normal form is
 an application, which renaming the names never turns into an atom.  (Tamarin's unification
 is sorted; this is the check that `'g'^~x` is not a fresh name.) -/
+@[nospecialize]
 def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (c : GTermCondition Sig.toGTermSignature) : Bool :=

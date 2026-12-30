@@ -95,7 +95,7 @@ def sortTableOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
 pattern's own head when the carrier normalizes argument-wise there or the pattern is a
 normal-form pattern of the variant, and the head of its normal form when it is closed.  A name
 is its own normal form, with no head. -/
-def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
+@[nospecialize] def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
     Sig.GTermPattern → Option Sig.FunSym
   | .func g as =>
       if T.argwise g || c.normal.contains (.func g as) then some g
@@ -118,6 +118,7 @@ def shapeHead? (T : GTheory Sig) (atoms : List TermMetaId) :
 its normal forms (`shapeHead?`), and the case's pattern for it has another head
 (`variantArgHead`).  `'g'^x` takes no case of `exp` whose base is `DH-neutral` or an
 exponentiation. -/
+@[nospecialize]
 def caseExcluded (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.GTermPattern)
     (c : Variant Sig.toGTermSignature) : Bool :=
   (args.zip c.args).any fun ap => match variantArgHead T c ap.2, shapeHead? T atoms ap.1 with
@@ -147,7 +148,7 @@ to an application of `g`.  At the head of a ground equation, whose table is the 
 (`GroundRules.ruleVariants`), the roots allowed are the head itself and the head of the
 right-hand side: `verify(…)` normalizes to `verify(…)` or to `true()`, never to `senc(…)`.  And
 `'g'^x` normalizes to `'g'` or to an exponentiation, never to `verify(…)`. -/
-def tableMayHead (T : GTheory Sig) (atoms : List TermMetaId) (f g : Sig.FunSym)
+@[nospecialize] def tableMayHead (T : GTheory Sig) (atoms : List TermMetaId) (f g : Sig.FunSym)
     (args : List Sig.GTermPattern) : Bool :=
   match variantsOf T f args.length with
   | some V => V.cases.any fun c => !caseExcluded T atoms args c && caseMayHead T atoms g args c
@@ -268,6 +269,7 @@ between the two, and an equation can define a fresh-sorted metavariable as a pub
 the base `'g'` that the variants of an exponentiation leave of `('g'^~a)^?y` when the exponents
 cancel.  It is the search's judgement that a leaf is closed, which no reflected closer reads:
 Lean's automation closes such a leaf. -/
+@[nospecialize]
 def sortConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
