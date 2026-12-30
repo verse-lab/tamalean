@@ -354,7 +354,7 @@ example : acceptedMoves registry {} markedLeaf {} ≠ [] := by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
   refine acceptedMoves_ne_nil_of_variantEquation (irreducibleEq_mem_variantEquationMoves
     (f := Fun.exp) (is := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (js := [.metaVar ⟨2⟩, .metaVar ⟨3⟩])
-    ?_ ?_ (fun h => by simp [variantsOf, h] at htab) ?_ ?_ rfl) hm
+    ?_ ?_ (fun h => by simp [variantsOf, h] at htab) ?_ ?_ rfl ?_) hm
   all_goals decide +kernel
 
 /-- The pattern `<?2, ?3>`. -/
