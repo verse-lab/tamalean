@@ -9,14 +9,9 @@ meta import Tamalean.Examples.HEncGroup.Model
 The model has its table's exempt slice of the redundancy criteria.  The exists-trace lemmas are
 proved by traces, and `tally_integrity` over every trace.
 
-Both traces are written by hand and checked by `witness`.  For `tally_executable`, `certify`'s
-search follows the attacker's knowledge of a ballot into chains through the theory's
-deconstructions before it tries the ballot's own output, and runs out of fuel: the exempt slice cuts
-none of those chains.
-For `vote_cancelled`, it splits the tally's equation `hdec(hadd(c2, henc(~v, hpk(~s))), ~s) = pzero`
-on `hdec`'s table of variants, and reaches `hadd(c2, henc(~v, hpk(~s))) = hzero` with `c2` open:
-the carrier records no group at `hadd`, whose sum merges the ciphertexts under one key, so the
-search never makes `c2` the inverse ballot.
+Both traces are written by hand and checked by `witness`.  `certify` finds neither: in both, its
+search splits equations at `henc` on its table of variants again and again, each time with one
+more `henc` in the first argument, until the fuel runs out.
 
 `tally_integrity` needs no step by hand, as over the monoid.
 -/
