@@ -1743,17 +1743,23 @@ proof written by hand):
   that cancel, or with a linear merge, with `one` only into an action that distributes over the sum
   (`SymbolNormalizer.acTable?`), unless the table records a group at it (`SymbolNormalizer.grouped`,
   as xor with its unit kept): a sum gets either
-  its group's moves or tables. The split takes one part of a sum at a time, and the search makes it
+  its group's moves or tables. A sum whose merge is a rule gets a table where the kernel decides that
+  `left` is an application of neither the sum nor its unit, `left` and `right` have only kept or
+  foreign symbols below their roots, `right` is `left` with its variables renamed one to one and the
+  shared ones kept, and the result has only their variables and only symbols at which normalization
+  agrees with the merges' (`SymbolNormalizer.ruleMergeOk`), and none otherwise.
+  The split takes one part of a sum at a time, and the search makes it
   only where the part it takes off, the sum's last argument, is a name, a metavariable sorted as one
   or an application at an argument-wise symbol (`splitBounded`). So it does not unfold a sum of any
   length, and a leaf with a sum of parts the context does not know, `f(?0, ?1)` equal to a name,
-  stays open. A sum that never cancels, with no merge or a linear merge into a kept symbol, also
-  gets a table for sort conditions (`SymbolNormalizer.sortTable?`), which the search splits without
-  the bound: such a sum is a name only where one part is the unit. An equation of such a sum with a
-  name is still split by its first table, with the bound. The closer of irreducible applications
-  reads an irreducible sum as written, so a split of a sum equal to a name may leave the case of two
-  atoms out of order open. The frontend proves no `{registry}_tableLaws`, `{registry}_tableHeads` or
-  `{registry}_tableHeadsTabled` for a model with such a table.
+  stays open. A sum that never cancels, with no merge or a linear merge or a rule into a kept symbol
+  other than its unit, also gets a table for sort conditions (`SymbolNormalizer.sortTable?`),
+  which the search splits without the bound: such a sum is a name only where one part is the unit.
+  An equation of such a sum with a name is still split by its first table, with the bound. The
+  closer of irreducible applications reads an irreducible sum as written, so a split of a sum equal
+  to a name may leave the case of two atoms out of order open. The frontend proves no
+  `{registry}_tableLaws`, `{registry}_tableHeads` or `{registry}_tableHeadsTabled` for a model with
+  such a table.
 - **A ring's product** gets a table (`SymbolNormalizer.ringTable?`): the cases of a sum at the
   product and the ring's unit, and those of the zero, a sum and a negation as an argument, with the
   same bound on the split. It covers every application, so the search is complete modulo

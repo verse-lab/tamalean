@@ -29,7 +29,9 @@ case are its patterns at normal values and a rule still matches; and the two sid
 no common instance (`apart`), so the rule that matches first rewrites.
 
 A sum with a unit gets a table that splits off one part at a time (`acTable?`), with its laws
-in `Tamalean/Metatheory/Theories/SymbolNormalizer/SumVariants.lean`.  A sum that never cancels gets
+in `Tamalean/Metatheory/Theories/SymbolNormalizer/SumVariants.lean`; a merge by a rule gets its
+rule's case where the kernel decides what its laws need (`ruleMergeOk`), and no table where it
+does not.  A sum that never cancels gets
 a second table, for sort conditions (`sortTable?`).  A sum gets either its group's moves or tables:
 one at which the table records a group gets none (`grouped`).  A ring's product gets the cases of a
 sum and those of the zero, a sum and a negation as an argument (`ringTable?`), with its laws in
@@ -253,17 +255,65 @@ def oneCases (f u g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) :
         some [oneLeft g h o, oneRight g h o, oneBoth g h o]
       else none
 
+mutual
+
+/-- The pairs of metavariables at one position of two patterns. -/
+def metaPairs : GTermPattern TSig → GTermPattern TSig → List (TermMetaId × TermMetaId)
+  | .metaVar x, .metaVar y => [(x, y)]
+  | .func _ ps, .func _ qs => metaPairsList ps qs
+  | _, _ => []
+
+/-- `metaPairs`, argument by argument. -/
+def metaPairsList : List (GTermPattern TSig) → List (GTermPattern TSig) →
+    List (TermMetaId × TermMetaId)
+  | p :: ps, q :: qs => metaPairs p q ++ metaPairsList ps qs
+  | _, _ => []
+
+end
+
+/-- The renaming of a merge rule's `left` into its `right`, read off the two. -/
+def ruleRenaming (R : MergeRule TSig) (x : TermMetaId) : TermMetaId :=
+  ((metaPairs R.left R.right).lookup x).getD x
+
+/-- **`right` is `left` renamed** (`ruleRenaming`), one to one, the shared variables kept: an
+atom with the key of one that matches `left` matches `right`. -/
+def renamesLeft (R : MergeRule TSig) : Bool :=
+  let ρ := ruleRenaming R
+  decide (R.right = R.left.subst fun x => .metaVar (ρ x)) &&
+    R.shared.all (fun x => decide (ρ x = x)) &&
+    R.left.metas.all (fun x => decide (x ∈ R.shared) || !decide (ρ x ∈ R.left.metas)) &&
+    R.left.metas.all fun x => R.left.metas.all fun y => !decide (ρ x = ρ y) || decide (x = y)
+
+/-- **The case of a merge by a rule**, `f(right, left) ↦ result`: the sum merges two atoms with
+one key matching the second to `left`. -/
+def ruleCase (R : MergeRule TSig) : Variant TSig :=
+  { args := [R.right, R.left], normal := [R.right, R.left].filter (rootRewritable P),
+    result := R.result }
+
+/-- **What the laws of a rule's case need**: `left` an application of a symbol that is neither the
+sum nor its unit, `left` and `right` with only kept or foreign symbols below their roots, `right`
+`left` renamed (`renamesLeft`), the result's variables theirs, and normalization agreeing with the
+merges' at the result's symbols (`baseAgrees`).  A sum whose rule fails them gets no table. -/
+def ruleMergeOk (f u : TSig.FunSym) (R : MergeRule TSig) : Bool :=
+  (match R.left with
+    | .func g _ => !decide (g = f) && !decide (g = u)
+    | _ => false) &&
+  keptBelow P R.left && keptBelow P R.right && renamesLeft R &&
+  R.result.metas.all (fun x => decide (x ∈ R.left.metas ++ R.right.metas)) &&
+  patInTheory (fun g => !P.baseAgrees g) R.result
+
 /-- **The cases of two atoms that merge**, for the merges with such cases: none; equal atoms
-that cancel; and a linear merge at a symbol `g` that is neither the sum nor its unit, where
+that cancel; a linear merge at a symbol `g` that is neither the sum nor its unit, where
 normalization agrees with the merge's at `g` and `h` (`baseAgrees`), with the cases of its `one`
-(`oneCases`). -/
+(`oneCases`); and a rule that passes the checks (`ruleMergeOk`). -/
 def mergeCases (f u : TSig.FunSym) : Option (MergeForm TSig) → Option (List (Variant TSig))
   | none => some []
   | some .cancel => some [cancelCase u]
   | some (.linear g n i h one) =>
       if !decide (g = f) && !decide (g = u) && decide (i < n) && P.baseAgrees g && P.baseAgrees h
       then (P.oneCases f u g n i h one).map (P.linearCase g n i h :: ·) else none
-  | some _ => none
+  | some (.rule R) => if P.ruleMergeOk f u R then some [P.ruleCase R] else none
+  | some (.fn _) => none
 
 /-- **The table of a sum** at `f` with the unit `u` and the merge `m`, where the merge has cases
 and the table mentions only the theory's symbols. -/
@@ -274,8 +324,8 @@ def acTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolV
 
 /-! ## Sums that never cancel, for sort conditions
 
-A sum with no merge, or with a linear merge into a kept symbol `g`, never cancels: two or more
-parts add up to an application of the sum or of `g`, never to a name.  So a sum is a name only
+A sum with no merge, or with a linear merge or a rule into a kept symbol `g`, never cancels: two or
+more parts add up to an application of the sum or of `g`, never to a name.  So a sum is a name only
 where one part is the unit and the other the name.  Its table for sort conditions says so, with no
 part moved out: the unit on either side, an irreducible sum, and an application of `g` where there
 is a merge. -/
@@ -294,12 +344,20 @@ def sumMerged (f g : TSig.FunSym) (n : Nat) : Variant TSig :=
     result := .func g (mergedMetas n), mayKeep := true }
 
 /-- **The table of a sum that never cancels, for sort conditions** (`SymbolVariants.forSorts`):
-at a sum without a merge, or with a linear merge into a kept `g`, where the table mentions only the
-theory's symbols. -/
+at a sum without a merge, with a linear merge into a kept `g`, or with a rule that passes the checks
+(`ruleMergeOk`) into a kept `g` other than the unit, where the table mentions only the theory's
+symbols. -/
 def sortTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolVariants TSig) :=
   let merged : Option (List (Variant TSig)) := match m with
     | none => some []
     | some (.linear g n _ _ _) => if P.keepsArgs g then some [sumMerged f g n] else none
+    | some (.rule R) =>
+        match R.result with
+        | .func g ps =>
+            if P.ruleMergeOk f u R && P.keepsArgs g && !decide (g = u) then
+              some [sumMerged f g ps.length]
+            else none
+        | _ => none
     | some _ => none
   merged.bind fun ms =>
     let V : SymbolVariants TSig :=

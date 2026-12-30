@@ -18,18 +18,21 @@ on normal arguments `x`, `y` one case holds:
   `sum_swap`), and likewise `x` a sum, its last part moved out;
 * two atoms that merge, whose sum is their merge (`sum_pair`): the unit where equal atoms cancel,
   `g` at the key and `h` of the two values for a linear merge (with `one`, an atom `t` of another
-  shape being `g(t, one)`);
+  shape being `g(t, one)`), and a rule's result at the values that match the second atom to its
+  `left` and the first to its `right`, which matches as `right` is `left` renamed
+  (`ruleCase_cover`);
 * two atoms that do not merge, whose sum is the two in one order or the other (`sum_atoms`).
 
 The rewriting law holds of the cases that neither keep the application nor may keep it
 (`Variant.mayKeep`): the unit is never a part of a normal sum, its last part is an atom
 (`canon_last`), and two of its atoms never merge.  With `one`, `g` acts over `f`, so a normal
-`g(t, e)` has an atom `t` as its base (`canon_act_iff`), and the two merge.
+`g(t, e)` has an atom `t` as its base (`canon_act_iff`), and the two merge; a rule's two atoms
+have one key (`ruleCase_rewrites`).
 
 A sum that never cancels has a second table, for sort conditions (`SymbolNormalizer.sortTable?`):
-without a merge, or with a linear merge into a kept symbol `g`, every merge yields an application of
-`g`, so past the unit on either side the sum is an irreducible sum or an application of `g`
-(`sortTable_coverIn`), never a name.
+without a merge, or with a linear merge or a rule into a kept symbol `g`, every merge yields an
+application of `g`, so past the unit on either side the sum is an irreducible sum or an application
+of `g` (`sortTable_coverIn`), never a name.
 
 With the tables of rules at the root (`Variants.lean`) and of a ring's product
 (`RingVariants.lean`), every table of `SymbolNormalizer.variants` has the laws (`variants_sound`).
@@ -47,7 +50,7 @@ open Tamalean.Engine.Theories.Xor (xflat encode zeroT)
 open Tamalean.Engine.SymbolNormalizer (rootRewritable keyMetas linAtom baseAgrees mergeCases
   sumCases acTable? pv unitRight unitLeft sumRight sumLeft inOrder swapped cancelCase linearCase
   rootTable? sortTable? sumNormal sumMerged mergedMetas oneCases oneLeft oneRight oneBoth
-  actionOver)
+  actionOver keptBelow renamesLeft ruleCase ruleMergeOk)
 
 variable {TSig : GTermSignature}
 
@@ -197,6 +200,127 @@ theorem top_eq_baseTop {g : TSig.FunSym} (hg : baseAgrees P g = true) (args : Li
       | inverse => simp at hg
       | _ => rcases args with _ | ⟨a, _ | ⟨b, _ | _⟩⟩ <;> rfl
 
+theorem evalWithList_eq (nm : NormConstructor TSig) (b : Binding TSig) :
+    ∀ ps : List (GTermPattern TSig), evalWithList nm b ps = ps.map (evalWith nm b)
+  | [] => rfl
+  | p :: ps => by rw [evalWithList, evalWithList_eq nm b ps, List.map_cons]
+
+/-- **A merge rule's result, evaluated by the merges' normalizer, is the normal form of its
+instance** at canonical values, where normalization agrees with the merges' at its symbols. -/
+theorem evalWith_baseTop (b : Binding TSig) :
+    ∀ p : GTermPattern TSig, patInTheory (fun g => !baseAgrees P g) p = true →
+      (∀ x ∈ p.metas, Canon P.top (b.val x)) → evalWith P.baseTop b p = norm P.top (p.eval b.val) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar x => intro _ hb; exact (canon_norm_eq (hb x (by simp))).symm
+  | fresh n => intro hp; simp [patInTheory] at hp
+  | const s => intro hp; simp [patInTheory] at hp
+  | func g ps ih =>
+      intro hp hb
+      simp only [patInTheory, Bool.not_not, Bool.and_eq_true] at hp
+      rw [evalWith, evalWithList_eq, GTermPattern.eval_func, norm_func, List.map_map,
+        ← top_eq_baseTop hp.1]
+      congr 1
+      refine List.map_congr_left fun q hq => ih q hq (patInTheoryList_iff.mp hp.2 q hq)
+        fun x hx => hb x ?_
+      rw [GTermPattern.metas_func]
+      exact List.mem_flatMap.mpr ⟨q, hq, hx⟩
+
+/-- What the checks of a rule's case say (`ruleMergeOk`). -/
+theorem ruleMergeOk_spec {f u : TSig.FunSym} {R : MergeRule TSig}
+    (hok : ruleMergeOk P f u R = true) :
+    (∃ g ps, R.left = .func g ps ∧ g ≠ f ∧ g ≠ u) ∧ keptBelow P R.left = true ∧
+      keptBelow P R.right = true ∧ renamesLeft R = true ∧
+      (∀ x ∈ R.result.metas, x ∈ R.left.metas ++ R.right.metas) ∧
+      patInTheory (fun g => !baseAgrees P g) R.result = true := by
+  simp only [ruleMergeOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨⟨⟨hroot, hkl⟩, hkr⟩, hren⟩, hres⟩, hag⟩ := hok
+  refine ⟨?_, hkl, hkr, hren, hres, hag⟩
+  match hl : R.left, hroot with
+  | .func g ps, hroot =>
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hroot
+      exact ⟨g, ps, rfl, hroot⟩
+  | .metaVar _, hroot | .fresh _, hroot | .const _, hroot => simp at hroot
+
+/-- What `renamesLeft` says: `right` is `left` renamed by `ρ`, which keeps the shared variables,
+takes the others off `left`'s, and is one to one on `left`'s. -/
+theorem renamesLeft_spec {R : MergeRule TSig} (h : renamesLeft R = true) :
+    ∃ ρ : TermMetaId → TermMetaId, R.right = R.left.subst (fun x => .metaVar (ρ x)) ∧
+      (∀ x ∈ R.shared, ρ x = x) ∧ (∀ x ∈ R.left.metas, x ∉ R.shared → ρ x ∉ R.left.metas) ∧
+      ∀ x ∈ R.left.metas, ∀ y ∈ R.left.metas, ρ x = ρ y → x = y := by
+  simp only [renamesLeft, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+    Bool.not_eq_true', decide_eq_false_iff_not] at h
+  obtain ⟨⟨⟨hR, hfix⟩, hout⟩, hinj⟩ := h
+  refine ⟨_, hR, hfix, fun x hx hs => (hout x hx).resolve_left hs, fun x hx y hy he => ?_⟩
+  exact ((hinj x hx y hy).resolve_left (not_not.mpr he))
+
+/-- What the cases of a merge by a rule are. -/
+theorem mergeCases_rule {f u : TSig.FunSym} {R : MergeRule TSig} {ms : List (Variant TSig)}
+    (hms : mergeCases P f u (some (.rule R)) = some ms) :
+    ruleMergeOk P f u R = true ∧ ms = [ruleCase P R] := by
+  simp only [mergeCases] at hms
+  split at hms
+  · next hc => cases hms; exact ⟨hc, rfl⟩
+  · cases hms
+
+/-- **An atom with the key of one that matches `left` matches `right`**, from that one's match,
+where `right` is `left` renamed (`renamesLeft`): `right` at `βb` on `left`'s variables and at `βa`
+through the renaming elsewhere is `a`. -/
+theorem rule_match {R : MergeRule TSig} (hren : renamesLeft R = true) {a b : GTerm TSig}
+    {βa βb : Binding TSig} (hβa : matchPat R.left a [] = some βa)
+    (hβb : matchPat R.left b [] = some βb) (hk : R.shared.map βa.val = R.shared.map βb.val) :
+    ∃ β', matchPat R.right a βb = some β' := by
+  obtain ⟨ρ, hR, hfix, hout, hinj⟩ := renamesLeft_spec hren
+  obtain ⟨-, -, heva⟩ := matchPat_sound _ _ [] βa hβa
+  let τ : TermValuation TSig := fun y => if y ∈ R.left.metas then βb.val y else
+    match R.left.metas.find? (fun x => decide (ρ x = y)) with
+    | some x => βa.val x
+    | none => .const ""
+  have hτ : R.right.eval τ = a := by
+    rw [hR, GTerm.subst, GTermPattern.eval_eval, ← heva]
+    refine GTermPattern.eval_congr _ fun x hx => ?_
+    simp only [GTermPattern.eval_metaVar]
+    by_cases hs : x ∈ R.shared
+    · rw [hfix x hs]
+      simp only [τ, hx, ↓reduceIte]
+      exact (List.map_inj_left.mp hk x hs).symm
+    · simp only [τ, hout x hx hs, ↓reduceIte]
+      cases hf : R.left.metas.find? (fun y => decide (ρ y = ρ x)) with
+      | none => exact absurd (List.find?_eq_none.mp hf x hx) (by simp)
+      | some y =>
+          have hy := List.find?_some hf
+          simp only [decide_eq_true_eq] at hy
+          rw [hinj y (List.mem_of_find?_eq_some hf) x hx hy]
+  have hagr : Agrees βb τ := by
+    intro x s hx
+    have hxm : x ∈ R.left.metas := by
+      by_contra hn
+      rw [matchPat_lookup _ _ [] βb hβb x hn] at hx
+      cases hx
+    simp only [τ, hxm, ↓reduceIte, val_of_lookup hx]
+  obtain ⟨β', hβ', -⟩ := matchPat_complete R.right τ βb hagr
+  exact ⟨β', hτ ▸ hβ'⟩
+
+/-- **A merge by a rule into a kept symbol never cancels**: two atoms with one key become an
+application of the symbol, at the number of the result's arguments. -/
+theorem rule_kept_combine {u : TSig.FunSym} {R : MergeRule TSig} (hren : renamesLeft R = true)
+    {g : TSig.FunSym} {ps : List (GTermPattern TSig)} (hres : R.result = .func g ps)
+    (hg : P.keepsArgs g = true) (hgu : g ≠ u) {x y : GTerm TSig}
+    (hm : Mergeable (acMerge P u (some (.rule R))) x y) :
+    ∃ r, (acMerge P u (some (.rule R))).combine x y = some r ∧
+      ∃ xs, r = .func g xs ∧ xs.length = ps.length := by
+  obtain ⟨k, hkx, hky⟩ := hm
+  simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge, MergeRule.toMerge,
+    MergeRule.key] at hkx hky ⊢
+  obtain ⟨βx, hβx, rfl⟩ := Option.map_eq_some_iff.mp hkx
+  obtain ⟨βy, hβy, hk⟩ := Option.map_eq_some_iff.mp hky
+  obtain ⟨β', hβ'⟩ := rule_match hren hβy hβx hk
+  have hb : ∀ args, P.baseTop g args = .func g args := fun args => by
+    rw [baseTop_of_lookup (lookup_of_keepsArgs hg)]; rfl
+  simp only [MergeRule.combine, hβx, hβ', hres, evalWith, hb]
+  rw [ite_eq_right fun he => hgu (GTerm.func.inj he).1]
+  exact ⟨_, rfl, _, rfl, by rw [evalWithList_eq, List.length_map]⟩
+
 variable {E rules : Equations TSig} (h : LawfulSymbolNormalizer P E rules) (ht : TopCanon P.top)
   {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hl : P.lookup f = some (.ac u m))
 
@@ -299,6 +423,104 @@ theorem ne_binApp_right {g : TSig.FunSym} {x y : GTerm TSig} : y ≠ .func g [x,
 theorem subterm_arg {g : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
     (ha : a ∈ args) : a.IsSubterm (.func g args) :=
   .func ha (.refl _)
+
+include ht in
+/-- **Two atoms that merge by a rule are an instance of its case**, at the values that match the
+second to `left` and then the first to `right`: as `right` is `left` renamed, the first matches
+wherever its key is the second's, and the sum is the rule's result. -/
+theorem ruleCase_cover {inTh : TSig.FunSym → Bool} {R : MergeRule TSig}
+    (hok : ruleMergeOk P f u R = true) {Q : GTerm TSig → Prop}
+    (hQ : NormalClosed (norm P.top) inTh Q) {a b : GTerm TSig} (qa : Q a) (qb : Q b)
+    (hmg : Mergeable (acMerge P u (some (.rule R))) b a)
+    (hsum : norm P.top (.func f [a, b]) =
+      ((acMerge P u (some (.rule R))).combine b a).getD (.func u [])) :
+    ∃ σ, (∀ x ∈ (ruleCase P R).metas, Q (σ x)) ∧ (ruleCase P R).Matches (norm P.top) f [a, b] σ := by
+  have hcanon : ∀ t, Q t → Canon P.top t := fun t ht' =>
+    (isNormalized_iff_canon ht t).mp (hQ.normal t ht')
+  obtain ⟨-, -, -, hren, hres, hag⟩ := ruleMergeOk_spec hok
+  obtain ⟨k, hkb, hka⟩ := hmg
+  simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge, MergeRule.toMerge,
+    MergeRule.key] at hkb hka
+  obtain ⟨βb, hβb, rfl⟩ := Option.map_eq_some_iff.mp hkb
+  obtain ⟨βa, hβa, hk⟩ := Option.map_eq_some_iff.mp hka
+  obtain ⟨-, hbound, hevb⟩ := matchPat_sound _ _ [] βb hβb
+  obtain ⟨β', hβ'⟩ := rule_match hren hβa hβb hk
+  obtain ⟨hext, -, heva'⟩ := matchPat_sound _ _ βb β' hβ'
+  have hevb' : R.left.eval β'.val = b := by
+    rw [← hevb]
+    refine GTermPattern.eval_congr _ fun x hx => ?_
+    obtain ⟨s, hs⟩ := hbound x hx
+    rw [val_of_lookup hs, val_of_lookup (hext x s hs)]
+  -- the values are subterms of the two atoms
+  have hsub : ∀ x ∈ R.left.metas ++ R.right.metas, Q (β'.val x) := by
+    intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hQ.sub _ _ qb (hevb' ▸ isSubterm_eval β'.val R.left x hx)
+    · exact hQ.sub _ _ qa (heva' ▸ isSubterm_eval β'.val R.right x hx)
+  have hmerge : norm P.top (.func f [a, b]) = evalWith P.baseTop β' R.result := by
+    rw [hsum]
+    simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge, MergeRule.toMerge,
+      MergeRule.combine, hβb, hβ']
+    split <;> simp_all
+  refine ⟨β'.val, fun x hx => ?_, ?_, by simp [ruleCase], fun p hp => ?_, ?_⟩
+  · obtain ⟨p, hp, hxp⟩ := List.mem_flatMap.mp hx
+    have hp' : p = R.right ∨ p = R.left ∨ p = R.result := by
+      simp only [ruleCase, Variant.patterns, List.flatMap_nil, List.append_nil, List.mem_append,
+        List.mem_cons, List.mem_nil_iff, or_false, List.mem_filter] at hp
+      tauto
+    refine hsub x ?_
+    rcases hp' with rfl | rfl | rfl
+    · exact List.mem_append_right _ hxp
+    · exact List.mem_append_left _ hxp
+    · exact hres x hxp
+  · simp [ruleCase, heva', hevb', canon_norm_eq (hcanon a qa), canon_norm_eq (hcanon b qb)]
+  · simp only [ruleCase, List.mem_filter, List.mem_cons, List.mem_nil_iff, or_false] at hp
+    rcases hp.1 with rfl | rfl
+    · rw [heva']; exact canon_norm_eq (hcanon a qa)
+    · rw [hevb']; exact canon_norm_eq (hcanon b qb)
+  · show norm P.top (.func f [a, b]) = norm P.top (R.result.eval β'.val)
+    rw [hmerge]
+    exact evalWith_baseTop β' R.result hag fun x hx => hcanon _ (hsub x (hres x hx))
+
+include h ht in
+/-- **The case of a rule rewrites the application**: at normal values its two atoms are `right`
+and `left` at those values, which have one key, and two atoms of a normal sum never merge. -/
+theorem ruleCase_rewrites {R : MergeRule TSig} (hl : P.lookup f = some (.ac u (some (.rule R))))
+    (hok : ruleMergeOk P f u R = true) (σ : TermValuation TSig)
+    (hroot : ∀ p ∈ (ruleCase P R).args, p ∈ (ruleCase P R).normal →
+      Variant.RootNormal (norm P.top) σ p) :
+    norm P.top (.func f ((ruleCase P R).args.map fun p => norm P.top (p.eval σ))) ≠
+      .func f ((ruleCase P R).args.map fun p => norm P.top (p.eval σ)) := by
+  obtain ⟨⟨g, ps, hlg, hgf, hgu⟩, hkl, hkr, hren, -, -⟩ := ruleMergeOk_spec hok
+  obtain ⟨ρ, hR, hfix, -, -⟩ := renamesLeft_spec hren
+  let σ' : TermValuation TSig := fun m => norm P.top (σ m)
+  have hA : norm P.top (R.right.eval σ) = R.right.eval σ' := norm_eval_keptBelow σ hkr fun hg =>
+    hroot _ (by simp [ruleCase]) (List.mem_filter.mpr ⟨by simp, hg⟩)
+  have hB : norm P.top (R.left.eval σ) = R.left.eval σ' := norm_eval_keptBelow σ hkl fun hg =>
+    hroot _ (by simp [ruleCase]) (List.mem_filter.mpr ⟨by simp, hg⟩)
+  have hevR : R.right.eval σ' = R.left.eval fun x => σ' (ρ x) := by
+    rw [hR, GTerm.subst, GTermPattern.eval_eval]; rfl
+  -- instances of `left` are atoms of the sum, with the values of the shared variables as key
+  have hatom : ∀ τ : TermValuation TSig, ACU.IsAtom f u (R.left.eval τ) := fun τ => by
+    rw [hlg, GTermPattern.eval_func]
+    exact ⟨fun ⟨_, _, he⟩ => hgf (GTerm.func.inj he).1, fun he => hgu (GTerm.func.inj he).1⟩
+  have hkey : ∀ τ : TermValuation TSig,
+      (acMerge P u (some (.rule R))).key (R.left.eval τ) = some (R.shared.map τ) := by
+    intro τ
+    obtain ⟨β, hβ, -⟩ := matchPat_complete R.left τ [] (agrees_nil τ)
+    simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge, MergeRule.toMerge,
+      MergeRule.key, hβ, Option.map_some, Option.some.injEq]
+    exact List.map_congr_left fun x hx => val_of_match hβ x (List.mem_filter.mp hx).1
+  have hmg : Mergeable (acMerge P u (some (.rule R))) (R.right.eval σ') (R.left.eval σ') := by
+    refine ⟨R.shared.map σ', ?_, hkey σ'⟩
+    rw [hevR, hkey]
+    exact congrArg some (List.map_congr_left fun x hx => by rw [hfix x hx])
+  simp only [ruleCase, List.map_cons, List.map_nil, hA, hB]
+  intro he
+  have hcf : Canon P.top (.func f [R.right.eval σ', R.left.eval σ']) := by
+    rw [← he]; exact canon_norm ht _
+  exact canon_not_mergeable (top_ac hl (P := P)) (ac_mergeLaws h hl) hcf (hevR ▸ hatom _)
+    (hatom _) hmg
 
 include h ht hl in
 /-- **The covering law** of the table of a sum, in every closed set of normal forms. -/
@@ -550,7 +772,10 @@ theorem acTable_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
               · simp [oneBoth, caseVals, canon_norm_eq cb]
               · rw [hmerged]
                 simpa [oneBoth, caseVals] using (hres co co cb rfl).symm
-      | some (.rule _), hms, _, _, _ => simp [mergeCases] at hms
+      | some (.rule R), hms, hmg', hpair, hsum =>
+          obtain ⟨hok, rfl⟩ := mergeCases_rule hms
+          obtain ⟨σ, hσ, hmt⟩ := ruleCase_cover ht hok hQ qa qb hmg' (hsum.trans hpair)
+          exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), σ, hσ, hmt⟩
       | some (.fn _), hms, _, _, _ => simp [mergeCases] at hms
 
 include h ht hl in
@@ -708,15 +933,21 @@ theorem acTable_rewrites {V : SymbolVariants TSig} (hV : acTable? P f u m = some
           ⟨(keyMetas n).map fun p => norm P.top (p.eval σ), ?_, ?_⟩ <;>
           simp only [hnorm 0 (.inl rfl), hnorm 1 (.inr rfl), acMerge, Option.map_some,
             Option.getD_some, MergeForm.toMerge, Merge.linear, linSplit_func hin hK]
-    | some (.rule _), hms => simp [mergeCases] at hms
+    | some (.rule R), hms =>
+        obtain ⟨hok, rfl⟩ := mergeCases_rule hms
+        simp only [List.mem_singleton] at hc
+        subst hc
+        exact ruleCase_rewrites h ht hl hok σ hroot
     | some (.fn _), hms => simp [mergeCases] at hms
 
 /-! ## The table of a sum that never cancels, for sort conditions -/
 
 /-- What a table of a sum for sort conditions is. -/
 theorem sortTable?_spec {V : SymbolVariants TSig} (hV : sortTable? P f u m = some V) :
-    ∃ ms, (m = none ∧ ms = [] ∨ ∃ g n i h' one, m = some (.linear g n i h' one) ∧
-        P.keepsArgs g = true ∧ ms = [sumMerged f g n]) ∧
+    ∃ ms, (m = none ∧ ms = [] ∨ (∃ g n i h' one, m = some (.linear g n i h' one) ∧
+        P.keepsArgs g = true ∧ ms = [sumMerged f g n]) ∨
+        ∃ R g ps, m = some (.rule R) ∧ R.result = .func g ps ∧ ruleMergeOk P f u R = true ∧
+          P.keepsArgs g = true ∧ g ≠ u ∧ ms = [sumMerged f g ps.length]) ∧
       V = { sym := f, arity := 2, cases := [unitRight u, unitLeft u, sumNormal f] ++ ms,
             forSorts := true } ∧ V.inTheory P.isOpaque = true := by
   unfold sortTable? at hV
@@ -730,9 +961,24 @@ theorem sortTable?_spec {V : SymbolVariants TSig} (hV : sortTable? P f u m = som
     | true =>
         simp only [hg, ite_true, Option.bind_some] at hV
         split at hV
-        · next hin => cases hV; exact ⟨_, .inr ⟨g, n, i, h', one, rfl, hg, rfl⟩, rfl, hin⟩
+        · next hin => cases hV; exact ⟨_, .inr (.inl ⟨g, n, i, h', one, rfl, hg, rfl⟩), rfl, hin⟩
         · cases hV
-  all_goals simp at hV
+  · simp at hV
+  · cases hres : R.result with
+    | func g ps =>
+        dsimp only at hV
+        rw [hres] at hV
+        simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hV
+        by_cases hc : (ruleMergeOk P f u R = true ∧ P.keepsArgs g = true) ∧ ¬g = u
+        · simp only [hc, and_self, not_false_eq_true, ↓reduceIte, Option.bind_some] at hV
+          split at hV
+          · next hin =>
+              cases hV
+              exact ⟨_, .inr (.inr ⟨R, g, ps, rfl, hres, hc.1.1, hc.1.2, hc.2, rfl⟩), rfl, hin⟩
+          · cases hV
+        · simp [hc] at hV
+    | metaVar _ | fresh _ | const _ => dsimp only at hV; rw [hres] at hV; simp at hV
+  · simp at hV
 
 include h ht hl in
 /-- **The covering law** of the table of a sum that never cancels, for sort conditions, in every
@@ -795,10 +1041,14 @@ theorem sortTable_coverIn {V : SymbolVariants TSig} (hV : sortTable? P f u m = s
   have hmk : ∀ x y, True → True → Mergeable (acMerge P u m) x y →
       ∃ r, (acMerge P u m).combine x y = some r ∧ Mk r := by
     intro x y _ _ hxy
-    rcases hms with ⟨rfl, -⟩ | ⟨g, n, i, h', one, rfl, hg, rfl⟩
+    rcases hms with ⟨rfl, -⟩ | ⟨g, n, i, h', one, rfl, hg, rfl⟩ |
+      ⟨R, g, ps, rfl, hres, hok, hg, hgu, rfl⟩
     · exact absurd hxy (not_mergeable_noKeys x y)
     · obtain ⟨r, hr, xs, rfl, hxs⟩ := linear_kept_combine hg hxy
       exact ⟨_, hr, g, n, by simp, xs, rfl, hxs⟩
+    · obtain ⟨r, hr, xs, rfl, hxs⟩ :=
+        rule_kept_combine (ruleMergeOk_spec hok).2.2.2.1 hres hg hgu hxy
+      exact ⟨_, hr, g, ps.length, by simp, xs, rfl, hxs⟩
   have hcount := fun hoff => length_foldr_ins_of_marked (M := acMerge P u m)
     (P := fun _ => True) (Mk := Mk) hmk (fun _ _ _ _ _ _ _ => trivial) (R := []) (by simp)
     (L := xflat f u a ++ xflat f u b) (by simp) hoff
@@ -879,9 +1129,10 @@ theorem sortTable_rewrites {V : SymbolVariants TSig} (hV : sortTable? P f u m = 
   · exact (unit_rewrites h ht hl σ).1
   · exact (unit_rewrites h ht hl σ).2
   · simp [sumNormal] at hmk
-  · rcases hms with ⟨-, rfl⟩ | ⟨g, n, -, -, -, -, -, rfl⟩
+  · rcases hms with ⟨-, rfl⟩ | ⟨g, n, -, -, -, -, -, rfl⟩ | ⟨-, g, ps, -, -, -, -, -, rfl⟩
     · cases hc
-    · simp only [List.mem_singleton] at hc
+    all_goals
+      simp only [List.mem_singleton] at hc
       subst hc
       simp [sumMerged] at hmk
 
