@@ -82,6 +82,8 @@ public import Tamalean.Test.Redundancy.Slices
 public import Tamalean.Test.Redundancy.Cancellation
 public import Tamalean.Test.Redundancy.Groups
 public import Tamalean.Test.Redundancy.TheoryParts
+public import Tamalean.Test.Redundancy.HEncGroup
+public import Tamalean.Test.Redundancy.HEncDec
 public import Tamalean.Test.Redundancy.ChosenClosure
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
@@ -206,6 +208,7 @@ public import Tamalean.Test.Theories.SumTally
 public import Tamalean.Test.Theories.SumXor
 public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.SumHom
+public import Tamalean.Test.Theories.HEncCipher
 public import Tamalean.Test.Theories.XorTheory
 public import Tamalean.Test.Theories.SumMonoid
 public import Tamalean.Test.Theories.SumRule

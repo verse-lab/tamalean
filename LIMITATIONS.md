@@ -38,9 +38,7 @@ nothing.
 - Models over the module of group elements: the carrier has tables of variants at `mult`, `gmult`
   and `exp` alone, and there is no source table, neither over every trace nor for the traces the
   criteria keep ([§7.3](#73-the-module-as-a-builtin)).
-- Models over additively homomorphic encryption: their redundancy criteria stop at deconstruction
-  at the first argument of a commutative symbol (their table passes none of the kernel's checks for
-  the rest), and there is no source table over every trace
+- Models over additively homomorphic encryption: there is no source table over every trace
   ([§7.5](#75-additively-homomorphic-encryption-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
@@ -1812,9 +1810,10 @@ no Tamarin builtin) has the symbols `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzer
 and `pzero`, written as applications, and the equations AC of `padd` and `hadd`, their units and
 inverses, `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` and `hdec(henc(x, hpk(y)), y) = x`.
 Its key symbol `hpk` is its own, not the `pk` of other builtins. A model over it gets and lacks
-exactly what a model over the module does (§7.3), from its own table (§7.4), but for the tables of
-variants: its table's rules at `henc` and `hdec` give one each, and its ciphertext group's merge
-gives one at `hadd`; the search splits on them.
+exactly what a model over the module does (§7.3), from its own table (§7.4), but for the criteria
+and the tables of variants: its table, one theory with a group whose atoms merge, gives it the
+built-in criteria (§8); its table's rules at `henc` and `hdec` give one table of variants each,
+and its ciphertext group's merge gives one at `hadd`; the search splits on them.
 `Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
@@ -1920,7 +1919,14 @@ so in an info. The criteria, eager splitting and default sources per model:
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
 | the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
-| additively homomorphic encryption (`additive-homomorphic-encryption`) | its table's exempt slice: up to deconstruction at the first argument of a commutative symbol (an info says why) | ✓ | the exposure analysis's, over every trace |
+| additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |
+
+A table that is one theory with a group whose atoms merge (homomorphic encryption over groups,
+the builtin's or one a model supplies) gets the built-in criteria for its first such group only,
+and with a rule over it only where the rule is decryption's two rules at the root
+(`SymbolNormalizer.overShape`). A table with two such groups, decryption written with other rules,
+or a declaration of the slices that fails gets the exempt slice: up to deconstruction at the first
+argument of a commutative symbol (an info says why).
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):

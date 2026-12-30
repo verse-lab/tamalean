@@ -28,12 +28,12 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **What a group's slice reads of a registry**, from the carrier's group and the checks the
 kernel decides: normal construction's check of the three symbols (`okB`), the registry's shape,
 and their arities. -/
-theorem Local.ofCheck (carrier : GroupCarrier registry.theory op i u)
-    (hok : NormalConstruction.okB registry (groupSymbols op i u) = true)
+theorem Local.ofCheck {V : GroupView registry.theory op i u} {D₀ : TheoryDeduction Sig}
+    (tests : GroupTests V D₀) (hok : NormalConstruction.okB registry (groupSymbols op i u) = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     (hop : Sig.funArity op = 2) (hi : Sig.funArity i = 1) (hu : Sig.funArity u = 0) :
-    Local registry op i u where
-  carrier := carrier
+    Local registry op i u V D₀ where
+  tests := tests
   split := hsplit
   payload := (NormalConstruction.okB_parts hok).2.1
   coerce := (NormalConstruction.okB_parts hok).1
@@ -45,6 +45,22 @@ theorem Local.ofCheck (carrier : GroupCarrier registry.theory op i u)
   arity_one := hu
   kdOp := NormalConstruction.okB_kdTheory_mem hok (by simp [groupSymbols]) _ (by rw [hop]; decide)
   kdInv := NormalConstruction.okB_kdTheory_mem hok (by simp [groupSymbols]) _ (by rw [hi]; decide)
+
+/-- **What the plain group's slice reads of a registry**: the carrier's group, and the group's
+facts through its view. -/
+structure PlainLocal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (op i u : Sig.FunSym) : Prop where
+  carrier : GroupCarrier registry.theory op i u
+  loc : Local registry op i u carrier.view (deduction op i u)
+
+/-- **The plain group's facts**, from the carrier's group and the checks the kernel decides. -/
+theorem PlainLocal.ofCheck (carrier : GroupCarrier registry.theory op i u)
+    (hok : NormalConstruction.okB registry (groupSymbols op i u) = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hop : Sig.funArity op = 2) (hi : Sig.funArity i = 1) (hu : Sig.funArity u = 0) :
+    PlainLocal registry op i u :=
+  ⟨carrier, .ofCheck (carrier.plainTests fun he => by rw [he, hop] at hi; cases hi) hok hsplit
+    hop hi hu⟩
 
 /-- **The tests on the patterns of a context**: the deconstruction rule at the second argument of
 the product has no admitted instance. -/
@@ -62,18 +78,18 @@ def patterns (op i u : Sig.FunSym) : NormalDeduction.PatternTests registry (dedu
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
 /-- **A group's slice.** -/
-def slice (C : Local registry op i u) (heads : List (TransparentHead registry)) :
+def slice (C : PlainLocal registry op i u) (heads : List (TransparentHead registry)) :
     Slice registry heads where
   tests := deduction op i u
-  onLayer := C.carrier.onLayer_of_normalApp C.arity_op C.arity_inv C.arity_one
+  onLayer := C.carrier.onLayer_of_normalApp C.loc.arity_op C.loc.arity_inv C.loc.arity_one
   notFollows p hp := absurd hp List.not_mem_nil
   commutative g _ _ t keys := by
     simp only [deduction, admits]
     split_ifs <;> simp
   canonical g args hg ht :=
-    C.carrier.normalApp_of_normal C.arity_op C.arity_inv C.arity_one g args hg ht
-  closure := C.localClosure
+    C.carrier.normalApp_of_normal C.loc.arity_op C.loc.arity_inv C.loc.arity_one g args hg ht
+  closure := C.loc.localClosure (.none fun _ hg => hg)
   patterns := patterns op i u
-  order := some (C.localOrderClosure heads)
+  order := some (C.loc.localOrderClosure heads)
 
 end Tamalean.Metatheory.Theories.Group
