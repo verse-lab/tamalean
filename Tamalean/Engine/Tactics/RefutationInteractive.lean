@@ -287,6 +287,29 @@ register_option tamalean.threads : Nat := {
     an induction or the conjuncts of a lemma (0: all, on Lean's thread pool; 1: one at a time)"
 }
 
+/-- **How many threads one search explores its cases on** (`CriteriaData.searchThreads`).  `1`,
+the default: one, the cases of each step in turn.  More: the later cases of a step are explored
+as a task of Lean's thread pool while the first is explored, down to `tamalean.searchTaskDepth`,
+and the results are taken in the cases' order; the pool's size bounds how many run at once
+(`lean -j`, by default every hardware thread; `lean` does not read `LEAN_NUM_THREADS`).  The plan,
+the leaves of a failure and the first attack found are the same whatever the number.  A search for
+a trace, on an exists-trace lemma or for an attack, runs in turn: it stops at the first trace, and
+tasks would explore the cases after it for nothing.  Where a lemma's search stops at an attack, its
+tasks run on to their end. -/
+register_option tamalean.searchThreads : Nat := {
+  defValue := 1
+  descr := "the search explores the cases of its steps as tasks of Lean's thread pool where this \
+    is more than 1 (1: in turn); the plan and the attack found are the same"
+}
+
+/-- **How deep the search starts tasks** under `tamalean.searchThreads`: at the cases of steps at
+most this many steps that cost fuel below the root (`CriteriaData.searchTaskDepth`). -/
+register_option tamalean.searchTaskDepth : Nat := {
+  defValue := 12
+  descr := "under tamalean.searchThreads, the search starts tasks only at most this many steps \
+    that cost fuel below the root"
+}
+
 namespace Tamalean.Engine.Refutation.Interactive
 
 open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
@@ -332,10 +355,16 @@ register_option tamalean.settle : String := {
 
 /-- The search's copy of the criteria data `D`: the search substitutes a context's definitions as
 soon as it has them, for every model (`CriteriaData.eagerSubstitution`), unless
-`tamalean.certifySubstitution` is off.  The checker does not read the flag. -/
+`tamalean.certifySubstitution` is off; and it explores its cases on the threads
+`tamalean.searchThreads` gives (`CriteriaData.searchThreads`).  The checker reads neither. -/
 def withSearchOptions (D : Expr) : MetaM Expr := do
-  if tamalean.certifySubstitution.get (← getOptions) then pure D
-  else mkAppM ``CriteriaData.withoutEagerSubstitution #[D]
+  let opts ← getOptions
+  let D ← (if tamalean.certifySubstitution.get opts then pure D
+    else mkAppM ``CriteriaData.withoutEagerSubstitution #[D] : MetaM Expr)
+  let n := tamalean.searchThreads.get opts
+  if n ≤ 1 then return D
+  mkAppM ``CriteriaData.withSearchThreads
+    #[D, toExpr n, toExpr (tamalean.searchTaskDepth.get opts)]
 
 /-- The settling by the plan's read trace (`tamalean.settle "slice"`), defined in
 `Tamalean/Engine/Search/SliceSettle.lean`, which the file imports with the framed check (this
@@ -3702,9 +3731,10 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let (sig, registry, _, ctx) ← parseInteractiveGoal leaf
           let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
           -- the registry's graph sources, as `certify` reads them, with the handwritten ones of
-          -- a `using` clause in front
-          let D := (← stepData "certify" registry (← elabUsing sig usingStx?)
-            (← certifyHeuristic? sig registry rankedStx?)).D
+          -- a `using` clause in front; its cases in turn (`tamalean.searchThreads`)
+          let D := (← withOptions (tamalean.searchThreads.set · 1) do
+            stepData "certify" registry (← elabUsing sig usingStx?)
+              (← certifyHeuristic? sig registry rankedStx?)).D
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
