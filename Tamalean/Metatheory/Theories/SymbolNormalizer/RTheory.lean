@@ -561,17 +561,20 @@ theorem groupAt_of_check {op i u : TSig.FunSym} (hg : P.groupAtB op i u = true) 
     · cases h3
 
 theorem mem_groups {G : SymbolGroup TSig} (hG : G ∈ P.groups) :
-    (∃ op i u, P.groupAtB op i u = true ∧ G = ⟨op, some i, u⟩) ∨
+    (∃ op i u, P.groupAtB op i u = true ∧ G = ⟨op, some i, u, []⟩) ∨
+      (∃ op i u g n p hs, P.lookup op = some (.group i u (some (.linear g n p hs none))) ∧
+        G = ⟨op, some i, u, [g]⟩) ∨
       ∃ op u, P.lookup op = some (.ac u (some .cancel)) ∧ P.lookup u = some .kept ∧
-        G = ⟨op, none, u⟩ := by
+        G = ⟨op, none, u, []⟩ := by
   obtain ⟨⟨op, k⟩, hm, he⟩ := List.mem_filterMap.mp hG
   dsimp only at he
   split at he
   · split at he
     · next hg => cases he; exact .inl ⟨_, _, _, hg, rfl⟩
     · cases he
+  · cases he; exact .inr (.inl ⟨_, _, _, _, _, _, _, lookup_of_mem hm, rfl⟩)
   · split at he
-    · next hu => cases he; exact .inr ⟨_, _, lookup_of_mem hm, hu, rfl⟩
+    · next hu => cases he; exact .inr (.inr ⟨_, _, lookup_of_mem hm, hu, rfl⟩)
     · cases he
   · cases he
 
@@ -597,7 +600,7 @@ include h hg in
 /-- **The law of a table's group**: the normal forms of `a·a⁻¹` and `u`, of `(a·b⁻¹)·b` and `a`,
 of `u·a` and `a`, of `a·b` and `b·a`, and of `(a·b)·c` and `a·(b·c)` agree, by their coefficients
 (`canon_ext_coef`). -/
-theorem group_law : (⟨op, some i, u⟩ : SymbolGroup TSig).Law (norm P.top) := by
+theorem group_law : (⟨op, some i, u, []⟩ : SymbolGroup TSig).Law (norm P.top) := by
   obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
   have tm : ∀ a b, P.top op [a, b] = Theories.DHGroup.gmul op i u a b := top_group hop
   have ti : ∀ a, P.top i [a] = Theories.DHGroup.ginv op i u a := top_inverse hi hop
@@ -628,13 +631,13 @@ theorem group_law : (⟨op, some i, u⟩ : SymbolGroup TSig).Law (norm P.top) :=
 
 include hg in
 /-- **The degree law of a table's group** (`degreeLaw_of_ops`). -/
-theorem group_degreeLaw : (⟨op, some i, u⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) :=
+theorem group_degreeLaw : (⟨op, some i, u, []⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) :=
   DHGroup.degreeLaw_of_ops (norm_groupOp hg) (norm_groupInv hg) (norm_groupUnit hg)
 
 include h hg in
 /-- **A table's group is torsion-free**: the coefficients of `aⁿ⁺¹` are `n + 1` times those of
 `a`, so where they are all `0`, those of `a` are, and `a` is the unit. -/
-theorem group_torsionFree : (⟨op, some i, u⟩ : SymbolGroup TSig).TorsionFree (norm P.top) := by
+theorem group_torsionFree : (⟨op, some i, u, []⟩ : SymbolGroup TSig).TorsionFree (norm P.top) := by
   obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
   have tm : ∀ a b, P.top op [a, b] = Theories.DHGroup.gmul op i u a b := top_group hop
   have ti : ∀ a, P.top i [a] = Theories.DHGroup.ginv op i u a := top_inverse hi hop
@@ -643,8 +646,8 @@ theorem group_torsionFree : (⟨op, some i, u⟩ : SymbolGroup TSig).TorsionFree
   have hm := norm_groupOp hg
   have ho := norm_groupUnit hg
   have hpow : ∀ (a : GTerm TSig) (n : Nat),
-      Canon P.top (norm P.top ((⟨op, some i, u⟩ : SymbolGroup TSig).powT a n)) ∧
-      ∀ x, DHGroup.coef op i u x (norm P.top ((⟨op, some i, u⟩ : SymbolGroup TSig).powT a n)) =
+      Canon P.top (norm P.top ((⟨op, some i, u, []⟩ : SymbolGroup TSig).powT a n)) ∧
+      ∀ x, DHGroup.coef op i u x (norm P.top ((⟨op, some i, u, []⟩ : SymbolGroup TSig).powT a n)) =
         n * DHGroup.coef op i u x (norm P.top a) := by
     intro a n
     induction n with
@@ -667,26 +670,124 @@ theorem group_torsionFree : (⟨op, some i, u⟩ : SymbolGroup TSig).TorsionFree
 
 end Group
 
+/-! ## A group with a merge -/
+
+section GroupMerge
+
+variable {op i u : TSig.FunSym} {m : Option (MergeForm TSig)}
+  (hop : P.lookup op = some (.group i u m))
+
+include h hop in
+/-- **The law of a table's group with a merge**, from the merge's laws (`mulM_comm`, `mulM_assoc`,
+`mulM_unit`, `mulM_inv`), whatever atoms it keys. -/
+theorem groupM_law (ks : List TSig.FunSym) :
+    (⟨op, some i, u, ks⟩ : SymbolGroup TSig).Law (norm P.top) := by
+  obtain ⟨hi, hu, -, hM, hN⟩ := h.symbols op _ hop
+  have tm := top_groupM hop
+  have ti := top_inverseM hi hop
+  have tu : P.top u [] = .func u [] := top_kept hu []
+  have hc := canon_norm' h
+  have hcu : Canon P.top (.func u []) := by simpa [tu] using hc (.func u [])
+  have ci := fun {a : GTerm TSig} (ha : Canon P.top a) => canon_invM _ _ tm ti tu hM hN ha
+  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_, fun a b => ?_, fun a b c => ?_⟩ <;>
+    simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, norm_func, List.map_cons,
+      List.map_nil, tu]
+  · exact mulM_inv _ _ tm ti hM hN (hc a)
+  · rw [mulM_assoc _ _ tm ti tu hM hN (hc a) (ci (hc b)) (hc b),
+      mulM_comm _ _ tm ti hM hN (ci (hc b)) (hc b), mulM_inv _ _ tm ti hM hN (hc b),
+      mulM_unit _ _ tm ti hM hN (hc a)]
+  · rw [mulM_comm _ _ tm ti hM hN hcu (hc a), mulM_unit _ _ tm ti hM hN (hc a)]
+  · exact mulM_comm _ _ tm ti hM hN (hc a) (hc b)
+  · exact mulM_assoc _ _ tm ti tu hM hN (hc a) (hc b) (hc c)
+
+/-- An atom a linear merge into `g` without `one` keys is an application of `g`. -/
+theorem linear_key_head {base : NormConstructor TSig} {u g hs : TSig.FunSym} {n p : Nat}
+    {v : GTerm TSig} (hk : ((Merge.linear base u g n p hs none).key v).isSome) :
+    ∃ args, v = .func g args := by
+  cases v with
+  | func f args =>
+      refine ⟨args, ?_⟩
+      by_cases hf : f = g
+      · rw [hf]
+      · simp [Merge.linear, linSplit, gSplit, hf] at hk
+  | _ => simp [Merge.linear, linSplit, gSplit] at hk
+
+/-- **The degree of a term, of a group with keyed atoms**, is that without keys, of the kind
+without the keyed atoms. -/
+theorem degree_keyed (G : SymbolGroup TSig) (q : GTerm TSig → Bool) (t : GTerm TSig) :
+    G.degree q t = { G with keyed := [] }.degree (fun s => q s && !G.keyedAt s) t := by
+  induction t using GTerm.inductionOn with
+  | fresh _ => simp [SymbolGroup.degree]
+  | const _ => simp [SymbolGroup.degree]
+  | func f args ih =>
+      match args, ih with
+      | [a, b], ih =>
+          by_cases hf : f = G.op
+          · simp only [SymbolGroup.degree, hf, ↓reduceIte, ih a (by simp), ih b (by simp)]
+          · simp [SymbolGroup.degree, hf]
+      | [a], ih =>
+          by_cases hf : G.inv = some f
+          · simp only [SymbolGroup.degree, hf, ↓reduceIte, ih a (by simp)]
+          · simp [SymbolGroup.degree, hf]
+      | [], _ =>
+          by_cases hf : f = G.unit
+          · simp [SymbolGroup.degree, hf]
+          · simp [SymbolGroup.degree, hf]
+      | _ :: _ :: _ :: _, _ => simp [SymbolGroup.degree]
+
+include h hop in
+/-- **The degree law of a table's group with a linear merge into `g`**, `g` keyed: merging
+changes only atoms with a key, applications of `g` (`degree_gmulM`). -/
+theorem groupM_degreeLaw {g hs : TSig.FunSym} {n p : Nat} (hm : m = some (.linear g n p hs none)) :
+    (⟨op, some i, u, [g]⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) := by
+  subst hm
+  obtain ⟨hi, hu, -, hM, hN⟩ := h.symbols op _ hop
+  have tm := top_groupM hop
+  have ti := top_inverseM hi hop
+  have tu : P.top u [] = .func u [] := top_kept hu []
+  have hB := fun t => (canon_gflatM _ _ tm ti hM hN _ (canon_norm' h t)).1
+  have hq : ∀ (q : GTerm TSig → Bool) v, (Canon P.top v ∧ DHGroup.IsGAtom op i u v) →
+      ((acMerge P u (some (.linear g n p hs none))).key v).isSome →
+      (q v && !(⟨op, some i, u, [g]⟩ : SymbolGroup TSig).keyedAt v) = false := by
+    intro q v _ hk
+    obtain ⟨args, rfl⟩ := linear_key_head hk
+    simp
+  refine ⟨fun q a b => ?_, fun q a => ?_, fun q => ?_⟩ <;>
+    simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, norm_func, List.map_cons,
+      List.map_nil, tu, degree_keyed _ q]
+  · rw [tm, degree_gmulM _ _ hM hN (hq q) (hB a) (hB b)]
+  · rw [ti, degree_ginvM _ _ hM hN (hq q) (hB a)]
+  · simp [SymbolGroup.degree]
+
+end GroupMerge
+
 include h in
 /-- **The table's groups have their laws.** -/
 theorem groups_sound : ∀ G ∈ P.groups, G.Law (norm P.top) ∧ G.DegreeLaw (norm P.top) ∧
     G.inTheory P.isOpaque = true := by
   intro G hG
-  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨op, u, hop, hu, rfl⟩
+  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨op, i, u, g, n, p, hs, hop, rfl⟩ |
+      ⟨op, u, hop, hu, rfl⟩
   · obtain ⟨hop, hi, hu⟩ := groupAt_of_check hg
     refine ⟨group_law h hg, group_degreeLaw hg, ?_⟩
+    simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hi,
+      isOpaque_of_lookup hu]
+  · obtain ⟨hi, hu, -⟩ := h.symbols op _ hop
+    refine ⟨groupM_law h hop _, groupM_degreeLaw h hop rfl, ?_⟩
     simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hi,
       isOpaque_of_lookup hu]
   · refine ⟨cancel_law (canon_norm' h) hop hu, cancel_degreeLaw (canon_norm' h) hop hu, ?_⟩
     simp [SymbolGroup.inTheory, isOpaque_of_lookup hop, isOpaque_of_lookup hu]
 
 include h in
-/-- …and are torsion-free. -/
-theorem torsionFree_sound : ∀ G ∈ P.groups, G.hasInverse = true → G.TorsionFree (norm P.top) := by
+/-- …and those with an inverse and no merge are torsion-free. -/
+theorem torsionFree_sound :
+    ∀ G ∈ P.groups, SymbolNormalizer.torsionFree G = true → G.TorsionFree (norm P.top) := by
   intro G hG hi
-  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨op, u, -, -, rfl⟩
+  rcases mem_groups hG with ⟨op, i, u, hg, rfl⟩ | ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨op, u, _, _, rfl⟩
   · exact group_torsionFree h hg
-  · cases hi
+  · simp [SymbolNormalizer.torsionFree] at hi
+  · simp [SymbolNormalizer.torsionFree, SymbolGroup.hasInverse] at hi
 
 /-! ## The tower heads -/
 
@@ -864,7 +965,7 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
     (actionVariants_sound h)
   groups := P.groups
   groups_sound := groups_sound h
-  torsionFree := SymbolGroup.hasInverse
+  torsionFree := SymbolNormalizer.torsionFree
   torsionFree_sound := torsionFree_sound h
   towerHead := P.towerHead
   towerHead_sound := towerHead_sound

@@ -51,31 +51,34 @@ def kindOf : Option Sig.FunSym → Sig.GTerm → Bool
     | _ => false
 
 /-- **What `patDegree` takes an atom for, semantically**, under `tv`: an application of a symbol
-outside the group whose instance normalizes to an application of that symbol, or a pattern that
-is no application whose instance normalizes to a name. -/
+outside the group and not keyed whose instance normalizes to an application of that symbol, or a
+pattern that is no application whose instance normalizes to a name. -/
 def DegreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (tv : Sig.TermValuation) :
     Sig.GTermPattern → Prop
-  | .func f args => f ≠ G.op ∧ G.inv ≠ some f ∧ f ≠ G.unit ∧
+  | .func f args => f ≠ G.op ∧ G.inv ≠ some f ∧ f ≠ G.unit ∧ G.keyed.contains f = false ∧
       ∃ bs, T.normTerm ((GTermPattern.func f args).eval tv) = .func f bs
   | p => (T.normTerm (p.eval tv)).IsFresh ∨ (T.normTerm (p.eval tv)).IsConst
 
-/-- The degree of an application of a symbol outside the group: `1` if it is of the kind. -/
+/-- The degree of an application of a symbol outside the group and not keyed: `1` if it is of
+the kind. -/
 theorem degree_func_other (G : SymbolGroup Sig.toGTermSignature) (q : Sig.GTerm → Bool)
     {f : Sig.FunSym} (h₁ : f ≠ G.op) (h₂ : G.inv ≠ some f) (h₃ : f ≠ G.unit)
+    (h₄ : G.keyed.contains f = false)
     (bs : List Sig.GTerm) : G.degree q (.func f bs) = bif q (.func f bs) then 1 else 0 := by
+  have h₄ : f ∉ G.keyed := by simpa using h₄
   match bs with
-  | [a, b] => simp [SymbolGroup.degree, h₁]
-  | [a] => simp [SymbolGroup.degree, h₂]
-  | [] => simp [SymbolGroup.degree, h₃]
-  | _ :: _ :: _ :: _ => simp [SymbolGroup.degree]
+  | [a, b] => simp [SymbolGroup.degree, h₁, h₄]
+  | [a] => simp [SymbolGroup.degree, h₂, h₄]
+  | [] => simp [SymbolGroup.degree, h₃, h₄]
+  | _ :: _ :: _ :: _ => simp [SymbolGroup.degree, h₄]
 
 /-- The degree of a name: `1` if it is of the kind. -/
 theorem degree_name (G : SymbolGroup Sig.toGTermSignature) (q : Sig.GTerm → Bool) {t : Sig.GTerm}
     (ht : t.IsFresh ∨ t.IsConst) : G.degree q t = bif q t then 1 else 0 := by
   rcases t with e | _ | _ | _
   · exact e.elim
-  · rfl
-  · rfl
+  · simp [SymbolGroup.degree]
+  · simp [SymbolGroup.degree]
   · rcases ht with h | h <;> exact h.elim
 
 /-- A name has no head. -/
@@ -101,8 +104,8 @@ theorem patDegree_leaf_sound (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSigna
   have hat := hatom p (by simpa using ha)
   cases p with
   | func f args =>
-      obtain ⟨h₁, h₂, h₃, bs, hbs⟩ := hat
-      rw [hbs, degree_func_other G _ h₁ h₂ h₃]
+      obtain ⟨h₁, h₂, h₃, h₄, bs, hbs⟩ := hat
+      rw [hbs, degree_func_other G _ h₁ h₂ h₃ h₄]
       cases k with
       | none => simp at h; simp [kindOf, ← h]
       | some g =>
@@ -220,8 +223,8 @@ theorem groupAtom_degreeAtom (registry : GRuleRegistry Sig) [RegistryCarrier reg
   | func f args =>
       simp only [groupAtom, groupApp, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
         beq_eq_false_iff_ne, Bool.or_eq_true, List.contains_iff_mem] at hp
-      obtain ⟨⟨⟨h₁, h₂⟩, h₃⟩, hf⟩ := hp
-      refine ⟨h₁, fun h => h₂ (by rw [h]), h₃, ?_⟩
+      obtain ⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, hf⟩ := hp
+      refine ⟨h₁, fun h => h₂ (by rw [h]), h₃, by simpa using h₄, ?_⟩
       rcases hf with hf | hf
       · exact ⟨_, by rw [GTermPattern.eval_func, registry.theory.argwise_sound f hf]⟩
       · obtain ⟨g, bs, hg, hnorm⟩ := irreducibleApps_res registry henv hf
@@ -238,8 +241,8 @@ theorem groundAtom_degreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSign
   | func f args =>
       simp only [groundAtom, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
         beq_eq_false_iff_ne, List.isEmpty_iff, decide_eq_true_eq] at hp
-      obtain ⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, hm⟩, hn⟩ := hp
-      refine ⟨h₁, fun h => h₂ (by rw [h]), h₃,
+      obtain ⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, hm⟩, hn⟩ := hp
+      refine ⟨h₁, fun h => h₂ (by rw [h]), h₃, by simpa using h₄,
         args.map (GTerm.eval · fun _ => .const ""), ?_⟩
       have hev : (GTermPattern.func f args).eval tv =
           (GTermPattern.func f args).eval fun _ => .const "" :=
@@ -339,9 +342,9 @@ theorem degreeAtom_degree {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignatur
     G.degree q (T.normTerm (p.eval tv)) = bif q (T.normTerm (p.eval tv)) then 1 else 0 := by
   cases p with
   | func f args =>
-      obtain ⟨h₁, h₂, h₃, bs, hbs⟩ := hp
+      obtain ⟨h₁, h₂, h₃, h₄, bs, hbs⟩ := hp
       rw [hbs]
-      exact degree_func_other G q h₁ h₂ h₃ bs
+      exact degree_func_other G q h₁ h₂ h₃ h₄ bs
   | metaVar _ | fresh _ | const _ => exact degree_name G q hp
 
 /-- **The coefficient law over a pattern**: the coefficient of `U` in a pattern's normal form is
@@ -550,16 +553,16 @@ theorem coeff_ne_zero_of_emod {G : SymbolGroup Sig.toGTermSignature} {W X : Sig.
 the group's symbols. -/
 theorem sizeOf_le_of_coeff_ne (G : SymbolGroup Sig.toGTermSignature) (W : Sig.GTerm) :
     ∀ X : Sig.GTerm, G.coeff W X ≠ 0 → sizeOf W ≤ sizeOf X := by
-  have self : ∀ X : Sig.GTerm,
-      (bif decide (X = W) then (1 : Int) else 0) ≠ 0 → sizeOf W ≤ sizeOf X := by
-    intro X h
+  have self : ∀ (X : Sig.GTerm) (b : Bool),
+      (bif decide (X = W) && b then (1 : Int) else 0) ≠ 0 → sizeOf W ≤ sizeOf X := by
+    intro X b h
     by_cases hX : X = W
     · rw [hX]
     · simp [hX] at h
   intro X
   induction X using GTerm.inductionOn with
-  | fresh n => intro h; exact self _ h
-  | const c => intro h; exact self _ h
+  | fresh n => intro h; exact self _ _ h
+  | const c => intro h; exact self _ _ h
   | func f args ih =>
       intro h
       unfold SymbolGroup.coeff at h ih
@@ -575,7 +578,7 @@ theorem sizeOf_le_of_coeff_ne (G : SymbolGroup Sig.toGTermSignature) (W : Sig.GT
             · have := ih a (by simp) h0
               omega
           · simp only [SymbolGroup.degree, hf, ↓reduceIte] at h
-            exact self _ h
+            exact self _ _ h
       | [a], ih, h =>
           by_cases hi : G.inv = some f
           · simp only [SymbolGroup.degree, hi, ↓reduceIte] at h
@@ -583,22 +586,22 @@ theorem sizeOf_le_of_coeff_ne (G : SymbolGroup Sig.toGTermSignature) (W : Sig.GT
             have := ih a (by simp) (by omega)
             omega
           · simp only [SymbolGroup.degree, hi, ↓reduceIte] at h
-            exact self _ h
+            exact self _ _ h
       | [], _, h =>
           by_cases hu : f = G.unit
           · simp [SymbolGroup.degree, hu] at h
           · simp only [SymbolGroup.degree, hu, ↓reduceIte] at h
-            exact self _ h
+            exact self _ _ h
       | _ :: _ :: _ :: _, _, h =>
           simp only [SymbolGroup.degree] at h
-          exact self _ h
+          exact self _ _ h
 
 /-- An application of a symbol outside the group counts itself once. -/
 theorem coeff_self_func {G : SymbolGroup Sig.toGTermSignature} {f : Sig.FunSym}
-    (h₁ : f ≠ G.op) (h₂ : G.inv ≠ some f) (h₃ : f ≠ G.unit) (bs : List Sig.GTerm) :
-    G.coeff (.func f bs) (.func f bs) = 1 := by
+    (h₁ : f ≠ G.op) (h₂ : G.inv ≠ some f) (h₃ : f ≠ G.unit) (h₄ : G.keyed.contains f = false)
+    (bs : List Sig.GTerm) : G.coeff (.func f bs) (.func f bs) = 1 := by
   unfold SymbolGroup.coeff
-  rw [degree_func_other G _ h₁ h₂ h₃]
+  rw [degree_func_other G _ h₁ h₂ h₃ h₄]
   simp
 
 @[simp] theorem occursThroughList_eq (G : SymbolGroup Sig.toGTermSignature)
@@ -687,7 +690,7 @@ theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignat
         | [], _, hthr | [_], _, hthr | _ :: _ :: _ :: _, _, hthr =>
             simp [occursThroughOp] at hthr
       obtain ⟨W, hUW, hWapp, hW⟩ := ih q hq hocc
-      rcases hstep with ⟨hi, hlen⟩ | ⟨hng, hseen⟩
+      rcases hstep with ⟨hi, hlen⟩ | ⟨⟨hng, hk⟩, hseen⟩
       rotate_left
       · -- an application that is its head over its arguments' normal forms
         replace hseen : (T.argwise f || irrs.contains (.func f args)) = true :=
@@ -702,7 +705,7 @@ theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignat
             rw [hf]
             exact GTerm.sizeOf_lt_of_mem_args (List.mem_map.mpr ⟨q, hq, rfl⟩)
           omega
-        · rw [hf, coeff_self_func h₁ (fun h => h₂ (by rw [h])) h₃]
+        · rw [hf, coeff_self_func h₁ (fun h => h₂ (by rw [h])) h₃ (by simpa using hk)]
           rcases hm with hm | hm <;> rw [hm] <;> decide
       · -- the inverse: the count negated
         have hi' : G.inv = some f := by simpa using hi

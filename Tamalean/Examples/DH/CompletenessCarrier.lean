@@ -392,7 +392,7 @@ example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false �
   decide +kernel
 
 /-- The exponents' group: `mult`, `inv`, `one`. -/
-def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨Fun.mult, some Fun.inv, Fun.one⟩
+def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨Fun.mult, some Fun.inv, Fun.one, []⟩
 
 /-- The carrier records one group, the exponents'. -/
 theorem groups_eq : registry.theory.groups = [exponents] := rfl

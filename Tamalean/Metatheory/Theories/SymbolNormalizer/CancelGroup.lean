@@ -200,7 +200,7 @@ theorem norm_eq_of_count_cancel {s t : GTerm TSig}
 include hc hop hu in
 /-- **The law of a cancelling entry's group**, every element its own inverse, by summand
 counts. -/
-theorem cancel_law : (⟨op, none, u⟩ : SymbolGroup TSig).Law (norm P.top) := by
+theorem cancel_law : (⟨op, none, u, []⟩ : SymbolGroup TSig).Law (norm P.top) := by
   have cnt := count_norm_cancel hc hop
   have le := count_norm_cancel_le_one hc hop
   have ext := @norm_eq_of_count_cancel _ _ _ _ hc hop
@@ -219,7 +219,7 @@ theorem cancel_law : (⟨op, none, u⟩ : SymbolGroup TSig).Law (norm P.top) := 
 
 include hc hop hu in
 /-- **The degree law of a cancelling entry's group.** -/
-theorem cancel_degreeLaw : (⟨op, none, u⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) :=
+theorem cancel_degreeLaw : (⟨op, none, u, []⟩ : SymbolGroup TSig).DegreeLaw (norm P.top) :=
   Xor.degreeLaw_of_count (count_norm_cancel hc hop) (norm_cancel_unit hu)
 
 end Group

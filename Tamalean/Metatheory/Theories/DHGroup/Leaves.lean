@@ -353,16 +353,16 @@ def headed (f : Sig.FunSym) : Sig.GTerm → Bool
 
 /-- The degree of `t` in the group of exponents at `m`, `i`, `o`: its atoms, with their signs. -/
 def deg (m i o : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk m (some i) o).degree (fun _ => true) t
+  (SymbolGroup.mk m (some i) o []).degree (fun _ => true) t
 
 /-- The degree of `t` at the head `f`: its atoms with that head, with their signs. -/
 def hdeg (m i o f : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk m (some i) o).degree (headed f) t
+  (SymbolGroup.mk m (some i) o []).degree (headed f) t
 
 /-- **The degree law of the group of exponents**, for every carrier of the DH group
 (`degreeLaw_of_ops`). -/
 theorem DHCarrier.degreeLaw (hdh : DHCarrier T e m i o n) :
-    (SymbolGroup.mk m (some i) o).DegreeLaw T.normTerm :=
+    (SymbolGroup.mk m (some i) o []).DegreeLaw T.normTerm :=
   degreeLaw_of_ops hdh.mul_eq hdh.inv_eq hdh.one
 
 /-- The degree of a product is the sum of its factors'… -/

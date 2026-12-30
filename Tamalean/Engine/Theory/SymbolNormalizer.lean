@@ -551,13 +551,23 @@ def groupAtB (op i u : TSig.FunSym) : Bool :=
     | _ => false)
 
 /-- **The groups**: one per entry of a group without a merge whose inverse and unit are the
-group's (`groupAtB`), and one per entry that cancels equal atoms with its unit kept, every element
-its own inverse. -/
+group's (`groupAtB`), one per entry of a group with a linear merge into `g`, `g` keyed, and one
+per entry that cancels equal atoms with its unit kept, every element its own inverse.
+
+A group with a merge is recorded as not torsion-free (`torsionFree`), so the root of an equation
+in it is no step.  Its keyed atoms count in no degree, and the group's steps take two of them for
+two atoms: where their keys may coincide (`henc(?x, ?k)·henc(?y, ~k) = henc(~z, ~k)`), the
+solution that makes them one (`?k = ~k`) is not found, and the search ends at a leaf with no move
+(`LIMITATIONS.md`). -/
 def groups : List (SymbolGroup TSig) :=
   P.entries.filterMap fun e => match e.2 with
-    | .group i u none => if P.groupAtB e.1 i u then some ⟨e.1, some i, u⟩ else none
-    | .ac u (some .cancel) => if P.lookup u matches some .kept then some ⟨e.1, none, u⟩ else none
+    | .group i u none => if P.groupAtB e.1 i u then some ⟨e.1, some i, u, []⟩ else none
+    | .group i u (some (.linear g _ _ _ none)) => some ⟨e.1, some i, u, [g]⟩
+    | .ac u (some .cancel) => if P.lookup u matches some .kept then some ⟨e.1, none, u, []⟩ else none
     | _ => none
+
+/-- **The torsion-free groups**: those with an inverse and without a merge. -/
+@[noinline] def torsionFree (G : SymbolGroup TSig) : Bool := G.hasInverse && G.keyed.isEmpty
 
 /-- **The tower heads**: the symbols of a group's action that distributes over no symbol. -/
 @[noinline] def towerHead (f : TSig.FunSym) : Bool :=

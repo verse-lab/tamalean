@@ -533,7 +533,7 @@ Cancellation removes one atom from each, so the degree of a product is the sum o
 (`degree_gmul`): the degree law of the group of exponents. -/
 
 /-- The degree of a signed bag, of the atoms of the kind `q`. -/
-def gdeg (q : GTerm TSig → Bool) (X : SBag TSig) : Int := (X.1.countP q : Int) - X.2.countP q
+@[expose] def gdeg (q : GTerm TSig → Bool) (X : SBag TSig) : Int := (X.1.countP q : Int) - X.2.countP q
 
 theorem gdeg_cancelCommon (q : GTerm TSig → Bool) : ∀ P Q : List (GTerm TSig),
     gdeg q (cancelCommon P Q) = (P.countP q : Int) - Q.countP q
@@ -556,7 +556,7 @@ theorem gdeg_nfPair (q : GTerm TSig → Bool) (X : SBag TSig) : gdeg q (nfPair X
 
 /-- The degree of a group expression is that of its signed bag. -/
 theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q t = gdeg q (gflat mult inv one t) := by
+    (SymbolGroup.mk mult (some inv) one []).degree q t = gdeg q (gflat mult inv one t) := by
   induction t using gInduction (mult := mult) (inv := inv) (one := one) with
   | mul a b iha ihb =>
       rw [gflat_mult, SymbolGroup.degree, ite_eq_left rfl, iha, ihb]
@@ -573,8 +573,8 @@ theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
         cases hq : q t <;> simp [gdeg, hq]
       rw [hg]
       match t, ht with
-      | .fresh _, _ => rfl
-      | .const _, _ => rfl
+      | .fresh _, _ => simp [SymbolGroup.degree]
+      | .const _, _ => simp [SymbolGroup.degree]
       | .func f [], ht =>
           have hf : f ≠ one := fun hf => ht.2.2 (by rw [hf])
           simp [SymbolGroup.degree, hf]
@@ -584,33 +584,33 @@ theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
       | .func f [a, b], ht =>
           have hf : f ≠ mult := fun hf => ht.1 ⟨a, b, by rw [hf]⟩
           simp [SymbolGroup.degree, hf]
-      | .func _ (_ :: _ :: _ :: _), _ => rfl
+      | .func _ (_ :: _ :: _ :: _), _ => simp [SymbolGroup.degree]
 
 theorem degree_gNF (q : GTerm TSig → Bool) {X : SBag TSig}
     (hX : ∀ v, InBag v X → IsGAtom mult inv one v) :
-    (SymbolGroup.mk mult (some inv) one).degree q (gNF mult inv one X) = gdeg q X := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (gNF mult inv one X) = gdeg q X := by
   rw [degree_eq_gdeg, gflat_gNF hX, gdeg_nfPair]
 
 /-- **The coefficient of a term in a group expression is its count in the signed bag.** -/
 theorem coeff_eq_gcoef (u t : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).coeff u t = gcoef u (gflat mult inv one t) := by
+    (SymbolGroup.mk mult (some inv) one []).coeff u t = gcoef u (gflat mult inv one t) := by
   rw [SymbolGroup.coeff, degree_eq_gdeg]
   simp only [gdeg, gcoef, List.count]
   congr 2
 
 /-- **The degree of a product** is the sum of its factors' degrees. -/
 theorem degree_gmul (q : GTerm TSig → Bool) (a b : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q (gmul mult inv one a b) =
-      (SymbolGroup.mk mult (some inv) one).degree q a +
-        (SymbolGroup.mk mult (some inv) one).degree q b := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (gmul mult inv one a b) =
+      (SymbolGroup.mk mult (some inv) one []).degree q a +
+        (SymbolGroup.mk mult (some inv) one []).degree q b := by
   rw [gmul, degree_gNF q (atoms_gadd_gflat a b), degree_eq_gdeg, degree_eq_gdeg]
   simp only [gdeg, gadd_fst, gadd_snd, List.countP_append]
   omega
 
 /-- …and that of an inverse its negation. -/
 theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q (ginv mult inv one a) =
-      - (SymbolGroup.mk mult (some inv) one).degree q a := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (ginv mult inv one a) =
+      - (SymbolGroup.mk mult (some inv) one []).degree q a := by
   rw [ginv, degree_gNF q (atoms_swap_gflat a), degree_eq_gdeg]
   simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
   omega
@@ -623,15 +623,15 @@ theorem degreeLaw_of_ops {nrm : GTerm TSig → GTerm TSig}
     (hmul : ∀ a b, nrm (.func mult [a, b]) = gmul mult inv one (nrm a) (nrm b))
     (hinv : ∀ a, nrm (.func inv [a]) = ginv mult inv one (nrm a))
     (hone : nrm (.func one []) = .func one []) :
-    (SymbolGroup.mk mult (some inv) one).DegreeLaw nrm where
+    (SymbolGroup.mk mult (some inv) one []).DegreeLaw nrm where
   mul q a b := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func mult [a, b])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func mult [a, b])) % _ = _
     rw [hmul, degree_gmul]
   inv q a := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func inv [a])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func inv [a])) % _ = _
     rw [hinv, degree_ginv]
   unit q := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func one [])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func one [])) % _ = _
     rw [hone]
     simp [SymbolGroup.degree]
 

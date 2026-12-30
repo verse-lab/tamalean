@@ -624,6 +624,83 @@ theorem mulM_inv {a : GTerm TSig} (ha : Canon nm a) : nm mult [a, nm inv [a]] = 
     encAt_of_forall hU, encAt_cancel M neg hM hN k hKp]
   rfl
 
+/-! ### Degrees of the atoms without a key -/
+
+section Degree
+
+variable {q : GTerm TSig → Bool}
+  (hq : ∀ v, (Canon nm v ∧ IsGAtom mult inv one v) → (M.key v).isSome → q v = false)
+include hq
+
+include hM in
+theorem countP_foldr_ins {L : List (GTerm TSig)}
+    (hL : ∀ v ∈ L, Canon nm v ∧ IsGAtom mult inv one v) :
+    (L.foldr M.ins []).countP q = L.countP q := by
+  induction L with
+  | nil => rfl
+  | cons a L ih =>
+      have hR := forall_foldr_ins_Q hM (R := []) (L := L) (fun _ h => by cases h)
+        fun v hv => hL v (by simp [hv])
+      rw [List.foldr_cons, List.countP_cons, ← ih fun v hv => hL v (by simp [hv])]
+      generalize L.foldr M.ins [] = R at hR ⊢
+      rcases ins_cases a R with ⟨l₁, g, l₂, rfl, -, ⟨k, hgk, hak⟩, hi⟩ | ⟨-, hi⟩
+      · have hgQ := hR g (by simp)
+        have hqa := hq a (hL a (by simp)) (by rw [hak]; rfl)
+        have hqg := hq g hgQ (by rw [hgk]; rfl)
+        have hc : (M.combine g a).toList.countP q = 0 := by
+          cases hh : M.combine g a with
+          | none => rfl
+          | some c =>
+              have hk := hM.key_combine g a c k hgQ (hL a (by simp)) hgk hak hh
+              simp [hq c (hM.closed g a c hgQ (hL a (by simp)) ⟨k, hgk, hak⟩ hh) (by rw [hk]; rfl)]
+        rw [hi]
+        simp only [List.countP_append, List.countP_cons, hc, hqa, hqg]
+        simp
+      · rw [hi, List.countP_append]
+        simp
+
+include hM hN in
+/-- **Merging keeps the degree of the atoms without a key.** -/
+theorem gdeg_gpre {X : SBag TSig} (hX : CanonBag nm mult inv one X) :
+    gdeg q (M.gpre neg X) = gdeg q X := by
+  have hn : (negs M neg X).countP q = 0 :=
+    List.countP_eq_zero.mpr fun v hv => by
+      have := negs_Q M neg hN (fun w hw => hX w (.inr hw)) v hv
+      simp [hq v this.1 this.2]
+  have hd : (X.2.filter fun v => (M.key v).isNone).countP q = X.2.countP q := by
+    rw [List.countP_filter]
+    refine List.countP_congr fun v hv => ?_
+    cases hk : M.key v with
+    | none => simp
+    | some k => simp [hq v (hX v (.inr hv)) (by rw [hk]; rfl)]
+  rw [gpre_def, gdeg, countP_foldr_ins M hM hq (numer_Q M neg hN hX), List.countP_append, hn, hd]
+  simp [gdeg]
+
+include hM hN in
+/-- **The degree of a product with a merge**, of a kind with no atom with a key, is the sum of
+its factors'. -/
+theorem degree_gmulM {a b : GTerm TSig} (ha : CanonBag nm mult inv one (gflat mult inv one a))
+    (hb : CanonBag nm mult inv one (gflat mult inv one b)) :
+    (SymbolGroup.mk mult (some inv) one []).degree q (M.gmul neg mult inv one a b) =
+      (SymbolGroup.mk mult (some inv) one []).degree q a +
+        (SymbolGroup.mk mult (some inv) one []).degree q b := by
+  rw [Merge.gmul, degree_gNF q fun v hv => (gpre_Q M neg hM hN (ha.gadd hb) v hv).2,
+    gdeg_gpre M neg hM hN hq (ha.gadd hb), degree_eq_gdeg, degree_eq_gdeg]
+  simp only [gdeg, Engine.Theories.DHGroup.gadd, List.countP_append]
+  omega
+
+include hM hN in
+/-- …and that of an inverse the negation. -/
+theorem degree_ginvM {a : GTerm TSig} (ha : CanonBag nm mult inv one (gflat mult inv one a)) :
+    (SymbolGroup.mk mult (some inv) one []).degree q (M.ginv neg mult inv one a) =
+      - (SymbolGroup.mk mult (some inv) one []).degree q a := by
+  rw [Merge.ginv, degree_gNF q fun v hv => (gpre_Q M neg hM hN ha.swap v hv).2,
+    gdeg_gpre M neg hM hN hq ha.swap, degree_eq_gdeg]
+  simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
+  omega
+
+end Degree
+
 end Canonical
 
 /-! ## Two atoms of one key -/

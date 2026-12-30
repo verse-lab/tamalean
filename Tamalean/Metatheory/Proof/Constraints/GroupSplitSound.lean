@@ -150,13 +150,13 @@ theorem coeff_self_of_not_headed {G : SymbolGroup Sig.toGTermSignature} {x : Sig
   | .const _, _ => simp [SymbolGroup.coeff, SymbolGroup.degree]
   | .func f [a, b], h =>
       have hf : f ≠ G.op := by simpa [SymbolGroup.headedT] using h
-      simp [SymbolGroup.coeff, SymbolGroup.degree, hf]
+      simp [SymbolGroup.coeff, SymbolGroup.degree, hf, em]
   | .func f [a], h =>
       have hf : G.inv ≠ some f := by simpa [SymbolGroup.headedT] using h
-      simp [SymbolGroup.coeff, SymbolGroup.degree, hf]
+      simp [SymbolGroup.coeff, SymbolGroup.degree, hf, em]
   | .func f [], _ =>
-      by_cases hu : f = G.unit <;> simp [SymbolGroup.coeff, SymbolGroup.degree, hu]
-  | .func f (_ :: _ :: _ :: _), _ => simp [SymbolGroup.coeff, SymbolGroup.degree]
+      by_cases hu : f = G.unit <;> simp [SymbolGroup.coeff, SymbolGroup.degree, hu, em]
+  | .func f (_ :: _ :: _ :: _), _ => simp [SymbolGroup.coeff, SymbolGroup.degree, em]
 
 /-! ## The atoms the split reads -/
 

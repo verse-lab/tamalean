@@ -43,13 +43,14 @@ where
     | some g, .func f _ => some (if f = g then 1 else 0)
     | some _, _ => some 0
 
-/-- **An application the test takes for an atom of `G`**: of a symbol outside the group, at which
-the carrier normalizes argument-wise, or that the context says is irreducible (one of `rirrs`, the
-irreducible applications after the context's definitions). -/
+/-- **An application the test takes for an atom of `G`**: of a symbol outside the group and not
+keyed (`SymbolGroup.keyed`, which no degree counts), at which the carrier normalizes argument-wise,
+or that the context says is irreducible (one of `rirrs`, the irreducible applications after the
+context's definitions). -/
 def groupApp (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
     (rirrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
   | .func f args =>
-      !(f == G.op || G.inv == some f || f == G.unit) &&
+      !(f == G.op || G.inv == some f || f == G.unit) && !G.keyed.contains f &&
         (T.argwise f || rirrs.contains (.func f args))
   | _ => false
 
@@ -61,15 +62,15 @@ def groupAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (sorted :
   | .fresh _ | .const _ => true
   | p => groupApp T G rirrs p
 
-/-- **A ground application in normal form, of a symbol outside `G`**: a pattern without
-metavariables, so with one value under every valuation, which the normalizer fixes (the test
-evaluates it).  Its normal form is itself, an application of its symbol, so it is an atom of the
+/-- **A ground application in normal form, of a symbol outside `G` and not keyed**: a pattern
+without metavariables, so with one value under every valuation, which the normalizer fixes (the
+test evaluates it).  Its normal form is itself, an application of its symbol, so it is an atom of the
 group in every instance: `DH_neutral` under Diffie–Hellman, and `'g'^~a`. -/
 def groundAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (p : Sig.GTermPattern) :
     Bool :=
   match p with
   | .func f _ =>
-      !(f == G.op || G.inv == some f || f == G.unit) && p.metas.isEmpty &&
+      !(f == G.op || G.inv == some f || f == G.unit) && !G.keyed.contains f && p.metas.isEmpty &&
         decide (T.normTerm (p.eval fun _ => .const "") = p.eval fun _ => .const "")
   | _ => false
 

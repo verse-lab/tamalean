@@ -44,6 +44,11 @@ to `2`.
 A layer of further equations keeps the degree law where it normalizes the group's symbols as
 the theory below does (`DegreeLaw.of_layer`).
 
+**A group with a merge** combines its atoms of one key: `henc(x, k)·henc(y, k)` is
+`henc(x + y, k)`, or the unit.  That changes how many atoms there are, so the degree does not
+count an atom with such a head (`SymbolGroup.keyed`), and the degree law holds of the rest.  What
+this leaves out is stated where a table records such a group (`SymbolNormalizer.groups`).
+
 **Torsion-freeness** (`SymbolGroup.TorsionFree`): a positive power of a term is the unit only
 where the term is.  With it, an equation `zᵍ = dᵍ` has the one solution `z = d`: the root that an
 equation whose metavariables all have coefficients other than `±1` (`?x·?x = ~a·~a`) needs.  A
@@ -72,8 +77,16 @@ structure SymbolGroup (TSig : GTermSignature) where
   inv : Option TSig.FunSym
   /-- the unit, without arguments -/
   unit : TSig.FunSym
+  /-- the heads of the atoms a merge combines (`henc`, where `henc(x, k)·henc(y, k)` is
+  `henc(x + y, k)`), which the degree does not count; none for a group without a merge -/
+  keyed : List TSig.FunSym
 
 namespace SymbolGroup
+
+/-- The term is an application of a keyed head. -/
+@[simp] def keyedAt (G : SymbolGroup TSig) : GTerm TSig → Bool
+  | .func f _ => G.keyed.contains f
+  | _ => false
 
 /-- The product of two terms. -/
 def mulT (G : SymbolGroup TSig) (a b : GTerm TSig) : GTerm TSig := .func G.op [a, b]
@@ -134,13 +147,17 @@ def TorsionFree (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop 
 
 /-- **The degree of a term in the group**, of the atoms of the kind `p`: an application of the
 operation adds its arguments' degrees, one of the inverse negates its argument's, the unit has
-degree `0`, and every other term is an atom, of degree `1` if it is of the kind and `0` if not. -/
+degree `0`, and every other term is an atom, of degree `1` if it is of the kind and its head is
+not keyed, and `0` if not. -/
 def degree (G : SymbolGroup TSig) (p : GTerm TSig → Bool) : GTerm TSig → Int
   | .func f [a, b] =>
-      if f = G.op then G.degree p a + G.degree p b else bif p (.func f [a, b]) then 1 else 0
-  | .func f [a] => if G.inv = some f then - G.degree p a else bif p (.func f [a]) then 1 else 0
-  | .func f [] => if f = G.unit then 0 else bif p (.func f []) then 1 else 0
-  | t => bif p t then 1 else 0
+      if f = G.op then G.degree p a + G.degree p b
+      else bif p (.func f [a, b]) && !G.keyed.contains f then 1 else 0
+  | .func f [a] =>
+      if G.inv = some f then - G.degree p a
+      else bif p (.func f [a]) && !G.keyed.contains f then 1 else 0
+  | .func f [] => if f = G.unit then 0 else bif p (.func f []) && !G.keyed.contains f then 1 else 0
+  | t => bif p t && !G.keyedAt t then 1 else 0
 
 /-- What degrees are compared modulo: `0` (as integers) in a group with an inverse, `2` in one
 whose every element is its own inverse. -/
