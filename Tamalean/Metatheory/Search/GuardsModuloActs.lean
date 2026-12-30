@@ -160,35 +160,6 @@ private theorem passes_subst_of {P : ShapeTest Sig} {τ : TermMetaId → Sig.GTe
       exact ih a ha (hp.2 a ha) fun m hm => h m (by
         simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
 
-/-- **A substitution keeps the variables of `vars` at argument-wise positions** where it leaves
-each of them alone and puts none of them in for another variable. -/
-private theorem varsArgwise_subst {arg : Sig.FunSym → Bool} {vars : List TermMetaId}
-    {τ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern,
-      (∀ m ∈ p.metas, (m ∈ vars → τ m = .metaVar m) ∧ (m ∉ vars → ∀ v ∈ (τ m).metas, v ∉ vars)) →
-      varsArgwise arg vars p = true → varsArgwise arg vars (p.subst τ) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m =>
-      intro h _
-      by_cases hm : m ∈ vars
-      · rw [GTermPattern.subst_metaVar, (h m (by simp)).1 hm]; rfl
-      · rw [GTermPattern.subst_metaVar]
-        exact varsArgwise_of_metas _ ((h m (by simp)).2 hm)
-  | fresh _ | const _ => intro _ h; exact h
-  | func f ps ih =>
-      intro h hp
-      rw [varsArgwise_func] at hp
-      rw [GTermPattern.subst_func, varsArgwise_func]
-      refine ⟨fun hf q hq => ?_, fun hf v hv => ?_⟩
-      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hq
-        exact ih a ha (fun m hm => h m (by
-          simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩))
-          (hp.1 hf a ha)
-      · rw [← GTermPattern.subst_func] at hv
-        obtain ⟨m, hm, hvm⟩ := exists_of_mem_metas_subst τ _ hv
-        exact (h m hm).2 (hp.2 hf m hm) v hvm
-
 /-! ## The syntactic matcher binds parts of the subject -/
 
 section Syntactic
@@ -665,8 +636,10 @@ private theorem resolved_guard (hsh : Passes ShapeTest.scope X)
     | none => exact ⟨Nat.zero_le _, by simp [patConsts]⟩
     | some p => exact (hσ.lookup m p hl).1.within
   · rw [resolveN_eq_subst]
-    exact varsArgwise_subst _ (fun m _ => resolveN_unbound hapart _ k m)
-      (varsArgwise_subst g (fun m _ => toSubst_unbound hσ m) hga)
+    exact varsArgwise_subst_true _
+      (varsArgwise_subst_true g hga (fun m _ => (toSubst_unbound hσ m).1)
+        fun m _ => (toSubst_unbound hσ m).2)
+      (fun m _ => (resolveN_unbound hapart _ k m).1) fun m _ => (resolveN_unbound hapart _ k m).2
   · rcases mem_metas_resolveN k _ h with h | ⟨d, hd, h⟩
     · obtain ⟨m, hm, hxm⟩ := exists_of_mem_metas_subst _ g h
       by_cases hmU : m ∈ unboundIn xs σ

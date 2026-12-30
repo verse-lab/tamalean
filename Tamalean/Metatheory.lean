@@ -101,8 +101,8 @@ public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Metatheory.Search.Invariant.NormalConditions
 public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
 public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+public import Tamalean.Metatheory.Search.Invariant.FormulaSim
 public import Tamalean.Metatheory.Search.Invariant.GuardSim
-public import Tamalean.Metatheory.Search.Invariant.InstanceSim
 public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 public import Tamalean.Metatheory.Search.Invariant.Unifiers
 public import Tamalean.Metatheory.Search.Invariant.Unified

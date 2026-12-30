@@ -277,40 +277,6 @@ private theorem Bindable.of_subst {τ : TermMetaId → Sig.GTermPattern} {m : Te
 
 end Subst
 
-/-- **A substitution that keeps the variables `vars` and puts in patterns without them keeps them
-at argument-wise positions.** -/
-private theorem varsArgwise_subst {arg : Sig.FunSym → Bool} {vars : List TermMetaId}
-    {τ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, varsArgwise arg vars p = true →
-      (∀ m ∈ p.metas, m ∈ vars → τ m = .metaVar m) →
-      (∀ m ∈ p.metas, m ∉ vars → ∀ v ∈ (τ m).metas, v ∉ vars) →
-      varsArgwise arg vars (p.subst τ) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m =>
-      intro _ hin hout
-      by_cases hm : m ∈ vars
-      · rw [GTermPattern.subst_metaVar, hin m (by simp) hm]; rfl
-      · rw [GTermPattern.subst_metaVar]
-        exact varsArgwise_of_metas _ (hout m (by simp) hm)
-  | fresh _ | const _ => intro _ _ _; rfl
-  | func f ps ih =>
-      intro h hin hout
-      rw [varsArgwise_func] at h
-      rw [GTermPattern.subst_func, varsArgwise_func]
-      have hmem : ∀ q ∈ ps, ∀ m ∈ q.metas, m ∈ (GTermPattern.func f ps).metas := fun q hq m hm => by
-        simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hm⟩
-      refine ⟨fun hf q hq => ?_, fun hf v hv => ?_⟩
-      · obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
-        exact ih q₀ hq₀ (h.1 hf q₀ hq₀) (fun m hm => hin m (hmem q₀ hq₀ m hm))
-          fun m hm => hout m (hmem q₀ hq₀ m hm)
-      · have hv' : v ∈ ((GTermPattern.func f ps).subst τ).metas := by
-          rw [GTermPattern.subst_func]; exact hv
-        obtain ⟨m, hm, hvm⟩ := exists_of_mem_metas_subst τ _ hv'
-        by_cases hmv : m ∈ vars
-        · exact absurd hmv (h.2 hf m hm)
-        · exact hout m hm hmv v hvm
-
 /-! ## The equation guards' matcher and the scope's run in lockstep -/
 
 /-- Where the bindings bind exactly the binders `B` of `xs`, a side of an equation guard has a
@@ -653,7 +619,7 @@ private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCa
             exact ⟨Nat.zero_le _, by simp [patConsts]⟩
       have hRU : varsArgwise (argwiseGate registry.theory) (unboundIn xs σ) R = true := by
         rw [← hR]
-        refine varsArgwise_subst pat hU (fun m hm hmU => ?_) fun m hm hmU v hv hvU => ?_
+        refine varsArgwise_subst_true pat hU (fun m hm hmU => ?_) fun m hm hmU v hv hvU => ?_
         · rcases hside m hm with ⟨r, hr, -⟩ | ⟨-, he⟩
           · simp [unboundIn, hr] at hmU
           · exact he

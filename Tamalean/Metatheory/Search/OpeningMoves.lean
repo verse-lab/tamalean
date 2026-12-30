@@ -3,7 +3,7 @@ module
 public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 import Tamalean.Metatheory.Search.AttackerMoves
 public import Tamalean.Metatheory.Search.Invariant.BindersOccur
-public import Tamalean.Metatheory.Search.Invariant.InstanceSim
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
 public import Tamalean.Metatheory.Search.ReachedSound
 public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
