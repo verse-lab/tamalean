@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption
 public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
@@ -37,6 +38,22 @@ slice. -/
 instance DHModule.tableParts : TableParts Spec.Theories.DHModule.theory where
   parts := [⟨[add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym],
     none⟩]
+  keeps := false
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
+instance AdditiveHomomorphicEncryption.normalized :
+    NormalizedEquationalTheory Engine.Theories.AdditiveHomomorphicEncryption.Symbols :=
+  .ofSymbolNormalizer AdditiveHomomorphicEncryption.laws
+
+open Spec.Theories.AdditiveHomomorphicEncryption in
+/-- **Additively homomorphic encryption's table parts**: it has no criteria package of its own,
+and its table is one theory whose entries are no primitives of it (`hdec`'s, `hadd`'s and
+`hneg`'s), so a model over it gets the exempt slice. -/
+instance AdditiveHomomorphicEncryption.tableParts :
+    TableParts Spec.Theories.AdditiveHomomorphicEncryption.theory where
+  parts := [⟨[henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym, padd.sym, pneg.sym,
+    pzero.sym], none⟩]
   keeps := false
   ok := by decide +kernel
   table_symbolsIn _ := rfl

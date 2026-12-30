@@ -338,3 +338,72 @@ instance impl : TheoryImpl Spec.Theories.Multiset.theory Symbols where
   equations_symbolsIn _ _ _ := .rfl
 
 end Tamalean.Engine.Theories.Multiset
+
+namespace Tamalean.Engine.Theories.AdditiveHomomorphicEncryption
+
+open GTermPattern (x y z)
+
+/-- The nine symbols of additively homomorphic encryption, their distinctness and their arities
+(`by decide` at a concrete signature). -/
+structure Symbols (TSig : GTermSignature) where
+  /-- encryption, binary: plaintext, key -/
+  henc : TSig.FunSym
+  /-- decryption, binary: ciphertext, secret key -/
+  hdec : TSig.FunSym
+  /-- the public key of a secret key, unary -/
+  hpk : TSig.FunSym
+  /-- the sum of ciphertexts, binary, associative and commutative -/
+  hadd : TSig.FunSym
+  /-- the inverse of a ciphertext, unary -/
+  hneg : TSig.FunSym
+  /-- the unit of `hadd`, 0-ary -/
+  hzero : TSig.FunSym
+  /-- the sum of plaintexts, binary, associative and commutative -/
+  padd : TSig.FunSym
+  /-- the inverse of a plaintext, unary -/
+  pneg : TSig.FunSym
+  /-- the unit of `padd`, 0-ary -/
+  pzero : TSig.FunSym
+  /-- the nine symbols are pairwise distinct -/
+  distinct : [henc, hdec, hpk, hadd, hneg, hzero, padd, pneg, pzero].Nodup
+  /-- the arity per symbol -/
+  arities : [henc, hdec, hpk, hadd, hneg, hzero, padd, pneg, pzero].map TSig.funArity =
+    [2, 2, 1, 2, 1, 0, 2, 1, 0]
+
+/-- The six equations besides AC.
+Only part of the theory: its equations (`equationalTheory`) add AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  [ -- padd(x, pzero) = x
+    (.func S.padd [x, .func S.pzero []], x),
+    -- padd(x, pneg(x)) = pzero
+    (.func S.padd [x, .func S.pneg [x]], .func S.pzero []),
+    -- hadd(x, hzero) = x
+    (.func S.hadd [x, .func S.hzero []], x),
+    -- hadd(x, hneg(x)) = hzero
+    (.func S.hadd [x, .func S.hneg [x]], .func S.hzero []),
+    -- hadd(henc(x, z), henc(y, z)) = henc(padd(x, y), z)
+    (.func S.hadd [.func S.henc [x, z], .func S.henc [y, z]],
+      .func S.henc [.func S.padd [x, y], z]),
+    -- hdec(henc(x, hpk(y)), y) = x
+    (.func S.hdec [.func S.henc [x, .func S.hpk [y]], y], x) ]
+
+/-- **Additively homomorphic encryption**, over its nine symbols. -/
+instance equationalTheory : EquationalTheory Symbols where
+  equations S :=
+    Spec.Theories.AC.equations S.padd ++ Spec.Theories.AC.equations S.hadd ++ eqsWithoutAC S
+
+open Spec.Theories.AdditiveHomomorphicEncryption in
+/-- **The specification's additively homomorphic encryption**: in a signature that interprets it,
+its nine declarations. -/
+instance impl : TheoryImpl Spec.Theories.AdditiveHomomorphicEncryption.theory Symbols where
+  symbolsIn ι :=
+    let ρ := ι.fn
+    ⟨ρ henc.sym, ρ hdec.sym, ρ hpk.sym, ρ hadd.sym, ρ hneg.sym, ρ hzero.sym, ρ padd.sym,
+      ρ pneg.sym, ρ pzero.sym,
+      ι.nodup_map
+        (l := [henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym, padd.sym, pneg.sym,
+          pzero.sym])
+        (by decide), by simp only [List.map, ρ, ι.fn_arity]; rfl⟩
+  equations_symbolsIn _ _ _ := .rfl
+
+end Tamalean.Engine.Theories.AdditiveHomomorphicEncryption

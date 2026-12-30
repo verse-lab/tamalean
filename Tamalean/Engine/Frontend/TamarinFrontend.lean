@@ -113,12 +113,17 @@ Surface conventions:
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
     elements cannot be read as anything Tamarin writes.  `-` is prefix only, and
     binds tighter than `*` and looser than `^`; Lean reads `--` as a comment, so a double negation
-    is written `-(-a)`.
+    is written `-(-a)`;
+  - `additive-homomorphic-encryption` — additively homomorphic public-key encryption (no Tamarin
+    builtin), `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory` (symbols `henc/2`,
+    `hdec/2`, `hpk/1`, the ciphertext group `hadd/2`, `hneg/1`, `hzero/0` and the plaintext group
+    `padd/2`, `pneg/1`, `pzero/0`, written as applications only;
+    `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`, `hdec(henc(x, hpk(y)), y) = x`).
   Infix precedence follows Tamarin 1.10, tightest first: `^` > `*` (and `·`) > `⊕` > `+`/`++`, all
   left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
   function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one base theory
-  (combining certificates is future work), and any other builtin name are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`, `DH_zero`)
-  are constants, never rule variables;
+  (combining certificates is future work), and any other builtin name are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`, `DH_zero`,
+  `hzero`, `pzero`) are constants, never rule variables;
 * **a model over `diffie-hellman-additive`** gets what a model over `diffie-hellman` gets, as far as
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
@@ -135,6 +140,10 @@ Surface conventions:
   requirements, which the frontend
   declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the textbook
   attacker, as every model's are;
+* **a model over `additive-homomorphic-encryption`** gets what a model over
+  `diffie-hellman-additive` gets, from its own table, and the tables of variants that table records
+  at `henc`, `hdec` and `hadd` (`SymbolNormalizer.variants`), without the theorems about them that
+  completeness reads (`emitCarrierLaws`);
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
   `Tamalean.Spec.Theory`, one of the model's theories.  A layer's equations join the model's own;
   any other `T` is the model's base theory, and the frontend finds its engine implementation
@@ -225,7 +234,7 @@ rules (`AttackerRules.kdTheoryRule`) and its union symbols the union deconstruct
 implementation takes them (`TheoryImpl.symbolsIn`).  The frontend only generates
 that text, so core does not import the theory library: a module using an equational builtin must
 itself import the theory module (`Tamalean.Metatheory.Theories.DHGroup`, `.DH`, `.Xor`,
-`.Multiset` or `.DHModule`).
+`.Multiset`, `.DHModule` or `.AdditiveHomomorphicEncryption`).
 
 The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
 soft keywords.  They therefore receive keyword highlighting inside this DSL without being
@@ -556,7 +565,8 @@ structure Tables where
   /-- per theory of the list: how messages name it, and whether it is a layer -/
   theoryLabels : Array (String × Bool) := #[]
   /-- the (at most one) base theory: a builtin's name (`diffie-hellman`, `xor`, `multiset`,
-  `diffie-hellman-additive`), or the constant of a theory the model supplies -/
+  `diffie-hellman-additive`, `additive-homomorphic-encryption`), or the constant of a theory the
+  model supplies -/
   theory : Option String := none
   /-- the theory the model supplies, where it is the base theory -/
   supplied : Option SuppliedInfo := none
@@ -798,7 +808,10 @@ def builtinTheories : List (String × Name × Tamalean.Spec.Theory) :=
    ("xor", ``Tamalean.Spec.Theories.Xor.theory, Tamalean.Spec.Theories.Xor.theory),
    ("multiset", ``Tamalean.Spec.Theories.Multiset.theory, Tamalean.Spec.Theories.Multiset.theory),
    ("diffie-hellman-additive", ``Tamalean.Spec.Theories.DHModule.theory,
-      Tamalean.Spec.Theories.DHModule.theory)]
+      Tamalean.Spec.Theories.DHModule.theory),
+   ("additive-homomorphic-encryption",
+      ``Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory,
+      Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory)]
 
 /-- Whether the base theory is one the model supplies (`with_theories`): no builtin's name. -/
 def suppliedTheory? (theory : Option String) : Bool :=
@@ -807,9 +820,11 @@ def suppliedTheory? (theory : Option String) : Bool :=
   | none => false
 
 /-- Whether the base theory has none of the builtins' own criteria packages: the module
-(`diffie-hellman-additive`), and a theory the model supplies. -/
+(`diffie-hellman-additive`), additively homomorphic encryption (`additive-homomorphic-encryption`),
+and a theory the model supplies. -/
 def withoutPackage (theory : Option String) : Bool :=
-  theory == some "diffie-hellman-additive" || suppliedTheory? theory
+  theory == some "diffie-hellman-additive" || theory == some "additive-homomorphic-encryption" ||
+    suppliedTheory? theory
 
 /-- **An equational builtin's notation**: its name in `builtins:`, its operators: each one's syntax
 node, the symbol it writes and its text, and the symbols written with their operator only (Tamarin
@@ -2079,9 +2094,9 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
 
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
-theory without a criteria package of its own (`withoutPackage`: the module, or a theory it
-supplies) gets them from its table's theories' slices (`emitTheoryParts`), the base theory `base`'s
-where it has them proved once. -/
+theory without a criteria package of its own (`withoutPackage`: the module, additively
+homomorphic encryption, or a theory it supplies) gets them from its table's theories' slices
+(`emitTheoryParts`), the base theory `base`'s where it has them proved once. -/
 def emitCriteriaOrWhy (registry : String) (theory base : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if withoutPackage theory then

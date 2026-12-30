@@ -30,7 +30,7 @@ rules and the protocol's rules modulo the model's equations (`QTraces`), on whic
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
 on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model lists its
 theories (`Model.theories`), so the three reach no theory; the theories of the specification's
-builtins (`Theories.DHGroup.theory`, the other three equational ones, the five
+builtins (`Theories.DHGroup.theory`, the other four equational ones, the five
 subterm-convergent ones and pairing's) and of a model's own declarations and equations
 (`Theories.ConstructorSystem.theory`) are roots too.
 
@@ -85,7 +85,8 @@ def roots : Array Name := #[
   `Tamalean.Spec.Theories.Signing.theory,
   `Tamalean.Spec.Theories.RevealingSigning.theory,
   `Tamalean.Spec.Theories.Pairing.theory,
-  `Tamalean.Spec.Theories.ConstructorSystem.theory]
+  `Tamalean.Spec.Theories.ConstructorSystem.theory,
+  `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/

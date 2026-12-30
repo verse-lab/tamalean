@@ -15,6 +15,7 @@ public import Tamalean.Spec.Model.Theories.Multiset
 public import Tamalean.Spec.Model.Theories.Xor
 public import Tamalean.Spec.Model.Theories.DHGroup
 public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Spec.Model.Theories.AdditiveHomomorphicEncryption
 public import Tamalean.Spec.Model.Theories.Hashing
 public import Tamalean.Spec.Model.Theories.SymmetricEncryption
 public import Tamalean.Spec.Model.Theories.AsymmetricEncryption
@@ -44,8 +45,8 @@ adds no namespace: its names are below `Tamalean.Spec`.  The files under
 `Tamalean/Spec/Model/Proofs/` hold proofs only and need not be read.
 
 **Theories** give the function symbols their meaning: the builtins' (Diffie–Hellman, its additive
-form, xor, multiset, hashing, the encryptions, the signings, pairing), in
-`Tamalean/Spec/Model/Theories/`, a model's own `functions:` and `equations:`
+form, xor, multiset, additively homomorphic encryption, hashing, the encryptions, the signings,
+pairing), in `Tamalean/Spec/Model/Theories/`, a model's own `functions:` and `equations:`
 (`Theories.ConstructorSystem.theory`), and any other.
 
 **The attacker** is a field: a model may have any attacker.  `DYModel` fixes it to the

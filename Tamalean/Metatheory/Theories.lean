@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.ACU
+public import Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption
 public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Metatheory.Theories.DHModule
 public import Tamalean.Metatheory.Theories.DHMonoid
