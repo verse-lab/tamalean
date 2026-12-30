@@ -132,15 +132,15 @@ example : nf (.func Fun.sdec [.func Fun.senc [a, .func Fun.hdec [.func Fun.hzero
     .func Fun.pzero []]) = a := by
   decide +kernel
 
-/-! ## The plaintext group and the kept arguments, in the search
+/-! ## The groups and the kept arguments, in the search
 
-The table records the plaintext group, torsion-free, and the arguments its kept symbols keep; the
-ciphertext group, whose sum merges the ciphertexts under one key, it does not record. -/
+The table records both groups and the arguments its kept symbols keep. The plaintext group is
+torsion-free; the ciphertext group, whose sum merges the ciphertexts under one key, is not. -/
 
-/-- The plaintext group is recorded, torsion-free, through the destructor layer of implicit
-pairing. -/
+/-- Both groups are recorded: the ciphertext group, not torsion-free, and the plaintext group,
+torsion-free. -/
 example : registry.theory.groups.map (fun G => (G.op, registry.theory.torsionFree G)) =
-    [(Fun.padd, true)] := by
+    [(Fun.hadd, false), (Fun.padd, true)] := by
   decide +kernel
 
 /-- `hpk` keeps its argument. -/
