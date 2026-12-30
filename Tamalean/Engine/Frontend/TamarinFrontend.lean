@@ -159,7 +159,9 @@ Surface conventions:
   table gets no slice, none (an info says so), and `certify_all_traces` proves its lemmas over every
   trace.  A table that is one theory with a group whose atoms merge, such as homomorphic encryption
   over groups, gets the group below, the merged group and the other symbols, with its rule over
-  them where one extracts over the group (`Slice.over`).  The parts and their checks are `T`'s, proved once with `T`, where it has them (a
+  them where one extracts over the group (`Slice.over`): its first such group only, and a rule
+  over it only as decryption's two rules (`SymbolNormalizer.overShape`); otherwise, or where a
+  declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s, proved once with `T`, where it has them (a
   `TableParts T` instance), and else decided for the model.  It gets no source table, and the tables
   of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
   table rewrites at the root by rules and at its sums with a unit and no group,
@@ -2055,11 +2057,12 @@ the exempt parts get the exempt slice, and the model the criteria up to the comm
 with an info that names them and says why; so does a table that is one theory whose entries are no
 primitives of it, with the table's law (`NormalizedEquationalTheory.tableLayer`), unless it has a
 group whose atoms merge: then that group's slices (`mergedCmds`), with the rule over them where one
-extracts over the group (`overCmds`, `Slice.over`).  `none` where a
-declaration fails, with nothing declared; `some false` where a theory of several has entries that
-are no primitives of it, with an info that says why. -/
-def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : Option String) :
-    CommandElabM (Option Bool) := do
+extracts over the group (`overCmds`, `Slice.over`).  Where a declaration fails, nothing is
+declared: `.error` with the group's symbols if the table has such a group (with them as `failed`,
+the group is skipped and the info names it), else `.ok none`; `.ok (some false)` where a theory
+of several has entries that are no primitives of it, with an info that says why. -/
+def emitTheoryPartsWith (registry : String) (ground : Bool) (over : String) (base : Option String)
+    (failed : Option (List String)) : CommandElabM (Except (List String) (Option Bool)) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
   let tp := "Tamalean.Metatheory.Theories.TableParts"
   let table := s!"({theoryClass}.table theorySymbols)"
@@ -2078,7 +2081,7 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
     else s!"{ps}.parts {table}"
   let parts ← try liftTermElabM do Term.withoutErrToSorry do
       return (← evalStrings (← elabGenerated (partsWords src))).map readPart
-    catch _ => set saved; return none
+    catch _ => set saved; return .ok none
   let said := if cited then s!", as `{c}`'s table parts say (`TableParts`)" else ""
   let quote (names : List String) := ", ".intercalate (names.map fun f => s!"`{f}`")
   -- a table that is one theory whose entries are no primitives of it: exempt, by its own law
@@ -2087,10 +2090,10 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
     | _ => false
   -- such a table with a group whose atoms merge: that group's slices, with the rule over them
   -- where one extracts over the group
-  let merged ← match whole, parts with
-    | true, [(names, _)] => do
+  let merged ← match failed, whole, parts with
+    | none, true, [(names, _)] => do
         if let some k ← overKind table names then pure (some k) else mergedKind table names
-    | _, _ => pure none
+    | _, _, _ => pure none
   unless whole do
     if let some (names, _) := parts.find? (·.2.isNone) then
       let why ← partWhy table names
@@ -2098,11 +2101,17 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
       logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at {quote names} has no \
         slice{said}: {why}.  The model is declared without criteria, so `certify` refuses its \
         all-traces lemmas, and `certify_all_traces` proves them over every trace."
-      return some false
+      return .ok (some false)
   let isExempt (kind : PartKind) := whole || kind == some ("exempt", [])
   let mut whys : Array (String × String) := #[]
   for (names, kind) in parts do
-    if isExempt kind && merged.isNone then whys := whys.push (quote names, ← partWhy table names)
+    if isExempt kind && merged.isNone then
+      let why ← partWhy table names
+      let why := match failed with
+        | some syms => s!"{why}; its group whose atoms merge, at {quote syms}, passes the \
+            kernel's checks of its entries, and a declaration of its slices fails"
+        | none => why
+      whys := whys.push (quote names, why)
   let layer := layerRules ground
   let carrier := s!"({theoryClass}.tableCarrier theorySymbols {layer} _)"
   -- the layer test as the engine's closure, which the search runs natively
@@ -2242,7 +2251,9 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
   for src in cmds do
     unless ← tryEmitCmd ("set_option Elab.async false in\n" ++ src) do
       set saved
-      return none
+      return match merged with
+        | some (.over syms ..) | some (.merged syms ..) => .error syms
+        | none => .ok none
   let kept := if parts.length > 1 then "; the other theories keep their slices" else ""
   for (quoted, why) in whys do
     logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at \
@@ -2250,7 +2261,19 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
       extracting){said}: {why}.  It gets the exempt slice, with its layer-atom law alone and no \
       order closure, so the model's criteria stop at deconstruction at the first argument of a \
       commutative symbol (`Slice.deductionCriteria`){kept}."
-  return some true
+  return .ok (some true)
+
+/-- **The built-in criteria over a theory with no package whose normalizer is a table's**
+(`emitTheoryPartsWith`): where a declaration of a group whose atoms merge fails, the exempt slice,
+as where the group fails its checks, with an info that says so. -/
+def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : Option String) :
+    CommandElabM (Option Bool) := do
+  match ← emitTheoryPartsWith registry ground over base none with
+  | .ok r => return r
+  | .error syms =>
+      match ← emitTheoryPartsWith registry ground over base (some syms) with
+      | .ok r => return r
+      | .error _ => return none
 
 /-- **The built-in criteria over the module** (`DHModule.DeductionRequirements`): normal
 construction from the module's layer-atom law, the requirements by the checks the kernel decides

@@ -17,7 +17,9 @@ over it, such as homomorphic encryption over groups:
   slices below hold in the carrier (`NormalizedEquationalTheory.overLaws`).
 
 `overShape` proposes the symbols to the frontend, which the kernel's checks then decide;
-`mergedShape` those of a merged group with no rule over it.
+`mergedShape` those of a merged group with no rule over it.  Both take the table's first group with
+a linear merge only, and `overShape` a rule at `d` that is exactly the two rules of `extRules`: a
+table with two such groups, or whose decryption is written with other rules, gets the exempt slice.
 -/
 
 @[expose] public section

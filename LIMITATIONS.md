@@ -1922,6 +1922,12 @@ so in an info. The criteria, eager splitting and default sources per model:
 | the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
 | additively homomorphic encryption (`additive-homomorphic-encryption`) | its table's exempt slice: up to deconstruction at the first argument of a commutative symbol (an info says why) | ✓ | the exposure analysis's, over every trace |
 
+A table a model supplies that is one theory with a group whose atoms merge (homomorphic encryption
+over groups) gets the built-in criteria for its first such group only, and with a rule over it
+only where the rule is decryption's two rules at the root (`SymbolNormalizer.overShape`). A table
+with two such groups, decryption written with other rules, or a declaration of the slices that
+fails gets the exempt slice, as above.
+
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
 
