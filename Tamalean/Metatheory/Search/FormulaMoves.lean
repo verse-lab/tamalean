@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.MoveWalk
 public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 public import Tamalean.Metatheory.Search.GoalReader
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
@@ -221,19 +221,11 @@ theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig} [RegistryC
 `acceptedMoves` keeps the moves of `rankedMoves` whose data apply no destructor and have every
 application at its symbol's arity (`Reduction.dataChecked`).  The tiers before the chases each
 offer one move alone: a substitution, a collision, an eager move, a move on the goal's equations,
-an instance.  Each proposes only moves whose data pass the two tests (the instance tests them, the
-others supply no data of their own), so where one of
-them offers its move, the search has it.  From the chases on, the search takes every move the tier
+an instance.  Every generator proposes only moves whose data pass the two tests
+(`dataChecked_of_mem_rankedMoves`), so where one of them offers its move, the search has it.  From the chases on, the search takes every move the tier
 accepts (`searchAccept`). -/
 
 namespace FormulaMoves
-
-/-- A move of a `filterMap` whose function yields only moves that supply no data. -/
-theorem dck_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
-    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataChecked = true)
-    (h : r ∈ l.filterMap f) : r.dataChecked = true := by
-  obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-  exact hf a r ha
 
 /-- A pair `dedupFirst` keeps is one of the list's. -/
 theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] :
@@ -246,110 +238,6 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] :
       · rcases List.mem_cons.mp h with rfl | h
         · exact List.mem_cons_self
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-
-/-- The merges, the orderings and the eager splits supply no data of their own. -/
-theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
-    r.dataChecked = true := by
-  unfold eagerMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  simp only [List.mem_append] at h
-  rcases h with ((h | h) | h) | h
-  · unfold mergeMoves at h
-    simp only [List.mem_append] at h
-    rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
-      (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-  · unfold kdBeforeKuMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h <;> exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals cases h
-        all_goals rfl) h
-  · unfold eagerSplitMoves at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals cases h
-        all_goals rfl) h
-  · unfold eagerGroupSplitMoves at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals cases h
-        rfl) h
-
-/-- The moves on the goal's equations supply no data of their own. -/
-theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataChecked = true := by
-  unfold equationMoves at h
-  dsimp only at h
-  split at h
-  · unfold argwiseEquationMoves at h
-    exact dck_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
-  split at h
-  · cases h
-  rcases List.mem_append.mp h with h | h
-  · unfold decomposeTermEqMoves at h
-    exact dck_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
-  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    exact dck_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
-
-/-- A test the search passes. -/
-theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
-  cases b <;> simp_all
-
-/-- **An instance passes the search's tests on data where each binding does**: it applies no
-destructor and is well formed. -/
-theorem dataChecked_instantiate (φ : NNFFormula Sig) (σ : Bindings Sig)
-    (ρ : List (TimeMetaId × TimeMetaId)) :
-    (Reduction.instantiate φ σ ρ).dataChecked =
-      σ.all fun b => b.2.constructorOnly && b.2.wellFormed := by
-  simp only [Reduction.dataChecked, Reduction.dataPasses, GTermPattern.passes_noDestructor,
-    GTermPattern.passes_wellFormed]
-  induction σ with
-  | nil => rfl
-  | cons b σ ih =>
-      simp only [List.all_cons, ← ih]
-      cases b.2.constructorOnly <;> cases b.2.wellFormed <;> simp
-
-/-- The saturation move supplies no data that apply a destructor or a symbol at another arity:
-it tests an instance's bindings. -/
-theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
-    r.dataChecked = true := by
-  unfold saturationMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  repeat' split at h
-  all_goals cases h
-  rw [dataChecked_instantiate]
-  exact eq_true_of_not_not ‹_›
 
 /-- **The checker accepts the saturation move**: an instance is taken where it is useful, which
 asks the checker. -/
@@ -382,32 +270,6 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
     · cases hu
   simp only [checkReductionFrom]
   exact key ‹_›
-
-/-- The data of a formula move pass the search's tests: it carries a formula of the context. -/
-theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
-  rw [formulaMoves_eq] at h
-  refine dck_of_mem_filterMap (fun φ r h => ?_) h
-  have ho := Option.join_eq_some_iff.mp h
-  unfold formulaMove? at ho
-  dsimp only at ho
-  repeat' (first
-    | (cases ho; done)
-    | (cases ho; rfl)
-    | split at ho)
-
-/-- The saturation step supplies no data that apply a destructor: an instance tests its bindings,
-and a simplification in place has none. -/
-theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
-    (h : saturationStep? registry ctx memo next chainBound = some r) :
-    r.dataChecked = true := by
-  unfold saturationStep? at h
-  rcases orElse_eq_some h with h | h
-  · exact dck_of_saturationMove? h
-  · obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
-    rfl
 
 /-- **The checker accepts the saturation step**: an instance, or a simplification in place. -/
 theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
@@ -459,29 +321,21 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier reg
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
       ∀ m ∈ (chaseMoves registry D ctx memo next).filterMap
         (searchAccept registry D next ctx), m.1.dataChecked = false := by
-  have hall := List.filter_eq_nil_iff.mp h
-  unfold rankedMoves at hall
-  split at hall
-  · rename_i m hm
-    exact absurd (of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
-      (fun _ hm => dataChecked_of_substitutionMove? hm) (fun _ hm => dataChecked_of_groupSolveMove? hm)
-      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dataChecked_of_mem_collisionMoves hr)
-      (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
-      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => dck_of_mem_equationMoves hr)
-      (fun _ _ hr hm => by
-        rw [searchAccept_fst hm]; exact dck_of_mem_formulaMoves (List.mem_filter.mp hr).1)
-      (fun _ _ hr _ => dck_of_saturationStep? hr) hm) (hall m (List.mem_singleton_self _))
+  have hnil : rankedMoves registry D ctx memo next = [] := List.eq_nil_iff_forall_not_mem.mpr
+    fun m hm => by simpa [dataChecked_of_mem_rankedMoves hm] using List.filter_eq_nil_iff.mp h m hm
+  unfold rankedMoves at hnil
+  split at hnil
+  · cases hnil
   rename_i hs
   refine ⟨(simplificationMove?_eq_none hs).2.2.2.2.2.1, fun m hm => ?_⟩
-  cases hd : m.1.dataChecked
-  · rfl
-  exfalso
   obtain ⟨r, hr, hm'⟩ := List.mem_filterMap.mp hm
-  refine hall m (List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, ?_, hm'⟩) hd
-  unfold goalMovesAcross
-  simp only [List.mem_append, List.mem_map]
-  exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩))))
+  have hmem : m ∈ acrossTierMoves registry D ctx memo next :=
+    List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, by
+      unfold goalMovesAcross
+      simp only [List.mem_append, List.mem_map]
+      exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩)))), hm'⟩
+  rw [hnil] at hmem
+  cases hmem
 
 /-- **A chase the search accepts, whose data pass the search's tests, is a move.** -/
 theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig} [RegistryCarrier registry]

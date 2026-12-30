@@ -56,7 +56,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 namespace OpeningMoves
 
 open Tamalean.Metatheory.Refutation.Search.FormulaMoves (mem_of_mem_dedupFirstAux)
-open Tamalean.Metatheory.Refutation.Search.AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 
 /-- No equation is solved in a group over a carrier without one. -/
 theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]

@@ -8,7 +8,7 @@ public import Tamalean.Engine.Search.Driver
 public import Tamalean.Metatheory.Search.Invariant.Unifiers
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
-import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.MoveWalk
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 public import Tamalean.Metatheory.Search.SolvedFormSound
 
@@ -562,7 +562,7 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig} [Regist
       split at hs
       · rename_i m' hm'
         cases hs
-        simp [(skippedSolutionMove?_roundMove hm').dataChecked]
+        simp [(Reduction.checked_of_plain (plain_of_roundMove (skippedSolutionMove?_roundMove hm'))).1]
       dsimp only at hs
       split at hs
       · rename_i m' hm'
