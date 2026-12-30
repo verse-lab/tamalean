@@ -5,8 +5,9 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
 /-!
 # Matching, and patterns of kept symbols
 
-* **Matching** (`matchPat_sound`, `matchPat_complete`): a match is the pattern at the values it
-  binds, which extend those it started from; an instance of a pattern matches it, at its values.
+* **Matching** (`matchPat_sound`, `matchPat_complete`, `matchPat_lookup`): a match is the pattern
+  at the values it binds, which extend those it started from, and binds no other variable; an
+  instance of a pattern matches it, at its values.
 * **Clashing patterns** (`clash`): no instance of one is an instance of the other
   (`eval_ne_of_clash`), so of rules whose left sides clash pairwise, an instance of one's left
   side is rewritten by that one (`rewriteBy_eval`).
@@ -157,6 +158,64 @@ theorem matchPat_complete (p : GTermPattern TSig) :
       obtain ⟨b₁, hm₁, hb₁⟩ := ihp σ b hb
       obtain ⟨b₂, hm₂, hb₂⟩ := ihps σ b₁ hb₁
       exact ⟨b₂, by simp only [List.map_cons, matchPats, hm₁, hm₂], hb₂⟩
+
+/-- **A match binds no variable beyond the pattern's**: off them it looks up as it started. -/
+theorem matchPat_lookup (p : GTermPattern TSig) :
+    ∀ (t : GTerm TSig) (b b' : Binding TSig), matchPat p t b = some b' →
+      ∀ x, x ∉ p.metas → b'.lookup x = b.lookup x := by
+  induction p using GTerm.rec (motive_2 := fun ps =>
+      ∀ (ts : List (GTerm TSig)) (b b' : Binding TSig), matchPats ps ts b = some b' →
+      ∀ x, x ∉ ps.flatMap GTerm.metas → b'.lookup x = b.lookup x) with
+  | metaVar y =>
+      intro t b b' h x hx
+      simp only [matchPat] at h
+      cases hy : b.lookup y with
+      | some s =>
+          rw [hy] at h
+          simp only at h
+          split at h
+          · cases h; rfl
+          · cases h
+      | none =>
+          rw [hy] at h
+          cases h
+          exact lookup_cons_ne fun he => hx (by simp [GTerm.metas, he])
+  | fresh n =>
+      intro t b b' h x _
+      simp only [matchPat] at h
+      split at h
+      · cases h; rfl
+      · cases h
+  | const s =>
+      intro t b b' h x _
+      simp only [matchPat] at h
+      split at h
+      · cases h; rfl
+      · cases h
+  | func f ps ih =>
+      intro t b b' h x hx
+      match t with
+      | .func g ts =>
+          simp only [matchPat] at h
+          split at h
+          · exact ih ts b b' h x (by rwa [GTermPattern.metas_func] at hx)
+          · cases h
+      | .fresh _ | .const _ => simp [matchPat] at h
+  | nil ts b b' h x _ =>
+      match ts with
+      | [] => simp only [matchPats] at h; cases h; rfl
+      | _ :: _ => simp [matchPats] at h
+  | cons p ps ihp ihps ts b b' h x hx =>
+      match ts with
+      | [] => simp [matchPats] at h
+      | t :: ts =>
+          simp only [matchPats] at h
+          rw [List.flatMap_cons, List.mem_append, not_or] at hx
+          cases hm : matchPat p t b with
+          | none => rw [hm] at h; cases h
+          | some b₁ =>
+              rw [hm] at h
+              exact (ihps ts b₁ b' h x hx.2).trans (ihp t b b₁ hm x hx.1)
 
 theorem agrees_nil (σ : TermValuation TSig) : Agrees ([] : Binding TSig) σ := fun _ _ h => by
   cases h

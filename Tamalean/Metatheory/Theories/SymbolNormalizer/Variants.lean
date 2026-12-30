@@ -173,6 +173,28 @@ theorem norm_eval_keptPat (σ : TermValuation TSig) :
       congr 1
       exact List.map_congr_left fun r hr => ih r hr (keptPatList_iff.mp h.2 r hr)
 
+/-- **An argument pattern with only symbols normalization leaves alone below its root normalizes
+as its values do**, where it is normal at its root if normalization may rewrite there. -/
+theorem norm_eval_keptBelow (σ : TermValuation TSig) {p : GTermPattern TSig}
+    (hk : keptBelow P p = true)
+    (hr : rootRewritable P p = true → Variant.RootNormal (norm P.top) σ p) :
+    norm P.top (p.eval σ) = p.eval fun m => norm P.top (σ m) := by
+  match p, hk, hr with
+  | .metaVar _, _, _ => rfl
+  | .fresh _, _, _ => rfl
+  | .const _, _, _ => rfl
+  | .func g qs, hk, hr =>
+      simp only [keptBelow] at hk
+      cases hg : P.keepsArgs g || P.isOpaque g with
+      | true => exact norm_eval_keptPat σ _ (by simp [keptPat, hg, hk])
+      | false =>
+          have hr := hr (by simp [rootRewritable, hg])
+          simp only [Variant.RootNormal] at hr
+          rw [hr, GTermPattern.eval_func]
+          congr 1
+          exact List.map_congr_left fun q hq =>
+            norm_eval_keptPat σ q (keptPatList_iff.mp hk q hq)
+
 end Kept
 
 /-! ## Rules and their matches -/
@@ -383,24 +405,9 @@ theorem rootTable_rewrites {f : TSig.FunSym} {rs : List (GTermPattern TSig × GT
     simp only at hroot
     let σ' : TermValuation TSig := fun m => norm P.top (σ m)
     -- the normal forms of the argument patterns are the patterns at normal values
-    have hargs : ps.map (fun p => norm P.top (p.eval σ)) = ps.map (GTerm.eval · σ') := by
-      refine List.map_congr_left fun p hp => ?_
-      match p, hp with
-      | .metaVar _, _ => rfl
-      | .fresh _, _ => rfl
-      | .const _, _ => rfl
-      | .func g qs, hp =>
-          have hk := List.all_eq_true.mp hokE.2 _ hp
-          simp only [keptBelow] at hk
-          cases hg : P.keepsArgs g || P.isOpaque g with
-          | true => exact norm_eval_keptPat σ _ (by simp [keptPat, hg, hk])
-          | false =>
-              have hr := hroot _ hp (List.mem_filter.mpr ⟨hp, by simp [rootRewritable, hg]⟩)
-              simp only [Variant.RootNormal] at hr
-              rw [hr, GTermPattern.eval_func]
-              congr 1
-              exact List.map_congr_left fun q hq =>
-                norm_eval_keptPat σ q (keptPatList_iff.mp hk q hq)
+    have hargs : ps.map (fun p => norm P.top (p.eval σ)) = ps.map (GTerm.eval · σ') :=
+      List.map_congr_left fun p hp => norm_eval_keptBelow σ (List.all_eq_true.mp hokE.2 _ hp)
+        fun hg => hroot _ hp (List.mem_filter.mpr ⟨hp, hg⟩)
     rw [hargs]
     have hnormargs : ∀ a ∈ ps.map (GTerm.eval · σ'), norm P.top a = a := by
       rw [← hargs]
