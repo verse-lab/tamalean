@@ -664,9 +664,11 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
     caseEqs := substituteCaseEqs T x t memo.caseEqs
     -- an equation split on its variants is replaced as the context's is: the defining equation
-    -- stays
-    variantSplit := memo.variantSplit.map fun (l, r) =>
-      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
+    -- stays; a side whose normal form has another head is no longer split, as its table is
+    -- another (`hadd(henc(?1, ?3), henc(?2, ~3))` at `?3 := ~3` is `henc(padd(?1, ?2), ~3)`)
+    variantSplit := memo.variantSplit.filterMap fun (l, r) =>
+      if definesAt x t (.atom true (.mEq l r)) then some (l, r)
+      else if patHead (pat l) = patHead l then some (pat l, pat r) else none }
 
 /-- **The memo under the substitution of a slot**: what the path's bookkeeping says, said of the
 context with the slot `t` renamed to `s` (`Reduction.substituteSlot`): a formula it has opened, an
@@ -2831,11 +2833,12 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     | _ => false
 
 /-- **A part a sum's split may take off**: a name, a metavariable among `atoms` (sorted as a
-name), or an application at a symbol the carrier normalizes argument-wise. -/
+name), an application at a symbol the carrier normalizes argument-wise, or one at a head a group
+merges (`SymbolGroup.keyed`: `henc(?2, ~3)` at `hadd`). -/
 def boundedPart (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
   | .fresh _ | .const _ => true
   | .metaVar m => atoms.contains m
-  | .func g _ => T.argwise g
+  | .func g _ => T.argwise g || T.groups.any (·.keyed.contains g)
 
 /-- **The search may split the application `t` on its table** (`t` after the definitions, `atoms`
 the metavariables sorted as names): at a table with a case that may keep the application

@@ -16,15 +16,16 @@ fires.  Its rewrite theory records them (`SymbolNormalizer.rtheory`), so the sea
 applications of those symbols as it splits Diffie–Hellman's exponentiation.  On a model over
 additively homomorphic encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`):
 
-1. **the tables**: `henc`'s, with the case of `henc(pzero, z) ⇒ hzero`, and `hdec`'s, with the
-   cases of its two rules; the groups `hadd` and `padd` get none;
+1. **the tables**: `henc`'s, with the case of `henc(pzero, z) ⇒ hzero`, `hdec`'s, with the
+   cases of its two rules, and `hadd`'s (section 4); the group `padd` gets none;
 2. **`isFresh(henc(?0, ?1))` closes**: each case's result is `hzero` or an encryption, no name;
 3. **`hdec(?0, ?1)` equal to a fresh name** ends at one solution, the decryption of an encryption
    of the name; the decryption of `hzero` is `pzero`, and an irreducible decryption no name;
 4. **`hadd`, a group whose sum merges encryptions under one key**, is a group of the carrier with
    `henc` keyed and not torsion-free: an equation with unknown parts at `hadd` and a sort
    condition on a sum end at one solution each, by `solveFor` and `nameTerm`.  Where two keys may
-   coincide, the search ends at a leaf with no move (`LIMITATIONS.md`).
+   coincide, its table's merge case finds the solution that makes the two atoms one
+   (`SymbolNormalizer.groupTable?`).
 
 Without the tables and the group the search has no move at these leaves.
 -/
@@ -84,9 +85,9 @@ private def dec (a b : Pat) : Pat := .func Fun.hdec [a, b]
 
 /-! ## 1. The tables -/
 
-/-- `henc` and `hdec` have tables, of two and three cases. -/
+/-- `henc`, `hdec` and `hadd` have tables, of two, three and four cases. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
-    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3)] := by decide +kernel
+    [(Fun.henc, 2, 2), (Fun.hdec, 2, 3), (Fun.hadd, 2, 4)] := by decide +kernel
 
 /-- `hdec`'s first case is decryption: the ciphertext is an encryption, normal (`henc` has a
 rule), under the key's public key. -/
@@ -158,11 +159,28 @@ example : asWritten sortLeaf = true := by decide +kernel
 #guard tags sortLeaf == ["nameTerm"]
 #guard ends sortLeaf == [(["nameTerm", "solveFor"], true)]
 
-/-- Two keyed atoms whose keys may coincide: two leaves hold the solutions where an encryption is
-`hzero`, and two end with no move, one of them holding `?3 = ~3`, `padd(?1, ?2) = ~4`. -/
+/-- `hadd`'s table: two encryptions under one key merge, a sum on the right or the left, and the
+application, which the last two may keep. -/
+example : (registry.theory.variants[2]?.map (·.cases.map fun c => (c.args, c.result, c.mayKeep))) =
+    some [([enc (mv 0) (mv 2), enc (mv 1) (mv 2)], enc (.func Fun.padd [mv 1, mv 0]) (mv 2), false),
+      ([mv 0, hadd (mv 1) (mv 2)], hadd (hadd (mv 0) (mv 1)) (mv 2), false),
+      ([hadd (mv 0) (mv 1), mv 2], hadd (hadd (mv 0) (mv 2)) (mv 1), true),
+      ([mv 0, mv 1], hadd (mv 0) (mv 1), true)] := by
+  decide +kernel
+
+/-- Two keyed atoms whose keys may coincide. -/
 private def keysLeaf : Ctx S :=
   [eq (hadd (enc (mv 1) (mv 3)) (enc (mv 2) (fr 3))) (enc (fr 4) (fr 3)), .last ⟨0⟩]
 
-#guard (ends keysLeaf).map (·.2) == [true, true, false, false]
+example : asWritten keysLeaf = true := by decide +kernel
+
+-- the sum's split, and `henc`'s at each encryption
+#guard tags keysLeaf == ["variants", "variants", "variants", "variants"]
+
+-- three leaves hold solutions: the merge's case, `?3 = ~3` and `padd(?1, ?2) = ~4`, first, then
+-- those where an encryption is `hzero`; two end with no move on the case that keeps the sum, the
+-- encryptions apart, with no solution the first leaf does not hold
+#guard (ends keysLeaf).map (·.2) == [true, true, true, false, false]
+#guard (ends keysLeaf).head?.map (·.1.length) == some 17
 
 end Tamalean.Test.Search.TableVariants

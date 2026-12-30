@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.SumVariants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 import Tamalean.Metatheory.Theories.ExpRing.RingLaws
@@ -18,8 +19,9 @@ polynomials (`ring_norm_eq`).  A normal product is a monomial: a monomial other 
 an atom (`IsMono.parts`), never with the unit, the zero, a sum or a negation as a part, which is
 the rewriting law.  Two atoms multiply to the two in one order or the other (`rmul_atoms`).
 
-With the tables of rules at the root (`Variants.lean`) and of sums (`SumVariants.lean`), every
-table of `SymbolNormalizer.variants` has the laws (`variants_sound`).
+With the tables of rules at the root (`Variants.lean`), of sums (`SumVariants.lean`) and of groups
+with a merge (`GroupVariants.lean`), every table of `SymbolNormalizer.variants` has the laws
+(`variants_sound`).
 
 `Polynomial.lean` is imported privately, as everywhere: its notation must not reach the models.
 -/
@@ -38,7 +40,7 @@ open Tamalean.Engine.Theories.ExpRing (rmul bagMul pairs)
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly IsMono IsRAtom RingOps)
 open Tamalean.Engine.SymbolNormalizer (pv sumCases unitRight unitLeft sumRight sumLeft inOrder
   swapped zeroRight zeroLeft distRight distLeft negRight negLeft ringCases ringTable? rootTable?
-  acTable? sortTable?)
+  acTable? sortTable? groupTable?)
 
 variable {TSig : GTermSignature}
 
@@ -398,11 +400,12 @@ theorem ringTable_rewrites {V : SymbolVariants TSig} (hV : ringTable? P f a ng z
 /-! ## Every table of a table -/
 
 /-- What a table of `SymbolNormalizer.variants` is: the table of a symbol's rules at the root, of
-a sum, a sum's for sort conditions, or the table of a ring's product. -/
+a sum, a sum's for sort conditions, of a group with a merge, or the table of a ring's product. -/
 theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
     (∃ f rs, P.lookup f = some (.root (.rules rs)) ∧ rootTable? P f rs = some V) ∨
       (∃ f u m, P.lookup f = some (.ac u m) ∧ acTable? P f u m = some V) ∨
       (∃ f u m, P.lookup f = some (.ac u m) ∧ sortTable? P f u m = some V) ∨
+      (∃ f i u m, P.lookup f = some (.group i u m) ∧ groupTable? P f i u m = some V) ∨
       ∃ f a ng z o, P.lookup f = some (.ring a ng z o) ∧ ringTable? P f a ng z o = some V := by
   obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_flatMap.mp hV
   have hl := lookup_of_mem hm
@@ -423,7 +426,9 @@ theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.vari
           rcases hk with rfl | hk
           · exact .inr (.inl ⟨f, u, m, hl, ha⟩)
           · exact .inr (.inr (.inl ⟨f, u, m, hl, Option.mem_toList.mp hk⟩))
-  | ring a ng z o => exact .inr (.inr (.inr ⟨f, a, ng, z, o, hl, Option.mem_toList.mp hk⟩))
+  | group i u m => exact .inr (.inr (.inr (.inl ⟨f, i, u, m, hl, Option.mem_toList.mp hk⟩)))
+  | ring a ng z o =>
+      exact .inr (.inr (.inr (.inr ⟨f, a, ng, z, o, hl, Option.mem_toList.mp hk⟩)))
   | _ => simp at hk
 
 include h ht in
@@ -433,7 +438,7 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.va
     V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
       V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) := by
   rcases mem_variants hV with ⟨f, rs, hl, hV⟩ | ⟨f, u, m, hl, hV⟩ | ⟨f, u, m, hl, hV⟩ |
-    ⟨f, a, ng, z, o, hl, hV⟩
+    ⟨f, i, u, m, hl, hV⟩ | ⟨f, a, ng, z, o, hl, hV⟩
   · obtain ⟨-, -, -, hin⟩ := rootTable?_spec hV
     exact ⟨(rootTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
         (SymbolVariants.normalClosed_of_topCanon ht _), rootTable_coverIn h ht hl _ hV, hin,
@@ -445,6 +450,10 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.va
   · obtain ⟨-, -, -, hin⟩ := sortTable?_spec hV
     exact ⟨(sortTable_coverIn h ht hl hV).cover (SymbolVariants.normalClosed_of_topCanon ht _),
       sortTable_coverIn h ht hl hV, hin, sortTable_rewrites h ht hl hV⟩
+  · obtain ⟨-, -, -, -, -, -, -, -, -, hin⟩ := groupTable?_spec hV
+    exact ⟨(groupTable_coverIn (fun f => !P.isOpaque f) hV).cover
+        (SymbolVariants.normalClosed_of_topCanon ht _), groupTable_coverIn _ hV, hin,
+      groupTable_rewrites h ht hl hV⟩
   · obtain ⟨-, hin⟩ := ringTable?_spec hV
     exact ⟨(ringTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
         (SymbolVariants.normalClosed_of_topCanon ht _), ringTable_coverIn h ht hl _ hV, hin,

@@ -34,8 +34,9 @@ without a merge, or with a linear merge or a rule into a kept symbol `g`, every 
 application of `g`, so past the unit on either side the sum is an irreducible sum or an application
 of `g` (`sortTable_coverIn`), never a name.
 
-With the tables of rules at the root (`Variants.lean`) and of a ring's product
-(`RingVariants.lean`), every table of `SymbolNormalizer.variants` has the laws (`variants_sound`).
+With the tables of rules at the root (`Variants.lean`), of groups with a merge
+(`GroupVariants.lean`) and of a ring's product (`RingVariants.lean`), every table of
+`SymbolNormalizer.variants` has the laws (`variants_sound`).
 -/
 
 @[expose] public section
