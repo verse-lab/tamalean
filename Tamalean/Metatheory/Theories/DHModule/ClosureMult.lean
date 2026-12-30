@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Metatheory.Theories.NormalForm.RingProduct
-public import Tamalean.Metatheory.Theories.DHModule.OrderFresh
+public import Tamalean.Metatheory.Theories.DHModule.Group
+public import Tamalean.Metatheory.Theories.DHModule.Deduction
 
 /-!
 # The module's ring, in a model's carrier

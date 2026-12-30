@@ -23,12 +23,13 @@ encryption on top, written in the `tamarin_theory` language:
   a ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
-  the exposure analysis over every trace, its table's exempt slice of the redundancy criteria (the
-  frontend says why in an info) and the bridge from the textbook attacker, with the module's law
-  of the swap of stuck terms and normal construction's requirements, declared for the bridge
-  alone.  An exists-trace lemma, that the attacker learns a message encrypted under
-  `'g'^add(~x, ~y)` from the two shares, stated against the textbook attacker, is proved by
-  `witness`: the attacker multiplies the shares and decrypts.
+  the exposure analysis over every trace, the built-in criteria from the module's closures
+  (`DHModule.DeductionRequirements.criteriaOfCheck`; where a check fails, its table's slices,
+  with an info), and the bridge from the textbook attacker,
+  with the module's law of the swap of stuck terms.  An exists-trace lemma, that
+  the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
+  against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
+  decrypts.
 * **The rejections**: the module's operators without the builtin, `+` under the module (it is
   multiset union), `exp(…)` written as an application, a symbol of the module in an equation,
   and the module with another equational builtin, `multiset` among them.
@@ -50,9 +51,6 @@ def nfOuts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GT
     | .Out t => some (T.normTerm (t.eval fun m => .fresh m.val))
     | _ => none
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory FbMod
 builtins: diffie-hellman-additive, symmetric-encryption
@@ -67,6 +65,9 @@ rule Prec: [Fr(~x), Fr(~y)] --> [Out(-~x * ~y), Out('g'^~x · 'h'^~y * ~x)]
 end
 
 namespace FbMod
+
+/-- The model has the built-in criteria. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-! ## The signature, the carrier and the attacker -/
 
@@ -112,8 +113,8 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) 
     [registry_exposureGraphSource] ++ registry_headSources := rfl
 
 /-! The model has the bridge from the textbook attacker: the requirements of the swap of stuck
-terms read the module's law and normal construction's requirements, which the frontend declares
-for the bridge alone, since the model's criteria (its table's exempt slice) do not bring them. -/
+terms read the module's law and normal construction's requirements, which come with the model's
+criteria. -/
 
 example : TextbookRequirements registry := inferInstance
 
@@ -219,12 +220,9 @@ end FbMod
 /-! ## The ground equations' path
 
 With `signing`, the model has a ground equation, and the frontend's path for it
-(`emitGroundModel`) is taken: the same info, and the module with all the model's equations on
+(`emitGroundModel`) is taken: the same criteria, and the module with all the model's equations on
 top. -/
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory FbModSign
 builtins: diffie-hellman-additive, signing
@@ -250,6 +248,30 @@ example : FbModSign.registry.theory.alienOpaque FbModSign.Fun.exp = false ∧
         .eqTerm (.func FbModSign.Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨3⟩])
           (.func FbModSign.Fun.exp [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] = true := by
   decide +kernel
+
+example : HasRedundancyCriteria FbModSign.registry := inferInstance
+
+/-! ## Where a check of the module's criteria fails
+
+`Unwrap` outputs `x` from under an exponentiation it receives, a position normalization need not
+keep, so the check of deconstruction before construction with fresh names fails
+(`FreshNames.constructOkB`).  The model gets its table's slices, and an info says which check. -/
+
+/--
+info: tamarin_theory: `registry` is over `diffie-hellman-additive`, but the frontend could not prove the checks of the criteria's requirements (`DHModule.DeductionRequirements`) for the module's own criteria (`emitModuleCriteria`).  It gets its table's slices instead.
+---
+info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+-/
+#guard_msgs in
+tamarin_theory FbModFallback
+builtins: diffie-hellman-additive
+rule Send: [Fr(~x), Fr(~e)] --> [Out('g'^~x), Out(~e)]
+rule Unwrap: [In(x^e)] --> [Out(x)]
+end
+
+example : FreshNames.constructOkB FbModFallback.registry = false := by decide +kernel
+
+example : HasRedundancyCriteria FbModFallback.registry := inferInstance
 
 /-! ## Rejections -/
 
@@ -313,8 +335,6 @@ end
 
 /--
 warning: tamarin_theory: `gmult` in an equation is read as a variable, but `gmult/2` is a function symbol; rename the variable, or apply the symbol as `gmult(…)`
----
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs in
 tamarin_theory FbWarnBareSymbol
@@ -358,9 +378,6 @@ end
 and `gmult(…)` as applications.  Tamarin does not load it, since the builtin is not
 Tamarin's. -/
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"
 

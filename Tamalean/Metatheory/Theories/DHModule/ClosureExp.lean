@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHModule.ClosureMult
-import Tamalean.Metatheory.Theories.NormalForm.Closures
 import Tamalean.Metatheory.Theories.DHModule.Polynomial
 import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Search.RegistryFacts
@@ -46,8 +45,6 @@ twice that of the others (`gweightO`) plus the length.
 
 Nothing is left: where every element headed by `exp` or `gmult` has a power the run has as `KD`
 from a deconstruction at `gmult`, the run knows that power.
-`DeductionRequirements.holds_iff_outside` is soundness modulo the core at the symbols outside the
-module and what is left of `OrderGap`.
 -/
 
 @[expose] public section
@@ -654,13 +651,6 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
     C.normal.inT S.gmult = true)
 
-/-- The closure at a theory symbol from its core. -/
-theorem closesAt_of_core {g : Sig.FunSym} (hg : C.normal.inT g = true)
-    (hcore : ClosureCoreSwapAt registry C.tests (· = g)) :
-    (Mode.plain (D := C.tests) C.normal rfl).ClosesAt g :=
-  fun hacc hnd honce hlen hargs =>
-    closes_of_coreSwapAt C.normal rfl hacc hnd hg hlen hargs honce hcore rfl
-
 include hmod hring hgrp in
 /-- **The closure at `exp` of a known group element**, given the closures at `add` and `gmult`:
 by induction on when the run first knew the element. -/
@@ -788,27 +778,6 @@ theorem expCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add)
       rw [hmod.gden_gmult (hidem _) (hidem _), hmod.gden_exp hxn he, hmod.gden_exp hyn he,
         hmod.gden_exp hb he, hbu, hmod.gden_gmult hxn hyn, smul_add]
     rwa [hT] at hk₃
-
-include hmod hring hgrp in
-/-- **The core at `exp`**, given the closures at `add` and `gmult`. -/
-theorem closureCoreSwapAt_exp (hadd : (Mode.plain (D := C.tests) C.normal rfl).ClosesAt S.add)
-    (hgm : (Mode.plain (D := C.tests) C.normal rfl).ClosesAt S.gmult) :
-    ClosureCoreSwapAt registry C.tests (· = S.exp) := by
-  obtain ⟨hxar, -, -⟩ := arities_exp S
-  intro acc g args hg
-  subst hg
-  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
-    (g := S.exp) (args := args)
-    (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-      args.length = Sig.funArity S.exp ∧
-      ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
-    (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ => by
-      obtain ⟨b, e, rfl⟩ := List.length_eq_two.mp (hlen.trans hxar)
-      obtain ⟨hb, hkb⟩ := hargs b (by simp)
-      obtain ⟨he, hke⟩ := hargs e (by simp)
-      exact C.expCloses hmod hring hgrp hadd hgm acc.length
-        (by rw [List.take_length]; exact (known_iff hacc).mp hkb) hacc hnd honce hb he hkb hke)
-  exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 /-! ## The closure at `gmult` -/
 
@@ -1370,97 +1339,6 @@ theorem gmultCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
       List.not_mem_nil)) (registry.theory.normTerm_idempotent _) (by
     rw [gsum_cons, gsum_cons, hmod.gden_gmult ha hb, den_one', one_smul, one_smul]
     simp [gsum])] at hk₁
-
-include hmod hring hgrp in
-/-- **The core at `gmult`**, given the closure at `add`. -/
-theorem closureCoreSwapAt_gmult (hadd : (Mode.plain (D := C.tests) C.normal rfl).ClosesAt S.add) :
-    ClosureCoreSwapAt registry C.tests (· = S.gmult) := by
-  intro acc g args hg
-  subst hg
-  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
-    (g := S.gmult) (args := args)
-    (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-      args.length = Sig.funArity S.gmult ∧
-      ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
-    (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.gmultCloses hmod hring hgrp hadd hacc hnd honce hlen hargs)
-  exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
-
-include hmod hring hgrp in
-/-- **The core at every symbol**, from the cores at `add` and `gmult` and at the symbols outside
-the module. -/
-theorem closureCoreSwap_of_add_gmult (hadd : ClosureCoreSwapAt registry C.tests (· = S.add))
-    (hgm : ClosureCoreSwapAt registry C.tests (· = S.gmult))
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => ¬ ModSym S g) :
-    ClosureCoreSwap registry C.tests := by
-  have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
-      C.normal.inT S.zero = true :=
-    ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hgmC : (Mode.plain (D := C.tests) C.normal rfl).ClosesAt S.gmult := C.closesAt_of_core hgrp.2.2 hgm
-  have haddC : (Mode.plain (D := C.tests) C.normal rfl).ClosesAt S.add := C.addCloses_of_core (S := S.toRing) hsyms hadd
-  obtain ⟨-, honear⟩ := arities_mult S
-  obtain ⟨-, hnar, -⟩ := arities_exp S
-  refine C.closureCoreSwap_of_add hmod.toRing.ring hring (notFollows_ring S) hadd ?_
-  intro acc g args hg
-  by_cases hge : g = S.exp
-  · exact C.closureCoreSwapAt_exp hmod hring hgrp haddC hgmC acc g args hge
-  by_cases hgg : g = S.gmult
-  · exact hgm acc g args hgg
-  by_cases hgc : g = S.one ∨ g = S.neutral
-  · refine C.closureCoreSwapAt_const (P := fun g => g = S.one ∨ g = S.neutral) ?_ acc g args hgc
-    rintro g (rfl | rfl)
-    · exact ⟨honear, by rw [hmod.normTerm_mod (.inl (.inr (.inr (.inr (.inr rfl))))) (by simp)]; rfl⟩
-    · exact ⟨hnar, hmod.normTerm_neutral⟩
-  refine h₁ acc g args ?_
-  simp only [ModSym, RingSym, not_or] at hgc ⊢
-  exact ⟨⟨hg.1, hg.2.1, hg.2.2.1, hg.2.2.2, hgc.1⟩, hge, hgc.2, hgg⟩
-
-include hmod hring hgrp in
-/-- **The criteria are a sound optimization, modulo the cores at `add` and `gmult`, `ClosureGap`'s core at
-the symbols outside the module, and what is left of `OrderGap`'s core.** -/
-theorem holds_iff_exp (heads : List (TransparentHead registry))
-    (hadd : ClosureCoreSwapAt registry C.tests (· = S.add))
-    (hgm : ClosureCoreSwapAt registry C.tests (· = S.gmult))
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => ¬ ModSym S g)
-    (h₂ : OrderCoreRest registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry
-      (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl
-            (C.closureCoreSwap_of_add_gmult hmod hring hgrp hadd hgm h₁)))
-        (orderGap_of_core C.normal rfl
-          C.notFollowsOk
-          (fun _ hg _ t keys => admits_one_comm hg t keys)
-          (orderCore_of_rest C.normal rfl h₂)) h₃) :=
-  C.holds_iff _ _ h₃ hb
-
-include hmod hring hgrp in
-/-- **The core at every symbol**, from the cores at the symbols outside the module. -/
-theorem closureCoreSwap_of_outside
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => ¬ ModSym S g) :
-    ClosureCoreSwap registry C.tests := by
-  have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
-      C.normal.inT S.zero = true :=
-    ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hadd := C.addCore hmod.toRing.ring (notFollows_ring S) hsyms
-  exact C.closureCoreSwap_of_add_gmult hmod hring hgrp hadd
-    (C.closureCoreSwapAt_gmult hmod hring hgrp (C.addCloses_of_core (S := S.toRing) hsyms hadd)) h₁
-
-include hmod hring hgrp in
-/-- **The criteria are a sound optimization, modulo `ClosureGap`'s core at the symbols outside the
-module and what is left of `OrderGap`'s core.** -/
-theorem holds_iff_outside (heads : List (TransparentHead registry))
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => ¬ ModSym S g)
-    (h₂ : OrderCoreRest registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry
-      (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_outside hmod hring hgrp h₁)))
-        (orderGap_of_core C.normal rfl
-          C.notFollowsOk
-          (fun _ hg _ t keys => admits_one_comm hg t keys)
-          (orderCore_of_rest C.normal rfl h₂)) h₃) :=
-  C.holds_iff _ _ h₃ hb
 
 end DeductionRequirements
 
