@@ -9,9 +9,11 @@ meta import Tamalean.Examples.HEncGroup.Model
 The model has its table's exempt slice of the redundancy criteria.  The exists-trace lemmas are
 proved by traces, and `tally_integrity` over every trace.
 
-Both traces are written by hand and checked by `witness`.  `certify` finds neither: in both, its
-search splits equations at `henc` on its table of variants again and again, each time with one
-more `henc` in the first argument, until the fuel runs out.
+Both traces are written by hand and checked by `witness`.  `certify` finds neither.  In both, its
+search follows a chain of the theory's deconstruction at `henc` (`[KD x, KU y] --> [KD henc(x, y)]`)
+from the tallier's public key, with one more `henc` at each step, until the fuel runs out.  The
+exempt slice of the criteria cuts none of these steps.  Tamarin keeps only the instances of this
+rule at which an equation rewrites.
 
 `tally_integrity` needs no step by hand, as over the monoid.
 -/

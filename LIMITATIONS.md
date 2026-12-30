@@ -1815,9 +1815,10 @@ and the tables of variants: its table, one theory with a group whose atoms merge
 built-in criteria (§8); its table's rules at `henc` and `hdec` give one table of variants each,
 and its ciphertext group's merge gives one at `hadd`; the search splits on them.
 `certify` finds neither the honest tally nor the trace in which the attacker cancels a cast vote by
-posting the ballot `c` and `hneg(c)` (`Tamalean/Examples/HEncGroup`): in both, the search splits
-equations at `henc` on its table of variants again and again, each time with one more `henc` in
-the first argument, until the fuel runs out. The traces are written by hand.
+posting the ballot `c` and `hneg(c)` (`Tamalean/Examples/HEncGroup`): in both, the search follows
+a chain of the deconstruction at `henc` (`[KD x, KU y] --> [KD henc(x, y)]`), with one more `henc`
+at each step, until the fuel runs out. The exempt slice cuts none of these steps; Tamarin keeps
+only the instances of this rule at which an equation rewrites. The traces are written by hand.
 `Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
