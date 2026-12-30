@@ -152,8 +152,9 @@ Surface conventions:
   of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
   table rewrites at the root by rules and at its sums with a unit and no group,
   `SymbolNormalizer.variants`), without the theorems about them that completeness reads
-  (`emitCarrierLaws`).  Not supported yet: a second base theory beside `T`, and a base theory `T`
-  with attacker rules;
+  (`emitCarrierLaws`).  A base theory, builtin or supplied, whose table has an entry that gives its
+  symbol no search moves is rejected (`checkTableMoves`).  Not supported yet: a second base theory
+  beside `T`, and a base theory `T` with attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -3399,6 +3400,20 @@ def readSupplied (T : Syntax) : CommandElabM (Name × TheoryInfo × Option Name)
       `{theoryClass} {S}`"
   return (n, info, some S)
 
+/-- **A base theory's table gives each of its symbols search moves**, or the model is rejected at
+`ref`, naming each entry that gives none and why (`SymbolNormalizer.withoutMoves`).  The moves are
+computed from the entries alone, so the table is read at the theory's own signature. -/
+def checkTableMoves (c : Name) (ref : Syntax) : CommandElabM Unit := do
+  let sig := s!"(Tamalean.Spec.Model.sig [{c}] Tamalean.Spec.FASig.none)"
+  let S := s!"(Tamalean.Engine.TheoryImpl.symbolsIn (T := {c}) (Tamalean.Spec.Theory.embed \
+    (theories := [{c}]) Tamalean.Spec.FASig.none (List.mem_singleton_self _)))"
+  let missing ← liftTermElabM do evalStrings (← elabGenerated
+    s!"Tamalean.Engine.SymbolNormalizer.withoutMoves ({theoryClass}.table {S}) {sig}.funName")
+  unless missing.isEmpty do
+    throwErrorAt ref "tamarin_theory: the table of `{c}` gives these symbols no search moves: \
+      {"; ".intercalate missing}.  Every entry of a table must give its symbol search moves, a \
+      group's record or a table of variants computed from the entry."
+
 /-- Emit `theorySymbols`: the base theory `c`'s symbols as its engine implementation takes them
 (`TheoryImpl.symbolsIn`), each symbol field the model's constant `Fun.«f»`. -/
 def emitTheorySymbols (c : String) : CommandElabM Unit := do
@@ -3478,6 +3493,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
         for e in info.equations do eqs := eqs.push (← parseEquation e)
         modify fun t => { t with builtinEqs := t.builtinEqs ++ eqs }
       else
+        checkTableMoves c ref
         modify fun t => { t with
           theory := some base, baseConst := some c.toString
           supplied := S?.map fun S => { theory := c, symbols := S, info }
