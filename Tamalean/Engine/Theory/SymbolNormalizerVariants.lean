@@ -32,10 +32,12 @@ A sum with a unit gets a table that splits off one part at a time (`acTable?`), 
 in `Tamalean/Metatheory/Theories/SymbolNormalizer/SumVariants.lean`; a merge by a rule gets its
 rule's case where the kernel decides what its laws need (`ruleMergeOk`), and no table where it
 does not.  A sum that never cancels gets
-a second table, for sort conditions (`sortTable?`).  A sum gets either its group's moves or tables:
-one at which the table records a group gets none (`grouped`).  A ring's product gets the cases of a
-sum and those of the zero, a sum and a negation as an argument (`ringTable?`), with its laws in
-`Tamalean/Metatheory/Theories/SymbolNormalizer/RingVariants.lean`.
+a second table, for sort conditions (`sortTable?`).  A sum at which the table records a group gets
+its group's moves and no table (`grouped`); a group with a merge gets both, its table bringing two
+atoms of one key together (`groupTable?`), with its laws in
+`Tamalean/Metatheory/Theories/SymbolNormalizer/GroupVariants.lean`.  A ring's product gets the
+cases of a sum and those of the zero, a sum and a negation as an argument (`ringTable?`), with its
+laws in `Tamalean/Metatheory/Theories/SymbolNormalizer/RingVariants.lean`.
 
 An action (`RootForm.action`) gives its symbol Tamarin's variants of exponentiation
 (`actionTable`), with a ring's zero exponent and a base at the AC symbol it distributes over
@@ -417,15 +419,50 @@ def ringTable? (f a ng z o : TSig.FunSym) : Option (SymbolVariants TSig) :=
   let V : SymbolVariants TSig := { sym := f, arity := 2, cases := ringCases f a ng z o }
   if V.inTheory P.isOpaque then some V else none
 
+/-! ## A group with a merge, two atoms of one key
+
+A group with a linear merge into `g` is recorded as a group (`groups`), whose steps take two
+atoms of `g` for two atoms where their keys may coincide.  Its table has the merge's case
+(`linearCase`), a sum on either side, which brings any two parts of a sum next to each other,
+and the case that may keep the application (`groupKeep`), so it covers every application.  A
+normal sum has two atoms of one key next to each other nowhere, and no sum as its last part:
+the merge's case and a sum on the right rewrite.
+
+On `hadd(henc(?1, ?k), henc(?2, ~3)) = henc(~4, ~3)` the merge's case gives `?k = ~3` and
+`henc(padd(?2, ?1), ~3) = henc(~4, ~3)`, which `henc`'s table and `solveFor` at `padd` solve.  The
+split is made once per equation side and path (`Memo.variantSplit`), and as a sum's, only where
+the last part is a name, an atom, or an application at a head the carrier normalizes argument-wise
+or the group merges (`Search.boundedPart`): a longer sum is split as far as the context says what
+its parts are.  The case that keeps the application leaves the group's steps, which take the two
+atoms apart and may end at a leaf with no move: no closer counts keyed atoms. -/
+
+/-- The application, which a case may keep: `f(?0, ?1)`. -/
+def groupKeep (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, pv 1], result := .func f [pv 0, pv 1], mayKeep := true }
+
+/-- **The table of a group with a linear merge** at `f` with the inverse `i` and the unit `u`:
+the merge's case (`mergeCases`), where `g` is not `i`, a sum on either side and the application
+(`groupKeep`), where the table mentions only the theory's symbols. -/
+def groupTable? (f i u : TSig.FunSym) (m : Option (MergeForm TSig)) :
+    Option (SymbolVariants TSig) :=
+  match m with
+  | some (.linear g _ _ _ none) =>
+      if decide (g = i) then none else
+      (P.mergeCases f u m).bind fun ms =>
+        let V : SymbolVariants TSig :=
+          { sym := f, arity := 2, cases := ms ++ [sumRight f, sumLeft f, groupKeep f] }
+        if V.inTheory P.isOpaque then some V else none
+  | _ => none
+
 /-- **A sum gets either its group's moves or tables**: the table records a group at `f` (`groups`:
 equal atoms that cancel with the unit kept, as xor, or a group without a merge), whose moves cover
-`f`, and `f` gets no table of variants. -/
+`f`, and `f` gets no table of variants.  A group with a merge gets both (`groupTable?`). -/
 def grouped (f : TSig.FunSym) : Bool := P.groups.any fun G => decide (G.op = f)
 
 /-- **The tables of variants of a table**: one per symbol with rules at the root that passes the
 checks (`rootTable?`), one per sum with a unit and no group (`grouped`) whose merge has cases
-(`acTable?`), followed by its table for sort conditions where it never cancels (`sortTable?`), and
-one per ring's product (`ringTable?`). -/
+(`acTable?`), followed by its table for sort conditions where it never cancels (`sortTable?`), one
+per group with a linear merge (`groupTable?`), and one per ring's product (`ringTable?`). -/
 def variants : List (SymbolVariants TSig) :=
   P.entries.flatMap fun e => match e.2 with
     | .root (.rules rs) => (rootTable? P e.1 rs).toList
@@ -434,6 +471,7 @@ def variants : List (SymbolVariants TSig) :=
       match acTable? P e.1 u m with
       | some V => V :: (sortTable? P e.1 u m).toList
       | none => []
+    | .group i u m => (groupTable? P e.1 i u m).toList
     | .ring a ng z o => (ringTable? P e.1 a ng z o).toList
     | _ => []
 

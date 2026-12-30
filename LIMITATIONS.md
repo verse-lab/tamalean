@@ -212,12 +212,17 @@ Limits:
   (`hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` of
   `Tamalean/Test/Theories/HEncGroup.lean`), is recorded with `g` keyed (`SymbolGroup.keyed`), and
   as not torsion-free, so with no `changeVar` or `root`. No degree counts an application of `g`,
-  and the counting closers take none for an atom. The group's steps take two keyed atoms for two
-  atoms: where their keys may coincide, the solution that makes them one is not found. On
-  `hadd(henc(?1, ?k), henc(?2, ~3)) = henc(~4, ~3)` the search finds the solutions in which an
-  encryption is `hzero` (`?1 = pzero`), and ends at a leaf with no move that holds the one with
-  `?k = ~3` and `padd(?1, ?2) = ~4`. A group with any other merge gets no record
-  (`Tamalean/Test/Search/TableVariants.lean`).
+  and the counting closers take none for an atom. Where two keyed atoms' keys may coincide, the
+  group's table (`SymbolNormalizer.groupTable?`) has the merge's case, which makes them one: on
+  `hadd(henc(?1, ?k), henc(?2, ~3)) = henc(~4, ~3)` the search finds `?k = ~3`,
+  `padd(?1, ?2) = ~4`, and the solutions in which an encryption is `hzero`. The table's case that
+  keeps the sum leaves the group's steps, which take the two atoms apart; no closer counts keyed
+  atoms, so that case may end at leaves with no move (on the equation above, two, which hold no
+  solution the merge's case misses).
+  The table splits a sum only where its last part is a name, an atom, or an application at an
+  argument-wise or keyed head (`Search.boundedPart`), so two atoms of one key in a longer sum are
+  brought together only as far as the context says what its parts are. A group with any other
+  merge gets no record (`Tamalean/Test/Search/TableVariants.lean`).
 - The search never solves for a sorted variable (`~x`, `$A`), or one the definitions identify with
   one: a fresh name is no product. Where such an equation has no solution (`~z = ~x·~y`,
   `~z = ~x⁻¹`, `~z = ~x ⊕ ~y`), the degree test below closes it, and Lean's context too (§4.1).
