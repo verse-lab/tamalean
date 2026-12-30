@@ -36,7 +36,7 @@ nothing.
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: their redundancy criteria stop at deconstruction at
   the first argument of a commutative symbol (its table passes none of the kernel's checks for the
-  rest); the carrier has tables of variants at `mult` and `exp` alone, and there is no source
+  rest); the carrier has tables of variants at `mult`, `gmult` and `exp` alone, and there is no source
   table over every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
@@ -1705,10 +1705,9 @@ What it does not get:
   their own, not with the criteria.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
-- **Tables of variants at its symbols** but `mult`'s and `exp`'s (§7.4). The carrier records none at
-  `gmult`, whose linear merge has `one`. The search splits no equation at `add` or `gmult`, and
-  compares normal forms once both sides are closed. An equation with a variable below one of them
-  stays open where a table would have split it.
+- **Tables of variants at its symbols** but `mult`'s, `gmult`'s and `exp`'s (§7.4). The search
+  splits no equation at `add`, and compares normal forms once both sides are closed. An equation
+  with a variable below it stays open where a table would have split it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
@@ -1741,8 +1740,9 @@ proof written by hand):
   where the kernel decides that each rule's right side has only variables of its left side, its
   arguments only kept or foreign symbols below their roots, and its two sides no common instance
   (`SymbolNormalizer.ruleOk`). An AC symbol with a unit gets one without a merge, with equal atoms
-  that cancel, or with a linear merge without `one` (`SymbolNormalizer.acTable?`), unless the table
-  records a group at it (`SymbolNormalizer.grouped`, as xor with its unit kept): a sum gets either
+  that cancel, or with a linear merge, with `one` only into an action that distributes over the sum
+  (`SymbolNormalizer.acTable?`), unless the table records a group at it (`SymbolNormalizer.grouped`,
+  as xor with its unit kept): a sum gets either
   its group's moves or tables. The split takes one part of a sum at a time, and the search makes it
   only where the part it takes off, the sum's last argument, is a name, a metavariable sorted as one
   or an application at an argument-wise symbol (`splitBounded`). So it does not unfold a sum of any

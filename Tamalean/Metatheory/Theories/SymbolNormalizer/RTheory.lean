@@ -722,15 +722,6 @@ theorem towerHead_sound : ∀ f, P.towerHead f = true →
 
 /-! ## The variants of an action -/
 
-/-- A kept symbol's application is its own normal form. -/
-theorem top_of_keepsArgs {P : SymbolNormalizer TSig} {f : TSig.FunSym} (h : P.keepsArgs f = true)
-    (args : List (GTerm TSig)) : P.top f args = .func f args := by
-  obtain ⟨⟨g, k⟩, hm, he⟩ := List.any_eq_true.mp h
-  simp only [Bool.and_eq_true, beq_iff_eq] at he
-  obtain ⟨rfl, hk⟩ := he
-  cases k <;> simp at hk
-  exact top_kept (lookup_of_mem hm) args
-
 theorem mem_actionVariants {V : SymbolVariants TSig} (hV : V ∈ P.actionVariants) :
     ∃ f X n over, P.lookup f = some (.root (.action X n over)) ∧ P.expsAtB X = true ∧
       P.keepsArgs n = true ∧ P.overAtB f n X over = true ∧

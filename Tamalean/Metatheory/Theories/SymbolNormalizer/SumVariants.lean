@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Variants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Sum
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.LinearSplit
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Action
 
 /-!
 # The laws of the tables of a table's sums
@@ -16,12 +17,14 @@ on normal arguments `x`, `y` one case holds:
 * `y` a sum `f(y₁, y₂)`, where `f(x, y)` and `f(f(x, y₁), y₂)` have one normal form (`sum_comm`,
   `sum_swap`), and likewise `x` a sum, its last part moved out;
 * two atoms that merge, whose sum is their merge (`sum_pair`): the unit where equal atoms cancel,
-  `g` at the key and `h` of the two values for a linear merge;
+  `g` at the key and `h` of the two values for a linear merge (with `one`, an atom `t` of another
+  shape being `g(t, one)`);
 * two atoms that do not merge, whose sum is the two in one order or the other (`sum_atoms`).
 
 The rewriting law holds of the cases that neither keep the application nor may keep it
 (`Variant.mayKeep`): the unit is never a part of a normal sum, its last part is an atom
-(`canon_last`), and two of its atoms never merge.
+(`canon_last`), and two of its atoms never merge.  With `one`, `g` acts over `f`, so a normal
+`g(t, e)` has an atom `t` as its base (`canon_act_iff`), and the two merge.
 
 A sum that never cancels has a second table, for sort conditions (`SymbolNormalizer.sortTable?`):
 without a merge, or with a linear merge into a kept symbol `g`, every merge yields an application of
@@ -43,7 +46,8 @@ open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
 open Tamalean.Engine.Theories.Xor (xflat encode zeroT)
 open Tamalean.Engine.SymbolNormalizer (rootRewritable keyMetas linAtom baseAgrees mergeCases
   sumCases acTable? pv unitRight unitLeft sumRight sumLeft inOrder swapped cancelCase linearCase
-  rootTable? sortTable? sumNormal sumMerged mergedMetas)
+  rootTable? sortTable? sumNormal sumMerged mergedMetas oneCases oneLeft oneRight oneBoth
+  actionOver)
 
 variable {TSig : GTermSignature}
 
@@ -143,6 +147,11 @@ theorem lookup_of_keepsArgs {g : TSig.FunSym} (hg : P.keepsArgs g = true) :
   cases k <;> simp at hk
   exact lookup_of_mem hm
 
+/-- A kept symbol's application is its own normal form. -/
+theorem top_of_keepsArgs {g : TSig.FunSym} (hg : P.keepsArgs g = true) (args : List (GTerm TSig)) :
+    P.top g args = .func g args :=
+  top_kept (lookup_of_keepsArgs hg) args
+
 /-- **A linear merge into a kept symbol never cancels**: it yields an application of the symbol,
 at its number of arguments. -/
 theorem linear_kept_combine {u g h' : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
@@ -238,18 +247,42 @@ theorem acTable?_spec {V : SymbolVariants TSig} (hV : acTable? P f u m = some V)
       · next hin => cases hV; exact ⟨ms, rfl, rfl, hin⟩
       · cases hV
 
-theorem mergeCases_linear {g h' : TSig.FunSym} {n i : Nat} {ms : List (Variant TSig)}
-    (hms : mergeCases P f u (some (.linear g n i h' none)) = some ms) :
+theorem mergeCases_linear {g h' : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
+    {ms : List (Variant TSig)} (hms : mergeCases P f u (some (.linear g n i h' one)) = some ms) :
     g ≠ f ∧ g ≠ u ∧ i < n ∧ baseAgrees P g = true ∧ baseAgrees P h' = true ∧
-      ms = [linearCase P g n i h'] := by
+      ∃ ms', oneCases P f u g n i h' one = some ms' ∧ ms = linearCase P g n i h' :: ms' := by
   simp only [mergeCases] at hms
   split at hms
   · next hc =>
       simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
         decide_eq_true_eq] at hc
-      cases hms
-      exact ⟨hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, hc.1.2, hc.2, rfl⟩
+      obtain ⟨ms', hone, rfl⟩ := Option.map_eq_some_iff.mp hms
+      exact ⟨hc.1.1.1.1, hc.1.1.1.2, hc.1.1.2, hc.1.2, hc.2, ms', hone, rfl⟩
   · cases hms
+
+/-- What the cases of a linear merge's `one` are. -/
+theorem oneCases_some {g h' o : TSig.FunSym} {n i : Nat} {ms : List (Variant TSig)}
+    (hms : oneCases P f u g n i h' (some o) = some ms) :
+    n = 2 ∧ i = 1 ∧ P.keepsArgs o = true ∧ P.actionOver g f u = true ∧
+      ms = [oneLeft g h' o, oneRight g h' o, oneBoth g h' o] := by
+  simp only [oneCases] at hms
+  split at hms
+  · next hc =>
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      cases hms
+      exact ⟨hc.1.1.1, hc.1.1.2, hc.1.2, hc.2, rfl⟩
+  · cases hms
+
+/-- An action that distributes over `f`, from the check (`actionOver`). -/
+theorem actionOver_spec {g : TSig.FunSym} (hg : P.actionOver g f u = true) :
+    ∃ X, P.lookup g = some (.root (.action X u (some f))) := by
+  simp only [actionOver] at hg
+  split at hg
+  · next hl =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hg
+      obtain ⟨rfl, rfl⟩ := hg
+      exact ⟨_, hl⟩
+  · cases hg
 
 theorem ne_binApp_left {g : TSig.FunSym} {x y : GTerm TSig} : x ≠ .func g [x, y] := by
   intro he
@@ -399,8 +432,8 @@ theorem acTable_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
           · simp [cancelCase, caseVals, canon_norm_eq cb]
           · rw [hsum, hpair]
             simp [cancelCase, acMerge, MergeForm.toMerge, Merge.cancel, norm_unit h hl]
-      | some (.linear g n i h' none), hms, hmg', hpair, hsum =>
-          obtain ⟨hgf, hgu, hin, hbg, hbh, rfl⟩ := mergeCases_linear hms
+      | some (.linear g n i h' one), hms, hmg', hpair, hsum =>
+          obtain ⟨hgf, hgu, hin, hbg, hbh, ms', hone, rfl⟩ := mergeCases_linear hms
           obtain ⟨k, hkb, hka⟩ := hmg'
           simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge,
             Merge.linear] at hkb hka
@@ -409,47 +442,114 @@ theorem acTable_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
           simp only at hkb' hka'
           subst hkb'
           obtain rfl := hka'.symm
-          obtain ⟨rfl, hlen⟩ := (linSplit_cases hsa).resolve_right (by simp)
-          obtain ⟨rfl, -⟩ := (linSplit_cases hsb).resolve_right (by simp)
-          have hsub : ∀ w, w = va ∨ w ∈ kb → Q w := by
-            intro w hw
-            exact hQ.sub _ _ qa (subterm_arg (mem_argPut.mpr hw))
-          have hsubb : Q vb := hQ.sub _ _ qb (subterm_arg (mem_argPut.mpr (.inl rfl)))
-          have cva := hcanon va (hsub va (.inl rfl))
-          have cvb := hcanon vb hsubb
-          have ck : ∀ w ∈ kb, Canon P.top w := fun w hw => hcanon w (hsub w (.inr hw))
-          have hkn : kb.map (norm P.top) = kb :=
-            (List.map_congr_left fun w hw => canon_norm_eq (ck w hw)).trans (List.map_id _)
-          have hev : ∀ v : GTermPattern TSig,
-              (linAtom g n i v).eval (caseVals (va :: vb :: kb) (.func g (argPut i va kb))) =
-              .func g
-                (argPut i (v.eval (caseVals (va :: vb :: kb) (.func g (argPut i va kb)))) kb) := by
-            intro v
-            rw [linAtom, GTermPattern.eval_func, argPut_map, ← hlen, keyMetas_eval]
-          refine pick (linearCase P g n i h') (List.mem_append_right _ (by simp))
-            (va :: vb :: kb)
-            (by simp [hsub va (.inl rfl), hsubb]; exact fun w hw => hsub w (.inr hw))
-            ⟨?_, by simp [linearCase], ?_, ?_⟩
-          · simp only [linearCase, List.map_cons, List.map_nil, hev]
-            simp [caseVals, canon_norm_eq ca, canon_norm_eq cb]
-          · intro p hp
-            simp only [linearCase, List.mem_filter, List.mem_cons, List.mem_nil_iff, or_false] at hp
-            rcases hp.1 with rfl | rfl
-            · rw [hev]; simpa [caseVals] using canon_norm_eq ca
-            · rw [hev]; simpa [caseVals] using canon_norm_eq cb
-          · rw [hsum, hpair]
-            simp only [linearCase, hev, acMerge, Option.map_some, Option.getD_some,
-              MergeForm.toMerge, Merge.linear]
+          -- the merged sum: `g` at the key and the values' sum, by the merges' normalizer
+          have hmerged : norm P.top (.func f [a, b]) =
+              P.baseTop g (argPut i (P.baseTop h' [vb, va]) kb) := by
+            rw [hsum, hpair]
+            simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge,
+              Merge.linear]
             rw [hsb, hsa]
-            simp only [caseVals, GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-              List.map_nil, List.getD_cons_zero, List.getD_cons_succ]
-            rw [norm_func, argPut_map, norm_func]
-            simp only [List.map_cons, List.map_nil, canon_norm_eq cva, canon_norm_eq cvb, hkn]
-            rw [top_eq_baseTop hbg, top_eq_baseTop hbh]
             unfold linBuild
             by_cases hr : P.baseTop g (argPut i (P.baseTop h' [vb, va]) kb) = .func u [] <;>
               simp [hr]
-      | some (.linear _ _ _ _ (some _)), hms, _, _, _ => simp [mergeCases] at hms
+          -- with `one`, an atom `t` of another shape stands for `g(t, one)`
+          have hones : ∀ {o}, one = some o → n = 2 ∧ i = 1 ∧ Canon P.top (.func o []) ∧
+              ms' = [oneLeft g h' o, oneRight g h' o, oneBoth g h' o] := by
+            rintro o rfl
+            obtain ⟨hn2, hi1, ho, -, rfl⟩ := oneCases_some hone
+            exact ⟨hn2, hi1, canon_func.mpr ⟨by simp, top_of_keepsArgs ho []⟩, rfl⟩
+          have hres : ∀ {x y t : GTerm TSig}, Canon P.top x → Canon P.top y → Canon P.top t →
+              i = 1 → norm P.top (.func g [t, .func h' [x, y]]) =
+                P.baseTop g (argPut i (P.baseTop h' [x, y]) [t]) := by
+            intro x y t cx cy ct hi1
+            subst hi1
+            rw [norm_func]
+            simp only [List.map_cons, List.map_nil, norm_func, canon_norm_eq cx, canon_norm_eq cy,
+              canon_norm_eq ct]
+            rw [top_eq_baseTop hbg, top_eq_baseTop hbh]; rfl
+          rcases linSplit_cases hsa with ⟨rfl, hlen⟩ | ⟨-, rfl, o, rfl, rfl⟩
+          · rcases linSplit_cases hsb with ⟨hb', -⟩ | ⟨-, rfl, o, rfl, rfl⟩
+            · -- two applications of `g` at one key
+              subst hb'
+              have hsub : ∀ w, w = va ∨ w ∈ kb → Q w := by
+                intro w hw
+                exact hQ.sub _ _ qa (subterm_arg (mem_argPut.mpr hw))
+              have hsubb : Q vb := hQ.sub _ _ qb (subterm_arg (mem_argPut.mpr (.inl rfl)))
+              have cva := hcanon va (hsub va (.inl rfl))
+              have cvb := hcanon vb hsubb
+              have ck : ∀ w ∈ kb, Canon P.top w := fun w hw => hcanon w (hsub w (.inr hw))
+              have hkn : kb.map (norm P.top) = kb :=
+                (List.map_congr_left fun w hw => canon_norm_eq (ck w hw)).trans (List.map_id _)
+              have hev : ∀ v : GTermPattern TSig,
+                  (linAtom g n i v).eval (caseVals (va :: vb :: kb) (.func g (argPut i va kb))) =
+                  .func g (argPut i
+                    (v.eval (caseVals (va :: vb :: kb) (.func g (argPut i va kb)))) kb) := by
+                intro v
+                rw [linAtom, GTermPattern.eval_func, argPut_map, ← hlen, keyMetas_eval]
+              refine pick (linearCase P g n i h') (List.mem_append_right _ (by simp))
+                (va :: vb :: kb)
+                (by simp [hsub va (.inl rfl), hsubb]; exact fun w hw => hsub w (.inr hw))
+                ⟨?_, by simp [linearCase], ?_, ?_⟩
+              · simp only [linearCase, List.map_cons, List.map_nil, hev]
+                simp [caseVals, canon_norm_eq ca, canon_norm_eq cb]
+              · intro p hp
+                simp only [linearCase, List.mem_filter, List.mem_cons, List.mem_nil_iff,
+                  or_false] at hp
+                rcases hp.1 with rfl | rfl
+                · rw [hev]; simpa [caseVals] using canon_norm_eq ca
+                · rw [hev]; simpa [caseVals] using canon_norm_eq cb
+              · rw [hsum, hpair]
+                simp only [linearCase, hev, acMerge, Option.map_some, Option.getD_some,
+                  MergeForm.toMerge, Merge.linear]
+                rw [hsb, hsa]
+                simp only [caseVals, GTermPattern.eval_func, GTermPattern.eval_metaVar,
+                  List.map_cons, List.map_nil, List.getD_cons_zero, List.getD_cons_succ]
+                rw [norm_func, argPut_map, norm_func]
+                simp only [List.map_cons, List.map_nil, canon_norm_eq cva, canon_norm_eq cvb, hkn]
+                rw [top_eq_baseTop hbg, top_eq_baseTop hbh]
+                unfold linBuild
+                by_cases hr : P.baseTop g (argPut i (P.baseTop h' [vb, va]) kb) = .func u [] <;>
+                  simp [hr]
+            · -- `a` is `g` at the atom `b`
+              obtain ⟨rfl, rfl, co, rfl⟩ := hones rfl
+              have qva : Q va := hQ.sub _ _ qa (subterm_arg (by simp [argPut]))
+              have cva := hcanon va qva
+              refine pick (oneRight g h' o) (List.mem_append_right _ (by simp)) [va, b, b]
+                (by simp [qva, qb]) ⟨?_, by simp [oneRight], ?_, ?_⟩
+              · simp only [argPut] at ca
+                simp [oneRight, caseVals, argPut, canon_norm_eq cb, canon_norm_eq cva,
+                  (canon_func.mp ca).2]
+              · intro p hp
+                simp only [oneRight, List.mem_singleton] at hp
+                subst hp
+                simpa [caseVals, argPut] using canon_norm_eq ca
+              · rw [hmerged]
+                simpa [oneRight, caseVals] using (hres co cva cb rfl).symm
+          · rcases linSplit_cases hsb with ⟨rfl, -⟩ | ⟨-, hab, o', ho', rfl⟩
+            · -- `b` is `g` at the atom `a`
+              obtain ⟨rfl, rfl, co, rfl⟩ := hones rfl
+              have qvb : Q vb := hQ.sub _ _ qb (subterm_arg (by simp [argPut]))
+              have cvb := hcanon vb qvb
+              refine pick (oneLeft g h' o) (List.mem_append_right _ (by simp)) [a, vb, a]
+                (by simp [qa, qvb]) ⟨?_, by simp [oneLeft], ?_, ?_⟩
+              · simp only [argPut] at cb
+                simp [oneLeft, caseVals, argPut, canon_norm_eq ca, canon_norm_eq cvb,
+                  (canon_func.mp cb).2]
+              · intro p hp
+                simp only [oneLeft, List.mem_singleton] at hp
+                subst hp
+                simpa [caseVals, argPut] using canon_norm_eq cb
+              · rw [hmerged]
+                simpa [oneLeft, caseVals] using (hres cvb co ca rfl).symm
+            · -- one atom twice
+              cases ho'
+              obtain rfl : b = a := (List.singleton_inj.mp hab).symm
+              obtain ⟨rfl, rfl, co, rfl⟩ := hones rfl
+              refine pick (oneBoth g h' o) (List.mem_append_right _ (by simp)) [b]
+                (by simp [qb]) ⟨?_, by simp [oneBoth], by simp [oneBoth], ?_⟩
+              · simp [oneBoth, caseVals, canon_norm_eq cb]
+              · rw [hmerged]
+                simpa [oneBoth, caseVals] using (hres co co cb rfl).symm
       | some (.rule _), hms, _, _, _ => simp [mergeCases] at hms
       | some (.fn _), hms, _, _, _ => simp [mergeCases] at hms
 
@@ -522,10 +622,59 @@ theorem acTable_rewrites {V : SymbolVariants TSig} (hV : acTable? P f u m = some
         have hat := canon_last hop hM hcf
         refine canon_not_mergeable hop hM hcf hat hat ?_
         exact ⟨_, rfl, rfl⟩
-    | some (.linear g n i h' none), hms =>
-        obtain ⟨hgf, hgu, hin, -, -, rfl⟩ := mergeCases_linear hms
-        simp only [List.mem_singleton] at hc
-        subst hc
+    | some (.linear g n i h' one), hms =>
+        obtain ⟨hgf, hgu, hin, -, -, ms', hone, rfl⟩ := mergeCases_linear hms
+        simp only [List.mem_cons] at hc
+        rcases hc with rfl | hc
+        swap
+        · -- `one`'s cases: `g` acts over `f`, so a normal `g(t, e)` merges with its base `t`
+          cases one with
+          | none => simp [oneCases] at hone; subst hone; cases hc
+          | some o =>
+          obtain ⟨rfl, rfl, -, hact, rfl⟩ := oneCases_some hone
+          obtain ⟨X, hgl⟩ := actionOver_spec hact
+          have hgf' : ∀ g', some f = some g' → g' ≠ g := by
+            rintro _ ⟨⟩; exact fun he => hgf he.symm
+          have hatom : ∀ t : GTerm TSig, ¬ Spine.IsApp g t → ACU.IsAtom f u t →
+              ∀ s, Mergeable (acMerge P u (some (.linear g 2 1 h' (some o)))) t (.func g [t, s]) :=
+            fun t ht _ s => ⟨[t], by
+              simp [acMerge, MergeForm.toMerge, Merge.linear, linSplit_other ht, linSplit_app]⟩
+          -- a normal `g(t, e)` has an atom of `f` as its base
+          have hbase : ∀ t e : GTerm TSig, Canon P.top (.func g [t, e]) →
+              ¬ Spine.IsApp g t ∧ ACU.IsAtom f u t ∧ ACU.IsAtom f u (.func g [t, e]) := by
+            intro t e hc
+            obtain ⟨-, -, -, -, hb, hga⟩ := (canon_act_iff hgl hgf').mp hc
+            exact ⟨hga, hb, fun ⟨_, _, he⟩ => hgf (GTerm.func.inj he).1,
+              fun he => hgu (GTerm.func.inj he).1⟩
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at hc
+          rcases hc with rfl | rfl | rfl
+          · have hr := hroot (.func g [pv 2, pv 1]) (by simp [oneLeft]) (by simp [oneLeft])
+            simp only [Variant.RootNormal] at hr
+            simp only [oneLeft, List.map_cons, List.map_nil]
+            rw [hr]
+            intro he
+            have hcf := hcanon _ _ (cn _) (hr ▸ cn _) he
+            obtain ⟨hga, ht, hB⟩ := hbase _ _ (hr ▸ cn _)
+            exact canon_not_mergeable hop hM hcf ht hB (hatom _ hga ht _)
+          · have hr := hroot (.func g [pv 2, pv 0]) (by simp [oneRight]) (by simp [oneRight])
+            simp only [Variant.RootNormal] at hr
+            simp only [oneRight, List.map_cons, List.map_nil]
+            rw [hr]
+            intro he
+            have hcf := hcanon _ _ (hr ▸ cn _) (cn _) he
+            obtain ⟨hga, ht, hB⟩ := hbase _ _ (hr ▸ cn _)
+            obtain ⟨k, hk1, hk2⟩ := hatom _ hga ht (norm P.top ((pv 0).eval σ))
+            exact canon_not_mergeable hop hM hcf hB ht ⟨k, hk2, hk1⟩
+          · simp only [oneBoth, List.map_cons, List.map_nil]
+            intro he
+            have hcf := hcanon _ _ (cn _) (cn _) he
+            have ht := canon_last hop hM hcf
+            refine canon_not_mergeable hop hM hcf ht ht ?_
+            generalize norm P.top ((pv 2).eval σ) = t
+            by_cases hga : Spine.IsApp g t
+            · obtain ⟨b, e, rfl⟩ := hga
+              exact ⟨[b], by simp [acMerge, MergeForm.toMerge, Merge.linear, linSplit_app]⟩
+            · exact ⟨[t], by simp [acMerge, MergeForm.toMerge, Merge.linear, linSplit_other hga]⟩
         -- the arguments, normalized, are `g` at the normal values
         have hnorm : ∀ v, v = 0 ∨ v = 1 → norm P.top ((linAtom g n i (pv v)).eval σ) =
             .func g (argPut i (norm P.top (σ ⟨v⟩))
@@ -559,7 +708,6 @@ theorem acTable_rewrites {V : SymbolVariants TSig} (hV : acTable? P f u m = some
           ⟨(keyMetas n).map fun p => norm P.top (p.eval σ), ?_, ?_⟩ <;>
           simp only [hnorm 0 (.inl rfl), hnorm 1 (.inr rfl), acMerge, Option.map_some,
             Option.getD_some, MergeForm.toMerge, Merge.linear, linSplit_func hin hK]
-    | some (.linear _ _ _ _ (some _)), hms => simp [mergeCases] at hms
     | some (.rule _), hms => simp [mergeCases] at hms
     | some (.fn _), hms => simp [mergeCases] at hms
 
