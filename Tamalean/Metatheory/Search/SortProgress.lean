@@ -178,7 +178,8 @@ theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registr
   refine List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_filter.mpr
     ⟨List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hc, rfl⟩), ?_⟩, rfl⟩)
   rw [hp] at hres ⊢
-  simp only [hres, hsplit, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and, Bool.and_true,
+  simp only [hres, hsplit, AttackerMoves.splitBounded_of_noKeep hk,
+    AttackerMoves.outOfOrder_of_noKeep hk, Bool.not_false, Bool.true_and, Bool.and_true,
     Bool.not_eq_true', List.elem_eq_mem, decide_eq_false_iff_not, Bool.or_eq_true]
   exact .inl hun
 
@@ -271,7 +272,8 @@ theorem defVariants_mem_evaluationMoves_of_sorted {registry : GRuleRegistry Sig}
   obtain ⟨c, hc, hce⟩ := heq
   have hany : ctx.any (isEquationOf (.func h as) (.metaVar m)) = true :=
     List.any_eq_true.mpr ⟨c, hc, hce⟩
-  simp only [hres', hsplit, hany, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and,
+  simp only [hres', hsplit, hany, AttackerMoves.splitBounded_of_noKeep hk,
+    AttackerMoves.outOfOrder_of_noKeep hk, and_true, Bool.true_and,
     Bool.and_true, ite_eq_left_iff,
     List.elem_eq_mem, decide_eq_true_eq, Bool.and_eq_true,
     Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]

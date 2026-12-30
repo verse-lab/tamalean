@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.RTheory
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Sum
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.LinearSplit
 

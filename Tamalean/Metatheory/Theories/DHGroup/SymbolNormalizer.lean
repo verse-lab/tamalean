@@ -192,7 +192,8 @@ theorem rtheory_variants : (rtheory S).variants = [expVariants S] := by
   rw [Engine.SymbolNormalizer.variants, Engine.SymbolNormalizer.actionVariants]
   simp only [perSymbol, List.filterMap_cons, List.filterMap_nil]
   simp only [perSymbol] at hg hn hin
-  simp [hg, hn, hin]
+  simp [Engine.SymbolNormalizer.expsAtB, Engine.SymbolNormalizer.overAtB,
+    SymbolNormalizer.actionTableOf_group, hg, hn, hin]
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := by
   rw [dhgNorm, ← rtheory_top]; rfl
