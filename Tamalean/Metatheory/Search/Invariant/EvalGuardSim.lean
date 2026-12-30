@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Search.Invariant.InstanceSim
+public import Tamalean.Metatheory.Search.Invariant.FormulaSim
 public import Tamalean.Metatheory.Normalized.TraceEvalDecided
 import Tamalean.Metatheory.Theory.FreshSubstSound
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
@@ -12,11 +12,10 @@ Whether the witness evaluator decides a formula (`TraceEval.decidesB`) reads, of
 a quantifier: whether a bound variable sits at an argument-wise position of an action or of a side
 of an equation (`argwisePath?`), which bound variables the other side of an equation mentions
 (`fixedB`), and whether a slot is a bound one (`tEqGuard`).  Two formulas of one skeleton whose
-atoms agree on all of that (`ESim`) are decided alike (`ESim.decidesB_eq`).  A capture-free
-substitution (`esim_subst`) and the canonical orientation of time equalities (`esim_canonTEqAll`)
-give such formulas, as `Sim` has them for the check's reading of a universal (`GuardSim.lean`),
-and so does a formula's normal form, which keeps a bound variable where it stands
-(`esim_toNormal`).
+atoms agree on all of that (`ESim`, an instance of `FSim`) are decided alike
+(`ESim.decidesB_eq`).  A capture-free substitution (`decidesB_subst`), the canonical orientation of
+time equalities (`esim_canonTEqAll`) and a formula's normal form (`esim_toNormal`) give such
+formulas.
 -/
 
 public section
@@ -151,42 +150,22 @@ theorem actionPath?_subst_isSome (arg : Sig.FunSym → Bool) {σ : TermMetaId �
 def PathAgree (arg : Sig.FunSym → Bool) (E : List TermMetaId) (p p' : Sig.GTermPattern) : Prop :=
   ∀ x ∈ E, (argwisePath? arg x p).isSome = (argwisePath? arg x p').isSome
 
-/-- **Two atoms the evaluator reads alike at the bound variables `E` and slots `T`**: of one
-constructor, an action with paths to the same variables of `E` at slots that agree on `T`, an
-equation whose sides mention the same variables of `E` and have paths to the same ones, time
-atoms at slots that agree on `T`, a time equality possibly turned round. -/
-def EAtomAgree (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : List TimeMetaId) :
-    FormulaAtom Sig → FormulaAtom Sig → Prop
-  | .action G i, .action G' i' =>
-      (∀ x ∈ E, (actionPath? arg x G).isSome = (actionPath? arg x G').isSome) ∧ TAgree T i i'
-  | .mEq s t, .mEq s' t' =>
-      ListAgree E s.metas s'.metas ∧ ListAgree E t.metas t'.metas ∧ PathAgree arg E s s' ∧
-        PathAgree arg E t t'
-  | .tEq i j, .tEq i' j' =>
-      (TAgree T i i' ∧ TAgree T j j') ∨ (TAgree T i j' ∧ TAgree T j i')
-  | .tLt i j, .tLt i' j' => TAgree T i i' ∧ TAgree T j j'
-  | _, _ => False
+/-- What the evaluator reads of an action at the bound variables `E`: to which of them it has
+argument-wise paths. -/
+@[expose] def EvalAct (arg : Sig.FunSym → Bool) (E : List TermMetaId) (G G' : GActionPattern Sig) :
+    Prop :=
+  ∀ x ∈ E, (actionPath? arg x G).isSome = (actionPath? arg x G').isSome
 
-/-- **Two formulas of one skeleton whose atoms the evaluator reads alike**, at the variables and
-slots of `E` and `T` and those bound on the way to the atom. -/
-inductive ESim (arg : Sig.FunSym → Bool) :
-    List TermMetaId → List TimeMetaId → NNFFormula Sig → NNFFormula Sig → Prop
-  | tt (E T) : ESim arg E T .tt .tt
-  | ff (E T) : ESim arg E T .ff .ff
-  | atom {E T} (b : Bool) {a a' : FormulaAtom Sig} : EAtomAgree arg E T a a' →
-      ESim arg E T (.atom b a) (.atom b a')
-  | and {E T} {l l' r r' : NNFFormula Sig} : ESim arg E T l l' → ESim arg E T r r' →
-      ESim arg E T (.and l r) (.and l' r')
-  | or {E T} {l l' r r' : NNFFormula Sig} : ESim arg E T l l' → ESim arg E T r r' →
-      ESim arg E T (.or l r) (.or l' r')
-  | allM {E T} (s : VarSort) (x : TermMetaId) {b b' : NNFFormula Sig} : ESim arg (x :: E) T b b' →
-      ESim arg E T (.allM s x b) (.allM s x b')
-  | exM {E T} (s : VarSort) (x : TermMetaId) {b b' : NNFFormula Sig} : ESim arg (x :: E) T b b' →
-      ESim arg E T (.exM s x b) (.exM s x b')
-  | allT {E T} (i : TimeMetaId) {b b' : NNFFormula Sig} : ESim arg E (i :: T) b b' →
-      ESim arg E T (.allT i b) (.allT i b')
-  | exT {E T} (i : TimeMetaId) {b b' : NNFFormula Sig} : ESim arg E (i :: T) b b' →
-      ESim arg E T (.exT i b) (.exT i b')
+/-- What the evaluator reads of a side of an equation at the bound variables `E`: which of them it
+mentions, and to which of them it has argument-wise paths. -/
+@[expose] def EvalPat (arg : Sig.FunSym → Bool) (E : List TermMetaId) (p p' : Sig.GTermPattern) :
+    Prop :=
+  ListAgree E p.metas p'.metas ∧ PathAgree arg E p p'
+
+/-- **Two formulas of one skeleton whose atoms the evaluator reads alike.** -/
+abbrev ESim (arg : Sig.FunSym → Bool) :
+    List TermMetaId → List TimeMetaId → NNFFormula Sig → NNFFormula Sig → Prop :=
+  FSim (EvalAct arg) (EvalPat arg)
 
 /-! ## The guards the evaluator reads, alike -/
 
@@ -275,10 +254,6 @@ theorem tEqGuard_isSome_agree {T : List TimeMetaId} {i : TimeMetaId} {bound : Li
     have e4 := hb'.mem_iff hb
     simp only [ne_eq, e1, e2, e3, e4, Bool.or_comm]
 
-theorem TAgree.eq_iff {T : List TimeMetaId} {i i' u : TimeMetaId} (h : TAgree T i i')
-    (hu : u ∈ T) : i = u ↔ i' = u :=
-  ⟨fun e => ((h u hu).mp e.symm).symm, fun e => ((h u hu).mpr e.symm).symm⟩
-
 variable {T : GTheory Sig}
 
 /-- **Formulas the evaluator reads alike have positive guards for the same variables.** -/
@@ -295,12 +270,12 @@ theorem ESim.posGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
       cases b with
       | false => cases a <;> cases a' <;> rfl
       | true =>
-          cases a <;> cases a' <;> simp only [EAtomAgree] at ha <;>
+          cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
             first
             | rfl
             | (simp only [posGuards, Option.isSome_map]; exact ha.1 x hx)
             | (simp only [posGuards, eqGuard_isSome]
-               rw [ha.2.2.1 x hx, ha.2.2.2 x hx, fixedB_eq_of_agree hx hb ha.1,
+               rw [ha.1.2 x hx, ha.2.2 x hx, fixedB_eq_of_agree hx hb ha.1.1,
                  fixedB_eq_of_agree hx hb ha.2.1])
   | and _ _ ihl ihr =>
       intro x hx bound hb
@@ -341,12 +316,12 @@ theorem ESim.negGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
       cases b with
       | true => cases a <;> cases a' <;> rfl
       | false =>
-          cases a <;> cases a' <;> simp only [EAtomAgree] at ha <;>
+          cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
             first
             | rfl
             | (simp only [negGuards, Option.isSome_map]; exact ha.1 x hx)
             | (simp only [negGuards, eqGuard_isSome]
-               rw [ha.2.2.1 x hx, ha.2.2.2 x hx, fixedB_eq_of_agree hx hb ha.1,
+               rw [ha.1.2 x hx, ha.2.2 x hx, fixedB_eq_of_agree hx hb ha.1.1,
                  fixedB_eq_of_agree hx hb ha.2.1])
   | and _ _ ihl ihr =>
       intro x hx bound hb
@@ -388,7 +363,7 @@ theorem ESim.posTimeGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
       cases b with
       | false => cases a <;> cases a' <;> rfl
       | true =>
-          cases a <;> cases a' <;> simp only [EAtomAgree] at ha <;>
+          cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
             first
             | rfl
             | (rename_i G j G' j'
@@ -450,7 +425,7 @@ theorem ESim.negTimeGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
       cases b with
       | true => cases a <;> cases a' <;> rfl
       | false =>
-          cases a <;> cases a' <;> simp only [EAtomAgree] at ha <;>
+          cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
             first
             | rfl
             | (rename_i G j G' j'
@@ -503,169 +478,48 @@ theorem ESim.decidesB_eq {E : List TermMetaId} {Tm : List TimeMetaId} {φ φ' : 
   | and _ _ ihl ihr => simp only [decidesB, ihl, ihr]
   | or _ _ ihl ihr => simp only [decidesB, ihl, ihr]
   | allM s x hb ih =>
-      simp only [decidesB, ih, hb.negGuards_isSome x List.mem_cons_self [] (fun _ h => nomatch h)]
+      simp only [decidesB, ih,
+        ESim.negGuards_isSome hb x List.mem_cons_self [] (fun _ h => nomatch h)]
   | exM s x hb ih =>
-      simp only [decidesB, ih, hb.posGuards_isSome x List.mem_cons_self [] (fun _ h => nomatch h)]
+      simp only [decidesB, ih,
+        ESim.posGuards_isSome hb x List.mem_cons_self [] (fun _ h => nomatch h)]
   | allT i hb ih =>
       simp only [decidesB, ih,
-        hb.negTimeGuards_isSome i List.mem_cons_self [] (fun _ h => nomatch h)]
+        ESim.negTimeGuards_isSome hb i List.mem_cons_self [] (fun _ h => nomatch h)]
   | exT i hb ih =>
       simp only [decidesB, ih,
-        hb.posTimeGuards_isSome i List.mem_cons_self [] (fun _ h => nomatch h)]
+        ESim.posTimeGuards_isSome hb i List.mem_cons_self [] (fun _ h => nomatch h)]
 
 /-! ## Substitution and orientation -/
 
-theorem pathAgree_subst (arg : Sig.FunSym → Bool) {E : List TermMetaId}
-    {σ : TermMetaId → Sig.GTermPattern} (hE : ∀ x ∈ E, σ x = .metaVar x)
-    {L : List TermMetaId}
-    (P : Sig.GTermPattern) (hL : ∀ y ∈ P.metas, y ∈ L)
-    (hfree : ∀ y ∈ L, y ∉ E → ∀ x ∈ E, x ∉ (σ y).metas) :
-    PathAgree arg E P (P.subst σ) := by
-  intro x hx
+theorem evalPat_subst (arg : Sig.FunSym → Bool) {E : List TermMetaId}
+    {σ : TermMetaId → Sig.GTermPattern} (hE : ∀ x ∈ E, σ x = .metaVar x) (P : Sig.GTermPattern)
+    (hfree : ∀ y ∈ P.metas, y ∉ E → ∀ x ∈ E, x ∉ (σ y).metas) : EvalPat arg E P (P.subst σ) := by
+  refine ⟨listAgree_subst hE P hfree, fun x hx => ?_⟩
   refine (argwisePath?_subst_isSome arg (hE x hx) P fun y hy hyx => ?_).symm
   by_cases hyE : y ∈ E
   · rw [hE y hyE]
     simpa using Ne.symm hyx
-  · exact hfree y (hL y hy) hyE x hx
+  · exact hfree y hy hyE x hx
 
-/-- **A capture-free substitution gives a formula the evaluator reads alike**, where it fixes the
-bound variables of `E` and `T` and brings none of them in. -/
-theorem esim_subst (arg : Sig.FunSym → Bool) :
-    ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern}
-    {ρ : TimeMetaId → TimeMetaId} {E : List TermMetaId} {T : List TimeMetaId},
-    (∀ x ∈ E, σ x = .metaVar x) → (∀ u ∈ T, ρ u = u) →
-    (∀ y ∈ φ.freeTermMetas, y ∉ E → ∀ x ∈ E, x ∉ (σ y).metas) →
-    (∀ j ∈ φ.freeTimeMetas, j ∉ T → ρ j ∉ T) → φ.captureFree σ ρ = true →
-    ESim arg E T φ (φ.subst σ ρ)
-  | .tt, _, _, _, _, _, _, _, _, _ => .tt _ _
-  | .ff, _, _, _, _, _, _, _, _, _ => .ff _ _
-  | .atom b a, σ, ρ, E, T, hE, hT, hM, hI, _ => by
-      refine .atom b ?_
-      cases a with
-      | action A i =>
-          refine ⟨fun x hx => (actionPath?_subst_isSome arg (hE x hx) A fun y hy hyx => ?_).symm,
-            tAgree_rename hT fun h => hI i (by simp [NNFFormula.freeTimeMetas,
-              FormulaAtom.toTrace, TraceFormula.timeMetas]) h⟩
-          by_cases hyE : y ∈ E
-          · rw [hE y hyE]
-            simpa using Ne.symm hyx
-          · exact hM y hy hyE x hx
-      | mEq s t =>
-          have hM' : ∀ y ∈ s.metas ++ t.metas, y ∉ E → ∀ x ∈ E, x ∉ (σ y).metas := hM
-          exact ⟨listAgree_subst hE s (fun y hy => List.mem_append_left _ hy) hM',
-            listAgree_subst hE t (fun y hy => List.mem_append_right _ hy) hM',
-            pathAgree_subst arg hE s (fun y hy => List.mem_append_left _ hy) hM',
-            pathAgree_subst arg hE t (fun y hy => List.mem_append_right _ hy) hM'⟩
-      | tEq i j =>
-          refine .inl
-            ⟨tAgree_rename hT fun h => hI i ?_ h, tAgree_rename hT fun h => hI j ?_ h⟩ <;>
-            simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]
-      | tLt i j =>
-          refine ⟨tAgree_rename hT fun h => hI i ?_ h, tAgree_rename hT fun h => hI j ?_ h⟩ <;>
-            simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]
-  | .and l r, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true] at hc
-      exact .and
-        (esim_subst arg l hE hT (fun y hy => hM y (List.mem_append_left _ hy))
-          (fun j hj => hI j (List.mem_append_left _ hj)) hc.1)
-        (esim_subst arg r hE hT (fun y hy => hM y (List.mem_append_right _ hy))
-          (fun j hj => hI j (List.mem_append_right _ hj)) hc.2)
-  | .or l r, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true] at hc
-      exact .or
-        (esim_subst arg l hE hT (fun y hy => hM y (List.mem_append_left _ hy))
-          (fun j hj => hI j (List.mem_append_left _ hj)) hc.1)
-        (esim_subst arg r hE hT (fun y hy => hM y (List.mem_append_right _ hy))
-          (fun j hj => hI j (List.mem_append_right _ hj)) hc.2)
-  | .allM s x b, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-        decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hc
-      refine .allM s x (esim_subst arg b (shadowT_fix hE x) hT (fun y hy hyE x' hx' => ?_)
-        (fun j hj => hI j hj) hc.2)
-      have hyx : y ≠ x := fun h => hyE (h ▸ List.mem_cons_self)
-      have hyE' : y ∉ E := fun h => hyE (List.mem_cons_of_mem _ h)
-      unfold shadowT
-      simp only [hyx, ↓reduceIte]
-      rcases List.mem_cons.mp hx' with rfl | hx'
-      · have := (hc.1 y hy).resolve_left hyx
-        simpa using this
-      · exact hM y (by simp [NNFFormula.freeTermMetas, hy, hyx]) hyE' x' hx'
-  | .exM s x b, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-        decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hc
-      refine .exM s x (esim_subst arg b (shadowT_fix hE x) hT (fun y hy hyE x' hx' => ?_)
-        (fun j hj => hI j hj) hc.2)
-      have hyx : y ≠ x := fun h => hyE (h ▸ List.mem_cons_self)
-      have hyE' : y ∉ E := fun h => hyE (List.mem_cons_of_mem _ h)
-      unfold shadowT
-      simp only [hyx, ↓reduceIte]
-      rcases List.mem_cons.mp hx' with rfl | hx'
-      · have := (hc.1 y hy).resolve_left hyx
-        simpa using this
-      · exact hM y (by simp [NNFFormula.freeTermMetas, hy, hyx]) hyE' x' hx'
-  | .allT i b, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-        decide_eq_true_eq] at hc
-      refine .allT i (esim_subst arg b hE (shadowI_fix hT i) (fun y hy => hM y hy)
-        (fun j hj hjT => ?_) hc.2)
-      have hji : j ≠ i := fun h => hjT (h ▸ List.mem_cons_self)
-      have hjT' : j ∉ T := fun h => hjT (List.mem_cons_of_mem _ h)
-      unfold shadowI
-      simp only [hji, ↓reduceIte]
-      have h1 := hI j (by simp [NNFFormula.freeTimeMetas, hj, hji]) hjT'
-      have h2 := (hc.1 j hj).resolve_left hji
-      intro hm
-      rcases List.mem_cons.mp hm with h | h
-      · exact h2 h
-      · exact h1 h
-  | .exT i b, σ, ρ, E, T, hE, hT, hM, hI, hc => by
-      simp only [NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-        decide_eq_true_eq] at hc
-      refine .exT i (esim_subst arg b hE (shadowI_fix hT i) (fun y hy => hM y hy)
-        (fun j hj hjT => ?_) hc.2)
-      have hji : j ≠ i := fun h => hjT (h ▸ List.mem_cons_self)
-      have hjT' : j ∉ T := fun h => hjT (List.mem_cons_of_mem _ h)
-      unfold shadowI
-      simp only [hji, ↓reduceIte]
-      have h1 := hI j (by simp [NNFFormula.freeTimeMetas, hj, hji]) hjT'
-      have h2 := (hc.1 j hj).resolve_left hji
-      intro hm
-      rcases List.mem_cons.mp hm with h | h
-      · exact h2 h
-      · exact h1 h
+theorem evalAct_subst (arg : Sig.FunSym → Bool) {E : List TermMetaId}
+    {σ : TermMetaId → Sig.GTermPattern} (hE : ∀ x ∈ E, σ x = .metaVar x) (A : GActionPattern Sig)
+    (hfree : ∀ y ∈ A.metas, y ∉ E → ∀ x ∈ E, x ∉ (σ y).metas) : EvalAct arg E A (A.subst σ) := by
+  refine fun x hx => (actionPath?_subst_isSome arg (hE x hx) A fun y hy hyx => ?_).symm
+  by_cases hyE : y ∈ E
+  · rw [hE y hyE]
+    simpa using Ne.symm hyx
+  · exact hfree y hy hyE x hx
 
 /-- **A capture-free substitution keeps a formula one the evaluator decides.** -/
 theorem decidesB_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
     {ρ : TimeMetaId → TimeMetaId} (hc : φ.captureFree σ ρ = true) :
     decidesB T (φ.subst σ ρ) = decidesB T φ :=
-  ((esim_subst T.argwise φ (E := []) (T := []) nofun nofun (fun _ _ _ _ h => nomatch h)
-    (fun _ _ _ h => nomatch h) hc).decidesB_eq).symm
+  (ESim.decidesB_eq (fsim_subst_nil (evalAct_subst T.argwise) (evalPat_subst T.argwise) hc)).symm
 
-theorem EAtomAgree.refl (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : List TimeMetaId) :
-    ∀ a : FormulaAtom Sig, EAtomAgree arg E T a a
-  | .action _ _ => ⟨fun _ _ => rfl, TAgree.refl _ _⟩
-  | .mEq _ _ => ⟨ListAgree.refl _ _, ListAgree.refl _ _, fun _ _ => rfl, fun _ _ => rfl⟩
-  | .tEq _ _ => .inl ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-  | .tLt _ _ => ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-
-theorem esim_canonTEqAll (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : List TimeMetaId) :
-    ∀ φ : NNFFormula Sig, ESim arg E T φ (canonTEqAll φ)
-  | .tt => .tt _ _
-  | .ff => .ff _ _
-  | .atom b a => by
-      cases a with
-      | tEq i j =>
-          simp only [canonTEqAll, canonTEq]
-          split
-          · exact .atom b (.inr ⟨TAgree.refl _ _, TAgree.refl _ _⟩)
-          · exact .atom b (EAtomAgree.refl _ _ _ _)
-      | _ => exact .atom b (EAtomAgree.refl _ _ _ _)
-  | .and l r => .and (esim_canonTEqAll arg E T l) (esim_canonTEqAll arg E T r)
-  | .or l r => .or (esim_canonTEqAll arg E T l) (esim_canonTEqAll arg E T r)
-  | .allM s x b => .allM s x (esim_canonTEqAll arg (x :: E) T b)
-  | .exM s x b => .exM s x (esim_canonTEqAll arg (x :: E) T b)
-  | .allT i b => .allT i (esim_canonTEqAll arg E (i :: T) b)
-  | .exT i b => .exT i (esim_canonTEqAll arg E (i :: T) b)
+theorem esim_canonTEqAll (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : List TimeMetaId)
+    (φ : NNFFormula Sig) : ESim arg E T φ (canonTEqAll φ) :=
+  fsim_canonTEqAll (fun _ _ _ _ => rfl) (fun _ _ => ⟨ListAgree.refl _ _, fun _ _ => rfl⟩) E T φ
 
 /-! ## The normal form -/
 
@@ -697,38 +551,18 @@ theorem argwisePath?_normFree_isSome (arg : Sig.FunSym → Bool) (T : GTheory Si
     rw [argwisePath?_isSome_of_not_mem arg _ hxp,
       argwisePath?_isSome_of_not_mem arg _ fun hm => hxp (mem_metas_normFree T bound hm)]
 
-/-- **An atom in normal form is read by the witness evaluator as the atom is.** -/
-theorem eAtomAgree_toNormal (T : GTheory Sig) (bound : List TermMetaId) (Tm : List TimeMetaId) :
-    ∀ a : FormulaAtom Sig, EAtomAgree T.argwise bound Tm a (a.toNormal T bound)
-  | .action G _ => by
-      refine ⟨fun x hx => ?_, TAgree.refl _ _⟩
-      show (actionPath? T.argwise x G).isSome = (actionPath? T.argwise x (G.normFree T bound)).isSome
-      cases G with
-      | Fresh t | K t | KU t =>
-          simp only [GActionPattern.normFree, actionPath?_isSome]
-          exact (argwisePath?_normFree_isSome _ T bound hx t).symm
-      | ProtoAction a args =>
-          simp only [GActionPattern.normFree, actionPath?_isSome, List.any_map]
-          exact any_congr_mem fun t _ => (argwisePath?_normFree_isSome _ T bound hx t).symm
-  | .mEq l r => ⟨fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
-      fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
-      fun _ hx => (argwisePath?_normFree_isSome _ T bound hx l).symm,
-      fun _ hx => (argwisePath?_normFree_isSome _ T bound hx r).symm⟩
-  | .tEq _ _ => .inl ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-  | .tLt _ _ => ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-
 /-- **A formula in normal form is read by the witness evaluator as the formula is.** -/
-theorem esim_toNormal (T : GTheory Sig) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (Tm : List TimeMetaId),
-      ESim T.argwise bound Tm φ (φ.toNormal T bound)
-  | .tt, _, _ => .tt _ _
-  | .ff, _, _ => .ff _ _
-  | .atom b a, bound, Tm => .atom b (eAtomAgree_toNormal T bound Tm a)
-  | .and l r, bound, Tm => .and (esim_toNormal T l bound Tm) (esim_toNormal T r bound Tm)
-  | .or l r, bound, Tm => .or (esim_toNormal T l bound Tm) (esim_toNormal T r bound Tm)
-  | .allM s x f, bound, Tm => .allM s x (esim_toNormal T f (x :: bound) Tm)
-  | .exM s x f, bound, Tm => .exM s x (esim_toNormal T f (x :: bound) Tm)
-  | .allT i f, bound, Tm => .allT i (esim_toNormal T f bound (i :: Tm))
-  | .exT i f, bound, Tm => .exT i (esim_toNormal T f bound (i :: Tm))
+theorem esim_toNormal (T : GTheory Sig) (φ : NNFFormula Sig) (bound : List TermMetaId)
+    (Tm : List TimeMetaId) : ESim T.argwise bound Tm φ (φ.toNormal T bound) := by
+  refine fsim_toNormal T (fun bound G x hx => ?_) (fun bound p =>
+    ⟨fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
+      fun _ hx => (argwisePath?_normFree_isSome _ T bound hx p).symm⟩) φ bound Tm
+  cases G with
+  | Fresh t | K t | KU t =>
+      simp only [GActionPattern.normFree, actionPath?_isSome]
+      exact (argwisePath?_normFree_isSome _ T bound hx t).symm
+  | ProtoAction a args =>
+      simp only [GActionPattern.normFree, actionPath?_isSome, List.any_map]
+      exact any_congr_mem fun t _ => (argwisePath?_normFree_isSome _ T bound hx t).symm
 
 end Tamalean.Metatheory.Refutation.Search

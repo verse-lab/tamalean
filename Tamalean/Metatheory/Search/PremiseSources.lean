@@ -4,7 +4,7 @@ public import Tamalean.Metatheory.Search.Invariants
 public import Tamalean.Metatheory.Search.Invariant.Solved
 import Tamalean.Metatheory.Proof.Checker.RenameSound
 import Tamalean.Metatheory.Search.Invariant.Decompositions
-import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.GuardSim
 import Tamalean.Metatheory.Search.CaseParts
 import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
 import Tamalean.Metatheory.Search.NormalHeads

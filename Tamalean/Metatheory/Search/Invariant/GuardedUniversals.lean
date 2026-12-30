@@ -5,7 +5,6 @@ public import Tamalean.Metatheory.Search.Invariant.Shape
 import Tamalean.Metatheory.Proof.Constraints.Extending
 public import Tamalean.Metatheory.Search.Invariant.GuardSim
 public import Tamalean.Metatheory.Normalized.DestructorFreeSound
-import Tamalean.Metatheory.Search.Invariant.InstanceSim
 
 /-!
 # Every universal of a context the checker reaches is one the check decides

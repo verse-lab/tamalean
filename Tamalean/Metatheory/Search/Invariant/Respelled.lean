@@ -15,7 +15,7 @@ public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 public import Tamalean.Metatheory.Search.Invariant.BindersOccur
 public import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import Tamalean.Metatheory.Normalized.ConstraintEvalSound
-import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.GuardSim
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 import Tamalean.Metatheory.Normalized.NodeSound
 
@@ -354,30 +354,14 @@ theorem guardKind_normFree (T : GTheory Sig) (bound : List TermMetaId) (A : GAct
     guardKind (A.normFree T bound) = guardKind A := by
   cases A <;> rfl
 
-/-- **An atom in normal form agrees with the atom on the bound variables.** -/
-theorem atomAgree_toNormal (T : GTheory Sig) (bound : List TermMetaId) (Tm : List TimeMetaId) :
-    ∀ a : FormulaAtom Sig, AtomAgree bound Tm a (a.toNormal T bound)
-  | .action G _ => ⟨(guardKind_normFree T bound G).symm, listAgree_actionNormFree T bound G,
-      TAgree.refl _ _⟩
-  | .mEq _ _ => ⟨fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
-      fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm⟩
-  | .tEq _ _ => .inl ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-  | .tLt _ _ => ⟨TAgree.refl _ _, TAgree.refl _ _⟩
-
-/-- **A formula in normal form has the formula's skeleton, and its atoms agree on the bound
-variables**: the normal form keeps a bound variable where it stands. -/
+/-- **A formula in normal form has the formula's skeleton, and its atoms agree on what the check
+reads**: the normal form keeps a bound variable where it stands. -/
 theorem sim_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (Tm : List TimeMetaId),
-      Sim bound Tm φ (φ.toNormal T bound)
-  | .tt, _, _ => .tt _ _
-  | .ff, _, _ => .ff _ _
-  | .atom b a, bound, Tm => .atom b (atomAgree_toNormal T bound Tm a)
-  | .and l r, bound, Tm => .and (sim_toNormal T l bound Tm) (sim_toNormal T r bound Tm)
-  | .or l r, bound, Tm => .or (sim_toNormal T l bound Tm) (sim_toNormal T r bound Tm)
-  | .allM s x f, bound, Tm => .allM s x (sim_toNormal T f (x :: bound) Tm)
-  | .exM s x f, bound, Tm => .exM s x (sim_toNormal T f (x :: bound) Tm)
-  | .allT i f, bound, Tm => .allT i (sim_toNormal T f bound (i :: Tm))
-  | .exT i f, bound, Tm => .exT i (sim_toNormal T f bound (i :: Tm))
+      Sim bound Tm φ (φ.toNormal T bound) :=
+  fsim_toNormal T
+    (fun bound G => ⟨(guardKind_normFree T bound G).symm, listAgree_actionNormFree T bound G⟩)
+    (fun _ _ _ hu => (mem_metas_normFree_iff_of_bound T hu).symm)
 
 /-! ## Each field of the invariant, respelled -/
 
