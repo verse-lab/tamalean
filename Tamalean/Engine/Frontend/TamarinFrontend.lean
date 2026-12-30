@@ -141,10 +141,11 @@ Surface conventions:
   frontend declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the
   textbook attacker, as every model's are;
 * **a model over `additive-homomorphic-encryption`** gets what a model over
-  `diffie-hellman-additive` gets where a check of its criteria fails (its table's exempt slice and
-  the bridge alone), from its own table, and the tables of variants that table records at `henc`,
-  `hdec` and `hadd` (`SymbolNormalizer.variants`), without the theorems about them that
-  completeness reads (`emitCarrierLaws`);
+  `diffie-hellman-additive` gets where a check of its criteria fails, from its own table, but for
+  the criteria: its table, one theory with a group whose atoms merge, gets its slices as a theory
+  the model supplies does (below), so the model gets the built-in criteria; and it gets the tables
+  of variants that table records at `henc`, `hdec` and `hadd` (`SymbolNormalizer.variants`),
+  without the theorems about them that completeness reads (`emitCarrierLaws`);
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
   `Tamalean.Spec.Theory`, one of the model's theories.  A layer's equations join the model's own;
   any other `T` is the model's base theory, and the frontend finds its engine implementation

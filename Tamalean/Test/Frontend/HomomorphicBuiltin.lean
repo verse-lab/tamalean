@@ -17,10 +17,11 @@ meta import Tamalean.Metatheory.Theories
 * **The normal form**: the derived laws `henc(pzero, k) = hzero`,
   `hneg(henc(x, k)) = henc(pneg(x), k)` and `hdec(hzero, s) = pzero`, decryption of a sum, and
   two terms that stay apart.
-* **What the model gets**: as over `diffie-hellman-additive`, its table's exempt slice of the
-  redundancy criteria (the frontend says why in an info), the sources of the exposure analysis,
-  and the bridge from the textbook attacker; and the tables of variants its table records at
-  `henc` and `hdec`; in the search, the moves of the plaintext group and the split at `hpk`.
+* **What the model gets**: the built-in redundancy criteria from its table's slices (decryption
+  over the plaintexts' group, the public key and the ciphertexts' merged group), the sources of
+  the exposure analysis, and the bridge from the textbook attacker; and the tables of variants
+  its table records at `henc` and `hdec`; in the search, the moves of the plaintext group and the
+  split at `hpk`.
 * **The rejections**: a symbol of the theory in an equation, and a second equational builtin.
 * **The `.spthy` reader** reads the builtin, and `certify_all_traces` proves the file's lemma.
 -/
@@ -32,9 +33,6 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.HomomorphicBuiltin
 
-/--
-info: tamarin_theory: `registry` is over `additive-homomorphic-encryption` whose theory at `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory`'s table parts say (`TableParts`): its entries at `hdec`, `hadd`, `hneg` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory He
 builtins: additive-homomorphic-encryption, symmetric-encryption
@@ -179,11 +177,11 @@ private def run (ctx : Ctx protocolSig) : String :=
 
 end He
 
+/-- Its table's slices have an order closure, so the model gets the built-in criteria. -/
+example : He.registrySlices.order.isSome = true := rfl
+
 /-! ## The ground equations' path -/
 
-/--
-info: tamarin_theory: `registry` is over `additive-homomorphic-encryption` whose theory at `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory`'s table parts say (`TableParts`): its entries at `hdec`, `hadd`, `hneg` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory HeSign
 builtins: additive-homomorphic-encryption, signing
@@ -216,9 +214,6 @@ end
 
 /-! ## The `.spthy` reader, and a lemma over every trace -/
 
-/--
-info: tamarin_theory: `registry` is over `additive-homomorphic-encryption` whose theory at `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory`'s table parts say (`TableParts`): its entries at `hdec`, `hadd`, `hneg` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
--/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/homomorphic_builtin.spthy"
 

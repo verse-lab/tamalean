@@ -32,7 +32,8 @@ namespace Tamalean.Test.Redundancy.HEncDec
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Theories.Group (groupSymbols mergedSymbols deductionM)
-open Tamalean.Test.Theories.HEncGroup (theory laws perSymbol decRules)
+open Tamalean.Test.Theories.HEncGroup (theory)
+open Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption (laws perSymbol decRules)
 
 theorem lookup_hpk {TSig : GTermSignature} (S : Tamalean.Test.Theories.HEncGroup.Symbols TSig) :
     (perSymbol S).lookup S.hpk = some .kept :=
