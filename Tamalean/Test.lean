@@ -47,6 +47,7 @@ public import Tamalean.Test.Frontend.Restating
 public import Tamalean.Test.Frontend.Signature
 public import Tamalean.Test.Frontend.SpecialFacts
 public import Tamalean.Test.Frontend.SymbolEquality
+public import Tamalean.Test.Frontend.TableMoves
 public import Tamalean.Test.Frontend.TablePartsCited
 public import Tamalean.Test.Frontend.UnboundVariables
 public import Tamalean.Test.Frontend.WithTheories
@@ -206,6 +207,7 @@ public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.XorTheory
 public import Tamalean.Test.Theories.SumMonoid
 public import Tamalean.Test.Theories.SumRule
+public import Tamalean.Test.Theories.NoMoves
 public import Tamalean.Metatheory.Theories.Multiset.LeafAttr
 
 /-!

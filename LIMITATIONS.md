@@ -1731,8 +1731,17 @@ A theory a model supplies (`with_theories`) can describe its normalizer as a tab
 primitives (`SymbolNormalizer`, `Tamalean/Engine/Theory/SymbolNormalizer.lean`), whose laws
 `symbol_normalizer_laws` proves from the table (`LawfulSymbolNormalizer.ofShapes`,
 `Tamalean/Metatheory/Theories/SymbolNormalizer/Shapes.lean`). What the primitives cannot say needs a
-proof of its own (`MergeForm.rule`, `MergeForm.fn`, `RootForm.fn`, or a `LawfulSymbolNormalizer`
-proof written by hand):
+proof of its own (`MergeForm.rule`, or a `LawfulSymbolNormalizer` proof written by hand):
+
+- **Every entry gives its symbol search moves**, computed from the entry: a group's record or a
+  table of variants, or none needed (kept, AC only). The frontend rejects a model whose base
+  theory's table has an entry that gives none, with an error that names the symbol, the entry and
+  why (`SymbolNormalizer.withoutMoves`): a merge or rules at the root given by a function
+  (`MergeForm.fn`, `RootForm.fn`), which have no patterns to compute moves from, though such a
+  table can have its laws; and an entry whose mechanism the kernel's checks refuse, such as a merge
+  by a rule that fails `ruleMergeOk` (below). A group without a merge whose inverse and unit are
+  not the table's has no laws, so no lawful table has one
+  (`Tamalean/Test/Frontend/TableMoves.lean`).
 
 - **Exponentiation** (`RootForm.action`) is a binary symbol whose second argument is the exponent,
   with an absorbing base; its product is a group's without a merge or a ring's; it distributes only

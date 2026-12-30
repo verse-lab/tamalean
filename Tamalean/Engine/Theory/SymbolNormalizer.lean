@@ -36,10 +36,12 @@ any order.  Each symbol of the theory is
   over an AC symbol with the unit `n` (`actionTop`), as Diffie–Hellman's exponentiation.
 
 Where patterns cannot say it, a merge or a rule at the root is a function (`MergeForm.fn`,
-`RootForm.fn`).  Matching is syntactic (`matchPat`).  An entry stands for equations besides AC
-(`SymbolNorm.equations`; the table's, `SymbolNormalizer.equations`).  `SymbolNormalizer.ofEquations`
-reads a table off a theory's equations, each oriented left to right, and lists those of no
-recognized shape: a symbol is AC with its unit and merge, has rules at the root, or is kept.
+`RootForm.fn`); such an entry gives its symbol no search moves, so the frontend rejects a model over
+a table with one (`SymbolNormalizer.withoutMoves`).  Matching is syntactic (`matchPat`).  An entry
+stands for equations besides AC (`SymbolNorm.equations`; the table's,
+`SymbolNormalizer.equations`).  `SymbolNormalizer.ofEquations` reads a table off a theory's
+equations, each oriented left to right, and lists those of no recognized shape: a symbol is AC with
+its unit and merge, has rules at the root, or is kept.
 
 `SymbolNormalizer.top` is the normalizing constructor.  The proofs that it is certified and has the
 laws `NormalizedEquationalTheory` asks are in `Tamalean/Metatheory/Theories/SymbolNormalizer/`.

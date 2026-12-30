@@ -41,6 +41,11 @@ An action (`RootForm.action`) gives its symbol Tamarin's variants of exponentiat
 (`actionTable`), with a ring's zero exponent and a base at the AC symbol it distributes over
 (`actionTableOf`, `actionVariants`), whose laws are proved once for every table too
 (`Tamalean/Metatheory/Theories/SymbolNormalizer/ActionVariants.lean`).
+
+Every entry must give its symbol search moves: a group's record, a table of variants, or none
+needed (kept, AC only).  `withoutMoves` lists the entries whose computed mechanism does not exist,
+as a merge or rules at the root given by a function, or a rule that fails the kernel's checks; the
+frontend rejects a model whose base theory's table has one.
 -/
 
 @[expose] public section
@@ -537,6 +542,61 @@ def actionVariants : List (SymbolVariants TSig) :=
           some (actionTableOf e.1 X n over)
         else none
     | _ => none
+
+/-! ## Every entry gives its symbol search moves -/
+
+/-- **The symbols the table gives search moves**, by the mechanisms computed from their entries: a
+kept symbol is taken apart, an AC-only one is a union (`unions`), a group's product and inverse
+have its record (`groups`), and a symbol with a table of variants is split on it (`variants`,
+`actionVariants`). -/
+def moved : List TSig.FunSym :=
+  P.entries.filterMap (fun e => if e.2 matches .kept then some e.1 else none) ++ P.unions ++
+    P.groups.flatMap (fun G => G.op :: G.inv.toList) ++
+    (P.variants ++ P.actionVariants).map (·.sym)
+
+/-- A merge, in words. -/
+def mergeWords (name : TSig.FunSym → String) : Option (MergeForm TSig) → String
+  | none => ""
+  | some (.linear g _ _ _ _) => s!" and a linear merge into `{name g}`"
+  | some .cancel => " and equal atoms cancelling"
+  | some (.rule _) => " and a merge by a rule"
+  | some (.fn _) => " and a merge given by a function"
+
+/-- An entry, in words. -/
+def entryWords (name : TSig.FunSym → String) : SymbolNorm TSig → String
+  | .kept => "kept"
+  | .ac u m => s!"AC with the unit `{name u}`{mergeWords name m}"
+  | .acOnly => "AC only"
+  | .group i u m =>
+      s!"a group with the inverse `{name i}` and the unit `{name u}`{mergeWords name m}"
+  | .inverse m _ => s!"the inverse of `{name m}`"
+  | .ring a _ _ o => s!"a ring's product with the unit `{name o}` over `{name a}`"
+  | .root (.rules _) => "rules at the root"
+  | .root (.fn _) => "rules at the root given by a function"
+  | .root (.action _ n _) => s!"an action with the absorbing base `{name n}`"
+
+/-- Why an entry outside `moved` gives its symbol no search moves, by what its kind needs. -/
+def noMovesWhy : SymbolNorm TSig → String
+  | .ac _ (some (.fn _)) | .root (.fn _) =>
+      "a function has no patterns to build cases of variants from"
+  | .ac _ _ => "the table records no group at it, and its merge has no cases of variants \
+      (`SymbolNormalizer.mergeCases`) or its table names a symbol outside the theory"
+  | .group _ _ _ => "the table records a group only without a merge, with its inverse and a kept \
+      unit, or with a linear merge without `one`"
+  | .inverse _ _ => "the table records no group with it as the inverse"
+  | .root (.rules _) => "they fail the kernel's checks for a table of variants \
+      (`SymbolNormalizer.rootTable?`)"
+  | .root (.action _ _ _) => "its exponents, its absorbing base or the symbol it distributes over \
+      are not the table's (`SymbolNormalizer.actionVariants`)"
+  | _ => "its table names a symbol outside the theory"
+
+/-- **The entries that give their symbols no search moves** (outside `moved`), each in words: its
+symbol, the entry, and why. -/
+def withoutMoves (name : TSig.FunSym → String) : List String :=
+  let ms := P.moved
+  P.entries.filterMap fun e =>
+    if ms.contains e.1 then none
+    else some s!"`{name e.1}`, {entryWords name e.2}: {noMovesWhy e.2}"
 
 end SymbolNormalizer
 
