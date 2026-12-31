@@ -32,7 +32,7 @@ that every rule that reads `KD` is one normal deduction's elimination covers (`r
 the carrier's commutative symbols are the group's, fresh names' check of the rules
 (`FreshNames.constructOkB`), and those of the carrier's construction laws (`groupSymbolsB`,
 `DestructorRules.rhsConstructorB`). -/
-def okB (M : OverTheory registry S) : Bool :=
+def okB (M : OverTheory Spec.Theories.DHGroup.theory registry S) : Bool :=
   CommutativeDeconstruction.okB registry && multRestrictedB S registry &&
     symbolsOkB S M.normal.inT &&
     registry.rules.all (NormalDeduction.readerOkB registry M.normal.inT) &&
@@ -40,7 +40,7 @@ def okB (M : OverTheory registry S) : Bool :=
     groupSymbolsB S && M.layer.rhsConstructorB
 
 /-- The checks the model fails, in words, in the order the criteria's requirements read them. -/
-def failures (M : OverTheory registry S) : List String :=
+def failures (M : OverTheory Spec.Theories.DHGroup.theory registry S) : List String :=
   let unrestricted := unrestrictedRules S registry
   let readers := (registry.rules.filter fun lr =>
     !NormalDeduction.readerOkB registry M.normal.inT lr).map (·.name)
@@ -61,9 +61,10 @@ def failures (M : OverTheory registry S) : List String :=
     else [freshFailure registry])
 
 /-- **The check of the destructions** for the DH table of heads (`chainReadersB`). -/
-def strongerB (M : OverTheory registry S) : Bool := chainReadersB S registry M.normal.inT
+def strongerB (M : OverTheory Spec.Theories.DHGroup.theory registry S) : Bool :=
+  chainReadersB S registry M.normal.inT
 
-variable {M : OverTheory registry S} (h : okB M = true)
+variable {M : OverTheory Spec.Theories.DHGroup.theory registry S} (h : okB M = true)
 
 /-- Normal deduction's requirements, from the check. -/
 def requirements : DeductionRequirements registry S where
@@ -97,9 +98,10 @@ def chained (hc : strongerB M = true) (heads : List (TransparentHead registry)) 
 of heads where the model passes the check of the destructions (`chainReadersB`). -/
 instance criteria : TheoryCriteria Spec.Theories.DHGroup.theory where
   okB := okB
-  enabled _ h heads := ⟨order h heads, fresh h⟩
+  enabled _ h _ heads := ⟨order h heads, fresh h⟩
+  upTo _ h := ⟨(order h []).deduction, (order h []).commutative⟩
   strongerB := strongerB
-  stronger _ h hc heads := chained h hc heads
+  stronger _ h _ hc heads := chained h hc heads
   failures := failures
 
 end Tamalean.Metatheory.Theories.DHGroup

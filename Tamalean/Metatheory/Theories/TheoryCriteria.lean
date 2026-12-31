@@ -26,55 +26,75 @@ open Tamalean.Metatheory Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **A model over a theory, as the frontend makes it**: its carrier is the theory's rewrite theory
+/-- **A model over the theory `T`, as the frontend makes it**: `T`'s symbols in the model's
+signature (`embedding`, at which `T`'s symbols are `S`), and a carrier that is `T`'s rewrite theory
 with the layer of the model's equations on it, with normal construction's requirements and the
 merges' facts. -/
-structure OverTheory {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+structure OverTheory (T : Theory) {Symbols : GTermSignature → Type}
+    [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols]
     (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) where
+  embedding : SigMap (Decl.sig T.decls FASig.none) Sig
+  symbols : TheoryImpl.symbolsIn (T := T) embedding = S
   layer : DestructorRules Sig.toGTermSignature
   disjoint : layer.DisjointFrom (NormalizedEquationalTheory.rtheory S)
   carrier : registry.theory = NormalizedEquationalTheory.carrier S layer disjoint
   normal : NormalConstruction.Requirements registry
   merges : MergeFacts registry
 
-/-- **The criteria a theory enables at a model**, each with its proof: normal deduction with
-deconstruction before construction (`order`), and fresh names (`fresh`).  Normal deduction's
-requirements say at which symbols an admitted deconstruction rewrites (`rewrites`), where the
-criteria close a deconstruction that concludes its own application. -/
+/-- **The criteria a theory enables at a model**, each with its proof: all of the built-in
+criteria, from normal deduction with deconstruction before construction (`order`) and fresh names
+(`fresh`).  Normal deduction's requirements say at which symbols an admitted deconstruction
+rewrites (`rewrites`), where the criteria close a deconstruction that concludes its own
+application. -/
 structure Enabled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) where
   order : DeductionOrder.Requirements registry heads
   fresh : DeductionOrder.FreshRequirements registry order.deduction.deduction
 
+/-- **The criteria up to the commutative criterion**, for a theory that proves no order closure at
+a model: from normal deduction's requirements and the commutative criterion's. -/
+structure UpToCommutative (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
+  deduction : NormalDeduction.Requirements registry
+  commutative : CommutativeDeconstruction.Requirements registry
+
 /-- **The criteria a theory enables**, with a proof for each: at a model over the theory `T` that
-passes its check (`okB`), the requirements of the built-in criteria (`enabled`); where the model
-passes a second check too (`strongerB`), stronger ones (`stronger`).  `failures` names, for the
-message, the checks a model fails. -/
+passes its check (`okB`), the requirements of all of the built-in criteria where it passes `fullB`
+too (`enabled`), else those up to the commutative criterion (`upTo`); where the model passes a
+second check too (`strongerB`), stronger ones (`stronger`).  `failures` names, for the message,
+the checks a model fails. -/
 class TheoryCriteria (T : Theory) {Symbols : outParam (GTermSignature → Type)}
     [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols] where
   /-- what the criteria ask of the model, decided by the kernel there -/
   okB {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} : OverTheory registry S → Bool
-  /-- the requirements of the criteria it enables there -/
+    [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} : OverTheory T registry S → Bool
+  /-- whether the model gets all of the built-in criteria -/
+  fullB {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} :
+    OverTheory T registry S → Bool := fun _ => true
+  /-- the requirements of all of the built-in criteria there -/
   enabled {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
-    (M : OverTheory registry S) : okB M = true → (heads : List (TransparentHead registry)) →
-      Enabled registry heads
+    (M : OverTheory T registry S) : okB M = true → fullB M = true →
+      (heads : List (TransparentHead registry)) → Enabled registry heads
+  /-- the requirements of those up to the commutative criterion there -/
+  upTo {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
+    (M : OverTheory T registry S) : okB M = true → UpToCommutative registry
   /-- what stronger requirements ask of the model on top -/
   strongerB {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} :
-    OverTheory registry S → Bool := fun _ => false
+    OverTheory T registry S → Bool := fun _ => false
   /-- the stronger requirements -/
   stronger {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
-    (M : OverTheory registry S) : okB M = true → strongerB M = true →
+    (M : OverTheory T registry S) : okB M = true → fullB M = true → strongerB M = true →
       (heads : List (TransparentHead registry)) → Enabled registry heads :=
-    fun h _ heads => enabled M h heads
+    fun h hf _ heads => enabled M h hf heads
   /-- the checks of `okB` the model fails, in words -/
   failures {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} :
-    OverTheory registry S → List String := fun _ => []
+    OverTheory T registry S → List String := fun _ => []
 
 /-- Names in backquotes, for a message. -/
 def quoteNames (names : List String) : String :=

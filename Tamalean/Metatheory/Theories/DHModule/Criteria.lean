@@ -28,7 +28,7 @@ construction (`DeductionRequirements`), that the theory's symbols are the module
 (`DeductionRequirements.symbolsOkB`), and those of the carrier's construction laws: the module's
 symbols are constructors (`symbolsConstructorsB`), and the layer's right-hand sides at
 constructors are ground (`DestructorRules.rhsConstructorB`). -/
-def okB (M : OverTheory registry S) : Bool :=
+def okB (M : OverTheory Spec.Theories.DHModule.theory registry S) : Bool :=
   registry.rules.all (NormalDeduction.readerOkB registry M.normal.inT) &&
     (notFollows S).all (fun p => (M.normal.inT p.1 && decide (0 < Sig.funArity p.1)) &&
       (M.normal.inT p.2 && decide (0 < Sig.funArity p.2))) &&
@@ -37,7 +37,7 @@ def okB (M : OverTheory registry S) : Bool :=
     Sig.funSymbols.all (fun g => M.normal.inT g == decide (g ∈ modSymbols S)) &&
     symbolsConstructorsB S && M.layer.rhsConstructorB
 
-variable {M : OverTheory registry S} (h : okB M = true)
+variable {M : OverTheory Spec.Theories.DHModule.theory registry S} (h : okB M = true)
 
 /-- The criteria's requirements, from the check. -/
 def requirements : DeductionRequirements registry S where
@@ -56,8 +56,13 @@ theorem constructionLaws : registry.theory.ConstructionLaws := by
 /-- **The criteria the module enables**, at a model that passes its check. -/
 instance criteria : TheoryCriteria Spec.Theories.DHModule.theory where
   okB := okB
-  enabled M h heads := (requirements h).enabledOfCheck
+  enabled M h _ heads := (requirements h).enabledOfCheck
     ⟨_, M.carrier, (table_overAll _).withDestructors _ _ _⟩ heads
     (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2) (constructionLaws h)
+  upTo M h :=
+    let E := (requirements h).enabledOfCheck
+      ⟨_, M.carrier, (table_overAll _).withDestructors _ _ _⟩ []
+      (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2) (constructionLaws h)
+    ⟨E.order.deduction, E.order.commutative⟩
 
 end Tamalean.Metatheory.Theories.DHModule
