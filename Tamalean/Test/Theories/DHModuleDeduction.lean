@@ -245,8 +245,8 @@ info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axi
 #guard_msgs in
 #print axioms constructionLaws
 
-/-! The frontend declares the criteria for the model (`registryModuleRequirements`), and `certify`
-proves its agreement lemma over the traces they keep. -/
+/-! The frontend declares the criteria the module enables for the model (`DHModule.criteria`), and
+`certify` proves its agreement lemma over the traces they keep. -/
 
 example : HasRedundancyCriteria registry := inferInstance
 
