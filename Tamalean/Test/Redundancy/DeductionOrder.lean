@@ -66,19 +66,22 @@ namespace Echo
 
 open DhEcho
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev transparent := transparentTerm registry [registryPairingHead]
 
-/-- **The requirements**, as the frontend emits them: normal deduction's, the commutative
+/-- **The requirements**, as the theory gives them: normal deduction's, the commutative
 criterion's, and that the carrier's commutative symbols are the group's, which the kernel
 decides; with the Diffie–Hellman table of heads, whose check of the destructions the kernel
 decides too, for the impossible-chain closer (`ImpossibleChain`). -/
 example : registryDeductionOrder =
-    (registryNormalDeduction.order registryCommutative (by decide +kernel)
+    (requirements.order ⟨by decide +kernel⟩ (by decide +kernel)
       [registryPairingHead]).withChains
-      (registryNormalDeduction.chainHeads (by decide +kernel)
+      (requirements.chainHeads (by decide +kernel)
         (Tamalean.Metatheory.Theories.DHGroup.headsLaw_withDestructors _ _ _ _)) :=
   rfl
 
@@ -87,13 +90,13 @@ before construction, here with fresh names in the same criterion (`DeductionFres
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -125,7 +128,7 @@ def echoed : GDetailedTrace S := registry.traceOf
 /-- It is a trace that meets normal deduction, but not the criterion: it receives `'g'^~a` after
 building it. -/
 example : (registry.replayFrom initialState echoed).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests echoed ∧
+    normalDeduction requirements.tests echoed ∧
     ¬ DeconstructionFirst transparent registry.theory.argwise echoed := by decide +kernel
 
 private theorem echoed_valid : registry.ValidTrace echoed :=
@@ -160,7 +163,7 @@ private def hidden : GDetailedTrace S := registry.traceOf
 
 /-- It is a trace that meets the criteria with normal deduction, but not this one. -/
 example : (registry.replayFrom initialState hidden).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests hidden ∧ MergedBy GFact.isKU hidden ∧
+    normalDeduction requirements.tests hidden ∧ MergedBy GFact.isKU hidden ∧
     MergedBy GFact.isKD hidden ∧
     ¬ DeconstructionFirst transparent registry.theory.argwise hidden := by decide +kernel
 
@@ -169,10 +172,10 @@ built: the requirements' `eliminate` reads the block the closure's statement cho
 kernel does not evaluate. -/
 def eliminated (dt : GDetailedTrace S) : GDetailedTrace S :=
   DeconstructionFirst.coerceKnown transparent
-    (DeductionOrder.simulateWith registry false registryNormalDeduction.tests.inT
-      registryNormalDeduction.tests.notFollows registryDeductionOrder.closure.forbidden
+    (DeductionOrder.simulateWith registry false requirements.tests.inT
+      requirements.tests.notFollows registryDeductionOrder.closure.forbidden
       (Tamalean.Metatheory.Theories.DHGroup.orderBlock registry [registryPairingHead]
-        registryNormalDeduction.constructors) dt)
+        requirements.constructors) dt)
 
 /-- **The criterion's own elimination rebuilds the pair, and coerces none**: `d_inv_0` of the
 received inverse gives `KD(<~n, ~m>)`, both projections and a `coerce` of each name give the
@@ -189,7 +192,7 @@ example : (registry.replayFrom initialState (eliminated hidden)).isSome =
     (eliminated hidden).kuFreeLabels = hidden.kuFreeLabels ∧
     DeconstructionFirst transparent registry.theory.argwise
       (eliminated hidden) ∧
-    normalDeduction registryNormalDeduction.tests (eliminated hidden) ∧
+    normalDeduction requirements.tests (eliminated hidden) ∧
     (eliminated hidden).all
       (fun st => !transparentCoerce registry [registryPairingHead] st) = true := by
   decide +kernel

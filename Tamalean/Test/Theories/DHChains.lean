@@ -64,6 +64,9 @@ namespace Chains
 
 open DhChains
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev P := S.GTermPattern
 abbrev T := registry.theory
@@ -150,7 +153,7 @@ example : chainMayReach T H [⟨0⟩] (expP (invP (hP (mv 1))) (mv 0)) Fun.h = t
 
 /-- **The model's destructions pass**: `kd_dec` reads `enc(w(?0), ?1)` and concludes `?0`, two
 argument-wise levels down; the rule one level down reads `w(?0)`. -/
-example : chainReadersB theorySymbols registry registryNormalDeduction.normal.inT = true := by
+example : chainReadersB theorySymbols registry requirements.normal.inT = true := by
   decide +kernel
 
 /-- A destruction that concludes the exponent of what it reads. -/
@@ -167,33 +170,33 @@ private def exponentRule : GLawfulProtocolRule S where
 /-- **It fails the check**: an instance concludes `~y` from `KD(h('g'^~y))`.  The check of the
 criterion's elimination accepts it, as the conclusion is among its `KU` premises. -/
 example : chainReaderOkB theorySymbols (withRule registry exponentRule)
-      registryNormalDeduction.normal.inT exponentRule = false ∧
+      requirements.normal.inT exponentRule = false ∧
     NormalDeduction.readerOkB (withRule registry exponentRule)
-      registryNormalDeduction.normal.inT exponentRule = true := by
+      requirements.normal.inT exponentRule = true := by
   decide +kernel
 
 /-! ### The law on the model's traces -/
 
 /-- **The closedness law on the model's traces** that meet normal deduction. -/
 theorem chainEnd {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
-    (hn : normalDeduction registryNormalDeduction.tests dt)
+    (hn : normalDeduction requirements.tests dt)
     {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat} (hpath : DeconPath dt π i k j l)
     {o t : S.GTerm} (ho : dt.conclusion? i k = some (.KD o))
     (ht : dt.premise? j l = some (.KD t)) : ChainEnd theorySymbols o t :=
-  chainEnd_of_deconPath registryNormalDeduction (by decide +kernel) htr hn hpath ho ht
+  chainEnd_of_deconPath requirements (by decide +kernel) htr hn hpath ho ht
 
 /-- The valuation of `?0` and `?1` at the names `~x` and `~y`. -/
 def names (x y : Nat) : S.TermValuation := fun m => .fresh (if m.val = 0 then x else y)
 
 /-- **No chain from `'g'^(~x*~y)` on the model's traces ends at a product.** -/
 theorem no_product {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
-    (hn : normalDeduction registryNormalDeduction.tests dt)
+    (hn : normalDeduction requirements.tests dt)
     {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat} (hpath : DeconPath dt π i k j l)
     (x y : Nat) (bs : List S.GTerm)
     (ho : dt.conclusion? i k =
       some (.KD (T.normTerm ((expP g (multP (mv 0) (mv 1))).eval (names x y)))))
     (ht : dt.premise? j l = some (.KD (.func Fun.mult bs))) : False :=
-  chainMayReach_sound registryNormalDeduction (by decide +kernel) headsLaw htr hn
+  chainMayReach_sound requirements (by decide +kernel) headsLaw htr hn
     (atoms := [⟨0⟩, ⟨1⟩]) (fun _ _ => .inl (by rw [names, registry.theory.atomsFixed.1]; trivial))
     (by decide +kernel) hpath ho ht
 
@@ -232,7 +235,9 @@ open Tamalean.Examples.DH in
 /-- **The signed Diffie–Hellman example**: its carrier, with the signature check as a ground
 equation, has the table's law, and its destructions pass the check. -/
 example : (heads Dh.theorySymbols).Law Dh.registry.theory ∧
-    chainReadersB Dh.theorySymbols Dh.registry Dh.registryNormalDeduction.normal.inT = true :=
+    chainReadersB Dh.theorySymbols Dh.registry
+      (Tamalean.Metatheory.Theories.DHGroup.requirements Dh.registryTheoryCriteriaOk).normal.inT =
+      true :=
   ⟨headsLaw_withDestructors _ _ _ _, by decide +kernel⟩
 
 /-! ## Open and accessible positions -/

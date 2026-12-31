@@ -116,6 +116,9 @@ namespace DhCase
 
 open DhPairLeak
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -134,7 +137,7 @@ construction with fresh names (`Tamalean/Test/Redundancy/DeductionOrder.lean`,
 `Tamalean/Test/Redundancy/DeductionFresh.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
@@ -143,7 +146,7 @@ example (dt : GDetailedTrace S) :
         freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -385,6 +388,9 @@ namespace XorCase
 
 open XorPairLeak
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -395,7 +401,7 @@ example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧

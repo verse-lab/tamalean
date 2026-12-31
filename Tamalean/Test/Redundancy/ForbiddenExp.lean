@@ -49,6 +49,9 @@ namespace Reveal
 
 open DhReveal
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -58,7 +61,7 @@ forbidden exponentiation. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead])
@@ -66,7 +69,7 @@ example (dt : GDetailedTrace S) :
         freshNamesCriterion dt ∧
         GroupSplit.criterion (splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (forbiddenExp theorySymbols registryNormalDeduction.tests.inT) dt :=
+          (forbiddenExp theorySymbols requirements.tests.inT) dt :=
   Builtin.nonRedundant_iff
 
 /-- The model's criteria have the forbidden pattern `forbiddenExp`, the last. -/
@@ -100,13 +103,13 @@ example : gb = nf (.func Fun.exp [g, b]) := by decide +kernel
 /-- It is a trace that meets the criteria up to the product split, but has a forbidden
 exponentiation. -/
 example : (registry.replayFrom initialState raised).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests raised ∧
+    normalDeduction requirements.tests raised ∧
     DeconstructionFirst (transparentTerm registry [registryPairingHead]) registry.theory.argwise
       raised ∧
     freshNamesCriterion raised ∧
     GroupSplit.criterion (splitGroups registry theorySymbols) raised ∧
     ¬ ForbiddenDeconstruction.criterion
-      (forbiddenExp theorySymbols registryNormalDeduction.tests.inT) raised := by
+      (forbiddenExp theorySymbols requirements.tests.inT) raised := by
   decide +kernel
 
 private theorem raised_valid : registry.ValidTrace raised :=

@@ -17,7 +17,7 @@ argument, and its elimination swaps such a step into the rule at the first.
 Two models, one per theory, each leak two fresh names, which the attacker combines by the rule at
 the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is checked here, for both:
 
-* the requirements the frontend has the kernel decide (`registryCommutative`): the carrier
+* the requirements the kernel decides (`CommutativeDeconstruction.Requirements`): the carrier
   records the symbol as commutative, and the model has the rule at its first argument; the
   criteria are the built-in ones (with normal deduction, for the model over xor) with this one on
   top, and the pattern `kdSecondArgument`;
@@ -82,6 +82,9 @@ namespace XorCase
 
 open XorPairs
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -94,7 +97,7 @@ deconstruction before construction with fresh names on top… -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
@@ -227,14 +230,17 @@ example : (CommutativeDeconstruction.eliminate registry dt).kuFreeLabels = dt.ku
 example : secondArgument [Fun.mult] (CommutativeDeconstruction.eliminate registry dt) = 0 := by
   decide +kernel
 
+/-- The commutative criterion's requirements, which the kernel decides. -/
+theorem commutative : CommutativeDeconstruction.Requirements registry := ⟨by decide +kernel⟩
+
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
 theorem eliminate_dt : registry.ValidTrace (CommutativeDeconstruction.eliminate registry dt) ∧
     CommutativeDeconstruction.criterion registry (CommutativeDeconstruction.eliminate registry dt) :=
-  ⟨CommutativeDeconstruction.eliminate_valid registryCommutative dt_valid,
-    CommutativeDeconstruction.eliminate_criterion registryCommutative⟩
+  ⟨CommutativeDeconstruction.eliminate_valid commutative dt_valid,
+    CommutativeDeconstruction.eliminate_criterion commutative⟩
 
 private def mult1Ctx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S Fun.mult 1 (by decide)) fun m => .metaVar m)]
