@@ -139,6 +139,7 @@ import Tamalean.Metatheory.Theory.DestructorMatchSound
 import Tamalean.Metatheory.Proof.Matching.Determinacy
 import Tamalean.Metatheory.Theory.TermOrderSound
 import Tamalean.Metatheory.Proof.Leaves.Attr
+import Tamalean.Metatheory.Theories.TableCriteria
 meta import Tamalean.Metatheory.Proof.Checker.RenameSound
 meta import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 meta import Tamalean.Metatheory.Search.Invariant.SidesRecorded

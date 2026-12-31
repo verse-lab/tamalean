@@ -131,7 +131,7 @@ Surface conventions:
   from the module's layer-atom law.  It gets the criteria the module states it enables
   (`TheoryCriteria`, from the module's closures), with the module's check, which the kernel
   decides here (`emitTheoryCriteria`), so `certify` proves its lemmas over the traces they keep;
-  where the check fails, its table's exempt slice (`emitTheoryParts`; its theory
+  where the check fails, its table's exempt slice (`emitTableCriteria`; its theory
   passes none of the kernel's checks, as its table parts proved once say, `TableParts`); no source
   table (the chains of the theory's deconstructions do not end over every trace); no tables of
   variants at the module's symbols (the carrier records none, so the search compares normal forms
@@ -156,7 +156,7 @@ Surface conventions:
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
   tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Each theory of `T`'s table gets
   the slice of the check it passes (non-cancelling, cancelling, group, extracting), or else the
-  exempt slice, and the model the slices' union (`emitTheoryParts`): the built-in criteria, or with
+  exempt slice, and the model the slices' union (`TableCriteria`): the built-in criteria, or with
   an exempt theory those up to the commutative criterion (an info says so); where a theory of the
   table gets no slice, none (an info says so), and `certify_all_traces` proves its lemmas over every
   trace.  A table that is one theory with a group whose atoms merge, such as homomorphic encryption
@@ -1807,18 +1807,6 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           sound)
       return true
 
-/-- **Why a model gets no redundancy criteria by design**, where its theory has no criteria package
-of its own (`withoutPackage`) and its table's slices give none (`emitTheoryParts`): an info rather
-than an error, since the model's lemmas are proved over every trace. -/
-def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
-  if withoutPackage theory then
-    let supplied := if suppliedTheory? theory then ", a theory the model supplies," else ""
-    some s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`{supplied} whose table's \
-      slices give the model no redundancy criteria: it is declared without criteria, so `certify` \
-      refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with \
-      the sources of the exposure analysis."
-  else none
-
 /-- What the kernel's checks prove of a theory of a table, as the frontend reads it off the table's
 parts (`SymbolNormalizer.TablePart`): the check's name and its symbols, `none` where its entries
 are no primitives of it. -/
@@ -1862,70 +1850,6 @@ def kernelCheck (src : String) : CommandElabM Bool := do
       return (← kernelBool? (← elabGenerated src)) == some true
   catch _ => return false
 
-/-- **A table that is one theory with a group whose atoms merge**: its rule at `d` extracts over
-the group (`over`, with the symbols `[d, op, i, u, C, h, hi, e]` of `SymbolNormalizer.overShape`,
-`C`'s arity `n` and position `j`, and the other symbols, which cancel at most to an argument), or
-no rule is over it (`merged`, with the symbols `[op, i, u, C, h, hi, e]` of
-`SymbolNormalizer.mergedShape`). -/
-inductive MergedKind where
-  | over (syms : List String) (n j : Nat) (rest : List String)
-  | merged (syms : List String) (n j : Nat) (rest : List String)
-
-/-- The symbols the table's `shape` proposes (`SymbolNormalizer.overShape`, `SymbolNormalizer.mergedShape`),
-with `C`'s arity and position. -/
-def evalShape (table shape : String) : CommandElabM (Option (List String × Nat × Nat)) := do
-  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let l ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
-      s!"(({ps}.{shape} {table}).map fun (l, n, j) => \
-        l.map protocolSig.funName ++ [toString n, toString j]).getD []")
-    catch _ => return none
-  match l.reverse with
-  | j :: n :: syms => return (do pure (syms.reverse, ← n.toNat?, ← j.toNat?))
-  | _ => return none
-
-/-- The kernel's checks of a group at `op`, `i`, `u` whose atoms `C` merge over the group at `h`,
-`hi`, `e` (`mergedAtB`), with the other symbols `rest` a part that cancels at most to an
-argument. -/
-def mergedChecks (table : String) (op i u C h hi e : String) (n j : Nat) (rest : List String) :
-    List String :=
-  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let f (s : String) := s!"Fun.{ctorId s}"
-  let sel := symbolsSel rest
-  [s!"{ps}.mergedAtB {table} {f op} {f i} {f u} {f C} {n} {j} {f h} {f hi} {f e}",
-    s!"{ps}.partOkB {table} {sel} && {ps}.nonCancellingB ({ps}.restrict {table} {sel})"]
-
-/-- **A theory of the table `table` at the symbols `names` whose rule extracts over a group whose
-atoms merge**: `SymbolNormalizer.overShape` proposes the symbols, and the kernel decides `mergedChecks`
-and the rule (`overAtB`). -/
-def overKind (table : String) (names : List String) : CommandElabM (Option MergedKind) := do
-  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let some ([d, op, i, u, C, h, hi, e], n, j) ← evalShape table "overShape" | return none
-  let syms := [d, op, i, u, C, h, hi, e]
-  unless syms.all names.contains do return none
-  let rest := names.filter (!syms.contains ·)
-  let f (s : String) := s!"Fun.{ctorId s}"
-  let checks := mergedChecks table op i u C h hi e n j rest ++ [
-    s!"match {table}.lookup {f d} with\n" ++
-      "  | some (.root (.rules [(.func _ (.func _ ps :: qs), .metaVar x),\n" ++
-      "      (.func _ (_ :: qs'), _)])) =>\n" ++
-      s!"    {ps}.overAtB {table} {f d} {f C} {f u} {f e} ps qs qs' x {f op} {f i} {n} {j} {f h} \
-        {f hi}\n  | _ => false"]
-  for c in checks do
-    unless ← kernelCheck c do return none
-  return some (.over syms n j rest)
-
-/-- **A theory of the table `table` at the symbols `names` with a group whose atoms merge and no
-rule over it**: `SymbolNormalizer.mergedShape` proposes the symbols, and the kernel decides
-`mergedChecks`. -/
-def mergedKind (table : String) (names : List String) : CommandElabM (Option MergedKind) := do
-  let some ([op, i, u, C, h, hi, e], n, j) ← evalShape table "mergedShape" | return none
-  let syms := [op, i, u, C, h, hi, e]
-  unless syms.all names.contains do return none
-  let rest := names.filter (!syms.contains ·)
-  for c in mergedChecks table op i u C h hi e n j rest do
-    unless ← kernelCheck c do return none
-  return some (.merged syms n j rest)
-
 /-- **Why a theory of the table `table` at the symbols `names` passes no check**: its entries that
 are no primitive of it, or else those that cancel beyond an argument. -/
 def partWhy (table : String) (names : List String) : CommandElabM String := do
@@ -1943,121 +1867,168 @@ def partWhy (table : String) (names : List String) : CommandElabM String := do
   return s!"its entries at {quoted cancelling} cancel beyond an argument, it is not xor's \
     cancelling entry nor a group without a merge, and none of its rules extracts an argument"
 
-/-- **The slices of a group whose atoms merge**, with the prefix `pre`: the group below
-(`Group.PlainLocal`), the other symbols `rest`, which cancel at most to an argument
-(`NonCancelling.slice`), if any, and the merged group (`Group.MergedLocal`), each fact decided by
-the kernel; `{pre}Below` unites the first two, `{pre}Base` all three. -/
-def mergedCmds (registry pre : String) (layer carrier split heads T : String)
-    (op i u C h hi e : String) (n j : Nat) (rest : List String) : Array String :=
-  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let thy := "Tamalean.Metatheory.Theories"
-  let f (s : String) := s!"Fun.{ctorId s}"
-  let keys := s!"(Tamalean.Engine.SymbolNormalizer.inLayer ({ps}.restrict {T} {pre}Keys))"
-  let slice := s!"Tamalean.Metatheory.Slice {registry} {heads}"
-  let disj := s!"({ps}.disjoint_of_check (by decide +kernel))"
-  let cipher := s!"({pre}CipherFacts.slice {heads})"
-  let low := #[
-    s!"theorem {pre}LowFacts : {thy}.Group.PlainLocal {registry} {f h} {f hi} {f e} :=\n" ++
-      s!"  {thy}.Group.PlainLocal.ofCheck\n" ++
-      s!"    ({theoryClass}.groupCarrier theorySymbols {layer} _ (op := {f h}) (i := {f hi}) \
-        (u := {f e})\n      (by decide +kernel))\n" ++
-      s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)"]
-  let keysOff := #[
-    s!"theorem {pre}KeysOff : ({registry}).theory.OffLayerArgument {keys} :=\n" ++
-      s!"  {carrier}.partOffLayer {pre}Keys (by decide +kernel) (by decide +kernel)"]
-  let cipherFacts := #[
-    s!"theorem {pre}CipherFacts :\n" ++
-      s!"    {thy}.Group.MergedLocal {registry} {f op} {f i} {f u} {f C} {n} {j} {f h} {f hi} \
-        {f e} :=\n" ++
-      s!"  .ofCheck ({theoryClass}.mergedCarrier theorySymbols {layer} _\n" ++
-      "    (by decide +kernel))\n" ++
-      s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide) (by decide)\n" ++
-      "    (by decide) (by decide) (by decide)",
-    s!"def {pre}Low : {slice} := {thy}.Group.slice {pre}LowFacts {heads}"]
-  let base := #[s!"def {pre}Base : {slice} := {pre}Below.union {cipher} {disj}"]
-  if rest.isEmpty then
-    low ++ cipherFacts ++ #[s!"def {pre}Below : {slice} := {pre}Low"] ++ base
+/-- **The model over its base theory `c`** (`{registry}OverTheory`): normal construction from the
+theory's layer-atom law, where the model has none yet, the pairing head, the merges' facts, the
+theory's symbols in the model's signature (`{registry}Embedding`), and the layer of the model's
+equations.  `none` where they were declared, else what failed. -/
+def emitOverTheory (registry : String) (ground : Bool) (c : String) :
+    CommandElabM (Option String) := do
+  let normal := s!"{registry}NormalConstruction"
+  let merges := s!"{registry}_mergeFacts"
+  let embedding := s!"{registry}Embedding"
+  unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
+    let (base, law) := baseLayerLaw (some c)
+    unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
+      return some "normal construction's requirements"
+  for (src, what) in [(pairingHeadCmd registry, "the pairing head's requirements"),
+      (s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
+        "the merges' facts"),
+      (s!"def {embedding} := {modelInterp}.map (T := {c}) (by simp [theories])",
+        "the theory's symbols in the model's signature"),
+      (s!"def {registry}OverTheory :\n" ++
+        s!"    Tamalean.Metatheory.Theories.OverTheory {c} {registry} theorySymbols :=\n" ++
+        s!"  ⟨{embedding}, by kernel_rfl, {layerRules ground}, _, rfl, {normal}, {merges}⟩",
+        "the model over the theory")] do
+    unless ← tryEmitCmd src do return some what
+  return none
+
+/-- **The criteria a check enables, declared for the model**: the check `okSrc`, which the kernel
+decides here (`{registry}TheoryCriteriaOk`), and where the kernel confirms `fullSrc` too
+(`{registry}TheoryCriteriaFull`), the requirements of all of the built-in criteria `enabledOf ok
+full` (`{registry}Enabled`; with `stronger`, the stronger ones where the kernel confirms their check
+too) and the criteria from them, `{registry}DeductionOrder` and `{registry}DeductionFresh`; else
+those up to the commutative criterion, from `upToOf ok` (`{registry}UpTo`,
+`Builtin.deductionCriteria`).  `none` where they were declared; else what failed, with nothing
+declared. -/
+def emitEnabled (registry okSrc fullSrc : String) (enabledOf : String → String → String)
+    (upToOf : String → String)
+    (stronger : Option (String × (String → String → String → String)) := none) :
+    CommandElabM (Option String) := do
+  let ok := s!"{registry}TheoryCriteriaOk"
+  let full := s!"{registry}TheoryCriteriaFull"
+  let enabled := s!"{registry}Enabled"
+  let upTo := s!"{registry}UpTo"
+  let order := s!"{registry}DeductionOrder"
+  let fresh := s!"{registry}DeductionFresh"
+  let head := s!"[{registry}PairingHead]"
+  let merges := s!"{registry}_mergeFacts"
+  let bt := "Tamalean.Metatheory.Builtin"
+  let ts := "Tamalean.Metatheory.Theories"
+  let saved ← get
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {ok} : {okSrc} = true := by decide +kernel") do
+    return some "the theory's check of the model (`TheoryCriteria.okB`)"
+  let isFull ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"theorem {full} : {fullSrc} = true := by decide +kernel")
+  let mut defs : Array String := #[]
+  let mut terms := ("", "", "")
+  if isFull then
+    let mut requirements := enabledOf ok full
+    if let some (strongerSrc, strongerOf) := stronger then
+      let strong := s!"{registry}TheoryCriteriaStronger"
+      if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+          s!"theorem {strong} : {strongerSrc} = true := by decide +kernel") then
+        requirements := strongerOf ok full strong
+    let args := s!"{registry} {head} {order} {fresh}"
+    let eargs := s!"{registry} {head} {merges} {order} {fresh}"
+    defs := #[s!"def {enabled} : {ts}.Enabled {registry} {head} :=\n  {requirements}",
+      s!"def {order} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} {head} :=\n" ++
+        s!"  {enabled}.order",
+      s!"def {fresh} : Tamalean.Metatheory.DeductionOrder.FreshRequirements {registry}\n" ++
+        s!"    {order}.deduction.deduction :=\n  {enabled}.fresh"]
+    terms := (s!"{bt}.criteria {args}", s!"{bt}.evidence {eargs}", s!"{bt}.evidence_sound {eargs}")
   else
-    #[s!"abbrev {pre}Keys : protocolSig.FunSym → Bool :=\n  {symbolsSel rest}"] ++ low ++ keysOff ++
-      cipherFacts ++ #[
-      s!"def {pre}KeysSlice : {slice} :=\n" ++
-        s!"  {thy}.NonCancelling.slice {keys} (by decide +kernel) {split} {pre}KeysOff {heads}",
-      s!"def {pre}Below : {slice} := {pre}Low.union {pre}KeysSlice {disj}"] ++ base
+    let args := s!"{registry} {head} {upTo}.deduction {upTo}.commutative"
+    let eargs := s!"{registry} {head} {merges} {upTo}.deduction {upTo}.commutative"
+    defs := #[s!"def {upTo} : {ts}.UpToCommutative {registry} :=\n  {upToOf ok}"]
+    terms := (s!"{bt}.deductionCriteria {args}", s!"{bt}.deductionEvidence {eargs}",
+      s!"{bt}.deductionEvidence_sound {eargs}")
+  let (criteria, evidence, sound) := terms
+  let crit := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
+  for src in defs ++ #[
+      s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+        s!"  criteria := {criteria}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {crit} :=\n" ++
+        s!"  {evidence}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {crit} :=\n" ++
+        s!"  {sound}"] do
+    unless ← tryEmitCmd src do
+      set saved
+      return some "the criteria's evidence"
+  return none
 
-/-- **The slices below a rule that extracts over a group whose atoms merge**, as `Slice.over`
-takes them, for the part `k`: `mergedCmds`, with their closures on any run (`Slice.unionRun`) and
-the rule's laws over them (`NormalizedEquationalTheory.overLaws`). -/
-def overCmds (registry : String) (k : Nat) (T layer carrier split heads : String)
-    (d op i u C h hi e : String) (n j : Nat) (rest : List String) : Array String :=
-  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let thy := "Tamalean.Metatheory.Theories"
-  let f (s : String) := s!"Fun.{ctorId s}"
-  let pre := s!"{registry}Over{k}"
-  let keys := s!"(Tamalean.Engine.SymbolNormalizer.inLayer ({ps}.restrict {T} {pre}Keys))"
-  let disj := s!"({ps}.disjoint_of_check (by decide +kernel))"
-  let cipher := s!"({pre}CipherFacts.slice {heads})"
-  let belowRun := if rest.isEmpty then s!"({pre}LowFacts.runClosure {heads})" else
-    s!"({pre}Low.unionRun {pre}KeysSlice {disj} ({pre}LowFacts.runClosure {heads})\n" ++
-      s!"      ({thy}.NonCancelling.checkedRunClosure {keys} (by decide +kernel) {split} \
-        {pre}KeysOff\n        {heads}))"
-  mergedCmds registry pre layer carrier split heads T op i u C h hi e n j rest ++ #[
-    s!"def {pre}Run : Tamalean.Metatheory.RunClosure {registry} {pre}Base.tests {heads} :=\n" ++
-      s!"  {pre}Below.unionRun {cipher} {disj}\n" ++
-      s!"    {belowRun}\n" ++
-      s!"    ({pre}CipherFacts.runClosure {heads})",
-    s!"def {pre}Laws : {thy}.Extracting.OverLaws ({registry}).theory {pre}Base.tests {f d} :=\n" ++
-      s!"  {theoryClass}.overLaws theorySymbols {layer} _ (op := {f op}) (i := {f i}) \
-        (u := {f u})\n" ++
-      s!"    (C := {f C}) (n := {n}) (j := {j}) (h := {f h}) (hi := {f hi}) (e := {f e}) \
-        (Bp := {pre}Below.tests)\n" ++
-      s!"    (by decide +kernel) rfl (by decide +kernel) {pre}Below.onLayer (by decide +kernel)"]
+/-- The instance of `TheoryCriteria` the model's base theory `c` has, if any. -/
+def criteriaInstance? (registry c : String) : CommandElabM (Option Name) := do
+  try liftTermElabM do Term.withoutErrToSorry do
+    let e ← instantiateMVars (← elabGenerated
+      s!"Tamalean.Metatheory.Theories.TheoryCriteria.okB (T := {c}) (registry := {registry}) \
+        (S := theorySymbols)")
+    return e.getAppArgs[4]?.bind (·.getAppFn.constName?)
+  catch _ => return none
 
-/-- **The built-in criteria over a theory with no package (`over`) whose normalizer is a table's**,
-from its table's theories' slices (`Slice.union`).  The parts are the base theory `base`'s, proved
-once with the theory (`TableParts`) and cited (`TableParts.okOf`), where it has them, and else the
-table's (`SymbolNormalizer.parts`), which the kernel checks for the model.  Each part gets the
-slice of the check it passes, with its layer-atom law from the part's (`TableCarrier.partLayer`);
-the exempt parts get the exempt slice, and the model the criteria up to the commutative criterion,
-with an info that names them and says why; so does a table that is one theory whose entries are no
-primitives of it, with the table's law (`NormalizedEquationalTheory.tableLayer`), unless it has a
-group whose atoms merge: then that group's slices (`mergedCmds`), with the rule over them where one
-extracts over the group (`overCmds`, `Slice.over`).  Where a declaration fails, nothing is
-declared: `.error` with the group's symbols if the table has such a group (with them as `failed`,
-the group is skipped and the info names it), else `.ok none`; `.ok (some false)` where a theory
-of several has entries that are no primitives of it, with an info that says why. -/
-def emitTheoryPartsWith (registry : String) (ground : Bool) (over : String) (base : Option String)
-    (failed : Option (List String)) : CommandElabM (Except (List String) (Option Bool)) := do
+/-- **The criteria the model's base theory `c` states it enables** (`TheoryCriteria`): the model
+over the theory (`emitOverTheory`), and the criteria from the theory's check (`TheoryCriteria.okB`)
+and requirements, the stronger ones where the kernel confirms their check too
+(`TheoryCriteria.strongerB`).  `none` where they were declared; else what failed and the theory's
+failures in words (`TheoryCriteria.failures`), with nothing declared but normal construction. -/
+def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
+    CommandElabM (Option (String × List String)) := do
+  let tc := "Tamalean.Metatheory.Theories.TheoryCriteria"
+  let over := s!"{registry}OverTheory"
+  let head := s!"[{registry}PairingHead]"
+  let saved ← get
+  if let some what ← emitOverTheory registry ground c then
+    return some (what, [])
+  let some what ← emitEnabled registry s!"{tc}.okB (T := {c}) {over}"
+      s!"{tc}.fullB (T := {c}) {over}"
+      (fun ok full => s!"{tc}.enabled (T := {c}) {over} {ok} {full} {head}")
+      (fun ok => s!"{tc}.upTo (T := {c}) {over} {ok}")
+      (some (s!"{tc}.strongerB (T := {c}) {over}",
+        fun ok full strong => s!"{tc}.stronger (T := {c}) {over} {ok} {full} {strong} {head}"))
+    | return none
+  let failures ← try liftTermElabM do
+      evalStrings (← elabGenerated s!"{tc}.failures (T := {c}) {over}")
+    catch _ => pure []
+  -- keep normal construction, which the bridge from the textbook attacker reads
+  let normal := s!"{registry}NormalConstruction"
+  let hadNormal := saved.env.contains ((← getCurrNamespace) ++ normal.toName)
+  set saved
+  unless hadNormal do
+    let (base, law) := baseLayerLaw (some c)
+    discard <| emitNormalConstruction registry (normalProofsOf base law ground)
+  return some (what, failures)
+
+/-- **The criteria a theory enables through its table's parts** (`TableCriteria`): the parts are
+the base theory `base`'s, proved once with the theory (`TableParts`) and cited
+(`TableParts.okOf`), where it has them, and else the table's (`SymbolNormalizer.parts`), which the
+kernel checks for the model; each gets the slice of the check it passes, or the exempt slice, and
+the model the criteria from the slices' union, all of them or, with an exempt part, those up to the
+commutative criterion, with an info that names the exempt parts and says why.  `some false` where
+a theory of several has entries that are no primitives of it, with an info that says why; `none`
+where the criteria fail. -/
+def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : String) :
+    CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
   let tp := "Tamalean.Metatheory.Theories.TableParts"
+  let tcr := "Tamalean.Metatheory.Theories.TableCriteria"
   let table := s!"({theoryClass}.table theorySymbols)"
-  let T := s!"{registry}Table"
-  let saved ← get
-  -- the base theory's parts, proved once, renamed into the model's symbols
   let embedding := s!"{registry}Embedding"
-  let cited ← match base with
-    | some c =>
-        if ← tryEmitCmd s!"example := {tp}.parts (T := {c})" then
-          tryEmitCmd s!"def {embedding} := {modelInterp}.map (T := {c}) (by simp [theories])"
-        else pure false
-    | none => pure false
-  let c := base.getD ""
+  let model := s!"{registry}OverTheory"
+  let saved ← get
+  if (← emitOverTheory registry ground c).isSome then
+    set saved
+    return none
+  let cited ← tryEmitCmd s!"example := {tp}.parts (T := {c})"
   let src := if cited then s!"({tp}.parts (T := {c})).map ({ps}.TablePart.rename {embedding}.fn)"
     else s!"{ps}.parts {table}"
   let parts ← try liftTermElabM do Term.withoutErrToSorry do
       return (← evalStrings (← elabGenerated (partsWords src))).map readPart
-    catch _ => set saved; return .ok none
+    catch _ => set saved; return none
   let said := if cited then s!", as `{c}`'s table parts say (`TableParts`)" else ""
   let quote (names : List String) := ", ".intercalate (names.map fun f => s!"`{f}`")
-  -- a table that is one theory whose entries are no primitives of it: exempt, by its own law
   let whole := match parts with
     | [(_, none)] => true
     | _ => false
-  -- such a table with a group whose atoms merge: that group's slices, with the rule over them
-  -- where one extracts over the group
-  let merged ← match failed, whole, parts with
-    | none, true, [(names, _)] => do
-        if let some k ← overKind table names then pure (some k) else mergedKind table names
-    | _, _, _ => pure none
   unless whole do
     if let some (names, _) := parts.find? (·.2.isNone) then
       let why ← partWhy table names
@@ -2065,159 +2036,52 @@ def emitTheoryPartsWith (registry : String) (ground : Bool) (over : String) (bas
       logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at {quote names} has no \
         slice{said}: {why}.  The model is declared without criteria, so `certify` refuses its \
         all-traces lemmas, and `certify_all_traces` proves them over every trace."
-      return .ok (some false)
-  let isExempt (kind : PartKind) := whole || kind == some ("exempt", [])
+      return some false
+  -- the parts as literals, with their checks: cited where the theory has them, else decided
+  let ty := s!"{tcr}.Parts theorySymbols"
+  let lits := ", ".intercalate (parts.map fun (names, kind) => partSrc names kind)
+  let keepsCited ← if cited then
+      try liftTermElabM do Term.withoutErrToSorry do
+        return (← evalStrings (← elabGenerated
+          s!"if {tp}.keeps (T := {c}) then [\"true\"] else []")) == ["true"]
+      catch _ => pure false
+    else pure false
+  let fields := if cited then
+      s!"  ok := {tp}.okOf (T := {c}) {embedding} (by kernel_rfl) (by kernel_rfl)" ++
+        (if keepsCited then s!"\n  keeps := true\n  keeps_ok _ := {tp}.keepsOf (T := {c}) \
+          {embedding} (by kernel_rfl) rfl" else "")
+    else "  ok := by decide +kernel"
+  let partsName := s!"{registry}TableParts"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"def {partsName} : {ty} where\n  parts := [{lits}]\n{fields}") do
+    set saved
+    return none
+  if (← emitEnabled registry s!"{tcr}.okB {model} {partsName}" s!"{tcr}.fullB {model} {partsName}"
+      (fun ok full => s!"{tcr}.enabled {model} {partsName} {ok} {full} [{registry}PairingHead]")
+      (fun ok => s!"{tcr}.upTo {model} {partsName} {ok}")).isSome then
+    set saved
+    return none
+  discard <| tryEmitCmd (s!"abbrev {registry}Slices :=\n  {tcr}.slices {model} {partsName} " ++
+    s!"{registry}TheoryCriteriaOk [{registry}PairingHead]")
+  -- the infos: the exempt parts, and a group whose atoms merge whose slices' checks fail
+  let isWhole := if whole then "true" else "false"
   let mut whys : Array (String × String) := #[]
   for (names, kind) in parts do
-    if isExempt kind && merged.isNone then
-      let why ← partWhy table names
-      let why := match failed with
-        | some syms => s!"{why}; its group whose atoms merge, at {quote syms}, passes the \
-            kernel's checks of its entries, and a declaration of its slices fails"
-        | none => why
-      whys := whys.push (quote names, why)
-  let layer := layerRules ground
-  let carrier := s!"({theoryClass}.tableCarrier theorySymbols {layer} _)"
-  -- the layer test as the engine's closure, which the search runs natively
-  let layerTest := "Tamalean.Engine.SymbolNormalizer.inLayer"
-  let heads := s!"[{registry}PairingHead]"
-  let split := s!"⟨_, _, _, {registry}_split⟩"
-  -- with ground equations, a ground rule's head is not argument-wise
-  let roots := if ground then
-      s!"(Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({theoryClass}.rtheory \
-        theorySymbols) equationRules _ _ _ (by decide +kernel))"
-    else "(Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))"
-  let commName := s!"{registry}Commutative"
-  let mut cmds : Array String := #[
-    s!"abbrev {T} : Tamalean.Engine.SymbolNormalizer protocolSig.toGTermSignature :=\n" ++
-      s!"  {theoryClass}.table theorySymbols",
-    pairingHeadCmd registry,
-    s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements \
-      {registry} :=\n  ⟨by decide +kernel⟩"]
-  -- the parts as literals, with their checks: cited where the theory has them, else decided
-  let indices := List.range parts.length
-  unless whole do
-    let ty := s!"{ps}.TablePart protocolSig.toGTermSignature"
-    cmds := cmds ++ (parts.zip indices).toArray.map fun ((names, kind), k) =>
-      s!"def {registry}TablePart{k} : {ty} :=\n  {partSrc names kind}"
-    let ok := if cited then s!"{tp}.okOf (T := {c}) {embedding} (by kernel_rfl) (by kernel_rfl)"
-      else "by decide +kernel"
-    cmds := cmds ++ #[
-      s!"abbrev {registry}TableParts : List ({ty}) :=\n  \
-        [{", ".intercalate (indices.map (s!"{registry}TablePart{·}"))}]",
-      s!"theorem {registry}TablePartsOk : ∀ p ∈ {registry}TableParts, p.okB {T} = true :=\n  {ok}"]
-    cmds := cmds ++ indices.toArray.map fun k =>
-      let mem := (List.range k).foldl (init := "(List.Mem.head _)") fun acc _ =>
-        s!"(List.Mem.tail _ {acc})"
-      s!"theorem {registry}TablePartOk{k} : {registry}TablePart{k}.okB {T} = true :=\n  \
-        {registry}TablePartsOk _ {mem}"
-  for ((names, kind), k) in parts.zip indices do
-    let sel := s!"{registry}Part{k}"
-    let part := s!"({layerTest} ({ps}.restrict {T} {sel}))"
-    let okK := s!"{registry}TablePartOk{k}"
-    let partOk := s!"({ps}.TablePart.partOk {okK} rfl)"
-    let law := if whole then s!"{theoryClass}.tableLayer theorySymbols {layer} _"
-      else s!"{carrier}.partLayer {sel} {partOk}"
-    let fn (f : String) := s!"Fun.{ctorId f}"
-    if let some (.over [d, op, i, u, C, h, hi, e] n j rest) := merged then
-      cmds := cmds ++ overCmds registry k T layer carrier split heads d op i u C h hi e n j rest
-    if let some (.merged [op, i, u, C, h, hi, e] n j rest) := merged then
-      cmds := cmds ++ mergedCmds registry s!"{registry}Merged{k}" layer carrier split heads T op i u
-        C h hi e n j rest
-    let slice := match merged with
-      | some (.over ..) =>
-          s!"{registry}Over{k}Base.over {registry}Over{k}Run ({registry}Over{k}Base.order.get rfl)\n" ++
-            s!"    {registry}Over{k}Laws (by decide) (by decide +kernel) {split} {roots}"
-      | some (.merged ..) => s!"{registry}Merged{k}Base"
-      | none => match kind, whole with
-        | some ("nonCancelling", []), false =>
-            s!"Tamalean.Metatheory.Theories.NonCancelling.slice {part} (by decide +kernel) {split}\n" ++
-              s!"    ({carrier}.partOffLayer {sel} {partOk} ({ps}.TablePart.nonCancelling {okK} \
-                rfl)) {heads}"
-        | some ("cancelling", [op, u]), false =>
-            "Tamalean.Metatheory.Theories.Xor.slice " ++
-              "(Tamalean.Metatheory.Theories.Xor.PatternLocal.ofCheck\n" ++
-              s!"    (registry := {registry}) (inJ := {layerTest} {T})\n" ++
-              s!"    ({theoryClass}.cancelCarrier theorySymbols {layer} _ \
-                (op := {fn op}) (u := {fn u}) ({ps}.TablePart.cancelAt {okK} rfl))\n" ++
-              s!"    (by decide +kernel) {split} (by decide) (by decide) {roots}\n" ++
-              s!"    (by decide +kernel) (by decide +kernel)) {heads}"
-        | some ("group", [op, i, u]), false =>
-            "Tamalean.Metatheory.Theories.Group.slice " ++
-              s!"(Tamalean.Metatheory.Theories.Group.PlainLocal.ofCheck (registry := {registry})\n" ++
-              s!"    ({theoryClass}.groupCarrier theorySymbols {layer} _ \
-                (op := {fn op}) (i := {fn i}) (u := {fn u}) ({ps}.TablePart.groupAt {okK} rfl))\n" ++
-              s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)) {heads}"
-        | some ("extracting", [d]), false =>
-            s!"Tamalean.Metatheory.Theories.Extracting.slice (registry := {registry})\n" ++
-              s!"    ({carrier}.partExtracting {sel} {partOk} {fn d} \
-                ({ps}.TablePart.extracting {okK} rfl))\n" ++
-              s!"    (by decide) (by decide +kernel) {split} (inJ := {layerTest} {T})\n" ++
-              s!"    (fun _ h => {ps}.layer_restrict h) {roots} {heads}"
-        | _, _ =>
-            s!"Tamalean.Metatheory.Theories.Exempt.slice (registry := {registry})\n" ++
-              s!"    (inE := {if whole then s!"{layerTest} {T}" else part}) (by decide +kernel) \
-                {split} {commName}\n" ++
-              s!"    ({ps}.layerAtomsLaw_of_check ({law}) (by decide +kernel)) {heads}"
-    let selSrc := if whole then symbolsSel names else s!"{registry}TablePart{k}.sel"
-    cmds := cmds ++ #[
-      s!"abbrev {sel} : protocolSig.FunSym → Bool :=\n  {selSrc}",
-      s!"def {registry}Slice{k} : Tamalean.Metatheory.Slice {registry} {heads} :=\n  {slice}",
-      s!"theorem {registry}Layer{k} :\n" ++
-        s!"    ({registry}).theory.LayerAtomsLaw {registry}Slice{k}.tests.inT :=\n" ++
-        s!"  {ps}.layerAtomsLaw_of_check ({law})\n" ++
-        "    (by decide +kernel)"]
-  let slices := indices.tail.foldl (init := s!"{registry}Slice0") fun acc k =>
-    s!"({acc}).union {registry}Slice{k} ({ps}.disjoint_of_check (by decide +kernel))"
-  let layers := indices.tail.foldl (init := s!"{registry}Layer0") fun acc k =>
-    s!"({acc}).union {registry}Layer{k}"
-  let name := s!"{registry}Slices"
-  let laws := s!"{registry}ConstructionLaws"
-  let merges := s!"{registry}_mergeFacts"
-  let args := s!"{registry}Facts ({name}.order.get rfl) (by decide +kernel)\n" ++
-    s!"    (.ofCheck (by decide +kernel) {laws})"
-  let criteria := "(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := " ++
-    s!"{registry}))"
-  cmds := cmds ++ #[
-    s!"def {name} : Tamalean.Metatheory.Slice {registry} {heads} :=\n  {slices}",
-    s!"theorem {registry}Facts : Tamalean.Metatheory.Slice.Facts {registry} \
-        {name}.tests.inT where\n" ++
-      s!"  split := {split}\n  ok := by decide +kernel\n  layer := {layers}\n" ++
-      s!"  roots := {roots}\n  readers := by decide +kernel\n  commutative := {commName}",
-    s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"]
-  -- with an exempt theory, no order closure: the criteria up to the commutative criterion
-  let instances (crit ev sound : String) : Array String := #[
-    s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n  criteria := {crit}",
-    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n  {ev}",
-    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
-      s!"  {sound}"]
-  if !whys.isEmpty then
-    cmds := cmds ++ instances s!"{name}.deductionCriteria {registry}Facts"
-      s!"{name}.deductionEvidence {registry}Facts {merges}"
-      s!"{name}.deductionEvidence_sound {registry}Facts {merges}"
-  else
-    -- every entry keeps every closed property: the theory's fact where it has it, else decided
-    let keepsCited ← if cited then
-        try liftTermElabM do Term.withoutErrToSorry do
-          return (← evalStrings (← elabGenerated
-            s!"if {tp}.keeps (T := {c}) then [\"true\"] else []")) == ["true"]
-        catch _ => pure false
-      else pure false
-    let keeps := if keepsCited then s!"{tp}.keepsOf (T := {c}) {embedding} (by kernel_rfl) rfl"
-      else "by decide +kernel"
-    cmds := cmds ++ #[
-      s!"theorem {registry}Keeps : {ps}.keepsB {T} = true :=\n  {keeps}",
-      s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
-      s!"  {theoryClass}.constructionLaws theorySymbols {layer} _ {registry}Keeps\n" ++
-      "    (by decide +kernel) (by decide)"] ++
-      instances s!"{name}.criteria {args}" s!"{name}.evidence {args} {merges}"
-        s!"{name}.evidence_sound {args} {merges}"
-  for src in cmds do
-    unless ← tryEmitCmd ("set_option Elab.async false in\n" ++ src) do
-      set saved
-      return match merged with
-        | some (.over syms ..) | some (.merged syms ..) => .error syms
-        | none => .ok none
+    let lit := partSrc names kind
+    unless ← kernelCheck s!"{tcr}.exemptPart {model} {isWhole} {lit}" do continue
+    let why ← partWhy table names
+    let syms ← if kind.isNone then
+        try liftTermElabM do evalStrings (← elabGenerated
+          s!"(({tcr}.mergeOf (S := theorySymbols) \
+            [{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}]).map \
+            fun m => (m.over.toList ++ [m.op, m.i, m.u, m.C, m.h, m.hi, m.e]).map \
+            protocolSig.funName).getD []")
+        catch _ => pure []
+      else pure []
+    let why := if syms.isEmpty then why else s!"{why}; its group whose atoms merge, at \
+      {quote syms}, passes the kernel's checks of its entries, and a declaration of its slices \
+      fails"
+    whys := whys.push (quote names, why)
   let kept := if parts.length > 1 then "; the other theories keep their slices" else ""
   for (quoted, why) in whys do
     logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at \
@@ -2225,116 +2089,53 @@ def emitTheoryPartsWith (registry : String) (ground : Bool) (over : String) (bas
       extracting){said}: {why}.  It gets the exempt slice, with its layer-atom law alone and no \
       order closure, so the model's criteria stop at deconstruction at the first argument of a \
       commutative symbol (`Slice.deductionCriteria`){kept}."
-  return .ok (some true)
+  return some true
 
-/-- **The built-in criteria over a theory with no package whose normalizer is a table's**
-(`emitTheoryPartsWith`): where a declaration of a group whose atoms merge fails, the exempt slice,
-as where the group fails its checks, with an info that says so. -/
-def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : Option String) :
-    CommandElabM (Option Bool) := do
-  match ← emitTheoryPartsWith registry ground over base none with
-  | .ok r => return r
-  | .error syms =>
-      match ← emitTheoryPartsWith registry ground over base (some syms) with
-      | .ok r => return r
-      | .error _ => return none
+/-- **Why a model over a table theory gets no redundancy criteria**, where its table's slices give
+none (`emitTableCriteria`): an info rather than an error, since the model's lemmas are proved over
+every trace. -/
+def noCriteriaWhy (registry : String) (theory : Option String) : String :=
+  let supplied := if suppliedTheory? theory then ", a theory the model supplies," else ""
+  s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`{supplied} whose table's \
+    slices give the model no redundancy criteria: it is declared without criteria, so `certify` \
+    refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with \
+    the sources of the exposure analysis."
 
-/-- **The criteria the model's base theory `c` enables** (`TheoryCriteria`), where it states them:
-the model over the theory (`{registry}OverTheory`: the layer of its equations, normal construction
-from the theory's layer-atom law, the merges' facts), the theory's check, which the kernel decides
-here (`TheoryCriteria.okB`), the requirements it gives (`{registry}Enabled`; the stronger ones
-where the kernel confirms their check too, `TheoryCriteria.strongerB`), and the built-in criteria
-from them, `{registry}DeductionOrder` and `{registry}DeductionFresh`.  `none` where the theory
-states no criteria; else `none` where the criteria were declared, or what failed and the theory's
-failures in words (`TheoryCriteria.failures`), with nothing declared but normal construction. -/
-def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
-    CommandElabM (Option (Option (String × List String))) := do
-  let tc := "Tamalean.Metatheory.Theories.TheoryCriteria"
-  let normal := s!"{registry}NormalConstruction"
-  let over := s!"{registry}OverTheory"
-  let ok := s!"{registry}TheoryCriteriaOk"
-  let strong := s!"{registry}TheoryCriteriaStronger"
-  let enabled := s!"{registry}Enabled"
-  let order := s!"{registry}DeductionOrder"
-  let fresh := s!"{registry}DeductionFresh"
-  let head := s!"[{registry}PairingHead]"
-  let merges := s!"{registry}_mergeFacts"
-  -- whether the theory states criteria, before anything is declared
-  unless ← tryEmitCmd
-      s!"example := {tc}.okB (T := {c}) (registry := {registry}) (S := theorySymbols)" do
-    return none
-  unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
-    let (base, law) := baseLayerLaw (some c)
-    unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
-      return some (some ("normal construction's requirements", []))
-  let saved ← get
-  let fail (what : String) (failures : List String := []) :
-      CommandElabM (Option (Option (String × List String))) := do
-    set saved
-    return some (some (what, failures))
-  for (src, what) in [(pairingHeadCmd registry, "the pairing head's requirements"),
-      (s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
-        "the merges' facts"),
-      (s!"def {over} : Tamalean.Metatheory.Theories.OverTheory {registry} theorySymbols :=\n" ++
-        s!"  ⟨{layerRules ground}, _, rfl, {normal}, {merges}⟩",
-        "the model over the theory")] do
-    unless ← tryEmitCmd src do return ← fail what
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {ok} : {tc}.okB (T := {c}) {over} = true := by decide +kernel") do
-    let failures ← try liftTermElabM do
-        evalStrings (← elabGenerated s!"{tc}.failures (T := {c}) {over}")
-      catch _ => pure []
-    return ← fail "the theory's check of the model (`TheoryCriteria.okB`)" failures
-  let stronger ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"theorem {strong} : {tc}.strongerB (T := {c}) {over} = true := by decide +kernel")
-  let requirements := if stronger then s!"{tc}.stronger (T := {c}) {over} {ok} {strong} {head}"
-    else s!"{tc}.enabled (T := {c}) {over} {ok} {head}"
-  let args := s!"{registry} {head} {order} {fresh}"
-  let eargs := s!"{registry} {head} {merges} {order} {fresh}"
-  let criteria := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
-  for src in [
-      s!"def {enabled} : Tamalean.Metatheory.Theories.Enabled {registry} {head} :=\n" ++
-        s!"  {requirements}",
-      s!"def {order} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} {head} :=\n" ++
-        s!"  {enabled}.order",
-      s!"def {fresh} : Tamalean.Metatheory.DeductionOrder.FreshRequirements {registry}\n" ++
-        s!"    {order}.deduction.deduction :=\n  {enabled}.fresh",
-      s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-        s!"  criteria := Tamalean.Metatheory.Builtin.criteria {args}",
-      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
-        s!"  Tamalean.Metatheory.Builtin.evidence {eargs}",
-      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
-        s!"  Tamalean.Metatheory.Builtin.evidence_sound {eargs}"] do
-    unless ← tryEmitCmd src do return ← fail "the criteria's evidence"
-  return some none
-
-/-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
-an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model whose
-base theory `base` states the criteria it enables gets them (`emitTheoryCriteria`).  Where they
-fail, a model over a theory without a criteria package of its own (`withoutPackage`: the module,
-additively homomorphic encryption, a theory it supplies) gets an info and its table's theories'
-slices (`emitTheoryParts`), the base theory's where it has them proved once; any other gets an
-error naming the first check it fails, and no criteria. -/
+/-- **The model's redundancy criteria, or why it has none**: `emitRedundancyCriteria`'s result,
+`false` for a model without criteria.
+* A base theory `base` that states the criteria it enables (its own `TheoryCriteria` instance)
+  gives them (`emitTheoryCriteria`).  Where they fail, a theory with table parts falls back to
+  them, with an info; any other gives an error naming the first check the model fails, and no
+  criteria.
+* A theory with table parts (`TableParts`; the generic instance `TableCriteria.ofTableParts`), and
+  a theory the model supplies, whose table's parts the kernel then checks for the model, give the
+  criteria of their table's parts (`emitTableCriteria`); where these fail, an info says so
+  (`noCriteriaWhy`).
+* Any other model gets the built-in hooks (`emit`). -/
 def emitCriteriaOrWhy (registry : String) (theory base : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if let some c := base then
-    match ← emitTheoryCriteria registry ground c with
-    | some none => return true
-    | some (some (what, failures)) =>
-        unless withoutPackage theory do
-          criteriaError registry (failures.headD s!"{what}, which the frontend could not prove")
-          return false
-        logInfo m!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, whose criteria \
-          (`TheoryCriteria`) the frontend could not declare: {what} failed."
-    | none => pure ()
-  if withoutPackage theory then
-    let over := if suppliedTheory? theory then "a theory the model supplies"
-      else s!"`{theory.getD ""}`"
-    if let some ok ← emitTheoryParts registry ground over base then return ok
-  if let some why := noCriteriaWhy registry theory then
-    logInfo m!"{why}"
-    return false
+    let inst ← criteriaInstance? registry c
+    let tableInst := inst == some `Tamalean.Metatheory.Theories.TableCriteria.ofTableParts
+    let hasParts ← tryEmitCmd
+      s!"example := Tamalean.Metatheory.Theories.TableParts.parts (T := {c})"
+    if inst.isSome && !tableInst then
+      match ← emitTheoryCriteria registry ground c with
+      | none => return true
+      | some (what, failures) =>
+          unless hasParts || suppliedTheory? theory do
+            criteriaError registry (failures.headD s!"{what}, which the frontend could not prove")
+            return false
+          logInfo m!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, whose criteria \
+            (`TheoryCriteria`) the frontend could not declare: {what} failed."
+    if hasParts || suppliedTheory? theory then
+      let over := if suppliedTheory? theory then "a theory the model supplies"
+        else s!"`{theory.getD ""}`"
+      if let some ok ← emitTableCriteria registry ground over c then return ok
+      logInfo m!"{noCriteriaWhy registry theory}"
+      return false
   emit
+
 
 /-! ## The model's default sources -/
 
@@ -3143,10 +2944,9 @@ too), and the requirements of the swap of stuck terms (`emitDestructorConstructi
 synchronously, so that a failure is caught here; the model then gets the reason as its
 `TextbookDiagnostic` instead.
 
-A model over a theory without a criteria package of its own gets no normal-construction evidence
-with its table's slices (`emitTheoryParts`), only with the criteria its theory states where their
-check passes (`emitTheoryCriteria`); the origin of the attacker's knowledge reads it, so where it is
-missing it is declared here, on its own, from the theory's layer-atom law
+A model over a theory without a criteria package of its own gets normal-construction evidence
+with the model over its theory (`emitOverTheory`), where the frontend declares it; the origin of
+the attacker's knowledge reads it, so where it is missing it is declared here, on its own, from the theory's layer-atom law
 (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do

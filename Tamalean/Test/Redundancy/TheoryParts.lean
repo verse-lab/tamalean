@@ -53,6 +53,11 @@ namespace Tamalean.Test.Redundancy.TheoryParts
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 
+/-- The symbols of the `k`th of the table parts `ps`. -/
+def partSel {TSig : GTermSignature} (ps : List (SymbolNormalizer.TablePart TSig)) (k : Nat)
+    (f : TSig.FunSym) : Bool :=
+  (ps.getD k ⟨[], none⟩).sel f
+
 /-! ## The tally next to a sum -/
 
 #guard_msgs in
@@ -61,8 +66,11 @@ tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
 
 namespace SumTallyParts
 
+/-- The symbols of the model's `k`th table part. -/
+abbrev part := partSel registryTableParts.parts
+
 /-- The sum's theory and the tally's, each with its order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.hdec := by decide
+example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.hdec := by decide
 example : registrySlices.order.isSome := rfl
 
 /-- `d_msum_0` at a fresh name. -/
@@ -105,9 +113,12 @@ example : SumXorSigned.registrySlices.order.isSome := rfl
 
 namespace SumXor
 
+/-- The symbols of the model's `k`th table part. -/
+abbrev part := partSel registryTableParts.parts
+
 /-- The sum's theory and xor's, each with its order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.xx ∧
-    registryPart1 Fun.zz := by
+example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.xx ∧
+    part 1 Fun.zz := by
   decide
 example : registrySlices.order.isSome := rfl
 
@@ -121,9 +132,12 @@ tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
 
 namespace SumGroup
 
+/-- The symbols of the model's `k`th table part. -/
+abbrev part := partSel registryTableParts.parts
+
 /-- The sum's theory and the group's, each with its order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.gm ∧
-    registryPart1 Fun.gi ∧ registryPart1 Fun.gu := by
+example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.gm ∧
+    part 1 Fun.gi ∧ part 1 Fun.gu := by
   decide
 example : registrySlices.order.isSome := rfl
 
@@ -157,10 +171,13 @@ tamarin_theory_file "../Spthy/spthy/sum_hom_parts.spthy"
 
 namespace SumHomParts
 
+/-- The symbols of the model's `k`th table part. -/
+abbrev part := partSel registryTableParts.parts
+
 /-- The sum's theory, and the homomorphism's exempt one, which has no order closure. -/
-example : registryPart0 Fun.msum ∧ registryPart0 Fun.tag ∧ registryPart1 Fun.henc ∧
-    registryPart1 Fun.hadd ∧ registryPart1 Fun.hzero ∧ registryPart1 Fun.padd ∧
-    registryPart1 Fun.pneg ∧ registryPart1 Fun.pzero := by
+example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.henc ∧
+    part 1 Fun.hadd ∧ part 1 Fun.hzero ∧ part 1 Fun.padd ∧
+    part 1 Fun.pneg ∧ part 1 Fun.pzero := by
   decide
 example : registrySlices.order = none := rfl
 
@@ -192,8 +209,10 @@ namespace HEncGroupWhole
 example : registrySlices.order.isSome = true := rfl
 
 /-- Decryption sits over the slices below it. -/
-example : registryOver0Base.tests.inT Fun.hdec = false ∧ registrySlices.tests.inT Fun.hdec = true :=
-  ⟨rfl, rfl⟩
+example : ((TableCriteria.mergeOf (S := theorySymbols)
+      (registryTableParts.parts.headD ⟨[], none⟩).syms).bind (·.over)) = some Fun.hdec ∧
+    registrySlices.tests.inT Fun.hdec = true :=
+  ⟨by decide, rfl⟩
 
 set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by
@@ -226,8 +245,10 @@ namespace HEncCipherWhole
 
 /-- One theory: the plaintexts' group and the merged group, with an order closure. -/
 example : registrySlices.order.isSome = true := rfl
-example : registryMerged0Low.tests.inT Fun.padd = true ∧ registrySlices.tests.inT Fun.henc = true :=
-  ⟨rfl, rfl⟩
+example : ((TableCriteria.mergeOf (S := theorySymbols)
+      (registryTableParts.parts.headD ⟨[], none⟩).syms).map (·.h)) = some Fun.padd ∧
+    registrySlices.tests.inT Fun.henc = true :=
+  ⟨by decide, rfl⟩
 
 set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by
