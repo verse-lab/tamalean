@@ -63,15 +63,18 @@ namespace Order
 
 open XorOrder
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev transparent := transparentTerm registry [registryPairingHead]
 
-/-- **The requirements**, as the frontend emits them: normal deduction's, the commutative
+/-- **The requirements**, as the theory gives them: normal deduction's, the commutative
 criterion's, and that the carrier's commutative symbols are xor's, which the kernel decides. -/
 example : registryDeductionOrder =
-    registryNormalDeduction.order [registryPairingHead] registryCommutative (by decide +kernel) :=
+    requirements.order [registryPairingHead] ⟨by decide +kernel⟩ (by decide +kernel) :=
   rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
@@ -79,7 +82,7 @@ before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
@@ -113,7 +116,7 @@ def rebuilt : GDetailedTrace S := registry.traceOf
 the checker orders the two steps and adds no `coerce`, so the criterion asks for none; N6, the
 criterion at the gate of every symbol, does. -/
 example : (registry.replayFrom initialState rebuilt).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
+    normalDeduction requirements.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
     registry.theory.argwise Fun.xor = false ∧
     DeconstructionFirst transparent registry.theory.argwise rebuilt ∧
     ¬ DeconstructionFirst transparent (fun _ => true) rebuilt := by decide +kernel

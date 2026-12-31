@@ -77,32 +77,34 @@ namespace Fresh
 
 open DhFresh
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev transparent := transparentTerm registry [registryPairingHead]
 
-/-- **The requirements**, as the frontend emits them: fresh names' check of the rules without
+/-- **The requirements**, as the theory gives them: fresh names' check of the rules without
 the part on the rules that read `KD`, which the kernel decides, the carrier's construction laws,
 and the group's law that its normal forms are normal applications. -/
-example : registryDeductionFresh = registryNormalDeduction.freshOrder registryFreshConstruction :=
+example : registryDeductionFresh = fresh registryTheoryCriteriaOk :=
   rfl
 
-example : registryFreshConstruction.ok = (by decide +kernel :
-    FreshNames.constructOkB registry = true) := rfl
+example : FreshNames.constructOkB registry = true := by decide +kernel
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
 before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -166,7 +168,7 @@ def dexp : GDetailedTrace S := registry.traceOf
 /-- It is a trace that meets the criteria without fresh names, but not this one: the
 deconstruction concludes `KD('g')`. -/
 example : (registry.replayFrom initialState dexp).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests dexp ∧
+    normalDeduction requirements.tests dexp ∧
     DeconstructionFirst transparent registry.theory.argwise dexp ∧
     ¬ freshNamesCriterion dexp := by decide +kernel
 
@@ -222,6 +224,9 @@ namespace Publish
 
 open DhPublish
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
@@ -243,7 +248,7 @@ private def received : GDetailedTrace S := registry.traceOf
    (AttackerRules.coerce S, vals [.func Fun.h [.const "c"]])]
 
 example : (registry.replayFrom initialState received).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests received ∧
+    normalDeduction requirements.tests received ∧
     DeconstructionFirst (transparentTerm registry [registryPairingHead]) registry.theory.argwise
       received ∧
     ¬ freshNamesCriterion received := by decide +kernel
@@ -287,13 +292,16 @@ namespace Repeat
 
 open DhRepeat
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
 /-- **It has fresh names**: `Leak` has `e` below `exp` alone, but only in `'g'^e`, which its
 conclusion repeats whole and whose value is the premise's term.  Tamarin's abstraction replaces
 both occurrences by one variable and accepts the rule too. -/
 example : registry.theory.argwiseAt Fun.exp = false := by decide +kernel
 example : FreshNames.constructOkB registry = true := by decide +kernel
 
-example : registryDeductionFresh = registryNormalDeduction.freshOrder registryFreshConstruction :=
+example : registryDeductionFresh = fresh registryTheoryCriteriaOk :=
   rfl
 
 example : ReductionEvidence.kdBeforeKu
@@ -325,8 +333,8 @@ every `KU` they log, decided by the kernel; a carrier whose normal forms invent 
 walk reads nothing of the rules that read `KD`, whose deconstructions of `exp` and `inv` read the
 `KD` of a variable. -/
 example : Tamalean.Examples.DH.Dh.registry.argwiseGroundedB
-      Tamalean.Examples.DH.Dh.registryFreshConstruction.union = true :=
-  Tamalean.Examples.DH.Dh.registryFreshConstruction.argwiseGrounded
+      Tamalean.Examples.DH.Dh.registryDeductionFresh.construction.union = true :=
+  Tamalean.Examples.DH.Dh.registryDeductionFresh.construction.argwiseGrounded
 
 example : Tamalean.Examples.DH.Dh.registry.kuConcludedB = true := by decide
 

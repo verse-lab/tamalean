@@ -14,7 +14,7 @@ criteria it enables with a proof for each (`TheoryCriteria`): at any model the f
 it (`OverTheory`) that passes the theory's check, which the kernel decides at the model, the
 requirements of normal deduction with deconstruction before construction and those of fresh names
 (`Enabled`).  The model's criteria, their evidence and its certificate are then the built-in ones
-(`TheoryCriteria.criteria`), with nothing proved per model.
+from those requirements (`Builtin.criteria`), with nothing proved per model.
 -/
 
 @[expose] public section
@@ -48,7 +48,9 @@ structure Enabled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   fresh : DeductionOrder.FreshRequirements registry order.deduction.deduction
 
 /-- **The criteria a theory enables**, with a proof for each: at a model over the theory `T` that
-passes its check (`okB`), the requirements of the built-in criteria (`enabled`). -/
+passes its check (`okB`), the requirements of the built-in criteria (`enabled`); where the model
+passes a second check too (`strongerB`), stronger ones (`stronger`).  `failures` names, for the
+message, the checks a model fails. -/
 class TheoryCriteria (T : Theory) {Symbols : outParam (GTermSignature → Type)}
     [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols] where
   /-- what the criteria ask of the model, decided by the kernel there -/
@@ -59,30 +61,34 @@ class TheoryCriteria (T : Theory) {Symbols : outParam (GTermSignature → Type)}
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
     (M : OverTheory registry S) : okB M = true → (heads : List (TransparentHead registry)) →
       Enabled registry heads
+  /-- what stronger requirements ask of the model on top -/
+  strongerB {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} :
+    OverTheory registry S → Bool := fun _ => false
+  /-- the stronger requirements -/
+  stronger {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
+    (M : OverTheory registry S) : okB M = true → strongerB M = true →
+      (heads : List (TransparentHead registry)) → Enabled registry heads :=
+    fun h _ heads => enabled M h heads
+  /-- the checks of `okB` the model fails, in words -/
+  failures {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} :
+    OverTheory registry S → List String := fun _ => []
 
-namespace TheoryCriteria
+/-- Names in backquotes, for a message. -/
+def quoteNames (names : List String) : String :=
+  ", ".intercalate (names.map fun n => s!"`{n}`")
 
-variable {T : Theory} {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
-  [TheoryImpl T Symbols] [TheoryCriteria T] {registry : GRuleRegistry Sig}
-  [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature} (M : OverTheory registry S)
-  (h : okB (T := T) M = true) (heads : List (TransparentHead registry))
-
-/-- **The model's criteria**: the built-in ones, from the requirements the theory gives. -/
-def criteria : RedundancyCriteria registry :=
-  Builtin.criteria registry heads (enabled (T := T) M h heads).order
-    (enabled (T := T) M h heads).fresh
-
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def evidence : Refutation.Checker.ReductionEvidence (criteria (T := T) M h heads) :=
-  Builtin.evidence registry heads M.merges (enabled (T := T) M h heads).order
-    (enabled (T := T) M h heads).fresh
-
-theorem evidence_sound :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _ (criteria (T := T) M h heads)
-      (evidence (T := T) M h heads) :=
-  Builtin.evidence_sound registry heads M.merges _ _
-
-end TheoryCriteria
+/-- **Why fresh names' requirements fail**: the rules with a variable of a conclusion that no
+premise exposes below argument-wise symbols, or else the carrier's construction laws. -/
+def freshFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry] : String :=
+  let rules := (registry.rules.filter fun lr =>
+    !(lr.rule.grounded && lr.rule.argwiseGrounded registry.theory.argwiseAt)).map (·.name)
+  if rules.isEmpty then "fresh names' requirements: the frontend could not prove the carrier's \
+    construction laws"
+  else s!"fresh names' requirements: these of its rules have a variable of a conclusion in no \
+    subterm that a premise has below argument-wise symbols, nor from a side condition: \
+    {quoteNames rules}"
 
 end Tamalean.Metatheory.Theories

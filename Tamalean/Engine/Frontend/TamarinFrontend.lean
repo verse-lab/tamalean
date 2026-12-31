@@ -1458,7 +1458,7 @@ def layerRules (ground : Bool) : String := if ground then "equationRules" else "
 /-- What the requirements of normal construction are built from, over the rewrite theory `base`
 with its layer-atom law `law`: the theory symbols, the carrier's layer-atom law and the proof that
 it keeps the other constructors' roots off the layer, with ground equations in the layer too where
-`ground` (`normalProofs`). -/
+`ground`. -/
 def normalProofsOf (base law : String) (ground : Bool) : String × String × String :=
   (base, s!"Tamalean.Engine.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
       ({law})",
@@ -1467,17 +1467,11 @@ def normalProofsOf (base law : String) (ground : Bool) : String × String × Str
         (by decide +kernel)"
     else "Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
 
-/-- What the requirements of normal construction are built from, for a model over
-Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
-keeps the other constructors' roots off the layer.  `ground` is the registry of a model with
-ground equations, whose carrier is the layer of all its equations (`equationRules`), where a ground
-rule's head is not argument-wise (`RTheory.withDestructors_offLayerRoots`). -/
-def normalProofs (theory : Option String) (ground : Bool := false) :
-    Option (String × String × String) :=
-  if theory == some "diffie-hellman" || theory == some "xor" then
-    let (base, law) := baseLayerLaw theory
-    some (normalProofsOf base law ground)
-  else none
+/-- Whether the model's source tables are under its criteria (`emitSourceTables`' `deduction`):
+over Diffie-Hellman and xor, whose normal deduction ends the chains of the theory's own
+deconstruction rules. -/
+def sourcesUnderDeduction (theory : Option String) : Bool :=
+  theory == some "diffie-hellman" || theory == some "xor"
 
 /-- What the criterion of union elements is built from, for a model over `multiset`: its union
 symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
@@ -1568,19 +1562,14 @@ private def kernelBool? (e : Expr) : MetaM (Option Bool) := do
       return none
   | .error _ => return none
 
-/-- **Why a registry has no fresh names**: the rules with a variable of a conclusion in no
-subterm that a premise has below the symbols of the gate `gate`, nor from a side condition; or,
-where there is none, that the frontend could not prove the carrier's construction laws. -/
-def freshWhy (registry gate : String) : CommandElabM String := do
-  let rules : List String ← do
-    try liftTermElabM do evalStrings (← elabGenerated s!"({registry}.rules.filter \
-      fun lr => !(lr.rule.grounded && lr.rule.argwiseGrounded {gate})).map (·.name)")
-    catch _ => pure []
-  let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
-  return if rules.isEmpty then "fresh names' requirements: the frontend could not prove the \
-      carrier's construction laws"
-    else s!"fresh names' requirements: these of its rules have a variable of a conclusion in no \
-      subterm that a premise has below argument-wise symbols, nor from a side condition: {quoted}"
+/-- **Why a registry has no fresh names** (`Theories.freshFailure`, evaluated). -/
+def freshWhy (registry : String) : CommandElabM String := do
+  try liftTermElabM do
+    let ws ← evalStrings
+      (← elabGenerated s!"[Tamalean.Metatheory.Theories.freshFailure {registry}]")
+    return ws.headD ""
+  catch _ => pure "fresh names' requirements: the frontend could not prove the carrier's \
+    construction laws"
 
 /-- **Why a model without theory symbols does not get the built-in criteria**: the first of their
 requirements that fails (`DeductionOrder.Requirements.ofEmpty`,
@@ -1609,10 +1598,10 @@ def builtinWhy (registry roots laws : String) : CommandElabM String := do
     return "its carrier records a commutative symbol"
   unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" do
     return "fresh names' requirements: the frontend could not prove the carrier's construction laws"
-  freshWhy registry s!"{registry}.theory.argwiseAt"
+  freshWhy registry
 
 /-- **The requirements of normal construction** (`{registry}NormalConstruction`), from what
-`normalProofs` (or `normalProofsOf`) gives: the theory symbols of the rewrite theory `base`, the
+`normalProofsOf` gives: the theory symbols of the rewrite theory `base`, the
 registry's shape, the kernel's check, the carrier's layer-atom law and the proof that the carrier
 keeps the other constructors' roots off the layer.  Elaborated synchronously; returns whether it
 was declared. -/
@@ -1634,19 +1623,22 @@ def pairingHeadCmd (registry : String) : String :=
     "    Tamalean.Engine.AttackerRules.kuApply protocolSig Fun.pair (by decide),\n" ++
     s!"    Tamalean.Engine.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩"
 
+/-- **A model that fails a requirement of its criteria**: an error naming the requirement, `why`;
+the model is declared without criteria. -/
+def criteriaError (registry why : String) : CommandElabM Unit :=
+  logError m!"tamarin_theory: the built-in redundancy criteria do not apply to `{registry}`: \
+    {why}.  Every model gets the one set of built-in criteria, so this one is declared \
+    without criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them \
+    over every trace."
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the one set of built-in
 criteria every model gets (`Builtin.criteria`), which affect proof search
 only, with the model's theory: normal construction, normal deduction, pairing, the merges, the
 commutative criterion, and deconstruction before construction with fresh names.  A theory's
 criteria never apply on a model without its symbols (`Builtin.nonRedundant_iff_empty`).
-Returns whether the model has criteria.
+Returns whether the model has criteria.  A model whose base theory states the criteria it enables
+(Diffie-Hellman, xor, the module) gets them from it instead (`emitTheoryCriteria`).
 
-* **Over Diffie-Hellman or xor**: normal construction (`{registry}NormalConstruction`, from
-  `normal?`: the theory symbols, the carrier's layer-atom law and the proof that the carrier keeps
-  the other constructors' roots off the layer, `normalProofs`), the commutative criterion
-  (`{registry}Commutative`), and normal deduction with deconstruction before construction and
-  fresh names on top (`deduction?`: `emitNormalDeduction`, which returns the criteria, their
-  evidence and its certificate as terms, or the requirement that fails).
 * **Without theory symbols**: the same criteria with the theory that has none, where the kernel
   confirms the checks their proofs read: the registry is the default attacker followed by its
   rules, normal construction's check of it, the carrier keeps argument-wise roots (`split`'s
@@ -1682,11 +1674,7 @@ The facts about the registry's rules are not the criteria's: `emitRegistryFacts`
 the registry's shape (`{registry}_split`) among them, which the requirements here read; `roots` is
 the proof of the carrier's law that keeps argument-wise roots. -/
 def emitRedundancyCriteria (registry : String) (roots : String)
-    (normal? : Option (String × String × String) := none)
     (union? : Option (String × String) := none)
-    (deduction? : String → String → String → String →
-      CommandElabM (Except String (String × String × String)) :=
-        fun _ _ _ _ => pure (.error "normal deduction's requirements: its theory has none"))
     (laws : String := structuralLaws) (ground : Bool := false) :
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
@@ -1705,16 +1693,11 @@ def emitRedundancyCriteria (registry : String) (roots : String)
   let order ← lawThen roots "KeepsArgwiseRoots"
     (s!"def {orderName} : Tamalean.Metatheory.DeconstructionFirst.Requirements {registry} :=\n" ++
       s!"  ⟨by decide +kernel, {roots}⟩")
-  let normalName := s!"{registry}NormalConstruction"
-  let normal ← match normal? with
-    | some proofs => emitNormalConstruction registry proofs
-    | none => pure false
   let merges := s!"{registry}_mergeFacts"
   emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
-  -- A model with normal construction fails it (its theory cancels), and does not try.
-  let splits ← if normal then pure false else tryEmitCmd (s!"set_option Elab.async false in\n" ++
+  let splits ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"theorem {facts} : Tamalean.Metatheory.SplitFacts {registry} :=\n" ++
     s!"  ⟨⟨_, _, _, _, {registry}_split⟩, by decide +kernel,\n" ++
     s!"    {roots}⟩")
@@ -1762,14 +1745,6 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     | none => pure false
   let unionArgs := s!"{registry} [{head}] {(union?.map (·.1)).getD ""} {unionName}"
   let unionFreshOpt := if unionFresh then s!" (some {freshName})" else ""
-  -- Deconstruction at the first argument of a commutative symbol sits on the built-in criteria
-  -- of a model whose constructions cancel, which is what a model over Diffie-Hellman or xor has.
-  let commName := s!"{registry}Commutative"
-  let comm ← if normal && !union then
-      tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
-        "  ⟨by decide +kernel⟩")
-    else pure false
   -- Without theory symbols, the built-in criteria with the theory that has none: the checks
   -- their proofs read, which the kernel decides here, once the carrier's roots law elaborates,
   -- and fresh names' construction check, once the carrier's construction laws elaborate.
@@ -1785,7 +1760,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       s!"    (by decide +kernel) ({roots}) (by decide +kernel) " ++
       s!"(by decide +kernel))" ++
       (if chains then "\n    |>.withChains (.ofSubterms (by decide +kernel))" else "")
-  let builtin ← if !normal && union?.isNone then
+  let builtin ← if union?.isNone then
       let reqs ← do
         if ← lawThen roots "KeepsArgwiseRoots" (emptyCmd true) then pure true
         else lawThen roots "KeepsArgwiseRoots" (emptyCmd false)
@@ -1810,17 +1785,6 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           s!"Tamalean.Metatheory.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}"))
       else pure (.error "the requirements of one element out and union elements, which the \
         frontend could not prove")
-    else if normal?.isSome then
-      if !normal then
-        pure (.error "normal construction's requirements, which the frontend could not prove")
-      else if !comm then
-        pure (.error "the commutative criterion's requirements: a symbol the carrier records as \
-          commutative is no constructor with two arguments and its deconstruction rule at the \
-          first")
-      -- normal deduction sits right after normal construction, under pairing, the merges and
-      -- the commutative criterion, with deconstruction before construction and fresh names on
-      -- top: the hook's criteria
-      else deduction? head merges normalName commName
     else if builtin then
       let args := s!"{registry} [{head}] {requirementsName} (.ofConstruction {constructName})"
       let eargs := s!"{registry} [{head}] {merges} {requirementsName} (.ofConstruction {constructName})"
@@ -1830,10 +1794,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     else pure (.error (← builtinWhy registry roots laws))
   match chosen with
   | .error why =>
-      logError m!"tamarin_theory: the built-in redundancy criteria do not apply to `{registry}`: \
-        {why}.  Every model gets the one set of built-in criteria, so this one is declared \
-        without criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them \
-        over every trace."
+      criteriaError registry why
       return false
   | .ok (criteria, evidence, sound) =>
       emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
@@ -2281,24 +2242,36 @@ def emitTheoryParts (registry : String) (ground : Bool) (over : String) (base : 
 /-- **The criteria the model's base theory `c` enables** (`TheoryCriteria`), where it states them:
 the model over the theory (`{registry}OverTheory`: the layer of its equations, normal construction
 from the theory's layer-atom law, the merges' facts), the theory's check, which the kernel decides
-here (`TheoryCriteria.okB`), and the built-in criteria from the requirements the theory gives
-(`TheoryCriteria.criteria`).  `none` where the theory states no criteria; else what failed, with
-nothing declared, or `none` where the criteria were declared. -/
+here (`TheoryCriteria.okB`), the requirements it gives (`{registry}Enabled`; the stronger ones
+where the kernel confirms their check too, `TheoryCriteria.strongerB`), and the built-in criteria
+from them, `{registry}DeductionOrder` and `{registry}DeductionFresh`.  `none` where the theory
+states no criteria; else `none` where the criteria were declared, or what failed and the theory's
+failures in words (`TheoryCriteria.failures`), with nothing declared but normal construction. -/
 def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
-    CommandElabM (Option (Option String)) := do
+    CommandElabM (Option (Option (String × List String))) := do
   let tc := "Tamalean.Metatheory.Theories.TheoryCriteria"
-  let saved ← get
   let normal := s!"{registry}NormalConstruction"
   let over := s!"{registry}OverTheory"
   let ok := s!"{registry}TheoryCriteriaOk"
+  let strong := s!"{registry}TheoryCriteriaStronger"
+  let enabled := s!"{registry}Enabled"
+  let order := s!"{registry}DeductionOrder"
+  let fresh := s!"{registry}DeductionFresh"
+  let head := s!"[{registry}PairingHead]"
   let merges := s!"{registry}_mergeFacts"
-  let fail (what : String) : CommandElabM (Option (Option String)) := do
-    set saved
-    return some (some what)
+  -- whether the theory states criteria, before anything is declared
+  unless ← tryEmitCmd
+      s!"example := {tc}.okB (T := {c}) (registry := {registry}) (S := theorySymbols)" do
+    return none
   unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
     let (base, law) := baseLayerLaw (some c)
     unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
-      return ← fail "normal construction's requirements"
+      return some (some ("normal construction's requirements", []))
+  let saved ← get
+  let fail (what : String) (failures : List String := []) :
+      CommandElabM (Option (Option (String × List String))) := do
+    set saved
+    return some (some (what, failures))
   for (src, what) in [(pairingHeadCmd registry, "the pairing head's requirements"),
       (s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
         "the merges' facts"),
@@ -2306,36 +2279,51 @@ def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
         s!"  ⟨{layerRules ground}, _, rfl, {normal}, {merges}⟩",
         "the model over the theory")] do
     unless ← tryEmitCmd src do return ← fail what
-  unless ← tryEmitCmd s!"example := {tc}.okB (T := {c}) {over}" do
-    set saved
-    return none
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {ok} : {tc}.okB (T := {c}) {over} = true := by decide +kernel") do
-    return ← fail "the theory's check of the model (`TheoryCriteria.okB`)"
-  let args := s!"(T := {c}) {over} {ok} [{registry}PairingHead]"
+    let failures ← try liftTermElabM do
+        evalStrings (← elabGenerated s!"{tc}.failures (T := {c}) {over}")
+      catch _ => pure []
+    return ← fail "the theory's check of the model (`TheoryCriteria.okB`)" failures
+  let stronger ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"theorem {strong} : {tc}.strongerB (T := {c}) {over} = true := by decide +kernel")
+  let requirements := if stronger then s!"{tc}.stronger (T := {c}) {over} {ok} {strong} {head}"
+    else s!"{tc}.enabled (T := {c}) {over} {ok} {head}"
+  let args := s!"{registry} {head} {order} {fresh}"
+  let eargs := s!"{registry} {head} {merges} {order} {fresh}"
   let criteria := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
-  for src in [s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-        s!"  criteria := {tc}.criteria {args}",
+  for src in [
+      s!"def {enabled} : Tamalean.Metatheory.Theories.Enabled {registry} {head} :=\n" ++
+        s!"  {requirements}",
+      s!"def {order} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} {head} :=\n" ++
+        s!"  {enabled}.order",
+      s!"def {fresh} : Tamalean.Metatheory.DeductionOrder.FreshRequirements {registry}\n" ++
+        s!"    {order}.deduction.deduction :=\n  {enabled}.fresh",
+      s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+        s!"  criteria := Tamalean.Metatheory.Builtin.criteria {args}",
       s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
-        s!"  {tc}.evidence {args}",
+        s!"  Tamalean.Metatheory.Builtin.evidence {eargs}",
       s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
-        s!"  {tc}.evidence_sound {args}"] do
+        s!"  Tamalean.Metatheory.Builtin.evidence_sound {eargs}"] do
     unless ← tryEmitCmd src do return ← fail "the criteria's evidence"
   return some none
 
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model whose
-base theory `base` states the criteria it enables gets them (`emitTheoryCriteria`), and where they
-fail, an info says what; otherwise, one over a theory without a criteria package of its own
-(`withoutPackage`: the module, additively homomorphic encryption, a theory it supplies) gets them
-from its table's theories' slices (`emitTheoryParts`), the base theory's where it has them proved
-once. -/
+base theory `base` states the criteria it enables gets them (`emitTheoryCriteria`).  Where they
+fail, a model over a theory without a criteria package of its own (`withoutPackage`: the module,
+additively homomorphic encryption, a theory it supplies) gets an info and its table's theories'
+slices (`emitTheoryParts`), the base theory's where it has them proved once; any other gets an
+error naming the first check it fails, and no criteria. -/
 def emitCriteriaOrWhy (registry : String) (theory base : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if let some c := base then
     match ← emitTheoryCriteria registry ground c with
     | some none => return true
-    | some (some what) =>
+    | some (some (what, failures)) =>
+        unless withoutPackage theory do
+          criteriaError registry (failures.headD s!"{what}, which the frontend could not prove")
+          return false
         logInfo m!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, whose criteria \
           (`TheoryCriteria`) the frontend could not declare: {what} failed."
     | none => pure ()
@@ -2389,202 +2377,6 @@ def emitRegistryFacts (registry ps thys : String) : CommandElabM Unit := do
   emitCmd (s!"theorem {registry}Evidence_eq :\n" ++
     s!"    {registry}Evidence = Tamalean.Engine.RegistryEvidence.ofChecks {registry} :=\n" ++
     s!"  Tamalean.Engine.RegistryEvidence.ofSplit_eq_ofChecks {split} _ _")
-
-/-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
-(`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
-rewrite theory with the model's equations, its ground ones among them for the registry of a
-model that has some.  No other builtin has normal deduction. -/
-def deductionCarrier (theory : Option String) : Option String :=
-  match theory with
-  | some "diffie-hellman" => some "Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _"
-  | _ => none
-
-/-- The proof that the carrier of a model over Diffie-Hellman has the law of the DH table of
-heads (`HeadTable.Law`), which the impossible-chain closer takes
-(`DHGroup.DeductionRequirements.chainHeads`): for the builtin's rewrite theory with the model's
-destructor equations, its ground equations among them (`DHGroup.headsLaw_withDestructors`). -/
-def deductionHeadsLaw (_ground : Bool) : String :=
-  "Tamalean.Metatheory.Theories.DHGroup.headsLaw_withDestructors _ _ _ _"
-
-/-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
-Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
-the model's equations (`DHGroup.constructionLaws_withDestructors`), its ground ones among them for
-the registry of a model that has some.  The kernel checks the five symbols of the group and
-that the right-hand sides at constructors are ground (`DestructorRules.rhsConstructorB`). -/
-def deductionFreshLaws : String :=
-  "Tamalean.Metatheory.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
-
-/-- **Fresh names' requirements for a model with normal deduction**, on top of the requirements
-of deconstruction before construction `orderName`, whose first pass builds a term without a fresh
-name from public names: once the carrier's construction laws `laws` elaborate, it emits the
-check of the rules (`{registry}FreshConstruction`: `FreshNames.Construction.ofCheck`, whose
-`FreshNames.constructOkB` the kernel decides here) and the requirements
-(`{registry}DeductionFresh`: `freshOf` applied to the check, `DeductionOrder.FreshRequirements`).
-Where they do not elaborate, it returns why: the rules with a variable of a conclusion in no
-subterm that a premise has below argument-wise symbols. -/
-def emitDeductionFresh (registry orderName laws freshOf : String) :
-    CommandElabM (Except String Unit) := do
-  let constructName := s!"{registry}FreshConstruction"
-  let freshName := s!"{registry}DeductionFresh"
-  let fresh ← do
-    if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
-      if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-          s!"def {constructName} : Tamalean.Metatheory.FreshNames.Construction {registry} :=\n" ++
-          s!"  .ofCheck (by decide +kernel) ({laws})") then
-        tryEmitCmd (s!"def {freshName} : Tamalean.Metatheory.DeductionOrder.FreshRequirements " ++
-          s!"{registry} {orderName}.deduction.deduction :=\n  {freshOf} {constructName}")
-      else pure false
-    else pure false
-  if fresh then return .ok ()
-  return .error (← freshWhy registry s!"{registry}.theory.argwiseAt")
-
-/-- **Normal deduction for a model over xor**, which `emitNormalDeduction` hands such a model:
-it emits the requirements `{registry}NormalDeduction` (`Xor.DeductionRequirements`): normal
-construction's (`normalName`), the carrier's laws (`Xor.deductionCarrier_withDestructors`), and
-two checks the kernel decides here, once: that the theory's symbols are `⊕` and `zero`
-(`Xor.symbolsOkB`), and that every rule that reads `KD` is one the criterion's elimination covers
-(`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failure is caught here.
-
-When the kernel confirms them, it emits the requirements of deconstruction before construction
-on top (`{registry}DeductionOrder`, `Xor.DeductionRequirements.order`), whose one check, that the
-carrier's commutative symbols are xor's, the kernel decides here, and with them those of fresh
-names in the same criterion (`emitDeductionFresh`, with the carrier's construction laws
-`Xor.constructionLaws_withDestructors` and `Xor.DeductionRequirements.freshOrder`), as for a
-model over Diffie-Hellman.  It returns the model's criteria, the built-in ones
-(`Builtin.criteria`: normal construction, normal deduction, pairing, the
-merges, the commutative criterion, deconstruction before construction with fresh names), the
-checker's evidence for them and its certificate, as terms; or the requirement that fails, and the
-rules that fail it.  The carrier's laws are proved for xor with any layer of equations, so for the
-layer of the model's destructor equations, and with `ground`, for the registry of a model
-with ground equations (`builtins: xor, signing`), for the layer of all its equations
-(`layerRules`); the construction laws ask that a ground equation's right-hand side be a public
-constant or a nullary constructor (`DestructorRules.rhsConstructorB`), which the kernel checks. -/
-def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges normalName commName :
-    String) : CommandElabM (Except String (String × String × String)) := do
-  let name := s!"{registry}NormalDeduction"
-  let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"def {name} : Tamalean.Metatheory.Theories.Xor.DeductionRequirements {registry} Fun.xor Fun.zero :=\n" ++
-    s!"  ⟨{normalName}, Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors _ _ " ++
-    s!"{layerRules ground} _ _,\n    by decide +kernel, by decide +kernel⟩")
-  if ok then
-    let args := s!"{registry} [{head}]"
-    -- deconstruction before construction on top, whose one check, that the carrier's
-    -- commutative symbols are xor's, the kernel decides here
-    let orderName := s!"{registry}DeductionOrder"
-    let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"def {orderName} : Tamalean.Metatheory.DeductionOrder.Requirements {args} :=\n" ++
-      s!"  {name}.order [{head}] {commName} (by decide +kernel)")
-    unless order do
-      return .error "deconstruction before construction's requirements: the carrier's \
-        commutative symbols are not xor's"
-    -- fresh names in the same criterion, once the carrier's laws elaborate
-    match ← emitDeductionFresh registry orderName
-        "Tamalean.Metatheory.Theories.Xor.constructionLaws_withDestructors (by decide) _ _ _ (by decide)"
-        s!"{name}.freshOrder" with
-    | .error why => return .error why
-    | .ok () =>
-        let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Metatheory.Builtin.criteria {args} {fargs}",
-          s!"Tamalean.Metatheory.Builtin.evidence {args} {merges} {fargs}",
-          s!"Tamalean.Metatheory.Builtin.evidence_sound {args} {merges} {fargs}")
-  let names (src : String) : CommandElabM (List String) := do
-    try liftTermElabM do evalStrings (← elabGenerated src)
-    catch _ => pure []
-  let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
-  let symbols ← names s!"if Tamalean.Metatheory.Theories.Xor.symbolsOkB (Sig := protocolSig) Fun.xor Fun.zero \
-    {normalName}.inT then [] else [\"symbols\"]"
-  let readers ← names s!"({registry}.rules.filter fun lr => \
-    !Tamalean.Metatheory.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
-  return .error <|
-    if !symbols.isEmpty then "normal deduction's requirements: the symbols of its theory are not \
-      `⊕` and `zero` alone"
-    else if !readers.isEmpty then
-      s!"normal deduction's requirements: these of its rules read `KD` in a way the criterion's \
-        elimination does not cover: {quoted readers}"
-    else "normal deduction's requirements, which the frontend could not prove"
-
-/-- **Normal deduction for a model over Diffie-Hellman or xor**, the hook `emitRedundancyCriteria`
-calls once the model has normal construction (`normalName`) and the commutative criterion
-(`commName`); a model over xor gets `emitXorNormalDeduction`.  For one over Diffie-Hellman it
-emits the requirements `{registry}NormalDeduction` (`DHGroup.DeductionRequirements`): normal
-construction's, the carrier's accessible-factor law (`deductionCarrier`), and three checks the
-kernel decides here, once: the multiplication restriction on every rule of the registry
-(`DHGroup.multRestrictedB`), that the theory's symbols are the five of the DH group
-(`DHGroup.symbolsOkB`), and that every rule that reads `KD` is one the criterion's elimination
-covers (`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failure is caught here.
-
-When the kernel confirms them, it emits the requirements of deconstruction before construction
-on top (`{registry}DeductionOrder`, `DHGroup.DeductionRequirements.order`), whose one check, that
-the carrier's commutative symbols are the group's, the kernel decides here; with the DH table of
-heads for the impossible-chain closer where the kernel confirms its check of the destructions
-(`DHGroup.chainReadersB`) and the carrier's law of the table elaborates
-(`DHGroup.DeductionRequirements.chainHeads`, `deductionHeadsLaw`), and without it otherwise.  With it, it emits
-the requirements of fresh names in the same criterion (`{registry}DeductionFresh`,
-`DHGroup.DeductionRequirements.freshOrder`): fresh names' check of the rules without the part on
-the rules that read `KD` (`FreshNames.constructOkB`, which the kernel decides here), and the
-carrier's construction laws (`deductionFreshLaws`).  It returns the model's criteria, the
-built-in ones (`Builtin.criteria`), the checker's evidence for them and its
-certificate, as terms; or the requirement that fails, and the rules that fail it: those that fail
-the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated by the compiled code, or
-those of the other requirement that fails. -/
-def emitNormalDeduction (registry : String) (theory : Option String) (ground : Bool := false)
-    (head merges normalName commName : String) :
-    CommandElabM (Except String (String × String × String)) := do
-  if theory == some "xor" then
-    return ← emitXorNormalDeduction registry ground head merges normalName commName
-  let some carrier := deductionCarrier theory
-    | return .error "normal deduction's requirements: its theory has no normal deduction"
-  let name := s!"{registry}NormalDeduction"
-  let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"def {name} : Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements {registry} theorySymbols :=\n" ++
-    s!"  ⟨{normalName}, ⟨{carrier}, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩")
-  if ok then
-    let args := s!"{registry} [{head}]"
-    let orderName := s!"{registry}DeductionOrder"
-    -- with the table of heads and its chain law where the kernel confirms the destructions'
-    -- check, for the impossible-chain closer; without, where it does not
-    let orderCmd (chains : Bool) : String :=
-      s!"set_option Elab.async false in\n" ++
-        s!"def {orderName} : Tamalean.Metatheory.DeductionOrder.Requirements {args} :=\n" ++
-        s!"  ({name}.order {commName} (by decide +kernel) [{head}])" ++
-        (if chains then s!".withChains\n    ({name}.chainHeads (by decide +kernel) " ++
-          s!"({deductionHeadsLaw ground}))" else "")
-    let order ← do
-      if ← tryEmitCmd (orderCmd true) then pure true else tryEmitCmd (orderCmd false)
-    unless order do
-      return .error "deconstruction before construction's requirements: the carrier's \
-        commutative symbols are not the group's"
-    -- fresh names in the same criterion, once the carrier's laws elaborate
-    match ← emitDeductionFresh registry orderName deductionFreshLaws
-        s!"{name}.freshOrder" with
-    | .error why => return .error why
-    | .ok () =>
-        let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Metatheory.Builtin.criteria {args} {fargs}",
-          s!"Tamalean.Metatheory.Builtin.evidence {args} {merges} {fargs}",
-          s!"Tamalean.Metatheory.Builtin.evidence_sound {args} {merges} {fargs}")
-  let names (src : String) : CommandElabM (List String) := do
-    try liftTermElabM do evalStrings (← elabGenerated src)
-    catch _ => pure []
-  let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
-  let unrestricted ← names
-    s!"Tamalean.Metatheory.Theories.DHGroup.unrestrictedRules theorySymbols {registry}"
-  let symbols ← names s!"if Tamalean.Metatheory.Theories.DHGroup.symbolsOkB theorySymbols \
-    {normalName}.inT then [] else [\"symbols\"]"
-  let readers ← names s!"({registry}.rules.filter fun lr => \
-    !Tamalean.Metatheory.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
-  return .error <|
-    if !unrestricted.isEmpty then
-      s!"normal deduction's requirements: these of its rules fail the multiplication \
-        restriction: {quoted unrestricted} (outside the exponents of a conclusion, a product or a \
-        variable that no premise exposes and that is no product of terms the attacker knows)"
-    else if !symbols.isEmpty then
-      "normal deduction's requirements: the symbols of its theory are not the five of the DH \
-        group alone"
-    else if !readers.isEmpty then
-      s!"normal deduction's requirements: these of its rules read `KD` in a way the criterion's \
-        elimination does not cover: {quoted readers}"
-    else "normal deduction's requirements, which the frontend could not prove"
 
 /-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over a theory
 with a lemma set for Lean's context, so a leaf in Lean's context gets the theory's lemmas:
@@ -3580,9 +3372,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   let criteria ← emitCriteriaOrWhy "registry" tables.theory tables.baseConst (ground := true) <|
     emitRedundancyCriteria "registry"
     "Tamalean.Engine.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
-      (by decide +kernel)" (normalProofs tables.theory (ground := true))
-    (unionProofs tables.theory "rtheory" (ground := true))
-    (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
+      (by decide +kernel)"
+    (unionProofs tables.theory "rtheory" (ground := true)) groundLaws (ground := true)
   -- Graph sources: the source table and the table of premise goals, for a model without an
   -- equational builtin, whose carrier is a destructor layer with ground equations (the ground
   -- equations bring no deconstruction rule, so the chains are its destructor equations'), and
@@ -3590,7 +3381,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- chains; over every trace, the exposure analysis after them, over a theory with a layer-atom
   -- law, and over multiset union, the exposure analysis with its union; each over the layer of all
   -- the model's equations.
-  let deduction := (normalProofs tables.theory).isSome
+  let deduction := sourcesUnderDeduction tables.theory
   -- the theory the source of fresh names rests on, with its layer-atom law
   -- (`Exposure.graphSource_extendsOn_theoryNorm`); multiset union's analysis is the one with its
   -- union (`exposureProofs`)
@@ -3906,8 +3697,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- Its redundancy criteria, for proof search.
   let criteria ← emitCriteriaOrWhy "registry" tables.theory tables.baseConst <|
     emitRedundancyCriteria "registry"
-    (rootsProof tables.theory "rtheory") (normalProofs tables.theory)
-    (unionProofs tables.theory "rtheory") (emitNormalDeduction "registry" tables.theory)
+    (rootsProof tables.theory "rtheory") (unionProofs tables.theory "rtheory")
   -- Its graph sources: its source tables, where its theory is a destructor layer over free
   -- constructors; the table with its criteria over Diffie–Hellman or xor, where normal deduction
   -- ends the chains; over every trace, the exposure analysis's after them, over a theory with a
@@ -3920,7 +3710,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     let (base, law) := baseLayerLaw tables.theory
     emitTheoryExposureSource "registry" base law (layerRules false)
   emitSourceTables "registry" (underCriteria := criteria)
-    (deduction := (normalProofs tables.theory).isSome) (exposure := exposure)
+    (deduction := sourcesUnderDeduction tables.theory) (exposure := exposure)
   if let (some proofs, some (head, carrier)) :=
       (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" s!"[{head}]" proofs carrier

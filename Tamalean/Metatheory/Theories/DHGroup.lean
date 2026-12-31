@@ -23,5 +23,6 @@ public import Tamalean.Metatheory.Theories.DHGroup.FreshNames
 public import Tamalean.Metatheory.Theories.DHGroup.Heads
 public import Tamalean.Metatheory.Theories.DHGroup.Chains
 public import Tamalean.Metatheory.Theories.DHGroup.Weight
+public import Tamalean.Metatheory.Theories.DHGroup.Criteria
 
 public section

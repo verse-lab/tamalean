@@ -20,8 +20,8 @@ kernel:
 
 * **the tests of the criterion** on terms: which sums are normal applications, which keys a
   deconstruction is admitted with;
-* **the requirements**, which the frontend emits and the kernel decides
-  (`registryNormalDeduction`), and the criterion among the model's criteria (`Names`);
+* **the requirements**, which xor gives the model where the kernel confirms its check
+  (`Xor.requirements`), and the criterion among the model's criteria (`Names`);
 * **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
   and the criterion, on
   - two xor deconstructions in a row, the second on what the first concluded (`Names.twice`):
@@ -74,14 +74,14 @@ open XorNames
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 
-/-- **The requirements**, as the frontend emits them, each decided by the kernel but for the
+abbrev requirements : DeductionRequirements registry Fun.xor Fun.zero :=
+  Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
+
+/-- **The requirements**, as the theory gives them, each decided by the kernel but for the
 carrier's laws: normal construction's, the two symbols, and the rules that read `KD`. -/
-example : registryNormalDeduction =
+example : requirements =
     ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
       by decide +kernel⟩ := rfl
-
-abbrev requirements : DeductionRequirements registry Fun.xor Fun.zero :=
-  registryNormalDeduction
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
@@ -534,7 +534,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.kuFreeLabels_eliminate,
       ``Tamalean.Metatheory.Theories.Xor.DeductionCarrier.normal_xor_acCanon,
       ``Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors,
-      ``XorNames.registryNormalDeduction, ``XorHash.registryNormalDeduction,
+      ``XorNames.registryTheoryCriteriaOk, ``XorHash.registryTheoryCriteriaOk,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,
       ``Chains.name_secret, ``Pad.secret] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do

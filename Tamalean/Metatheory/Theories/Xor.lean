@@ -16,5 +16,6 @@ public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
 public import Tamalean.Metatheory.Theories.Xor.DeductionOrder
 public import Tamalean.Metatheory.Theories.Xor.FreshNames
 public import Tamalean.Metatheory.Theories.Xor.Slice
+public import Tamalean.Metatheory.Theories.Xor.Criteria
 
 public section

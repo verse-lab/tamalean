@@ -118,7 +118,7 @@ example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
       Signed.registryDeductionFresh := rfl
 
 example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Signed.Fun.zero :=
-  Signed.registryNormalDeduction
+  (Tamalean.Metatheory.Theories.Xor.requirements Signed.registryTheoryCriteriaOk)
 
 /-- Print a table: per entry its goal and one line per case. -/
 private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)

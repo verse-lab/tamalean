@@ -24,8 +24,8 @@ kernel:
 
 * **the tests of the criterion** on terms: which products, inverses and exponentiations are
   normal applications;
-* **the requirements**, which the frontend emits and the kernel decides
-  (`registryNormalDeduction`), for the models below and for two of the repository's
+* **the requirements**, which Diffie–Hellman gives the model where the kernel confirms its check
+  (`DHGroup.requirements`), for the models below and for two of the repository's
   (`dh_exponent.spthy`, and the signed Diffie–Hellman example with its ground equation); a model
   whose rule publishes a product of two names has none, keeps the criteria without normal
   deduction, and the frontend says which rule fails the multiplication restriction
@@ -89,15 +89,15 @@ open DhNames
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 
-/-- **The requirements**, as the frontend emits them, each decided by the kernel but for the
+abbrev requirements : DeductionRequirements registry theorySymbols :=
+  Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
+
+/-- **The requirements**, as the theory gives them, each decided by the kernel but for the
 carrier's laws: normal construction's, the multiplication restriction, the five symbols, and
 the rules that read `KD`. -/
-example : registryNormalDeduction =
+example : requirements =
     ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
       by decide +kernel, by decide +kernel⟩ := rfl
-
-abbrev requirements : DeductionRequirements registry theorySymbols :=
-  registryNormalDeduction
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
@@ -554,7 +554,7 @@ abbrev S := protocolSig
 abbrev Term := S.GTerm
 
 abbrev requirements : DeductionRequirements registry theorySymbols :=
-  registryNormalDeduction
+  Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 private def w : Term := .fresh 0
@@ -639,7 +639,7 @@ abbrev Term := S.GTerm
 `kd_0_0_dec_enc`; the walk down the carrier of the first is closed by the second, so the
 frontend's requirements exist. -/
 abbrev requirements : DeductionRequirements registry theorySymbols :=
-  registryNormalDeduction
+  Tamalean.Metatheory.Theories.DHGroup.requirements registryTheoryCriteriaOk
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 private def s : Term := .fresh 0
@@ -829,8 +829,8 @@ section Models
 
 open Tamalean.Test.Spthy
 
-/-- **The requirements of `dh_exponent.spthy`**, as the frontend emits them… -/
-example : DHExponent.registryNormalDeduction =
+/-- **The requirements of `dh_exponent.spthy`**, as the theory gives them… -/
+example : (Tamalean.Metatheory.Theories.DHGroup.requirements DHExponent.registryTheoryCriteriaOk) =
     ⟨DHExponent.registryNormalConstruction,
       ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
       by decide +kernel⟩ := rfl
@@ -838,7 +838,7 @@ example : DHExponent.registryNormalDeduction =
 open Tamalean.Examples.DH in
 /-- …and of the signed Diffie–Hellman example, whose signature check is a ground equation: its
 rule has no `KD` premise. -/
-example : Dh.registryNormalDeduction =
+example : (Tamalean.Metatheory.Theories.DHGroup.requirements Dh.registryTheoryCriteriaOk) =
       ⟨Dh.registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
         by decide +kernel, by decide +kernel⟩ :=
   rfl
@@ -875,9 +875,9 @@ run_meta do
       ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.kuFreeLabels_eliminate,
       ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.normalConstruction_of_normalDeduction,
       ``Tamalean.Metatheory.NormalDeduction.rebaseOnto_spec,
-      ``DhNames.registryNormalDeduction, ``DhRestricted.registryNormalDeduction,
-      ``DhDeep.registryNormalDeduction, ``Tamalean.Test.Spthy.DHExponent.registryNormalDeduction,
-      ``Tamalean.Examples.DH.Dh.registryNormalDeduction, ``Names.chain_valid,
+      ``DhNames.registryTheoryCriteriaOk, ``DhRestricted.registryTheoryCriteriaOk,
+      ``DhDeep.registryTheoryCriteriaOk, ``Tamalean.Test.Spthy.DHExponent.registryTheoryCriteriaOk,
+      ``Tamalean.Examples.DH.Dh.registryTheoryCriteriaOk, ``Names.chain_valid,
       ``Tamalean.Metatheory.normalDeduction_pairingEliminate,
       ``Tamalean.Metatheory.normalDeduction_commutativeEliminate,
       ``Tamalean.Metatheory.NormalDeduction.step, ``Tamalean.Metatheory.Builtin.deductionCriteria,
