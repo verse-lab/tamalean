@@ -39,7 +39,9 @@ structure OverTheory {Symbols : GTermSignature → Type} [NormalizedEquationalTh
   merges : MergeFacts registry
 
 /-- **The criteria a theory enables at a model**, each with its proof: normal deduction with
-deconstruction before construction (`order`), and fresh names (`fresh`). -/
+deconstruction before construction (`order`), and fresh names (`fresh`).  Normal deduction's
+requirements say at which symbols an admitted deconstruction rewrites (`rewrites`), where the
+criteria close a deconstruction that concludes its own application. -/
 structure Enabled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) where
   order : DeductionOrder.Requirements registry heads

@@ -584,8 +584,9 @@ def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
 /-- **A theory's slice**: its tests, whose normal applications land on its layer (`onLayer`),
 its pairs that do not follow of symbols with an argument, no deconstruction admitted at the second argument of
 a commutative symbol (`commutative`), an application that is its own normal form is normal
-(`canonical`), its local closure, its pattern tests, and its local order closure, `none` for a
-theory without one. -/
+(`canonical`), its local closure, its pattern tests, its local order closure, `none` for a
+theory without one, and the symbols at which no admitted deconstruction is a normal application
+(`rewrites`), none by default. -/
 structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) : Type where
   tests : TheoryDeduction Sig
@@ -598,6 +599,13 @@ structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   closure : LocalClosure registry tests
   patterns : NormalDeduction.PatternTests registry tests
   order : Option (LocalOrderClosure registry tests heads)
+  rewrites : Sig.FunSym → Bool := constFalse
+  rewrites_sound : ∀ g, rewrites g = true → tests.inT g = true →
+    ∀ (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm),
+      (∀ a ∈ keys.take i ++ t :: keys.drop i, registry.theory.normTerm a = a) →
+      tests.admits g i t keys = true → tests.normalApp g (keys.take i ++ t :: keys.drop i) = false := by
+    intro _ h
+    cases h
 
 namespace Slice
 open Tamalean.Engine.KnowledgeInvariant
@@ -646,6 +654,18 @@ def union (S₁ S₂ : Slice registry heads)
         (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)
         S₁.onLayer S₂.onLayer)
     | _, _ => none
+  rewrites := TheoryDeduction.dispatch S₁.tests.inT S₁.rewrites S₂.rewrites
+  rewrites_sound g h hT i t keys hn ha := by
+    by_cases h1 : S₁.tests.inT g = true
+    · simp only [TheoryDeduction.dispatch, h1, ↓reduceIte] at h
+      simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, ↓reduceIte] at ha ⊢
+      exact S₁.rewrites_sound g h h1 i t keys hn ha
+    · have h2 : S₂.tests.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
+        h1] using hT
+      simp only [TheoryDeduction.dispatch, h1, Bool.false_eq_true, ↓reduceIte] at h
+      simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
+        ↓reduceIte] at ha ⊢
+      exact S₂.rewrites_sound g h h2 i t keys hn ha
 
 /-- **What the criteria need of the registry beyond the slice**, for the slice's symbols `inT`:
 the registry's shape, normal construction's check (`okB`), the carrier's layer-atom law and the
@@ -678,6 +698,11 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
   closure := S.closure.toClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
   commutative := S.commutative
   patterns := S.patterns
+  rewrites := S.rewrites
+  rewrites_sound g h hT i t keys hn ha heq := by
+    have hna := S.rewrites_sound g h hT i t keys hn ha
+    rw [S.canonical g _ hT heq] at hna
+    cases hna
 
 /-- **The criteria up to deconstruction at a commutative symbol**: normal construction, normal
 deduction, pairing, the merges, and deconstruction at the first argument of a commutative

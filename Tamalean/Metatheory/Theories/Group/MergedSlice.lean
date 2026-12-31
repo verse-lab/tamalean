@@ -476,6 +476,17 @@ def slice (heads : List (TransparentHead registry)) : Slice registry heads where
   closure := M.loc.localClosure M.cClosure
   patterns := M.patterns
   order := some (M.loc.localOrderClosure heads)
+  rewrites := mergedRewrites op C
+  rewrites_sound g hg _ idx t keys _ ha := by
+    simp only [mergedRewrites, Bool.or_eq_true, decide_eq_true_eq] at hg
+    rcases hg with rfl | rfl
+    · simp only [deductionM, admitsM, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at ha
+      obtain ⟨rfl, ha⟩ := ha
+      match keys, ha with
+      | [k], ha =>
+          simp only [Bool.and_eq_true, Bool.not_eq_true'] at ha
+          simp [deductionM, normalAppM, ha.1]
+    · simp [deductionM, admitsM, M.C_ne_op, M.C_ne_inv] at ha
 
 end MergedLocal
 

@@ -730,6 +730,11 @@ def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Require
   closure := tc
   commutative _ hg _ t keys := admits_one_comm hg t keys
   patterns := patterns registry C.normal nf
+  rewrites := constTrue
+  rewrites_sound _ _ _ _ _ _ _ ha heq := by
+    simp only [tests, deduction, admits, argsAt, Bool.and_eq_true, Bool.not_eq_true'] at ha
+    rw [normalApp_of_normal heq] at ha
+    cases ha.2
 
 /-- **Deconstruction before construction's requirements**, with the closures `tc` and `oc`. -/
 def order (tc : TheoryClosure registry C.tests)
