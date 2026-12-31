@@ -115,6 +115,11 @@ cancels and keeps, and at the inverse of a term that is no atom. -/
 cancel, and `C`, which admits none. -/
 @[noinline] def mergedRewrites (g : TSig.FunSym) : Bool := decide (g = op) || decide (g = C)
 
+/-- **The deconstruction rules without an admitted instance**: at the product's second argument
+(`neverAdmits`), and at `C`, which admits none. -/
+@[noinline] def neverAdmitsM (g : TSig.FunSym) (idx : Nat) : Bool :=
+  neverAdmits op g idx || decide (g = C)
+
 /-- The three symbols of the group and `C`. -/
 @[noinline] def mergedSymbols (g : TSig.FunSym) : Bool := groupSymbols op i u g || decide (g = C)
 

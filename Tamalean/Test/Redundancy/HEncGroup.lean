@@ -26,8 +26,8 @@ The kernel checks the merged group's tests on steps: a deconstruction at the pro
 argument is ruled out; one whose key removes a ciphertext's key and keeps another atom is admitted;
 one whose key only adds to a ciphertext's plaintext is not, since the product is a normal
 construction, as is one that cancels part of a plaintext; `henc` is a normal construction except
-at `pzero`.  The criteria close a deconstruction at `henc` whose application is its own normal form
-(`kdTrivial`).
+at `pzero`.  No deconstruction at `henc` is admitted, and the criteria's pattern says so
+(`kdUnadmittedRule`); they also close one whose application is its own normal form (`kdTrivial`).
 -/
 
 @[expose] public section
@@ -152,6 +152,27 @@ example : ¬ normalDeduction slices.tests [d₁] := by
   have := (h.1 d₁ (by simp)).2 Fun.hadd 1 (by decide) (by decide +kernel) rfl
   exact absurd this (by decide +kernel)
 
+/-- The patterns that close a context, by name. -/
+def closedBy (ctx : Refutation.Checker.Ctx protocolSig) : List String :=
+  ((HasRedundancyCriteria.criteria (registry := registry)).patterns.filter
+    (·.check (.of ctx) ctx)).map (·.name)
+
+/-- A node of the deconstruction rule of `f` at position `i`, at the patterns `inst`. -/
+def deconstructionAt (f : protocolSig.FunSym) (i : Nat) (inst : List protocolSig.GTermPattern)
+    (hf : protocolSig.isDestructor f = false := by decide +kernel) :
+    Refutation.Checker.Ctx protocolSig :=
+  [.node ⟨1⟩ ⟨AttackerRules.kdTheory protocolSig f i hf, inst⟩]
+
+/-- **No deconstruction at `henc`, nor at the product's second argument**: the merged group admits
+none there, so its pattern test closes those rules whatever they read; `d_hadd_0` stays open. -/
+example :
+    let open2 : List protocolSig.GTermPattern := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+    "kdUnadmittedRule" ∈ closedBy (deconstructionAt Fun.henc 0 open2) ∧
+      "kdUnadmittedRule" ∈ closedBy (deconstructionAt Fun.henc 1 open2) ∧
+      "kdUnadmittedRule" ∈ closedBy (deconstructionAt Fun.hadd 1 open2) ∧
+      "kdUnadmittedRule" ∉ closedBy (deconstructionAt Fun.hadd 0 open2) := by
+  decide +kernel
+
 /-- **A key that removes a ciphertext's key and keeps another atom is admitted**:
 `(henc(~a, ~k) · ~c) · henc(pneg(~a), ~k)`. -/
 example : normalDeduction slices.tests [dRemoves] := by
@@ -183,23 +204,12 @@ example : "kdTrivial" ∈
     (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) := by
   decide +kernel
 
-/-- The patterns that close a context, by name. -/
-def closing (ctx : Refutation.Checker.Ctx protocolSig) : List String :=
-  ((HasRedundancyCriteria.criteria (registry := registry)).patterns.filter
-    (·.check (.of ctx) ctx)).map (·.name)
-
-/-- A node of the deconstruction rule of `f` at position `i`, at the patterns `inst`. -/
-def dAt (f : protocolSig.FunSym) (i : Nat) (inst : List protocolSig.GTermPattern)
-    (hf : protocolSig.isDestructor f = false := by decide +kernel) :
-    Refutation.Checker.Ctx protocolSig :=
-  [.node ⟨1⟩ ⟨AttackerRules.kdTheory protocolSig f i hf, inst⟩]
-
 /-- **`d_henc_0` that reads a fresh name**: `henc` rewrites only at `pzero`, so every instance of
 `henc(~a, ?k)` is its own normal form.  Not where the plaintext is open, which may be `pzero`, and
 not `d_hadd_0` that reads a fresh name, whose key may cancel it. -/
-example : "kdTrivial" ∈ closing (dAt Fun.henc 0 [.fresh 0, .metaVar ⟨1⟩]) ∧
-    "kdTrivial" ∉ closing (dAt Fun.henc 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ∧
-    "kdTrivial" ∉ closing (dAt Fun.hadd 0 [.fresh 0, .metaVar ⟨1⟩]) := by
+example : "kdTrivial" ∈ closedBy (deconstructionAt Fun.henc 0 [.fresh 0, .metaVar ⟨1⟩]) ∧
+    "kdTrivial" ∉ closedBy (deconstructionAt Fun.henc 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ∧
+    "kdTrivial" ∉ closedBy (deconstructionAt Fun.hadd 0 [.fresh 0, .metaVar ⟨1⟩]) := by
   decide +kernel
 
 end HEncGroupTable

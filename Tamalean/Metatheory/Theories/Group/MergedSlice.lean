@@ -446,17 +446,19 @@ def runClosure (heads : List (TransparentHead registry)) :
     RunClosure registry (deductionM op i u C n j h hi e) heads :=
   M.loc.runClosure heads M.cClosure (M.cKUClosure heads)
 
-/-- **The tests on the patterns of a context**: the deconstruction rule at the second argument of
-the product has no admitted instance. -/
+/-- **The tests on the patterns of a context**: the deconstruction rules at the second argument of
+the product and at `C` have no admitted instance. -/
 def patterns : NormalDeduction.PatternTests registry (deductionM op i u C n j h hi e) where
-  never := neverAdmits op
+  never := neverAdmitsM op C
   unadmitted := constFalse₄
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g idx} hn t keys := by
-    simp only [neverAdmits, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hn
-    obtain ⟨rfl, hidx⟩ := hn
-    simp [deductionM, admitsM, hidx]
+    simp only [neverAdmitsM, neverAdmits, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+      bne_iff_ne, ne_eq] at hn
+    rcases hn with ⟨rfl, hidx⟩ | rfl
+    · simp [deductionM, admitsM, hidx]
+    · simp [deductionM, admitsM, M.C_ne_op, M.C_ne_inv]
   unadmitted_sound _ h := absurd h Bool.false_ne_true
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
