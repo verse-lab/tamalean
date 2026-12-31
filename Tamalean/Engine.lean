@@ -119,6 +119,7 @@ public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.FramedCheck
 public import Tamalean.Engine.Tactics.SearchCompiled
+public import Tamalean.Engine.Tactics.SymbolTables
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.RegistryRecord

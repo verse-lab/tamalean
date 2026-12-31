@@ -11,6 +11,7 @@ public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.InductionStep
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Tactics.SearchCompiled
+public import Tamalean.Engine.Tactics.SymbolTables
 public import Tamalean.Engine.Search.CertifyStages
 public import Tamalean.Engine.Search.SettleWith
 public import Tamalean.Engine.Tactics.Timing
@@ -29,6 +30,7 @@ public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.InductionStep
 public meta import Tamalean.Engine.Search.ScopeWarning
 public meta import Tamalean.Engine.Tactics.SearchCompiled
+public meta import Tamalean.Engine.Tactics.SymbolTables
 public meta import Tamalean.Engine.Search.CertifyStages
 public meta import Tamalean.Engine.Search.SettleWith
 public meta import Tamalean.Engine.Tactics.Timing
@@ -580,7 +582,7 @@ private def evalBool (_e : Expr) : MetaM Bool := return false
 private unsafe def evalLeafPlanImpl (e : Expr) : MetaM (Except String Search.LeafPlanData) := do
   evalExpr (Except String Search.LeafPlanData)
     (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.LeafPlanData])
-    (← SearchCompiled.boxSymbols e)
+    (← SymbolTables.searchTerm e)
 
 @[implemented_by evalLeafPlanImpl]
 private def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlanData) :=
@@ -2261,7 +2263,7 @@ nothing the search computes is evaluated by the kernel, and none of it enters th
 private unsafe def evalTacticStepImpl (e : Expr) : MetaM (Except String Search.TacticStep) := do
   evalExpr (Except String Search.TacticStep)
     (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.TacticStep])
-    (← SearchCompiled.boxSymbols e)
+    (← SymbolTables.searchTerm e)
 
 @[implemented_by evalTacticStepImpl]
 private def evalTacticStep (_e : Expr) : MetaM (Except String Search.TacticStep) :=
@@ -2271,7 +2273,7 @@ private unsafe def evalClosingImpl (e : Expr) :
     MetaM (Except String (Option Search.LeafPlanData)) := do
   evalExpr (Except String (Option Search.LeafPlanData))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``Option #[mkConst ``Search.LeafPlanData]])
-    (← SearchCompiled.boxSymbols e)
+    (← SymbolTables.searchTerm e)
 
 @[implemented_by evalClosingImpl]
 private def evalClosing (_e : Expr) : MetaM (Except String (Option Search.LeafPlanData)) :=
@@ -2279,14 +2281,14 @@ private def evalClosing (_e : Expr) : MetaM (Except String (Option Search.LeafPl
 
 private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) := do
   evalExpr (Option Search.OutlineD) (← mkAppM ``Option #[mkConst ``Search.OutlineD])
-    (← SearchCompiled.boxSymbols e)
+    (← SymbolTables.searchTerm e)
 
 @[implemented_by evalOutlineImpl]
 private def evalOutline (_e : Expr) : MetaM (Option Search.OutlineD) :=
   return none
 
 private unsafe def evalReportImpl (e : Expr) : MetaM String := do
-  evalExpr String (mkConst ``String) (← SearchCompiled.boxSymbols e)
+  evalExpr String (mkConst ``String) (← SymbolTables.searchTerm e)
 
 @[implemented_by evalReportImpl]
 private def evalReport (_e : Expr) : MetaM String :=
@@ -2921,7 +2923,7 @@ private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat) (throughPlan : Bo
   -- thread of its own: Lean counts heartbeats per thread; with a settling, the search is a
   -- function of the settling first, which is given the settling evaluated once per file
   let natTo := ← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged)
-  let f ← SearchCompiled.boxSymbols f
+  let f ← SymbolTables.searchTerm f
   let f : Nat → Search.CertifyStaged ← if let some s := settler? then do
       let sv ← evalSettlerImpl s
       let h ← evalExpr (NonScalar → Nat → Search.CertifyStaged) (← mkArrow (← inferType s) natTo) f
