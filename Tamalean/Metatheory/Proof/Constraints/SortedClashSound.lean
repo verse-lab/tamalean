@@ -363,11 +363,17 @@ theorem mayBeHeaded_sound (g : Sig.FunSym) :
   | const c => rw [GTermPattern.eval_const, T.atomsFixed.2] at heq; cases heq
   | func f args =>
       rw [GTermPattern.eval_func] at heq
-      by_cases hf : T.argwise f = true
+      by_cases hf : (T.argwise f || (T.keepsHead f && args.length == Sig.funArity f)) = true
       · simp only [mayBeHeaded, hf, ↓reduceIte, decide_eq_false_iff_not] at h
-        rw [T.argwise_sound f hf] at heq
-        injection heq with hfg
-        exact h hfg
+        rcases Bool.or_eq_true_iff.mp hf with ha | hk
+        · rw [T.argwise_sound f ha] at heq
+          injection heq with hfg
+          exact h hfg
+        · simp only [Bool.and_eq_true, beq_iff_eq] at hk
+          obtain ⟨bs', hbs'⟩ := T.keepsHead_sound f hk.1 (args.map (·.eval tv)) (by simp [hk.2])
+          rw [hbs'] at heq
+          injection heq with hfg
+          exact h hfg
       · simp only [mayBeHeaded, hf, Bool.false_eq_true, ↓reduceIte] at h
         rcases Bool.and_eq_false_iff.mp h with h | ht
         · split at h

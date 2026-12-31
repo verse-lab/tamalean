@@ -187,15 +187,16 @@ def tableMayFresh (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
   | none => true
 
 /-- Whether the normal form of `p` may be `g`-headed, given that the metavariables in `atoms`
-denote atoms.  At a symbol of the theory, the alien-head law reduces the question to the
-arguments; at a symbol with a table of variants, the table bounds the answer (`tableMayHead`),
-read only where the law leaves it open. -/
+denote atoms.  At a symbol whose head the carrier keeps, argument-wise or at the declared arity
+(`GTheory.keepsHead`, a table's kept symbol such as `hpk`), only `g` itself.  At another symbol of
+the theory, the alien-head law reduces the question to the arguments; at a symbol with a table of
+variants, the table bounds the answer (`tableMayHead`), read only where the law leaves it open. -/
 def mayBeHeaded (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
   | .fresh _ | .const _ => false
   | .func f args =>
-      if T.argwise f then decide (f = g)
+      if T.argwise f || (T.keepsHead f && args.length == Sig.funArity f) then decide (f = g)
       else (if !T.alienOpaque f && T.alienOpaque g then args.any (mayContain T atoms g) else true)
         && tableMayHead T atoms f g args
 
