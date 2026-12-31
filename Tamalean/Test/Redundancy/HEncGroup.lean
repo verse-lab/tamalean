@@ -26,7 +26,8 @@ The kernel checks the merged group's tests on steps: a deconstruction at the pro
 argument is ruled out; one whose key removes a ciphertext's key and keeps another atom is admitted;
 one whose key only adds to a ciphertext's plaintext is not, since the product is a normal
 construction, as is one that cancels part of a plaintext; `henc` is a normal construction except
-at `pzero`.
+at `pzero`.  The criteria close a deconstruction at `henc` whose application is its own normal form
+(`kdTrivial`).
 -/
 
 @[expose] public section
@@ -172,6 +173,33 @@ example : slices.tests.normalApp Fun.hadd
       [ct (.func Fun.padd [.fresh 0, .fresh 1]), ct (.func Fun.pneg [.fresh 1])] = true ∧
     slices.tests.normalApp Fun.henc [.fresh 0, .fresh 2] = true ∧
     slices.tests.normalApp Fun.henc [.func Fun.pzero [], .fresh 2] = false := by
+  decide +kernel
+
+/-! ## Deconstructions that conclude their own application -/
+
+/-- The criteria's patterns: the merged group's deconstructions rewrite at `hadd` and at `henc`,
+so they have `kdTrivial`. -/
+example : "kdTrivial" ∈
+    (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) := by
+  decide +kernel
+
+/-- The patterns that close a context, by name. -/
+def closing (ctx : Refutation.Checker.Ctx protocolSig) : List String :=
+  ((HasRedundancyCriteria.criteria (registry := registry)).patterns.filter
+    (·.check (.of ctx) ctx)).map (·.name)
+
+/-- A node of the deconstruction rule of `f` at position `i`, at the patterns `inst`. -/
+def dAt (f : protocolSig.FunSym) (i : Nat) (inst : List protocolSig.GTermPattern)
+    (hf : protocolSig.isDestructor f = false := by decide +kernel) :
+    Refutation.Checker.Ctx protocolSig :=
+  [.node ⟨1⟩ ⟨AttackerRules.kdTheory protocolSig f i hf, inst⟩]
+
+/-- **`d_henc_0` that reads a fresh name**: `henc` rewrites only at `pzero`, so every instance of
+`henc(~a, ?k)` is its own normal form.  Not where the plaintext is open, which may be `pzero`, and
+not `d_hadd_0` that reads a fresh name, whose key may cancel it. -/
+example : "kdTrivial" ∈ closing (dAt Fun.henc 0 [.fresh 0, .metaVar ⟨1⟩]) ∧
+    "kdTrivial" ∉ closing (dAt Fun.henc 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ∧
+    "kdTrivial" ∉ closing (dAt Fun.hadd 0 [.fresh 0, .metaVar ⟨1⟩]) := by
   decide +kernel
 
 end HEncGroupTable

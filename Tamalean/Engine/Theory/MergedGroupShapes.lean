@@ -111,6 +111,10 @@ cancels and keeps, and at the inverse of a term that is no atom. -/
   else if g = i then idx == 0 && !isAtom op i u t
   else false
 
+/-- **The symbols where an admitted deconstruction rewrites**: the product, whose admitted keys
+cancel, and `C`, which admits none. -/
+@[noinline] def mergedRewrites (g : TSig.FunSym) : Bool := decide (g = op) || decide (g = C)
+
 /-- The three symbols of the group and `C`. -/
 @[noinline] def mergedSymbols (g : TSig.FunSym) : Bool := groupSymbols op i u g || decide (g = C)
 

@@ -121,6 +121,21 @@ def deduction (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) : T
   admits := extractingAdmits T d
   notFollows := []
 
+/-- **An admitted deconstruction is no normal application**: `d`'s at its first argument is
+admitted where the rule fires on its normal arguments, where `d`'s application is not normal. -/
+theorem extractingAdmits_rewrites (T : GTheory Sig) (inT : Sig.FunSym → Bool) {d g : Sig.FunSym}
+    {i : Nat} {t : Sig.GTerm} {keys : List Sig.GTerm}
+    (hn : ∀ a ∈ keys.take i ++ t :: keys.drop i, T.normTerm a = a)
+    (ha : extractingAdmits T d g i t keys = true) :
+    extractingNormalApp T inT d g (keys.take i ++ t :: keys.drop i) = false := by
+  simp only [extractingAdmits, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at ha
+  obtain ⟨⟨rfl, rfl⟩, hf⟩ := ha
+  have hk : keys.map T.normTerm = keys := by
+    rw [List.map_congr_left (g := id) fun a ha => hn a (by simp [ha]), List.map_id]
+  simp only [List.take_zero, List.drop_zero, List.nil_append] at hn ⊢
+  rw [hk] at hf
+  simp [extractingNormalApp, hf]
+
 /-- Off a layer, off any of its parts. -/
 theorem onLayer_of_le {inT inJ : Sig.FunSym → Bool} (hJ : ∀ g, inT g = true → inJ g = true)
     {t : Sig.GTerm} (h : onLayer inJ t = false) : onLayer inT t = false := by
@@ -1055,6 +1070,8 @@ def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
   closure := localClosure L hd hok hsplit
   patterns := patterns registry inT d L hJ hroots
   order := some (localOrderClosure L hd hok hsplit heads)
+  rewrites := constTrue
+  rewrites_sound _ _ _ _ _ _ hn ha := extractingAdmits_rewrites registry.theory inT hn ha
 
 end Order
 

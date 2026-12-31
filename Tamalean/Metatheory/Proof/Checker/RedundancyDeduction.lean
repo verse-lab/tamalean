@@ -1115,6 +1115,44 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
+/-- **At `g`, an admitted deconstruction rewrites its application**: where the tests admit the
+deconstruction at position `i` that reads `t` with the keys `keys`, the application of `g` to its
+normal arguments (`t` at position `i`, the keys around it) is not its own normal form.  Tamarin
+keeps no deconstruction variant whose conclusion is the application as it stands
+(`variantsIntruder`, `ruvariant /= ru`). -/
+def AdmitsRewritesAt (T : GTheory Sig) (D : TheoryDeduction Sig) (g : Sig.FunSym) : Prop :=
+  D.inT g = true → ∀ (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm),
+    (∀ a ∈ keys.take i ++ t :: keys.drop i, T.normTerm a = a) → D.admits g i t keys = true →
+      T.normTerm (.func g (keys.take i ++ t :: keys.drop i)) ≠
+        .func g (keys.take i ++ t :: keys.drop i)
+
+/-- `(List.range n).erase i`, for `i < n`: the numbers below `i`, then those above. -/
+theorem range_erase_split : ∀ (n i : Nat), i < n →
+    (List.range n).erase i = List.range i ++ (List.range (n - i - 1)).map (· + (i + 1))
+  | 0, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, i, h => by
+      rw [List.range_succ]
+      rcases Nat.lt_succ_iff_lt_or_eq.mp h with h | rfl
+      · rw [List.erase_append_left _ (List.mem_range.mpr h), range_erase_split n i h]
+        have : n + 1 - i - 1 = (n - i - 1) + 1 := by omega
+        rw [this, List.range_succ, List.map_append, List.append_assoc]
+        simp only [List.map_cons, List.map_nil]
+        congr 3
+        omega
+      · rw [List.erase_append_right _ (by simp), List.erase_cons_head, List.append_nil]
+        simp
+
+/-- **A deconstruction's arguments**: its keys at the positions but `i` (`AdmittedDeconstruction`),
+with the term it reads put back at `i`, are the arguments at every position. -/
+theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
+    (((List.range n).erase i).map f).take i ++ f i :: (((List.range n).erase i).map f).drop i =
+      (List.range n).map f := by
+  rw [range_erase_split n i hi, List.map_append]
+  have hl : ((List.range i).map f).length = i := by simp
+  rw [List.take_left' hl, List.drop_left' hl]
+  conv => rhs; rw [show n = i + 1 + (n - i - 1) by omega, List.range_add, List.range_succ]
+  simp [List.map_map, Function.comp_def, Nat.add_comm]
+
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
 * the theory's tests (`deduction`), whose symbols are normal construction's;
@@ -1138,7 +1176,10 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 * the theory symbols at which a normal application is its own normal form up to the arrangement
   of AC factors (`irreducibleACAt`): its normal form is its canonical arrangement
   (`GTheory.acCanon`), whose construction nodes the checker marks irreducible up to that
-  arrangement (`Constraint.irreducibleAC`); none by default. -/
+  arrangement (`Constraint.irreducibleAC`); none by default;
+* the theory symbols at which an admitted deconstruction rewrites its application (`rewrites`,
+  `AdmitsRewritesAt`), at which the criterion's pattern `kdTrivial` closes a deconstruction whose
+  application is its own normal form; none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1170,6 +1211,10 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args) := by
     intro g hg
     cases hg
+  rewrites : Sig.FunSym → Bool := constFalse
+  rewrites_sound : ∀ g, rewrites g = true → AdmitsRewritesAt registry.theory deduction g := by
+    intro _ h
+    cases h
 
 namespace Requirements
 

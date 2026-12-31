@@ -365,6 +365,15 @@ def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
   patterns := S.patterns.union (atPatterns L hroots) L.disjoint
     (fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩) (fun _ h => nomatch h)
   order := some (overOrderClosure S R L hd hok hsplit o)
+  rewrites := TheoryDeduction.dispatch S.tests.inT S.rewrites constTrue
+  rewrites_sound g h hU i t keys hn ha := by
+    by_cases hS : S.tests.inT g = true
+    · simp only [TheoryDeduction.dispatch, hS, ↓reduceIte] at h
+      simp only [TheoryDeduction.union, TheoryDeduction.dispatch, hS, ↓reduceIte] at ha ⊢
+      exact S.rewrites_sound g h hS i t keys hn ha
+    · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, hS, Bool.false_eq_true,
+        ↓reduceIte, atTests] at ha ⊢
+      exact extractingAdmits_rewrites registry.theory _ hn ha
 
 end Slice
 
