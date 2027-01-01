@@ -395,12 +395,6 @@ theorem Constraint.toNormal_of_structural {T : GTheory Sig} (h : T.constructorSt
     (c : Constraint Sig) : c.toNormal T = c := by
   simp [Constraint.toNormal, h]
 
-/-- **A constraint whose terms apply symbols at which the carrier normalizes argument-wise only
-is written as it is.** -/
-theorem Constraint.toNormal_of_argwiseOnly {T : GTheory Sig} {c : Constraint Sig}
-    (h : c.argwiseOnly T = true) : c.toNormal T = c := by
-  simp [Constraint.toNormal, h]
-
 end Tamalean.Engine.Refutation.Checker
 
 namespace Tamalean.Metatheory.Refutation.Checker
@@ -556,31 +550,6 @@ open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **A pattern without a destructor has a normal form as its instance under normal forms**
-(`evalNormal`), over a carrier argument-wise at every symbol that is no destructor. -/
-theorem evalNormal_of_constructorOnly {T : GTheory Sig}
-    (hargwise : ∀ f, Sig.isDestructor f = false → T.argwise f = true) :
-    ∀ p : Sig.GTermPattern, p.constructorOnly = true → evalNormal T p = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => intro _; rfl
-  | func f args ih =>
-      intro h
-      simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
-        Bool.not_true, List.all_eq_true] at h
-      have hl : ∀ ps : List Sig.GTermPattern, (∀ a ∈ ps, evalNormal T a = true) →
-          evalNormalList T ps = true := by
-        intro ps hps
-        induction ps with
-        | nil => rfl
-        | cons q qs ihq =>
-            simp only [evalNormalList, Bool.and_eq_true]
-            exact ⟨hps q List.mem_cons_self, ihq fun a ha => hps a (List.mem_cons_of_mem _ ha)⟩
-      have hf : T.argwise f = true := hargwise f h.1
-      show (T.argwise f && evalNormalList T args) = true
-      rw [hf, hl args fun a ha => ih a ha (h.2 a ha)]
-      rfl
-
 /-- The arguments of an application whose instance under normal forms is a normal form by its
 shape (`evalNormal`) are so, at a symbol at which the carrier normalizes argument-wise. -/
 theorem evalNormal_func_parts {T : GTheory Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
@@ -697,18 +666,6 @@ open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **An equation without destructors is written as it is**, over a carrier argument-wise at
-every symbol that is no destructor: every application in it is at such a symbol
-(`Constraint.toNormal_of_argwiseOnly`). -/
-theorem Constraint.toNormal_eqTerm_of_constructorOnly {T : GTheory Sig}
-    (hargwise : ∀ f, Sig.isDestructor f = false → T.argwise f = true) {a b : Sig.GTermPattern}
-    (ha : a.constructorOnly = true) (hb : b.constructorOnly = true) :
-    (Constraint.eqTerm a b).toNormal T = Constraint.eqTerm a b :=
-  Constraint.toNormal_of_argwiseOnly (by
-    simp only [Constraint.eqTerm, Constraint.argwiseOnly, NNFFormula.argwiseOnly,
-      Bool.and_eq_true]
-    exact ⟨evalNormal_of_constructorOnly hargwise a ha, evalNormal_of_constructorOnly hargwise b hb⟩)
-
 end Tamalean.Engine.Refutation.Checker
 
 namespace Tamalean.Metatheory.Refutation.Checker
@@ -718,17 +675,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The names -/
-
-/-- A metavariable of an action in normal form is one of the action. -/
-theorem _root_.Tamalean.Spec.GActionPattern.mem_metas_normNode (T : GTheory Sig)
-    {A : GActionPattern Sig} {m : TermMetaId} (h : m ∈ (A.normNode T).metas) : m ∈ A.metas := by
-  cases A with
-  | Fresh t | K t | KU t => exact mem_metas_normNodeTerm T h
-  | ProtoAction a args =>
-      simp only [GActionPattern.normNode, GAction.metas, List.mem_flatMap,
-        List.mem_map] at h ⊢
-      obtain ⟨_, ⟨t, ht, rfl⟩, hm⟩ := h
-      exact ⟨t, ht, mem_metas_normNodeTerm T hm⟩
 
 /-- A metavariable of an atom in normal form is one of the atom. -/
 theorem _root_.Tamalean.Engine.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig)

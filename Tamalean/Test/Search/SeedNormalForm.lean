@@ -48,11 +48,12 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean
   Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
-/-- The formula of an all-traces lemma of the file, read off its statement by unification. -/
-abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+/-- The numbered formula of an all-traces lemma of the file, read off its statement by
+unification. -/
+abbrev holdsFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Holds φ) :
     TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- The formula of `lemma key_unit`. -/
 abbrev keyUnitFormula : TraceFormula protocolSig := holdsFormula _ (P := Lemmas.key_unit) rfl
@@ -65,9 +66,9 @@ abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 def g : Pat := .const "g"
-def expP (b e : Pat) : Pat := .func .exp [b, e]
-def multP (a b : Pat) : Pat := .func .mult [a, b]
-def oneP : Pat := .func .one []
+def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+def oneP : Pat := .func Fun.one []
 
 /-- The seed of `key_unit`, with no lemma seeded, as the lemma writes it. -/
 abbrev keyUnitSeed : Ctx protocolSig :=
@@ -108,21 +109,16 @@ of `x` as written (`GTermPattern.normFree`); the checker writes its instance in 
 theorem key_unit_exists : Lemmas.key_unit_exists := by
   certify
 
-/-! `refute_enter` leaves the seed in normal form, `Key(?0, 'g'^?0) @ #0` with the negated
-consequent, which one instantiation closes. -/
+/-! `refute_enter` reads the seed in normal form, `Key(?0, 'g'^?0) @ #0` with the negated
+consequent, and its simplification takes the one instantiation that closes it. -/
 
 /--
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this goal
----
-info: Applicable steps:
-  [apply] chase -- instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this goal
+trace: [tamalean.step] refute_enter: instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this case
 -/
 #guard_msgs in
+set_option trace.tamalean.step true in
 example : Lemmas.key_unit := by
   refute_enter
-  steps?
-  chase
 
 /-! ## A product against the carrier's order -/
 

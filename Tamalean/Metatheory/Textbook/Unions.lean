@@ -9,7 +9,7 @@ import Tamalean.Metatheory.Normalized.FreshnessSound
 # Taking a union apart, against the split attacker with destructor constructions
 
 The textbook attacker of a model over a union takes a union he knows apart, `[K(x ++ y)] --> [K(x)]`
-(`Theories.Multiset.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
+(a theory's rule).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
 y)] --> [KD(x)]` (`AttackerRules.kdUnionRule`); a union it built itself, it built from parts it
 knows.  So the simulation of the textbook attacker by the split attacker with destructor
 constructions over unions (`TextbookAttacker.simulate_union`) keeps, besides the relation of the
@@ -34,7 +34,7 @@ destructor constructions has (`TextbookAttacker.Avail`).
   learns each element of `x`, which the textbook attacker knows or which he takes out of a union
   whose `KD` he has, and builds `x` by constructions at the union symbol.
 
-The union symbols are those the model's equations name (`ModuloTheory.unionSymbols`).  What a
+The union symbols are those the theories' rules take apart (`ModuloTheory.unionSymbols`).  What a
 model has to meet is `TextbookAttacker.UnionRequirements` (`Requirements.lean`), among it that the
 split attacker has its union deconstruction at each of them.
 -/
@@ -57,7 +57,6 @@ namespace TextbookAttacker
 /-! ## Blocks of the attacker -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
 
 section Blocks
 
@@ -99,7 +98,7 @@ theorem KUBlock.fire {s : GState Sig} {st : GStep Sig} (hmem : st.lawfulRule ∈
 
 theorem KUBlock.kuFreeLabels {s s' : GState Sig} {blk : GDetailedTrace Sig}
     (h : KUBlock R s blk s') : blk.kuFreeLabels = [] :=
-  kuFreeLabels_eq_nil_of_ku h.2.2.2
+  GDetailedTrace.kuFreeLabels_eq_nil_of_ku h.2.2.2
 
 /-- A block keeps the relation of the runs. -/
 theorem Rel.block {g : GFact Sig → GFact Sig} {sA sB sB' : GState Sig} {blk : GDetailedTrace Sig}
@@ -608,16 +607,18 @@ theorem mem_pre_of_premise {R : GRuleRegistry Sig} [RegistryCarrier R]
   | mk _ frame _ _ _ hpers => exact hpers (mem_filterPersistent.mpr ⟨hf, hp⟩)
 
 /-- **Only `fr` concludes `Fr` in the textbook registry**, with the side condition that the name
-is fresh. -/
+is fresh, under the union laws. -/
 theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [ModuloTheory registry] [LawfulCarrier registry] :
+    [ModuloTheory registry] [LawfulCarrier registry] (hu : UnionLaws registry) :
     registry.textbook.freshPayloadCheck = true := by
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
-  rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
+  rcases registry.mem_textbook.mp hlr with h | h | ⟨-, hr⟩
   · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
-  · simp_all [takeApart]
+  · obtain ⟨u, hu⟩ := hu.takesApart h
+    obtain ⟨x, y, -, -, -, hc, -⟩ := takeApart_shape hu
+    simp_all
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
     have := hc fp hfp
@@ -633,34 +634,34 @@ variable (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
 include hok hU
 
 /-- **Taking a union apart is simulated by the split attacker with destructor constructions**,
-keeping the invariant. -/
-theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
-    (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
-    (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
+keeping the invariant: a step of a rule `[K(u(?x, ?y))] --> [K(?x)]` at a union symbol `u`. -/
+theorem simulate_takeApart {lr : GLawfulProtocolRule Sig} {u : Sig.FunSym} {a b : TermMetaId}
+    (hu : u ∈ ModuloTheory.unionSymbols registry)
+    (hp : lr.rule.premises = [.K (.func u [.metaVar a, .metaVar b])])
+    {v : Sig.TermValuation} {sT sT' sF : GState Sig}
+    (ht : GTransition registry.textbook sT ⟨lr, v, registry.theory⟩ sT')
     (hrel : Rel (toSplit Sig) sT sF) (hinv : Inv registry sT sF) :
     ∃ blk sF', KUBlock registry.withDestructorConstructions sF blk sF' ∧
-      GFact.KU (registry.theory.normTerm (v ⟨0⟩)) ∈ sF'.persistent ∧
-      Orig registry sT sF' (registry.theory.normTerm (v ⟨0⟩)) := by
-  obtain ⟨u, hu, hSu⟩ : ∃ u ∈ ModuloTheory.unionSymbols registry, S.mun = u :=
-    ⟨S.mun, ModuloTheory.mem_unionSymbols.mpr ⟨S, hS, rfl⟩, rfl⟩
+      GFact.KU (registry.theory.normTerm (v a)) ∈ sF'.persistent ∧
+      Orig registry sT sF' (registry.theory.normTerm (v a)) := by
   set T := registry.theory
-  set w := T.normTerm (.func u [v ⟨0⟩, v ⟨1⟩]) with hw
-  set x := T.normTerm (v ⟨0⟩) with hx
+  set w := T.normTerm (.func u [v a, v b]) with hw
+  set x := T.normTerm (v a) with hx
   have hc := hU.carrier u hu
   obtain ⟨-, hua, -, hd⟩ := hU.union_parts hu
   have hxn : T.normTerm x = x := T.normTerm_idempotent _
   have hKw : knowFact Sig w ∈ sT.persistent :=
-    mem_pre_of_premise ht (by simp [GStep.premise, takeApart, evalT_know, w, hSu]) rfl
+    mem_pre_of_premise ht (by simp [GStep.premise, hp, evalT_know, w]) rfl
   rcases (hinv w hKw).2 with hKD | ⟨-, hel⟩
   · -- the union deconstruction, and `coerce`
     obtain ⟨lr, hlr, hr⟩ := hd
-    obtain ⟨blk₁, s₁, h₁, hKDx⟩ := unionDecon_block hlr hr (s := sF) (a := v ⟨0⟩) (b := v ⟨1⟩) hKD
+    obtain ⟨blk₁, s₁, h₁, hKDx⟩ := unionDecon_block hlr hr (s := sF) (a := v a) (b := v b) hKD
     obtain ⟨blk₂, s₂, h₂, hKUx⟩ := coerce_block hok.coerce hxn hKDx
     exact ⟨blk₁ ++ blk₂, s₂, h₁.trans h₂, hKUx, .inl (h₂.2.2.1 hKDx)⟩
   · -- the elements of `x`, and the union of them
     have happw : Spine.IsApp u w := hc.isApp _ _
     have hsub : ∀ e ∈ AC.bag u x, e ∈ AC.bag u w := fun e he =>
-      (hc.mem_bag (v ⟨0⟩) (v ⟨1⟩) e).mpr (.inl he)
+      (hc.mem_bag (v a) (v b) e).mpr (.inl he)
     obtain ⟨blk₁, s₁, h₁, hall⟩ := avail_blocks hok hU hu (AC.bag u x) sF hrel
       (fun e he => hel u hu happw e (hsub e he))
     obtain ⟨blk₂, s₂, h₂, hKUx⟩ := build_block hok hU hu x hxn s₁ fun e he => (hall e he).1
@@ -728,7 +729,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
   simp only at hth
   subst hth
   set T := registry.theory with hT
-  rcases registry.mem_textbook.mp ht.rule_mem with hA | ⟨S, hS, rfl⟩ | hP
+  rcases registry.mem_textbook.mp ht.rule_mem with hA | hT | hP
   · rcases (mem_baseRules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
@@ -771,7 +772,8 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
         (by simp [GStep.conclusion, fresh, GTermPattern.x]) t h
       have hFr : GFact.Fr (T.normTerm (v GTermPattern.x_id)) ∈ sT :=
         ht.premise_avail _ (by simp [GStep.premise, fresh, GTermPattern.x])
-      have hf := reachable_Fr_isFresh registry.textbook (textbook_freshPayloadCheck registry)
+      have hf := reachable_Fr_isFresh registry.textbook
+        (textbook_freshPayloadCheck registry (.inr ⟨D, hU⟩))
         (dt := pre) (i := pre.length) (by simpa using hpre) hFr
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hf
@@ -806,13 +808,16 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain rfl := single _ hconc t h
       exact ⟨T.normTerm_idempotent _, hO.mono hsubT (fun _ h => h)⟩
   · -- taking a union apart
-    obtain ⟨blk, sF', hb, hKU, hO⟩ := simulate_takeApart hok hU hS ht hrel hinv
-    have hconc : (⟨takeApart Sig S, v, T⟩ : GStep Sig).conclusion =
-        {knowFact Sig (T.normTerm (v ⟨0⟩))} := by
-      simp [GStep.conclusion, takeApart, evalT_know]
-    have hprem : (⟨takeApart Sig S, v, T⟩ : GStep Sig).premise =
-        {knowFact Sig (T.normTerm (.func S.mun [v ⟨0⟩, v ⟨1⟩]))} := by
-      simp [GStep.premise, takeApart, evalT_know]
+    replace hT : lr ∈ ModuloTheory.attackerRules registry := hT
+    obtain ⟨u, hru⟩ := hU.takesApart hT
+    obtain ⟨a, b, -, hp, ha, hc, -⟩ := takeApart_shape hru
+    obtain ⟨blk, sF', hb, hKU, hO⟩ := simulate_takeApart hok hU
+      (ModuloTheory.mem_unionSymbols.mpr ⟨lr, hT, hru⟩) hp ht hrel hinv
+    have hconc : (⟨lr, v, T⟩ : GStep Sig).conclusion = {knowFact Sig (T.normTerm (v a))} := by
+      simp [GStep.conclusion, hc, evalT_know]
+    have hprem : (⟨lr, v, T⟩ : GStep Sig).premise =
+        {knowFact Sig (T.normTerm (.func u [v a, v b]))} := by
+      simp [GStep.premise, hp, evalT_know]
     have hsingle : ∀ t : Sig.GTerm, filterLinear ({knowFact Sig t} : Multiset (GFact Sig)) = 0 :=
       fun t => filterLinear_eq_zero fun f hf => by
         rw [Multiset.mem_singleton] at hf
@@ -826,7 +831,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
           subst hf
           simpa using hKU)
     refine finish blk sF' hb.1 hrel' (fun t h => ?_) (by
-      rw [hb.kuFreeLabels, kuFreeLabels_of_silent (st := ⟨takeApart Sig S, v, T⟩) rfl])
+      rw [hb.kuFreeLabels, kuFreeLabels_of_silent (st := ⟨lr, v, T⟩) ha])
     obtain rfl := single _ hconc t h
     exact ⟨T.normTerm_idempotent _, hO.mono hsubT (fun _ h => h)⟩
   · -- a protocol rule: no knowledge

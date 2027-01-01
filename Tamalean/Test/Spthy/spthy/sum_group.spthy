@@ -1,0 +1,18 @@
+/* `msum` and `tag`, a sum and a tag, next to `gm`, `gi` and `gu`, an abelian group written as a
+   table, as free functions, which `with_theories` makes one table: the union of the two
+   (`Tamalean/Test/Redundancy/Groups.lean`).  A secret is published blinded, and the blinding factor
+   inside a sum. */
+theory SumGroup
+begin
+
+functions: msum/2, tag/1, gm/2, gi/1, gu/0
+
+rule Blind:
+  [ Fr(~a), Fr(~b), Fr(~c) ]
+--[ Secret(~a) ]->
+  [ Out(gm(~a, ~b)), Out(msum(tag(~b), ~c)), Out(~c) ]
+
+lemma secret:
+  "All a #i. Secret(a) @ #i ==> not (Ex #j. K(a) @ #j)"
+
+end

@@ -9,6 +9,7 @@ public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Spthy.DeepDestructors
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH.Model
@@ -53,7 +54,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -132,7 +132,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -142,7 +141,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -152,9 +150,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -185,7 +183,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -221,10 +218,8 @@ import all Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Test.Spthy.DeepDestructors
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -241,11 +236,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Multiset
 import all Tamalean.Metatheory.Theories.Multiset.Attacker
 import all Tamalean.Metatheory.Theories.Multiset.Exposure
@@ -267,7 +260,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -323,7 +315,7 @@ What is checked here, by the kernel:
   assignment), and not with the chain's start at the reception of the key;
 * **hand plans with Tamarin's cases**: `secret` of `chain_wrapped.spthy` and of
   `chain_aenc.spthy` over non-redundant traces, and `got_origin` of `chain_origin.spthy`, which
-  mentions `KU`, over every trace (`checkLeafPlan_sound_all`).  They solve the attacker's `KU` by
+  mentions `KU`, over every trace (`checkTree_sound`).  They solve the attacker's `KU` by
   the origin of its logging (`solveAction`) over the rules, so the two over non-redundant traces
   are checked without the models' source tables.  The plan of `chain_wrapped.spthy` closes the
   branch of `Wrap` by the ordering of a deconstruction before a construction and the
@@ -402,7 +394,7 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-- The frontend decided the fact for the registry, and its evidence records it, as a literal. -/
 example : RegistryEvidence.kdFromOutputs (registry := registry) = true := rfl
@@ -450,7 +442,8 @@ example : Search.ModelScope withLeak {} where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   graphSources := ⟨[], Search.TableScope.nil, .ofTable rfl⟩
-  tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s; decide +kernel),
+    fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
   frTakesAtom := by decide +kernel
@@ -531,7 +524,7 @@ example : checkReductionR registry D definedChainCtx (.chainStep ⟨0⟩ 0 ⟨1�
 only `kd_sdec` is a case. -/
 example : (checkReductionR registry D
     [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP (mv 0) (mv 1)]⟩,
-     .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func .pair [mv 2, mv 3]]⟩]
+     .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func Fun.pair [mv 2, mv 3]]⟩]
     (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.map (·.take 2)) =
     some [[.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩]] := by
   decide +kernel
@@ -581,7 +574,7 @@ example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (sencP (mv 0) (mv 1))
 example : unifyParts registry.theory (sencP (mv 3) (mv 1)) (sencP (mv 0) (mv 1)) =
     some [(mv 3, mv 0)] := by decide +kernel
 -- a ciphertext and a pair: told apart
-example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func .pair [mv 2, mv 3]) = none := by
+example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func Fun.pair [mv 2, mv 3]) = none := by
   decide +kernel
 
 /-! ## The criteria on a chain's steps
@@ -919,7 +912,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 19 nodes, 10 leaves, all by a reflected closer: freshTwiceClash ×2, syntactic ×6, cyclicOrder ×1, sortConflict ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
@@ -953,8 +946,8 @@ example : toString kdAdec.rule = "kd_adec: [KD(aenc(?0, pk(?1))), KU(?1)] --[]->
 private def ltk : Term := .fresh 0
 private def n : Term := .fresh 1
 private def a : Term := .const "A"
-private def pkA : Term := .func .pk [ltk]
-private def c : Term := .func .aenc [n, pkA]
+private def pkA : Term := .func Fun.pk [ltk]
+private def c : Term := .func Fun.aenc [n, pkA]
 
 /-- **The attack on `secret_no_escape`**, which Tamarin finds: `A`'s key is registered and
 revealed, a secret is sent to `A`, and the attacker receives the key and the ciphertext,
@@ -975,12 +968,13 @@ example : (instances registry attack).map (·.1.rule.name) =
 /-- The `coerce` of `?0` at `#0`: on the attack, of the secret at step 9. -/
 private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]
 
-/-- The case of `solvePremise` on its premise, and of it the case of `chainStep` for `kd_adec`
-(the first after the one in which the chain ends). -/
+/-- The case of `solvePremise` on its premise, and of it the case of `chainStep` whose step is
+`kd_adec`. -/
 private def sourced : Ctx S :=
   ((checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).getD []).headD []
 private def stepped : Ctx S :=
-  ((checkReductionR registry D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).getD 1 []
+  (((checkReductionR registry D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).find? fun ctx =>
+    ctx.any fun | .node _ n => n.rule.rule.name == "kd_adec" | _ => false).getD []
 
 example : stepped.contains (.edge ⟨1⟩ 0 ⟨2⟩ 0) = true ∧
     stepped.contains (.chain ⟨2⟩ 0 ⟨0⟩ 0) = true := by decide +kernel
@@ -1105,7 +1099,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 21 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 5, solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1, solvePremise 1; 4 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 7, solveAction 4, substituteSlot 4, freshUnique 3, nodeEq 2, decomposeFormula 1, openExistsAction 1, solvePremise 1; 5 substitute steps right after a source case or table entry; 21 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -1123,7 +1117,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 59 nodes, 29 leaves, all by a reflected closer: syntactic ×22, freshTwiceClash ×4, openContra ×1, sortConflict ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 8, solvePremise 7, substitute 5, solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 11, chainStep 8, solvePremise 7, solveAction 4, freshUnique 2, nodeEq 2, substituteSlot 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
@@ -1162,7 +1156,7 @@ namespace ChainOrigin
 
 abbrev S := protocolSig
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def hP (t : S.GTermPattern) : S.GTermPattern := .func .h [t]
+def hP (t : S.GTermPattern) : S.GTermPattern := .func Fun.h [t]
 
 /-- **The plan**, with Tamarin's cases.  `Recv` received `h(?0)`, which the attacker sent, with
 `KU(h(?0))` logged at `#3` before (its node's premise exploited); his `KU(h(?0))` comes from a
@@ -1211,7 +1205,7 @@ private meta def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlan
 open Lean Meta Elab Tactic Tamalean.Engine.Witness.Tactic in
 /-- Close a leaf entered over every trace by the plan `p` given by hand, with no sources: the plan
 gets an explicit leaf for every case (`Search.leafPlanData`), the kernel checks it with the data
-of no criteria (`checkLeafPlan_sound_all`), and its leaves are closed in Lean's context. -/
+of no criteria (`checkTree_sound`), and its leaves are closed in Lean's context. -/
 elab "close_over_every_trace " p:term : tactic => do
   let g ← getMainGoal
   g.withContext do
@@ -1221,7 +1215,7 @@ elab "close_over_every_trace " p:term : tactic => do
     let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, none, some registry, none])
     match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, D, ctx, plan,
         toExpr true]) with
-    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d true
+    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d
     | .error e => throwError e
   replaceMainGoal []
 
@@ -1231,12 +1225,12 @@ abbrev gotOriginFormula : TraceFormula S :=
   tamarinFormula All x #i. Got(h(x)) @ #i
     ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. KU(x) @ #k & #k < #i)
 
-example : Lemmas.got_origin = ModuloTheory.Holds registry gotOriginFormula := rfl
+example : Lemmas.got_origin = TraceFormula.Holds registry gotOriginFormula := rfl
 
 /-- **`got_origin`, over every trace of the registry's attacker**, by the plan on chains between
 positions, checked by the plan checker with the data of no criteria. -/
 theorem got_origin : Lemmas.got_origin := by
-  run_tac enterSeedOverEveryTrace
+  run_tac enterSeed "certify_all_traces" (entry := .noCriteria)
   close_over_every_trace gotOriginPlan
 
 set_option tamalean.certifyStats true in
@@ -1452,19 +1446,16 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 -- `got_origin` through the one over every trace alone.
 run_meta do
   for thm in [``ChainWrapped.secret_certified, ``ChainAenc.secret_certified] do
-    let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound_graph do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound_graph"
+    expectSoundForm thm false true
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
-    let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound"
+    expectSoundForm thm false false
   let consts ← proofConstants ``ChainOrigin.got_origin
-  unless consts.contains ``checkLeafPlan_sound_all do
-    throwError "the proof of got_origin does not mention checkLeafPlan_sound_all"
-  for c in [``checkLeafPlan_sound, ``ModuloTheory.holds_iff_holdsNonRedundant] do
-    if consts.contains c then
-      throwError "the proof of got_origin mentions {c}"
+  unless ← takesSound ``ChainOrigin.got_origin true do
+    throwError "the proof of got_origin does not take the plan checker over every trace"
+  if ← takesSound ``ChainOrigin.got_origin false then
+    throwError "the proof of got_origin takes the plan checker over non-redundant traces"
+  if consts.contains ``RedundancyCriteria.holds_iff then
+    throwError "the proof of got_origin mentions RedundancyCriteria.holds_iff"
 
 -- Lean's axioms only.
 run_meta do
@@ -1479,11 +1470,9 @@ run_meta do
       ``Tamalean.Metatheory.Refutation.Checker.chainStepAtBranches_extends,
       ``Tamalean.Metatheory.Refutation.Checker.checkChainStepAtReduction_sound,
       ``Tamalean.Metatheory.Refutation.Checker.solvePremise_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all,
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound,
       ``Tamalean.Metatheory.Builtin.evidence_sound] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

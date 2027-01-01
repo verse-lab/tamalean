@@ -313,15 +313,13 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier regist
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : KUPremisesLogged T (leaf ++ g.goal)) :
-    KULoggedIn T (((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)
-      ((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) := by
+    KULoggedIn T (((g.kept leaf).map (g.renameAt next u)) ++ ctx)
+      ((g.kept leaf).map (g.renameAt next u)) := by
   set σ := useSubst u.termOf (goalMetas g.goal) next.term
   set ρ := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot
   have hren : ∀ c, g.renameAt next u c = c.rename σ ρ := fun _ => rfl
   intro s n₁ hn₁
-  obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hn₁).1
+  obtain ⟨c, hc, hce⟩ := GraphSource.exists_of_mem_kept_map hn₁
   obtain ⟨s₀, n, rfl, rfl, rfl⟩ := Constraint.rename_eq_node (hren c ▸ hce)
   intro l t₁ hl
   rw [Node.premise?_rename] at hl

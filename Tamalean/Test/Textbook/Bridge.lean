@@ -30,7 +30,7 @@ attacker's `d_union` does over `KD`, and the model meets the union laws too
 (`TextbookAttacker.UnionRequirements`).
 Lemmas proved on the bridge's internal step with a construction rule for every destructor
 (`GRuleRegistry.withDestructorConstructions`) then hold against the textbook attacker, and the
-other way round (`ModuloTheory.holds_textbook_iff`).
+other way round (`TraceFormula.holds_textbook_iff`), over normalized traces.
 -/
 
 @[expose] public section
@@ -57,25 +57,28 @@ theorem noUnions : TextbookAttacker.UnionLaws registry := Or.inl (by decide +ker
 /-- **Nonce secrecy holds against the textbook attacker**, from the lemma against the split attacker
 with destructor constructions. -/
 theorem nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) :=
-  (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr nonce_secrecy_full
+    TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB ok) noUnions
+    LawfulCarrier.normalizing (by decide)).mpr nonce_secrecy_full
 
 /-- Injective agreement for the initiator, against the textbook attacker. -/
 theorem injective_agreement_A_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.injective_agreement_A) :=
-  (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr injective_agreement_A_full
+    TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.injective_agreement_A) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB ok) noUnions
+    LawfulCarrier.normalizing (by decide)).mpr injective_agreement_A_full
 
 /-- **Straight from the registry's attacker**, the one the prover searches: the textbook bridge
-followed by the way back from the registry with destructor constructions. -/
-example : ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) ↔
-    ModuloTheory.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
-  ModuloTheory.holds_textbook_iff_registry ok noUnions requirements (by decide)
+followed by the way back from the registry with destructor constructions, over normalized
+traces. -/
+example : TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) ↔
+    TraceFormula.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
+  TextbookAttacker.holdsNormalized_iff (by decide)
 
 /-- **An exists-trace lemma**: a witness against the registry's attacker gives one against the
 textbook attacker. -/
-example (h : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
-    ModuloTheory.Sat registry.textbook (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  (ModuloTheory.sat_textbook_iff_registry ok noUnions requirements (by decide)).mpr h
+example (h : TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
+    TraceFormula.Sat registry.textbook (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
+  (TextbookAttacker.satNormalized_iff (by decide)).mpr h
 
 /-- **A formula with a `KU` action is outside the bridge, and has to be**: `Ex #i. KU('a') @ #i` has
 a witness against the split attacker with destructor constructions (its `pub` step) and none against
@@ -83,9 +86,9 @@ the textbook attacker. -/
 example : (TextbookAttacker.kuFormula (Sig := protocolSig) "a").bridgeableB = false := by
   decide +kernel
 
-example : ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula "a") ↔
-    ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
-  ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) "a"
+example : ¬ (TraceFormula.Sat registry.textbook (TextbookAttacker.kuFormula "a") ↔
+    TraceFormula.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
+  TextbookAttacker.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) noUnions "a"
 
 /-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split the
 frontend proves of every model, the kernel's check agreeing, and its registry with destructor
@@ -121,8 +124,9 @@ theorem spthyOk : TextbookAttacker.okB registry (ModuloTheory.equations registry
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the textbook attacker. -/
 theorem spthy_nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% Lemmas.nonce_secrecy) :=
-  (ModuloTheory.holds_textbook_iff spthyOk (Or.inl (by decide +kernel)) (by decide)).mpr
+    TraceFormula.Holds registry.textbook (formula_of% Lemmas.nonce_secrecy) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB spthyOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     spthy_nonce_secrecy_full
 
 end Spthy
@@ -141,8 +145,9 @@ theorem sigOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) 
 
 /-- Each key is generated once, against the textbook attacker. -/
 theorem key_unique_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% key_unique) :=
-  (ModuloTheory.holds_textbook_iff sigOk (Or.inl (by decide +kernel)) (by decide)).mpr
+    TraceFormula.Holds registry.textbook (formula_of% key_unique) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB sigOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     key_unique_full
 
 end Ground
@@ -168,9 +173,10 @@ theorem dhOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) =
 
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the textbook attacker.** -/
 theorem dh_ni_agreement_init_textbook :
-    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.textbook
+    TraceFormula.Holds Tamalean.Examples.DH.Dh.registry.textbook
       (formula_of% Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full) :=
-  (ModuloTheory.holds_textbook_iff dhOk (Or.inl (by decide +kernel)) (by decide)).mpr
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB dhOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full
 
 end DH
@@ -192,9 +198,10 @@ theorem lakOk : TextbookAttacker.okB Tamalean.Examples.Xor.LAK06.registry
 
 /-- **LAK06's `noninjectiveagreementTAG` holds against the textbook attacker.** -/
 theorem lak_agreementTAG_textbook :
-    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.textbook
+    TraceFormula.Holds Tamalean.Examples.Xor.LAK06.registry.textbook
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
-  (ModuloTheory.holds_textbook_iff lakOk (Or.inl (by decide +kernel)) (by decide)).mpr
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB lakOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     Tamalean.Test.Textbook.DestructorConstructions.Xor.lak_noninjectiveagreementTAG_full
 
 end Xor
@@ -212,10 +219,8 @@ section Multiset
 
 open Tamalean.Test.Sources.MultisetSecrecy Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
-/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart: the model's equations
-name the multiset theory's symbol as their union symbol. -/
-example : ModuloTheory.unions registry = [theorySymbols] := rfl
-
+/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart: the multiset theory's
+rule takes its symbol apart. -/
 example : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
 
 example : (registry.textbook.rules.map (·.name)).contains "take_apart_mun" = true := by
@@ -228,8 +233,8 @@ theorem msOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) =
 theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
   carrier u hu := by
     have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
     rw [h, List.mem_singleton] at hu
@@ -237,14 +242,15 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
     exact (RTheory.withDestructors_unionAt _ _ _ _ (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
       (RTheory.unionRoots _ (by decide +kernel) _)
   noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
 
 /-- **The key is secret against the textbook attacker**, from the lemma against the split attacker
 with destructor constructions. -/
 theorem ms_key_secret_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% key_secret) :=
-  (ModuloTheory.holds_textbook_iff msOk (Or.inr ⟨_, msUnion⟩) (by decide)).mpr ms_key_secret_full
+    TraceFormula.Holds registry.textbook (formula_of% key_secret) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB msOk) (Or.inr ⟨_, msUnion⟩)
+    LawfulCarrier.normalizing (by decide)).mpr ms_key_secret_full
 
 end Multiset
 
@@ -279,8 +285,8 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
   Or.inr ⟨MultisetForward.destructors,
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols MultisetForward.registry = [MultisetForward.Fun.mun] :=
           by decide +kernel
@@ -290,16 +296,16 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
           (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
           (RTheory.unionRoots _ (by decide +kernel) _)
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 /-- `union_elements.spthy` meets the union laws. -/
 example : TextbookAttacker.UnionLaws UnionElements.registry :=
   Or.inr ⟨UnionElements.destructors,
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols UnionElements.registry = [UnionElements.Fun.mun] :=
           by decide +kernel
@@ -307,8 +313,8 @@ example : TextbookAttacker.UnionLaws UnionElements.registry :=
         subst hu
         exact UnionElements.registryUnionElements.carrier
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 /-- The model with a ground equation over the union meets the union laws: the ground layer over
 the union's. -/
@@ -316,8 +322,8 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
   Or.inr ⟨GroundUnion.destructors,
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols GroundUnion.registry = [GroundUnion.Fun.mun] :=
           by decide +kernel
@@ -325,80 +331,10 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
         subst hu
         exact GroundUnion.registryUnionElements.carrier
       noCancel := GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
 end OtherUnions
-
-/-! ## A hand-built model over multiset union
-
-The textbook attacker takes the rule that takes a union apart from the model's theory alone.  The
-registry below has no rule at all, so no union deconstruction either, and its equations are those
-of the multiset theory over the union `mun` (`Tamalean.Metatheory.Theories.Multiset.moduloTheory`), which
-name `mun` as their union symbol.  The same signature with no equations gets no such rule. -/
-
-namespace HandBuilt
-
-inductive Fun | mun | h
-  deriving DecidableEq
-
-/-- A binary `mun`, a unary `h`, and no protocol facts or actions. -/
-def sig : GProtocolSignature where
-  FunSym := Fun
-  funArity | .mun => 2 | .h => 1
-  funName | .mun => "mun" | .h => "h"
-  funSymbols := [.mun, .h]
-  FactSym := Empty
-  ActionSym := Empty
-  factArity := fun f => f.elim
-  actionArity := fun a => a.elim
-  persistent := fun f => f.elim
-  factName := fun f => f.elim
-  actionName := fun a => a.elim
-
-/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
-destructors from an instance, which a model gets from its layer of destructor equations. -/
-instance : Destructors sig.toGTermSignature := .none _
-
-/-- The symbol of the multiset theory. -/
-def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature :=
-  ⟨.mun, rfl⟩
-
-/-- No rule; its equations are the multiset theory's, its normalizer the multiset normalizer. -/
-def registry : GRuleRegistry sig where
-  rules := []
-
-instance : ModuloTheory registry := Tamalean.Metatheory.Theories.Multiset.moduloTheory registry theorySymbols
-
-instance : RegistryCarrier registry := ⟨Tamalean.Metatheory.Theories.Multiset.theory sig theorySymbols⟩
-
-instance : LawfulCarrier registry := Tamalean.Metatheory.Theories.Multiset.lawfulCarrier registry rfl rfl
-
-/-- **The textbook attacker takes the union apart**, at the symbol the theory names. -/
-example : Theories.Multiset.takeApart sig theorySymbols ∈ registry.textbook.rules :=
-  registry.takeApart_mem_textbook (List.mem_singleton_self _)
-
-example : registry.textbook.rules.map (·.name) =
-    ["fr", "recv", "isend", "pub", "fresh", "apply_mun", "apply_h", "take_apart_mun"] := by
-  decide +kernel
-
-/-- No rule, over the free theory. -/
-def freeRegistry : GRuleRegistry sig := { rules := [] }
-
-/-- The free theory's equations, none, with no union symbol (the default). -/
-instance : ModuloTheory freeRegistry where
-  equations := []
-
-instance : RegistryCarrier freeRegistry := RegistryCarrier.free freeRegistry
-
-instance : LawfulCarrier freeRegistry := LawfulCarrier.ofFree freeRegistry rfl rfl
-
-/-- **Without the multiset theory the textbook attacker takes nothing apart.** -/
-example : freeRegistry.textbook.rules.map (·.name) =
-    ["fr", "recv", "isend", "pub", "fresh", "apply_mun", "apply_h"] := by
-  decide +kernel
-
-end HandBuilt
 
 /-! ## Tamarin's attack over a union, against the textbook attacker
 
@@ -420,21 +356,21 @@ example : TextbookAttacker.UnionLaws registry :=
   Or.inr ⟨destructors,
     { ok := by decide +kernel
       normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _)
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
       carrier := fun u hu => by
         have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
         rw [h, List.mem_singleton] at hu
         subst hu
         exact registryUnionElements.carrier
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-        (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-        (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
+        (GTermSignature.forall_of_funSymbols (by decide +kernel))
+        (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
-/-- **`secret_s` does not hold against the textbook attacker**, by the model's bridge. -/
-theorem secret_s_not_textbook :
-    ¬ ModuloTheory.Holds registry.textbook (formula_of% Lemmas.secret_s) :=
-  fun h => secret_s_attack ((model_holds_iff (by decide +kernel)).mpr h)
+/-- **`secret_s` does not hold on the registry's normalized traces**, by the model's bridge. -/
+theorem secret_s_not_normalized :
+    ¬ TraceFormula.Holds registry (formula_of% Lemmas.secret_s) :=
+  fun h => secret_s_attack ((model_holds_iff (by decide +kernel) (by decide +kernel)).mpr h)
 
 end UnionGap
 
@@ -459,9 +395,9 @@ info: 'Tamalean.Test.Textbook.Bridge.ms_key_secret_textbook' depends on axioms: 
 #print axioms ms_key_secret_textbook
 
 /--
-info: 'Tamalean.Test.Textbook.Bridge.secret_s_not_textbook' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.Bridge.secret_s_not_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms secret_s_not_textbook
+#print axioms secret_s_not_normalized
 
 end Tamalean.Test.Textbook.Bridge

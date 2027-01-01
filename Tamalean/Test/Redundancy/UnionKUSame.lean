@@ -67,17 +67,17 @@ abbrev Term := S.GTerm
 /-- The formula of `C_before` and `C_after`. -/
 def cFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- The formula of `B_before` and `B_after`. -/
 def bFormula : TraceFormula S :=
   .exT ⟨0⟩ (.and
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"], .const "z"])) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩)))))
 
 /-- The formula of `A`. -/
@@ -94,7 +94,7 @@ example : Lemmas.B_after = Lemmas.B_before := rfl
 
 /-! ## The trace -/
 
-def un (x y : Term) : Term := .func .mun [x, y]
+def un (x y : Term) : Term := .func Fun.mun [x, y]
 
 /-- **The attacker builds `'x' ++ 'y' ++ 'z'` as `'x' ++ ('y' ++ 'z')`**, and never
 `'x' ++ 'y'`. -/
@@ -254,7 +254,7 @@ constraints: (∀#1. (¬KU(mun($x, $y)) @ #1 ∨ #1 ≮ #0))
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 ---
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which needs no such proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
 ---
 warning: certify: the lemma `A` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
 - the witness evaluator does not decide its negation: it reads no guard of `?0` in `∃ ?0 ?1 #0. KU(mun(?0, ?1)) @ #0 ∧ (∀ #1. ¬KU(?0) @ #1 ∨ #1 ≮ #0)`.
@@ -292,7 +292,7 @@ constraints: (∀#1. (¬KU(mun($x, $y)) @ #1 ∨ #1 ≮ #0))
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 ---
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which needs no such proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
 ---
 warning: certify: the lemma `C_after` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
 - the witness evaluator reads no guard of `?0` in the universal `∀ ?0 ?1 #2. ¬KU(mun(?0, ?1)) @ #2 ∨ (∃ #3. KU(?0) @ #3 ∧ #3 < #2)` of a reused lemma: it needs an action in which `?0` occurs below no symbol at which the theory is not argument-wise, or an equation whose other side is fixed further out.
@@ -300,7 +300,7 @@ warning: certify: the lemma `C_after` is outside the completeness statements, wh
 So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
 ---
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which needs no such proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`).
 -/
 #guard_msgs in
 run_cmd do
@@ -327,7 +327,7 @@ run_cmd do
   let some c := (← Lean.getEnv).find? thm | throwError "`C_after_with_A` has no theorem"
   if (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) then
     throwError "`C_after_with_A` is not proved"
-  unless (← Lean.collectAxioms thm).contains ``sorryAx do
+  unless (← Lean.collectAxioms thm (onUnresolved := .interactive)).contains ``sorryAx do
     throwError "`C_after_with_A` does not use `A`"
   let some c := (← Lean.getEnv).find? (proofs ++ `B_after_with_A)
     | throwError "`B_after_with_A` has no theorem"

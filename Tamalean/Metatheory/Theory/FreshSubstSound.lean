@@ -22,24 +22,6 @@ variable {TSig : GTermSignature}
 
 namespace GTerm
 
-@[simp] theorem substFreshList_eq (σ : Nat → GTerm TSig) (ts : List (GTerm TSig)) :
-    substFreshList σ ts = ts.map (substFresh σ) := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [substFreshList, ih]
-
-@[simp] theorem substFresh_fresh (σ : Nat → GTerm TSig) (n : Nat) :
-    (GTerm.fresh n : GTerm TSig).substFresh σ = σ n := rfl
-
-@[simp] theorem substFresh_const (σ : Nat → GTerm TSig) (s : String) :
-    (GTerm.const s : GTerm TSig).substFresh σ = .const s := rfl
-
-@[simp] theorem substFresh_func (σ : Nat → GTerm TSig) (f : TSig.FunSym)
-    (args : List (GTerm TSig)) :
-    (GTerm.func f args).substFresh σ = .func f (args.map (substFresh σ)) := by
-  rw [show (GTerm.func f args).substFresh σ = .func f (substFreshList σ args) from rfl,
-    substFreshList_eq]
-
 /-- Two replacements in a row are one. -/
 theorem substFresh_substFresh (σ τ : Nat → GTerm TSig) :
     ∀ t : GTerm TSig,

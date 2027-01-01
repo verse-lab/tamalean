@@ -2,7 +2,9 @@ module
 
 import Tamalean.Metatheory.Search.ProvenanceMoves
 import Tamalean.Metatheory.Search.ProgressMoves
-import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Metatheory.Search.RealizationSound
 import Tamalean.Metatheory.Search.LayoutSound
 public import Tamalean.Metatheory.Search.Invariants
@@ -172,33 +174,7 @@ theorem mem_metas_res_subst {v : View Sig} {σ : TermMetaId → Sig.GTermPattern
   obtain ⟨y, hy, hzy⟩ := exists_of_mem_metas_subst _ _ hz
   refine ⟨y, hy, ?_⟩
   rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ _ hzy hmz
-
-/-- A metavariable of a resolved substituted fact comes from the resolved substitute of one of
-the fact's own. -/
-theorem mem_metas_resFact_subst {v : View Sig} {σ : TermMetaId → Sig.GTermPattern}
-    {m : TermMetaId} {F : GFactPattern Sig} (h : m ∈ (v.resFact (F.subst σ)).metas) :
-    ∃ y ∈ F.metas, m ∈ (v.res (σ y)).metas := by
-  simp only [View.resFact, resolveFact] at h
-  obtain ⟨z, hz, hmz⟩ := GFactPattern.mem_metas_subst_of _ _ h
-  obtain ⟨y, hy, hzy⟩ := GFactPattern.mem_metas_subst_of _ _ hz
-  refine ⟨y, hy, ?_⟩
-  simp only [View.res]
-  rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ _ hzy hmz
-
-/-- A metavariable of a resolved substituted action comes from the resolved substitute of one of
-the action's own. -/
-theorem mem_metas_resAct_subst {v : View Sig} {σ : TermMetaId → Sig.GTermPattern}
-    {m : TermMetaId} {A : GActionPattern Sig} (h : m ∈ (v.resAct (A.subst σ)).metas) :
-    ∃ y ∈ A.metas, m ∈ (v.res (σ y)).metas := by
-  simp only [View.resAct, resolveAct_eq_subst] at h
-  obtain ⟨z, hz, hmz⟩ := GActionPattern.mem_metas_subst_of _ _ h
-  obtain ⟨y, hy, hzy⟩ := GActionPattern.mem_metas_subst_of _ _ hz
-  refine ⟨y, hy, ?_⟩
-  simp only [View.res]
-  rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ _ hzy hmz
+  exact Spec.GTermPattern.mem_metas_subst_of_mem _ _ hzy hmz
 
 /-- A resolved fact substituted alike at the metavariables of the fact is one fact. -/
 theorem resFact_subst_congr {v : View Sig} {σ τ : TermMetaId → Sig.GTermPattern}
@@ -848,32 +824,6 @@ theorem res_func (v : View Sig) (f : Sig.FunSym) (as : List Sig.GTermPattern) :
   rw [resolveN_eq_subst, GTermPattern.subst_func]
   exact congrArg _ (List.map_congr_left fun a _ => (resolveN_eq_subst _ _ a).symm)
 
-/-- **A metavariable of a pattern is in the pattern substituted where its substitute has it.** -/
-theorem mem_metas_resFact_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermPattern}
-    {m y : TermMetaId} {F : GFactPattern Sig} (hy : y ∈ F.metas)
-    (hm : m ∈ (v.res (σ y)).metas) : m ∈ (v.resFact (F.subst σ)).metas := by
-  have hres : ∀ q : Sig.GTermPattern, (v.res q).metas = (q.subst fun m =>
-      resolveN v.defs (v.defs.length + 1) (.metaVar m)).metas := fun q => by
-    simp only [View.res]; rw [resolveN_eq_subst]
-  have key : ∀ q : Sig.GTermPattern, y ∈ q.metas →
-      m ∈ ((q.subst σ).subst fun m => resolveN v.defs (v.defs.length + 1) (.metaVar m)).metas :=
-    fun q hq => by
-      rw [GTermPattern.subst_subst]
-      refine mem_metas_subst_of_mem _ _ hq ?_
-      rw [← hres]
-      exact hm
-  simp only [View.resFact, resolveFact]
-  cases F with
-  | In t | Out t | Fr t | KD t | KU t | K t =>
-      simp only [GFact.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
-        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU, GFactPattern.metas_K] at hy ⊢
-      exact key t hy
-  | ProtoFact f args =>
-      simp only [GFact.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
-        List.map_map, List.mem_map] at hy ⊢
-      obtain ⟨a, ha, hya⟩ := hy
-      exact ⟨_, ⟨a, ha, rfl⟩, key a hya⟩
-
 /-- The same, for an action. -/
 theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermPattern}
     {m y : TermMetaId} {A : GActionPattern Sig} (hy : y ∈ A.metas)
@@ -885,7 +835,7 @@ theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermP
       m ∈ ((q.subst σ).subst fun m => resolveN v.defs (v.defs.length + 1) (.metaVar m)).metas :=
     fun q hq => by
       rw [GTermPattern.subst_subst]
-      refine mem_metas_subst_of_mem _ _ hq ?_
+      refine Spec.GTermPattern.mem_metas_subst_of_mem _ _ hq ?_
       rw [← hres]
       exact hm
   simp only [View.resAct, resolveAct_eq_subst]
@@ -1253,15 +1203,6 @@ theorem false_of_kdPremise : ∀ (n : Nat) {p : TimeMetaId} {N : Checker.Node Si
 
 end Leaf
 
-/-- An application's arguments a map fixes are fixed by it one by one. -/
-theorem map_fixed_of_mem {α : Type} {f : α → α} : ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
-  | [], _, _, h => absurd h List.not_mem_nil
-  | b :: l, h, a, ha => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp ha with rfl | ha
-      · exact h.1
-      · exact map_fixed_of_mem h.2 a ha
-
 /-- An action the context lists as observed is one it observes. -/
 theorem observed_of_mem_observedList {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (h : (A, s) ∈ observedList ctx) : Constraint.observed A s ∈ ctx := by
@@ -1439,7 +1380,7 @@ theorem split_or_merged {r t : Sig.GTermPattern} {j : TimeMetaId}
     | nil =>
         cases r <;> simp [transparentApp, h'] at hta
     | cons _ _ => rfl
-  simp only [readCtx_idem, hne, Bool.false_eq_true, ↓reduceIte] at hsp
+  simp only [readCtx_readCtx, hne, Bool.false_eq_true, ↓reduceIte] at hsp
   have hn := List.filterMap_eq_nil_iff.mp hsp _ h
   simp only [hta, ↓reduceIte, ite_eq_right_iff, reduceCtorEq, imp_false] at hn
   rcases Bool.eq_false_or_eq_true (kuMergedAway registry D (readCtx X) t j) with hB | hB
@@ -1607,7 +1548,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                       (view registry X).res (.metaVar x) :=
                     resolveN_ctxDefs_resolveN registry.theory (readCtx X) _
                   rw [hfa, res_func, GTerm.func.injEq] at hidem
-                  have hfix := map_fixed_of_mem hidem.2
+                  have hfix := List.eq_of_map_eq_self hidem.2
                   rw [hfa] at hbm
                   obtain ⟨a, ha, hma⟩ := (carries_func_argwise hargf).mp hbm
                   have hka := hsd a ha
@@ -1633,7 +1574,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 rw [← hrep]
                 exact this
               unfold kuMergedAway at hmer
-              simp only [readCtx_idem, L.kuUnique, Bool.true_and, Bool.and_eq_true,
+              simp only [readCtx_readCtx, L.kuUnique, Bool.true_and, Bool.and_eq_true,
                 Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hmer
               obtain ⟨-, hor⟩ := hmer
               have from_older : ∀ t', t' ∈ (observedList (readCtx X)).filterMap (fun x =>
@@ -1736,22 +1677,6 @@ theorem walk : ∀ (n : Nat) (m : TermMetaId), m ∈ goalVars registry D X → �
 theorem walk_at {m : TermMetaId} (hm : m ∈ goalVars registry D X) (p : TimeMetaId) :
     PremisesWalk registry X m p ∧ OutputsWalk registry X m p ∧ LoggedWalk registry X m p :=
   L.walk _ m hm p (Nat.lt_succ_self _)
-
-/-- **A chain of the leaf has ended or was unfolded, or it waits at a variable** (the check's
-condition on chains, `chainSettled`). -/
-theorem chain_settled {s t : TimeMetaId} {k l : Nat} (hc : Constraint.chain s k t l ∈ X) :
-    Search.chainUnfolded (readCtx X) s k t l = true ∨
-      (chainWaits (view registry X) s k).isSome = true := by
-  have h := L.attacker
-  unfold attackerGoals at h
-  have hn := List.flatMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _ hc
-  simp only [Option.toList_eq_nil_iff, ite_eq_left_iff, reduceCtorEq, imp_false] at hn
-  have hset := not_not.mp hn
-  unfold chainSettled at hset
-  rcases Bool.or_eq_true_iff.mp hset with h | h
-  · exact .inl h
-  · simp only [Bool.and_eq_true] at h
-    exact .inr h.2
 
 omit L in
 /-- The layout's position of a class is at most the number of classes it lays out. -/

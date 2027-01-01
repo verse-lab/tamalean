@@ -15,7 +15,7 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
   entry's two cases (`SourceEntry.casesAt?_toGraphSource`), and the plan that solves the goal at
   the use has them as its leaves.  The entry's certificate gives its certificate as a graph source
   (`SourceEntry.graphExtendsOn`), the table's as graph sources follows
-  (`SourceEntry.graphSourcesExtendOn`), and the refutation goes through `checkLeafPlan_sound_graph`, over every trace through `checkLeafPlan_sound_all_graph`.
+  (`SourceEntry.graphSourcesExtendOn`), and the refutation goes through `checkTree_sound`, over every trace too.
   At a slot with a node the source declines, and the checker takes the rules' cases.
 * **A premise goal**: the node of `Wrap` at `#0`, whose premise `!Key(k)` the entry's plan solves
   (`solvePremise`): one case, the step of `Setup` that concluded the key, with the edge from its
@@ -23,7 +23,7 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
   a using context, `solvePremise` at that premise takes the source's case, renamed above the
   using context's supply, and that is the rules' case there.  At the other premise, `In(x)`, and
   at a node of another rule, the source declines.
-* **A plan with the premise source**, and its refutation through `checkLeafPlan_sound_graph`.
+* **A plan with the premise source**, and its refutation through `checkTree_sound`.
 * The axioms.
 -/
 
@@ -40,7 +40,7 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-- A context, printed. -/
 private def render (ctx : Ctx S) : List String :=
@@ -91,27 +91,29 @@ example : checkReductionFromG registry (D.withGraphSources [entrySource])
 
 /-- **The refutation with the graph source**: the using context is refuted where both cases at
 the use are, by the plan that reads the entry as a graph source, through
-`checkLeafPlan_sound_graph` and the entry's certificate as a graph source. -/
+`checkTree_sound` and the entry's certificate as a graph source. -/
 theorem useCtx_by_graph {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_graph registry criteria [entrySource]
-    (fun g hg => by rw [List.mem_singleton.mp hg]; exact entrySource_checked) hv hn usePlan useCtx
-    (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+  checkTree_sound registry criteria [entrySource]
+    (fun g hg => by rw [List.mem_singleton.mp hg]; exact entrySource_checked) hv hn hn
+    (.ofPlan usePlan) usePlan _ useCtx (useCases.map (·.2))
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
 
 /-- **Over every trace**: the same, with the data of no criteria and the entry certified over every
-trace (`checkLeafPlan_sound_all_graph`, `SourceEntry.graphExtendsOn_all`). -/
+trace (`checkTree_sound`, `SourceEntry.graphExtendsOn_all`). -/
 theorem useCtx_by_graph_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_all_graph registry [entrySource]
+  checkTree_sound registry RedundancyCriteria.none [entrySource]
     (fun g hg => by
       rw [List.mem_singleton.mp hg]
       exact SourceEntry.graphExtendsOn_all registry entry_checked_all)
-    hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+    hv trivial trivial (.ofPlan usePlan) usePlan _ useCtx (useCases.map (·.2))
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
 
@@ -215,14 +217,15 @@ to Lean's context. -/
 def keyPlan : LeafPlan S := .reduce solveKey [.leaf .lean]
 
 /-- **The refutation with the premise source**: the using context is refuted where the case of
-the premise source is, through `checkLeafPlan_sound_graph` and the source's certificate. -/
+the premise source is, through `checkTree_sound` and the source's certificate. -/
 theorem wrapCtx_by_premise {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ keyCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt wrapCtx → False :=
-  checkLeafPlan_sound_graph registry criteria [premiseSource]
-    (fun g hg => by rw [List.mem_singleton.mp hg]; exact premiseSource_checked) hv hn keyPlan
-    wrapCtx (keyCases.map (·.2)) (by decide +kernel) fun l hl => by
+  checkTree_sound registry criteria [premiseSource]
+    (fun g hg => by rw [List.mem_singleton.mp hg]; exact premiseSource_checked) hv hn hn
+    (.ofPlan keyPlan) keyPlan _ wrapCtx (keyCases.map (·.2))
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
 
@@ -259,34 +262,16 @@ info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionFromG_caseExtends' d
 #print axioms checkReductionFromG_caseExtends
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTree_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkLeafPlan_sound_graph
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all_graph' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms checkLeafPlan_sound_all_graph
+#print axioms checkTree_sound
 
 /--
 info: 'Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionFromG_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms checkReductionFromG_sound
 
 /--
 info: 'Tamalean.Engine.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice]

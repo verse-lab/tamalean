@@ -1,13 +1,12 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Pairing
 
-Pairing as a builtin: its symbols (`Theories.Pairing.Symbols`) and its theory
-(`Theories.Pairing.builtinTheory`).  Tamarin has no `pairing` to name in `builtins:`; every
-signature starts from it.  Here a model names it like any other builtin.
+Pairing, which every model has, as in Tamarin: `pair`, `fst`, `snd` and the equations
+`fst(<x, y>) = x` and `snd(<x, y>) = y`.
 -/
 
 @[expose] public section
@@ -16,27 +15,20 @@ namespace Tamalean.Spec.Theories.Pairing
 
 open GTermPattern (x y)
 
-/-- The three symbols of pairing and their arities (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- the pair `<a, b>`, binary -/
-  pair : TSig.FunSym
-  /-- the first projection, unary -/
-  fst : TSig.FunSym
-  /-- the second projection, unary -/
-  snd : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [pair, fst, snd].map TSig.funArity = [2, 1, 1]
+/-- The pair `<a, b>`. -/
+def pair : Decl := ⟨"pair", 2⟩
+/-- The first projection. -/
+def fst : Decl := ⟨"fst", 1⟩
+/-- The second projection. -/
+def snd : Decl := ⟨"snd", 1⟩
 
-/-- **Pairing**: its three symbols, the equations `fst(<x, y>) = x` and `snd(<x, y>) = y`, and no
-attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .pairing
-  symbols S := [S.pair, S.fst, S.snd]
-  equations S :=
-    [ -- fst(<x, y>) = x
-      (.func S.fst [.func S.pair [x, y]], x),
+/-- **Pairing**: `fst(<x, y>) = x` and `snd(<x, y>) = y`. -/
+def theory : Theory where
+  decls := [pair, fst, snd]
+  equations :=
+    [ -- fst(<x, y>) = x 
+      (.func fst.sym [.func pair.sym [x, y]], x),
       -- snd(<x, y>) = y
-      (.func S.snd [.func S.pair [x, y]], y) ]
-  attackerRules _ := []
+      (.func snd.sym [.func pair.sym [x, y]], y) ]
 
 end Tamalean.Spec.Theories.Pairing

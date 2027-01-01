@@ -4,6 +4,7 @@ public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Test.Spthy.XorPad
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Spthy.XorPad
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
@@ -15,7 +16,7 @@ grows with the plan it checks in one declaration.  A plan of more nodes than
 `tamalean.kernelPieceNodes` (default 200) is checked in pieces: whole cases of its reductions are
 cut out, each checked in an auxiliary theorem `…_kernel_piece_<k>` from the supply and the
 context the checker reaches it with, and closed in the plan above it by that theorem
-(`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans over non-redundant traces below
+(`checkTree_sound`).  The MinimalPSK plans over non-redundant traces below
 have some 20 to 60 nodes, so a bound of 8 cuts each into several pieces, nested ones among them;
 the one over every trace has 8, and a bound of 3 cuts it.  All three are read with the model's
 graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
@@ -56,7 +57,7 @@ theorem injective_agreement_A :
 set_option tamalean.kernelPieceNodes 3 in
 /-- A first-message payload, over every trace, in pieces of at most 3 nodes. -/
 theorem first_message_payload :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
   certify_all_traces
@@ -104,22 +105,19 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
     return acc
   go thm {}
 
--- Each proof has its pieces, closed by the theorems for a piece, all four forms: with graph
+-- Each proof has its pieces, closed by the checker's soundness in all four forms: with graph
 -- sources over non-redundant traces and over every trace, and without graph sources over
 -- non-redundant traces and over every trace.
 run_meta do
-  for (thm, closer) in [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph),
-      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``one_recipient_rules, ``Refutation.Checker.checkLeafPlanPiece_sound),
-      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
+  for (thm, all, graph) in [(``nonce_secrecy, false, true), (``injective_agreement_A, false, true),
+      (``first_message_payload, true, true), (``one_recipient, false, true),
+      (``one_recipient_rules, false, false), (``one_recipient_every_trace, true, false)] do
     let consts ← proofConstants thm
-    unless consts.contains closer do
-      throwError "the proof of {thm} does not mention {closer}"
-    unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 do
+    expectSoundForm thm all graph
+    unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 ||
+        (c.toString.splitOn "_framed_piece").length > 1 do
       throwError "the proof of {thm} has no piece"
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

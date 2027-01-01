@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Metatheory.Textbook.RenamingInvarianceSound
 public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 public import Tamalean.Engine.Proof.Checker.LeafView
@@ -18,11 +18,12 @@ redundancy criteria in this sense, and its normal dependency graphs are the non-
 A model declares its criteria (`RedundancyCriteria`, registered as a `HasRedundancyCriteria`
 instance).  They are built from `RedundancyCriteria.none` one criterion at a time
 (`RedundancyCriteria.extend`), each a `RedundancyStep`: the criterion together with its
-**redundancy elimination**, a pass that turns every valid trace meeting the earlier criteria into
-one that also meets the new criterion.  An author proves trace-level facts only: the pass keeps
-traces valid, establishes the criterion, keeps the earlier criteria (the composition obligation),
-and keeps the labels that are not `KU` actions, in order (`GDetailedTrace.kuFreeLabels`).  No
-formula appears.
+**redundancy elimination**, a fact, as in Tamarin, where it is a lemma: every valid trace meeting
+the earlier criteria has a valid trace that also meets the new criterion.  An author proves
+trace-level facts only, usually by a pass on traces (`RedundancyStep.Pass`): the pass keeps traces
+valid, establishes the criterion, keeps the earlier criteria (the composition obligation), and
+keeps the labels that are not `KU` actions, in order (`GDetailedTrace.kuFreeLabels`).  No formula
+appears, and the criteria hold no function of traces: they compile whatever their proofs use.
 
 For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU` action, every time quantifier
 guarded, as in Tamarin, closed) this is enough to make holding on every trace and holding on every
@@ -30,29 +31,25 @@ non-redundant trace the same, for all criteria (`RedundancyCriteria.holds_iff`, 
 `RedundancyCriteria.sat_iff` for witnesses): such a formula sees only the labels an elimination
 keeps (`TraceFormula.evalT_congr_kuFreeLabels`, CSF'12, Lemma 19).  The bridge serves both
 directions.  A bridgeable lemma refuted over non-redundant traces holds on every trace; and a
-witness or a counterexample on any trace becomes a non-redundant one when run through the
-elimination (`RedundancyCriteria.eliminate_witness`, `RedundancyCriteria.eliminate_counterexample`),
-which is what a completeness argument over non-redundant traces needs to reach every trace.  The
+witness or a counterexample on any trace has a non-redundant one
+(`RedundancyCriteria.eliminate_witness`, `RedundancyCriteria.eliminate_counterexample`), which is
+what a completeness argument over non-redundant traces needs to reach every trace.  The
 criteria therefore only affect proof search: `certify` and the tactics that work by hand refute a
 bridgeable lemma over non-redundant traces, where the checker can use what the criteria rule out
 (`RedundancyChecker`), and `certify_all_traces` proves a lemma over every trace without them.
 Soundness never depends on which criteria a model declares.
 
-The three readings of a trace formula, each over its own set of traces (the *layers*):
+The two readings of a trace formula over normalized traces, each over its own set of traces:
 
-1. **every trace, modulo the equations**: `ModuloTheory.Holds registry φ` (`TraceFormula.HoldsE`),
-   over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinFormula`
-   or read from a `.spthy` file states this of the model's textbook registry, whose attacker
-   applies every function symbol, and a bridge of its own takes it to the registry
-   (`Tamalean/Metatheory/Textbook/Layers.lean`).
-2. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with,
-   equivalent to the first for every formula (`ModuloTheory.holds_iff`).
-3. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
+1. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with.
+   A lemma of a model (`model.Holds φ`, over `E`-classes, with no normalizer in the statement) is
+   one of these through its model's bridge (`SplitAttacker.holds_iff_normalized`).
+2. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
    normalized traces the criteria keep.  `ModuloTheory.HoldsNonRedundant`/`SatNonRedundant` state
    it over the model's own criteria.
 
-A statement of the third kind is written by hand.  For a formula that is not bridgeable (one that
-mentions `KU`, say) the readings can differ: the third is Tamarin's, and the one `certify` proves,
+A statement of the second kind is written by hand.  For a formula that is not bridgeable (one that
+mentions `KU`, say) the readings can differ: the second is Tamarin's, and the one `certify` proves,
 which refuses such a lemma stated over every trace; over every trace it is proved by
 `certify_all_traces`.
 -/
@@ -126,24 +123,41 @@ def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} [RegistryCarrier regi
 /-! ## Redundancy criteria -/
 
 /-- **One redundancy criterion, on top of the earlier criteria `Pre`**: all a criterion's author
-proves.  `eliminate` is its redundancy elimination, computable, so that witnesses and attacks can
-be run through it.  From a valid trace meeting `Pre` it yields a valid trace (`valid`) that meets
-the criterion (`establishes`) and still meets `Pre` (`preserves`: the composition obligation),
-with the same labels once `KU` actions and silent steps are dropped (`labels`).  It may also
-contribute forbidden patterns to the checker over non-redundant traces (`patterns`). -/
+proves.  `eliminate` is its redundancy elimination, a fact: every valid trace meeting `Pre` has a
+valid trace that meets the criterion and still meets `Pre` (the composition obligation), with the
+same labels once `KU` actions and silent steps are dropped.  It may also contribute forbidden
+patterns to the checker over non-redundant traces (`patterns`). -/
 structure RedundancyStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (Pre : GDetailedTrace Sig → Prop) where
   /-- The traces the criterion keeps. -/
   criterion : GDetailedTrace Sig → Prop
   /-- The redundancy elimination. -/
+  eliminate : ∀ dt, registry.ValidTrace dt → Pre dt → ∃ dt', registry.ValidTrace dt' ∧
+    criterion dt' ∧ Pre dt' ∧ dt'.kuFreeLabels = dt.kuFreeLabels
+  /-- Forbidden patterns: contexts no trace meeting `Pre` and the criterion realizes. -/
+  patterns : List (ForbiddenPattern registry fun dt => Pre dt ∧ criterion dt) := []
+
+/-- **A redundancy elimination as a pass on traces**: from a valid trace meeting `Pre`, a valid
+trace (`valid`) that meets `criterion` (`establishes`) and still meets `Pre` (`preserves`), with
+the same labels once `KU` actions and silent steps are dropped (`labels`).  It proves a step's
+elimination (`Pass.exists`). -/
+structure RedundancyStep.Pass (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Pre criterion : GDetailedTrace Sig → Prop) where
+  /-- The pass. -/
   eliminate : GDetailedTrace Sig → GDetailedTrace Sig
   valid : ∀ dt, registry.ValidTrace dt → Pre dt → registry.ValidTrace (eliminate dt)
   establishes : ∀ dt, registry.ValidTrace dt → Pre dt → criterion (eliminate dt)
   preserves : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (eliminate dt)
   labels : ∀ dt, registry.ValidTrace dt → Pre dt →
     (eliminate dt).kuFreeLabels = dt.kuFreeLabels
-  /-- Forbidden patterns: contexts no trace meeting `Pre` and the criterion realizes. -/
-  patterns : List (ForbiddenPattern registry fun dt => Pre dt ∧ criterion dt) := []
+
+/-- A pass proves the elimination. -/
+theorem RedundancyStep.Pass.exists {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Pre criterion : GDetailedTrace Sig → Prop} (P : RedundancyStep.Pass registry Pre criterion) :
+    ∀ dt, registry.ValidTrace dt → Pre dt → ∃ dt', registry.ValidTrace dt' ∧
+      criterion dt' ∧ Pre dt' ∧ dt'.kuFreeLabels = dt.kuFreeLabels :=
+  fun dt hv hp => ⟨P.eliminate dt, P.valid dt hv hp, P.establishes dt hv hp,
+    P.preserves dt hv hp, P.labels dt hv hp⟩
 
 /-- **A model's redundancy criteria**: the traces they keep (`NonRedundant`, the conjunction of the
 criteria), their composed redundancy elimination with its specification, and the forbidden
@@ -154,13 +168,10 @@ evidence the checker's reductions that need non-redundant traces take from them 
 structure RedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   /-- The non-redundant traces. -/
   NonRedundant : GDetailedTrace Sig → Prop
-  /-- The redundancy elimination. -/
-  eliminate : GDetailedTrace Sig → GDetailedTrace Sig
-  /-- It takes every valid trace to a valid, non-redundant one with the same labels once `KU`
-  actions and silent steps are dropped. -/
-  eliminate_spec : ∀ dt, registry.ValidTrace dt →
-    registry.ValidTrace (eliminate dt) ∧ NonRedundant (eliminate dt) ∧
-      (eliminate dt).kuFreeLabels = dt.kuFreeLabels
+  /-- The redundancy elimination: every valid trace has a valid, non-redundant one with the same
+  labels once `KU` actions and silent steps are dropped. -/
+  eliminate : ∀ dt, registry.ValidTrace dt → ∃ dt', registry.ValidTrace dt' ∧
+    NonRedundant dt' ∧ dt'.kuFreeLabels = dt.kuFreeLabels
   /-- Forbidden patterns: contexts no non-redundant trace realizes. -/
   patterns : List (ForbiddenPattern registry NonRedundant) := []
 
@@ -168,24 +179,21 @@ namespace RedundancyCriteria
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
-/-- **No criterion**: every trace is non-redundant, elimination is the identity, and no pattern is
-forbidden.  Sound for every theory. -/
+/-- **No criterion**: every trace is non-redundant, the trace itself is its elimination, and no
+pattern is forbidden.  Sound for every theory. -/
 def none : RedundancyCriteria registry where
   NonRedundant _ := True
-  eliminate := id
-  eliminate_spec _ hv := ⟨hv, trivial, rfl⟩
+  eliminate dt hv := ⟨dt, hv, trivial, rfl⟩
 
-/-- Add the criterion `S`.  Its elimination runs after the earlier ones, and keeps them
-(`S.preserves`).  The earlier patterns stay forbidden, since the traces kept only become
-fewer. -/
+/-- Add the criterion `S`.  Its elimination comes after the earlier ones, and keeps them.  The
+earlier patterns stay forbidden, since the traces kept only become fewer. -/
 def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonRedundant) :
     RedundancyCriteria registry where
   NonRedundant dt := R.NonRedundant dt ∧ S.criterion dt
-  eliminate := S.eliminate ∘ R.eliminate
-  eliminate_spec dt hv :=
-    let ⟨hv₁, hn₁, hl₁⟩ := R.eliminate_spec dt hv
-    ⟨S.valid _ hv₁ hn₁, ⟨S.preserves _ hv₁ hn₁, S.establishes _ hv₁ hn₁⟩,
-      (S.labels _ hv₁ hn₁).trans hl₁⟩
+  eliminate dt hv :=
+    let ⟨_, hv₁, hn₁, hl₁⟩ := R.eliminate dt hv
+    let ⟨dt₂, hv₂, he₂, hn₂, hl₂⟩ := S.eliminate _ hv₁ hn₁
+    ⟨dt₂, hv₂, ⟨hn₂, he₂⟩, hl₂.trans hl₁⟩
   patterns := R.patterns.map (·.weaken fun _ h => h.1) ++ S.patterns
 
 end RedundancyCriteria
@@ -262,11 +270,6 @@ theorem TraceFormula.sat_of_satNonRedundant (h : φ.SatNonRedundant registry R) 
   let ⟨dt, hv, _, hφ⟩ := h
   ⟨dt, hv.1, hv.2, hφ⟩
 
-/-- An attack on the non-redundant traces is an attack. -/
-theorem TraceFormula.not_holds_of_not_holdsNonRedundant (h : ¬ φ.HoldsNonRedundant registry R) :
-    ¬ φ.Holds registry :=
-  fun hh => h (TraceFormula.holdsNonRedundant_of_holds hh)
-
 end Statements
 end Tamalean.Spec
 
@@ -279,60 +282,50 @@ section Statements
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
 
-/-- **The bridge, for criteria whose elimination changes no trace**: every valid trace already
-meets them, so every formula holds on every trace exactly when it holds on every non-redundant
-one.  Left to right is `holdsNonRedundant_of_holds`. -/
-theorem RedundancyCriteria.holds_iff_of_eliminate_id (R : RedundancyCriteria registry)
-    (h : ∀ dt, R.eliminate dt = dt) : φ.Holds registry ↔ φ.HoldsNonRedundant registry R := by
-  refine ⟨TraceFormula.holdsNonRedundant_of_holds, fun hn dt htr hfu => hn dt ⟨htr, hfu⟩ ?_⟩
-  have := (R.eliminate_spec dt ⟨htr, hfu⟩).2.1
-  rwa [h] at this
+/-- **The bridge, for criteria every valid trace meets**: every formula holds on every trace
+exactly when it holds on every non-redundant one.  Left to right is
+`holdsNonRedundant_of_holds`. -/
+theorem RedundancyCriteria.holds_iff_of_nonRedundant (R : RedundancyCriteria registry)
+    (h : ∀ dt, registry.ValidTrace dt → R.NonRedundant dt) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry R :=
+  ⟨TraceFormula.holdsNonRedundant_of_holds, fun hn dt htr hfu => hn dt ⟨htr, hfu⟩ (h _ ⟨htr, hfu⟩)⟩
 
 /-! ### The bridge, for all criteria
 
 A redundancy elimination keeps a trace's `kuFreeLabels`, and a bridgeable formula reads nothing
-else (`TraceFormula.evalT_congr_kuFreeLabels`).  So the elimination of a valid trace is a valid,
-non-redundant trace on which a bridgeable formula has the value it has on the trace itself, and
-the statements over every trace and over the non-redundant traces agree.  No property of the
-criteria is used beyond `eliminate_spec`. -/
+else (`TraceFormula.evalT_congr_kuFreeLabels`).  So a valid trace has a valid, non-redundant trace
+on which a bridgeable formula has the value it has on the trace itself, and the statements over
+every trace and over the non-redundant traces agree.  No property of the criteria is used beyond
+`eliminate`. -/
 
-/-- **The elimination keeps the value of a bridgeable formula**: on a valid trace and on its
-redundancy elimination, a bridgeable formula has the same value. -/
-theorem RedundancyCriteria.evalT_eliminate (R : RedundancyCriteria registry)
-    (hb : φ.bridgeableB = true) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (tv : Sig.TermValuation) (iv : TimeValuation) :
-    φ.evalT registry.theory (R.eliminate dt) tv iv ↔ φ.evalT registry.theory dt tv iv :=
-  TraceFormula.evalT_congr_kuFreeLabels hb (R.eliminate_spec dt hv).2.2 tv iv iv
-
-/-- **A witness becomes a non-redundant witness**: the redundancy elimination of a valid trace
-that satisfies a bridgeable formula is a valid, non-redundant trace that satisfies it. -/
+/-- **A witness has a non-redundant witness**: a valid trace that satisfies a bridgeable formula
+has a valid, non-redundant trace that satisfies it. -/
 theorem RedundancyCriteria.eliminate_witness (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hφ : φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :
-    registry.ValidTrace (R.eliminate dt) ∧ R.NonRedundant (R.eliminate dt) ∧
-      φ.evalT registry.theory (R.eliminate dt) (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
-  let ⟨hv', hn', _⟩ := R.eliminate_spec dt hv
-  ⟨hv', hn', (R.evalT_eliminate hb hv _ _).mpr hφ⟩
+    ∃ dt', registry.ValidTrace dt' ∧ R.NonRedundant dt' ∧
+      φ.evalT registry.theory dt' (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
+  let ⟨dt', hv', hn', hl⟩ := R.eliminate dt hv
+  ⟨dt', hv', hn', (TraceFormula.evalT_congr_kuFreeLabels hb hl _ _ _).mpr hφ⟩
 
-/-- **A counterexample becomes a non-redundant counterexample**: the redundancy elimination of a
-valid trace that violates a bridgeable formula is a valid, non-redundant trace that violates
-it. -/
+/-- **A counterexample has a non-redundant counterexample**: a valid trace that violates a
+bridgeable formula has a valid, non-redundant trace that violates it. -/
 theorem RedundancyCriteria.eliminate_counterexample (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hφ : ¬ φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :
-    registry.ValidTrace (R.eliminate dt) ∧ R.NonRedundant (R.eliminate dt) ∧
-      ¬ φ.evalT registry.theory (R.eliminate dt) (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
-  let ⟨hv', hn', _⟩ := R.eliminate_spec dt hv
-  ⟨hv', hn', fun h => hφ ((R.evalT_eliminate hb hv _ _).mp h)⟩
+    ∃ dt', registry.ValidTrace dt' ∧ R.NonRedundant dt' ∧
+      ¬ φ.evalT registry.theory dt' (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
+  let ⟨dt', hv', hn', hl⟩ := R.eliminate dt hv
+  ⟨dt', hv', hn', fun h => hφ ((TraceFormula.evalT_congr_kuFreeLabels hb hl _ _ _).mp h)⟩
 
 /-- **The bridge**: a bridgeable formula holds on every trace exactly when it holds on every
 trace the criteria `R` keep, whatever they are.  Left to right is `holdsNonRedundant_of_holds`;
-right to left runs a trace through the elimination. -/
+right to left takes a trace to a non-redundant one. -/
 theorem RedundancyCriteria.holds_iff (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) : φ.Holds registry ↔ φ.HoldsNonRedundant registry R := by
   refine ⟨TraceFormula.holdsNonRedundant_of_holds, fun hn dt htr hfu => ?_⟩
-  obtain ⟨hv', hn', _⟩ := R.eliminate_spec dt ⟨htr, hfu⟩
-  exact (R.evalT_eliminate hb ⟨htr, hfu⟩ _ _).mp (hn _ hv' hn')
+  obtain ⟨dt', hv', hn', hl⟩ := R.eliminate dt ⟨htr, hfu⟩
+  exact (TraceFormula.evalT_congr_kuFreeLabels hb hl _ _ _).mp (hn _ hv' hn')
 
 /-- **The bridge for witnesses**: a bridgeable formula is satisfiable exactly when some trace the
 criteria `R` keep satisfies it.  Right to left is `sat_of_satNonRedundant`; left to right is
@@ -340,8 +333,8 @@ criteria `R` keep satisfies it.  Right to left is `sat_of_satNonRedundant`; left
 theorem RedundancyCriteria.sat_iff (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) : φ.Sat registry ↔ φ.SatNonRedundant registry R := by
   refine ⟨fun ⟨dt, htr, hfu, hφ⟩ => ?_, TraceFormula.sat_of_satNonRedundant⟩
-  obtain ⟨hv', hn', hφ'⟩ := R.eliminate_witness hb ⟨htr, hfu⟩ hφ
-  exact ⟨_, hv', hn', hφ'⟩
+  obtain ⟨dt', hv', hn', hφ'⟩ := R.eliminate_witness hb ⟨htr, hfu⟩ hφ
+  exact ⟨dt', hv', hn', hφ'⟩
 
 /-- **The bridge for attacks**: a bridgeable formula fails on some trace exactly when it fails on
 some trace the criteria `R` keep. -/
@@ -349,16 +342,10 @@ theorem RedundancyCriteria.not_holds_iff (R : RedundancyCriteria registry)
     (hb : φ.bridgeableB = true) : ¬ φ.Holds registry ↔ ¬ φ.HoldsNonRedundant registry R :=
   not_congr (R.holds_iff hb)
 
-/-- The same for an attack stated as a witness of the negation, which is bridgeable too
-(`TraceFormula.bridgeableB_neg`). -/
-theorem RedundancyCriteria.sat_neg_iff (R : RedundancyCriteria registry)
-    (hb : φ.bridgeableB = true) : φ.neg.Sat registry ↔ φ.neg.SatNonRedundant registry R :=
-  R.sat_iff (by rwa [TraceFormula.bridgeableB_neg])
-
 /-- **The bridge for no criterion.** -/
 theorem RedundancyCriteria.holds_iff_none :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry RedundancyCriteria.none :=
-  RedundancyCriteria.none.holds_iff_of_eliminate_id fun _ => rfl
+  RedundancyCriteria.none.holds_iff_of_nonRedundant fun _ _ => trivial
 
 end Statements
 
@@ -387,54 +374,6 @@ abbrev SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (φ : TraceFormula Sig) : Prop :=
   TraceFormula.SatNonRedundant registry H.criteria φ
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
-    [LawfulCarrier registry] [H : HasRedundancyCriteria registry]
-  {φ : TraceFormula Sig}
-
-/-- A property of every trace is a property of every non-redundant trace. -/
-theorem holdsNonRedundant_of_holds (h : Holds registry φ) : HoldsNonRedundant registry φ :=
-  TraceFormula.holdsNonRedundant_of_holds ((holds_iff registry φ).mp h)
-
-/-- A non-redundant witness is a witness. -/
-theorem sat_of_satNonRedundant (h : SatNonRedundant registry φ) : Sat registry φ :=
-  (sat_iff registry φ).mpr (TraceFormula.sat_of_satNonRedundant h)
-
-/-- An attack on the non-redundant traces is an attack. -/
-theorem not_holds_of_not_holdsNonRedundant (h : ¬ HoldsNonRedundant registry φ) :
-    ¬ Holds registry φ :=
-  fun hh => h (holdsNonRedundant_of_holds hh)
-
-/-- **The bridge, from the statement of a lemma**: a bridgeable lemma over every trace holds
-exactly when its formula holds on every trace the model's criteria keep, whatever they are.  The
-tactics rewrite a bridgeable lemma with it before refuting it over non-redundant traces. -/
-theorem holds_iff_holdsNonRedundant (hb : φ.bridgeableB = true) :
-    Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
-  (holds_iff registry φ).trans (H.criteria.holds_iff hb)
-
-/-- **The bridge for witnesses, from the statement of a lemma**: a bridgeable exists-trace lemma
-holds exactly when some trace the model's criteria keep satisfies its formula. -/
-theorem sat_iff_satNonRedundant (hb : φ.bridgeableB = true) :
-    Sat registry φ ↔ φ.SatNonRedundant registry H.criteria :=
-  (sat_iff registry φ).trans (H.criteria.sat_iff hb)
-
-/-- **The bridge for attacks, from the statement of a lemma**: a bridgeable lemma fails exactly
-when its formula fails on some trace the model's criteria keep. -/
-theorem not_holds_iff_not_holdsNonRedundant (hb : φ.bridgeableB = true) :
-    ¬ Holds registry φ ↔ ¬ φ.HoldsNonRedundant registry H.criteria :=
-  not_congr (holds_iff_holdsNonRedundant hb)
-
-/-- **The bridge, from the statement of a lemma**, for a bridgeable formula and a model whose
-criteria's elimination changes no trace: `holds_iff_holdsNonRedundant`, whose proof needs no
-invariance argument here.
-
-The side condition `_hb` is not needed while the elimination changes no trace.  It is part of the
-statement because the bridge for criteria in general needs it: whoever applies the bridge
-establishes it, here as there. -/
-theorem holds_iff_holdsNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true)
-    (h : ∀ dt, H.criteria.eliminate dt = dt) :
-    Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
-  (holds_iff registry φ).trans (H.criteria.holds_iff_of_eliminate_id h)
 
 end ModuloTheory
 

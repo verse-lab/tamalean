@@ -24,11 +24,9 @@ checked here:
   criteria, with the pattern `kdFresh` and the ordering in the checker's evidence: `GrPair`,
   `GrDestr`, `FsAll` (all five subterm-convergent builtins) and the model below; a model with a
   ground equation over Diffie-Hellman does not;
-* the elimination of fresh names on a concrete trace of a model with `signing`: the attacker
-  receives `true`, the normal form of a valid signature check the model sends, and a signature
-  under public names, and coerces both.  The elimination constructs `true` by `ku_true` and the
-  signature from its public names; the result replays, has the same labels, and meets the
-  criteria;
+* a concrete trace of a model with `signing`: the attacker receives `true`, the normal form of
+  a valid signature check the model sends, and a signature under public names, and coerces both;
+  the criteria keep a trace with its labels (`RedundancyCriteria.eliminate`);
 * the coerce branch of `KU(sign('m', 'k'))`, `KD(sign('m', 'k'))` in a state, which `kdFresh`
   closes over non-redundant traces of that model;
 * why the check of the rules is needed (`GProtocolRule.argwiseGrounded`): the rule
@@ -134,11 +132,11 @@ example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (
 
 def m : S.GTerm := .const "m"
 def k : S.GTerm := .const "k"
-def sig : S.GTerm := .func .sign [m, k]
-def tru : S.GTerm := .func .«true» []
+def sig : S.GTerm := .func Fun.sign [m, k]
+def tru : S.GTerm := .func Fun.«true» []
 
 /-- The valid signature check the rule sends normalizes to `true`. -/
-example : registry.theory.normTerm (.func .verify [sig, m, .func .pk [k]]) = tru := by decide
+example : registry.theory.normTerm (.func Fun.verify [sig, m, .func Fun.pk [k]]) = tru := by decide
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -161,33 +159,17 @@ example : (dt.filter fun st => touchesFreshFreeKD st).map (·.lawfulRule.rule.na
     ["irecv", "coerce", "irecv", "coerce"] := by
   decide
 
-/-- **The elimination removes the receptions and constructs the coerced messages** from public
-names: `true` by its construction rule, and the signature from `'m'` and `'k'`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["Publish", "ku_true", "pub", "pub", "ku_sign"] := by
-  decide
-
-/-- …which still replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and neither reads nor concludes a `KD` without a fresh name. -/
-example : ((criteria.eliminate dt).filter fun st => touchesFreshFreeKD st) = [] := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ### The `coerce` branch of `KU(sign('m', 'k'))` -/
 
-def sigPat : S.GTermPattern := .func .sign [m.toPattern, k.toPattern]
+def sigPat : S.GTermPattern := .func Fun.sign [m.toPattern, k.toPattern]
 
 /-- A logged `KU(sign('m', 'k'))` at `#0`, from a `coerce`, with `KD(sign('m', 'k'))` in the
 state before it. -/
@@ -207,8 +189,9 @@ example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 end Send
 
@@ -233,9 +216,9 @@ open GroundPremise
 
 abbrev S := protocolSig
 
-def c : S.GTerm := .func .fst [.const "c"]
+def c : S.GTerm := .func Fun.fst [.const "c"]
 def k : S.GTerm := .const "k"
-def tru : S.GTerm := .func .«true» []
+def tru : S.GTerm := .func Fun.«true» []
 
 /-- `fst('c')` is a stuck destructor application, and a normal form. -/
 example : registry.theory.normTerm c = c ∧ c.constructorOnly = false := by decide
@@ -247,9 +230,9 @@ def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.con
 `verify(sign(fst('c'), 'k'), fst('c'), pk('k'))` and sends `fst('c')`; the attacker receives it,
 coerces it, and sends it. -/
 def leaked : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.kuApply S .«true» (by decide), vals []),
+  [(AttackerRules.kuApply S Fun.«true» (by decide), vals []),
    (AttackerRules.isend S, vals [tru]),
-   (Check, vals [.func .sign [c, k], c, .func .pk [k]]),
+   (Check, vals [.func Fun.sign [c, k], c, .func Fun.pk [k]]),
    (AttackerRules.irecv S, vals [c]),
    (AttackerRules.coerce S, vals [c]),
    (AttackerRules.isend S, vals [c])]
@@ -282,7 +265,7 @@ example : (registry.replayFrom initialState (freshEliminate registry dt)).isSome
 /-- **The model fails the check of its rules**: the rule is variable-originating, but it takes
 `m` from below `verify` alone, and the carrier is not argument-wise at `verify`. -/
 example : decide registry.Grounded = true := by decide +kernel
-example : registry.theory.argwiseAt .verify = false := by decide
+example : registry.theory.argwiseAt Fun.verify = false := by decide
 example : registry.argwiseGroundedB = false := by decide +kernel
 example : FreshNames.okB registry = false := by decide +kernel
 
@@ -350,13 +333,14 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
         (canon_r_of_norm (RTheory.ofAC (AC.ACSpec.empty S.toGTermSignature)) equationRules
           (AC.ofAC_composable _)
           ⟨by decide, by decide, by decide⟩ _) with h | ⟨r, hr, hrg, τ, h⟩
-    · rw [h, show c = .func .fst [.const "c"] from rfl] at hku
+    · rw [h, show c = .func Fun.fst [.const "c"] from rfl] at hku
       injection hku with h1
       subst h1
       exact absurd hg (by decide)
     · rw [h] at hku
       simp only [equationRules, DestructorRules.addGround, destructors, groundRules,
-        List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+        SplitAttacker.destructorsOf, SplitAttacker.groundRulesOf, List.mem_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hr
       rcases hr with (rfl | rfl) | rfl
       · -- a destructor equation's head is a destructor, and `g` is none
         rw [← hrg] at hg
@@ -423,7 +407,7 @@ open GroundRepeat
 `GroundPremise`, but the conclusion has it only in `verify(s, m, p)`, which it repeats whole and
 whose value is the received term.  Tamarin's abstraction replaces both occurrences by one variable
 and accepts the rule too. -/
-example : registry.theory.argwiseAt .verify = false := by decide
+example : registry.theory.argwiseAt Fun.verify = false := by decide
 example : registry.argwiseGroundedB = true := by decide +kernel
 example : FreshNames.okB registry = true := by decide +kernel
 
@@ -456,7 +440,7 @@ run_meta do
       ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_traces,
       ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_criterion,
       ``GroundRepeat.registryFreshNames] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

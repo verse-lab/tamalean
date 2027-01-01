@@ -36,7 +36,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 open Tamalean.Engine.Theories.Xor (encode)
@@ -329,7 +329,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The DH group's own carrier has the law of its table of heads.** -/
 theorem theory_headsLaw (S : Symbols Sig.toGTermSignature) : (heads S).Law (theory Sig S) :=
-  HeadTable.Closed.law (R := rtheory S) (top_headsClosed S)
+  HeadTable.Closed.law (R := rtheory S) (rtheory_top S ▸ top_headsClosed S)
 
 /-- **Tamarin's full DH theory with a model's equations** has the law: the carrier of a model over
 `diffie-hellman`, with or without ground equations. -/
@@ -338,7 +338,7 @@ theorem headsLaw_withDestructors (S : Symbols Sig.toGTermSignature)
     (hd : D.DisjointFrom (rtheory S)) :
     (heads S).Law
       (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (rtheory S) D hc hd)) :=
-  HeadTable.Closed.law ((top_headsClosed S).withDestructors (R := rtheory S) hd
+  HeadTable.Closed.law ((rtheory_top S ▸ top_headsClosed S).withDestructors (R := rtheory S) hd
     (fun _ hf => (rtheory_overDH S).heads_opn hf)
     fun r hr _ => (rtheory_overDH S).heads_made (hd.head_opaque r hr))
 

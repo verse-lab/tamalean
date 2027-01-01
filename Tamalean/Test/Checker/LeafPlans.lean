@@ -23,7 +23,7 @@ on MinimalPSK:
   (§3).
 
 The plans of `certify` itself are tested wherever it proves a lemma: every proof of the corpus by
-`certify` goes through `checkLeafPlan_sound`, and `Tamalean/Test/Tactics/GrindLeaves*.lean` pin
+`certify` goes through `checkTree_sound`, and `Tamalean/Test/Tactics/GrindLeaves*.lean` pin
 where the search sends the leaves of the benchmark files' plans.
 -/
 
@@ -153,10 +153,10 @@ example : model.Holds (tamarinFormula
 /-! ## 3. Axioms -/
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTree_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkLeafPlan_sound
+#print axioms checkTree_sound
 
 /--
 info: 'Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist' depends on axioms: [propext, Classical.choice]

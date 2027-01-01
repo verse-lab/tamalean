@@ -56,7 +56,7 @@ meta def describeRecord (e : Expr) : MetaM MessageData := do
 /--
 info: TwoFresh.registry: 3 entries, 0 entries, 1 entries, 10 entries; 7 facts
 ---
-info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 22 entries; 16 facts
+info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 22 entries; 56 facts
 ---
 info: TwoFresh.registry.withDestructorConstructions: no record
 -/
@@ -90,6 +90,40 @@ info: fewerRules: 3 entries, 0 entries, 0 entries, 9 entries; 0 facts
 -/
 #guard_msgs in
 #eval show MetaM Unit from do logInfo (← describeRecord (mkConst ``fewerRules))
+
+/-! `record_registry` also declares and compiles the registry's default settling
+(`recordSettler`), here with the checks evaluated where they are read (`RegistryEvidence.ofChecks`).
+A registry whose settling cannot be compiled, here because its carrier is not, is recorded all the
+same, without a settling: its goals compile the settling as they do without one. -/
+
+/-- info: fewerRules.sliceSettler declared: true -/
+#guard_msgs in
+#eval show MetaM Unit from do
+  logInfo m!"fewerRules.sliceSettler declared: {(← getEnv).contains ``fewerRules.sliceSettler}"
+
+/-- `fewerRules` again, with a carrier that is not compiled. -/
+def fewerRulesNC : GRuleRegistry TwoFresh.protocolSig where
+  rules := TwoFresh.registry.rules.dropLast
+
+noncomputable instance fewerRulesNCCarrier : RegistryCarrier fewerRulesNC := .free fewerRulesNC
+
+/--
+trace: [tamalean.settler] Tamalean.Test.Tactics.RegistryRecordTest.fewerRulesNC.sliceSettler is not declared: failed to compile definition, consider marking it as 'noncomputable' because it depends on 'fewerRulesNCCarrier', which is 'noncomputable'
+-/
+#guard_msgs in
+set_option trace.tamalean.settler true in
+record_registry fewerRulesNC
+
+/--
+info: fewerRulesNC: 3 entries, 0 entries, 0 entries, 9 entries; 0 facts
+---
+info: fewerRulesNC.sliceSettler declared: false
+-/
+#guard_msgs in
+#eval show MetaM Unit from do
+  logInfo (← describeRecord (mkConst ``fewerRulesNC))
+  logInfo m!"fewerRulesNC.sliceSettler declared: \
+    {(← getEnv).contains (``fewerRulesNC ++ `sliceSettler)}"
 
 /-! The recorded facts are those `Leaf.registryFacts` and `Leaf.theoryFacts` compute for the model's
 criteria, in the same order. -/

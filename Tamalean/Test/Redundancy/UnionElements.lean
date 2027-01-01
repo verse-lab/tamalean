@@ -57,10 +57,10 @@ What is checked here:
   no known union of two of its elements, as in Tamarin;
 * `part_before_union`, whose parts are message variables, which may stand for unions: false
   over every trace and over the non-redundant ones, as its instance is;
-* the elimination on the trace that coerces the union first, and the criterion decided on
-  concrete traces;
-* one element out: the elimination on a trace that takes a union of two elements out of the
-  union received, and on one that takes an element out of that;
+* the trace that coerces the union first, for which the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`), and the criterion decided on concrete traces;
+* one element out, decided on a trace that takes a union of two elements out of the union
+  received, and on one that takes an element out of that;
 * what `certify` does with a trace on this model: it refuses a statement over the non-redundant
   traces that a trace would prove, since its check of a trace's criteria does not decide union
   elements;
@@ -128,8 +128,8 @@ example : FreshNames.okB registry = false := by decide +kernel
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- The checker's evidence: eager splitting of pairs and of unions, and the merges. -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
-example : ReductionEvidence.unions (R := criteria) = [.mun] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
+example : ReductionEvidence.unions (R := criteria) = [Fun.mun] := by decide
 example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
 example : ReductionEvidence.kdUnique (R := criteria) = true := by decide
 example : ReductionEvidence.freshNames (R := criteria) = true := by decide
@@ -139,8 +139,8 @@ example : ReductionEvidence.freshNames (R := criteria) = true := by decide
 def a : Term := .fresh 0
 def b : Term := .fresh 1
 def c : Term := .const "c"
-def un (x y : Term) : Term := .func .mun [x, y]
-private def pr (x y : Term) : Term := .func .pair [x, y]
+def un (x y : Term) : Term := .func Fun.mun [x, y]
+private def pr (x y : Term) : Term := .func Fun.pair [x, y]
 
 /-- The union the rule sends, as the registry normalizes it. -/
 def U : Term := N (un (un a b) c)
@@ -160,7 +160,7 @@ example : unionElements Fun.mun (pr a (un b c)) = [] := rfl
 
 /-- `?0 ++ ?1 ++ 'c'`, as the lemmas below write the union. -/
 private def unionPat : S.GTermPattern :=
-  .func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], c.toPattern]
+  .func Fun.mun [.func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], c.toPattern]
 
 /-- A logged `KU(?0 ++ ?1 ++ 'c')` at `#0`, where `?0` is a fresh name. -/
 private def splitCtx : Ctx S :=
@@ -186,8 +186,8 @@ example : checkReductionR registry (RedundancyCriteria.none (registry := registr
     splitCtx (.kuImplicit unionPat ⟨0⟩) = none := by decide +kernel
 
 /-- `<?0, ?1>`, and `<?0, ?1> ++ ?2`: a pair and a message variable. -/
-private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
-private def pairUnionPat : S.GTermPattern := .func .mun [pairPat, .metaVar ⟨2⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def pairUnionPat : S.GTermPattern := .func Fun.mun [pairPat, .metaVar ⟨2⟩]
 
 /-- Without a union symbol in the evidence the union arm never fires: for every model without
 the multiset builtin the reduction is what it was. -/
@@ -206,7 +206,7 @@ example : checkReductionR registry criteria.checkerData
 
 /-- `?0 ++ 'c'`, and a logged `KU(?2)` at `#0` with `?2 = ?0 ++ 'c'` among the equations, `?0` a
 fresh name. -/
-private def definedPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, c.toPattern]
+private def definedPat : S.GTermPattern := .func Fun.mun [.metaVar ⟨0⟩, c.toPattern]
 
 private def definedCtx : Ctx S :=
   [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat, Constraint.observed (.KU (.metaVar ⟨2⟩)) ⟨0⟩,
@@ -255,8 +255,8 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
 /-- A logged `KU(?2 ++ 'c')` at `#0` with `?2 = ?0 ++ ?1` among the equations, `?0` and `?1`
 fresh names: as recorded, its one element is `'c'`. -/
 private def nestedCtx : Ctx S :=
-  [Constraint.eqTerm (.metaVar ⟨2⟩) (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-    Constraint.observed (.KU (.func .mun [.metaVar ⟨2⟩, c.toPattern])) ⟨0⟩,
+  [Constraint.eqTerm (.metaVar ⟨2⟩) (.func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+    Constraint.observed (.KU (.func Fun.mun [.metaVar ⟨2⟩, c.toPattern])) ⟨0⟩,
     .termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩))]
 
 /-- **A union behind a variable of a union**: the search splits under the pattern the logging
@@ -282,7 +282,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
   decide +kernel
 
 /-- `?0 ++ ?1`, two message variables: the split adds nothing. -/
-private def partPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def partPat : S.GTermPattern := .func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU partPat) ⟨0⟩] (.kuImplicit partPat ⟨0⟩) =
@@ -333,7 +333,7 @@ example : Lemmas.element_before_union = ModuloTheory.HoldsNonRedundant registry 
   rfl
 
 /-- **Over every trace the lemma is false**: the attacker coerces the union he received. -/
-theorem element_before_union_every_trace : ¬ ModuloTheory.Holds registry elementFormula := by
+theorem element_before_union_every_trace : ¬ TraceFormula.Holds registry elementFormula := by
   witness Traces.coerced
 
 /-- **Over the model's non-redundant traces it holds**: Tamarin's reading, and `certify` proves
@@ -351,7 +351,7 @@ need that split, and the plan does not keep it.
 /--
 info: certify: plan of 3 nodes, 1 leaf, by a reflected closer: timeGuardClash ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: kuImplicit 1, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: kuImplicit 2, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -361,15 +361,23 @@ example :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
   certify
 
-/-- The same proof, step by step. -/
+/- The same proof, step by step: the origin of `Sent`, whose simplification takes the split and
+the instance. -/
+/--
+trace: [tamalean.step] refute_enter: split KU(mun(mun(?0, ?1), $c)) at #1 into its components' KU, earlier
+---
+trace: [tamalean.step] origin Sent: the step that emitted Sent(?0, ?1), then:
+    split KU(mun(mun(?0, ?1), $c)) at #1 into its components' KU, earlier
+    closed by the contradiction test
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b #k #i.
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
   refute_enter
   origin Sent
-  rstep (.kuImplicit unionPat ⟨1⟩)
-  certify_leaf
 
 /-- The formula of `public_element_before_union`. -/
 private def publicFormula : TraceFormula S :=
@@ -500,10 +508,10 @@ trace and over the non-redundant ones, by one trace: the attacker builds `'y' ++
 /-- The formula of `part_before_union_instance`. -/
 def instanceFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
-    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"],
+    (.action (.KU (.func Fun.mun [.func Fun.mun [.const "x", .const "y"],
       .const "z"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
+      (.action (.KU (.func Fun.mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 example : Lemmas.part_before_union_instance =
@@ -517,7 +525,7 @@ example : Lemmas.part_before_union = ModuloTheory.HoldsNonRedundant registry par
 
 /-- The instance is false over every trace. -/
 theorem part_before_union_instance_every_trace :
-    ¬ ModuloTheory.Holds registry instanceFormula := by
+    ¬ TraceFormula.Holds registry instanceFormula := by
   witness Traces.built
 
 def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
@@ -543,10 +551,9 @@ private theorem instance_of_part {dt : GDetailedTrace S}
   exact ⟨k₁, by convert h₁ using 1; decide +kernel, h₂⟩
 
 /-- **The lemma is false**, over every trace… -/
-theorem part_before_union_every_trace : ¬ ModuloTheory.Holds registry partFormula := fun h =>
+theorem part_before_union_every_trace : ¬ TraceFormula.Holds registry partFormula := fun h =>
   part_before_union_instance_every_trace
-    ((ModuloTheory.holds_iff registry _).mpr fun dt htr hfu =>
-      instance_of_part ((ModuloTheory.holds_iff registry _).mp h dt htr hfu))
+    (fun dt htr hfu => instance_of_part (h dt htr hfu))
 
 /-- …and over the non-redundant ones: the file's lemma. -/
 theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
@@ -583,33 +590,14 @@ def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
 example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"] := by
   decide +kernel
 
-/-- **The elimination makes the elements known before the union is coerced**: it takes each of
-the union's three elements out of the union itself, one at a time, derives each, and then coerces
-the union.  Fresh names then replace the deconstruction and the `coerce` of `'c'`, which has no
-fresh name, by `pub`.  The result is the trace Tamarin finds for `no_two_element_union`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "pub", "coerce"] := by
-  decide +kernel
-
-/-- …the result replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
-  decide +kernel
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
-
-/-- …and meets the criterion, which the input does not. -/
-example : ElementsFirst Fun.mun (criteria.eliminate dt) := by decide +kernel
-
 private theorem dt_valid : registry.ValidTrace dt :=
   have hc : Witness.check registry elementFormula.neg Traces.coerced = true := by decide +kernel
   ⟨Witness.traces_of_check hc, Witness.freshUnique_of_check hc⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## One element out
 
@@ -652,36 +640,6 @@ example : (registry.replayFrom initialState dtChained).isSome = true := by decid
 example : ¬ OneElementOut Fun.mun dtTwo := by decide +kernel
 example : ¬ OneElementOut Fun.mun dtChained := by decide +kernel
 
-/-- **The elimination takes the elements out one at a time**: `~a` and `~b` out of the union
-received, and the coerced `~a ++ ~b` is built from them, the `KU` of each derived from its `KD`
-by `coerce`… -/
-example : (criteria.eliminate dtTwo).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "coerce", "ku_mun"] := by
-  decide +kernel
-
-/-- …the result replays, with the same labels once `KU` actions and silent steps are dropped… -/
-example : (registry.replayFrom initialState (criteria.eliminate dtTwo)).isSome = true := by
-  decide +kernel
-
-example : (criteria.eliminate dtTwo).kuFreeLabels = dtTwo.kuFreeLabels := by decide +kernel
-
-/-- …and the criteria keep it. -/
-example : criteria.NonRedundant (criteria.eliminate dtTwo) :=
-  Builtin.nonRedundant_iff_unionFresh.mpr
-    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
-
-/-- **A deconstruction of a union the elimination drops goes**: `~a` is taken out of the union
-received.  The step that takes `~b` out of it stays: no step before it concludes `KD(~b)`. -/
-example : (criteria.eliminate dtChained).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dtChained)).isSome = true ∧
-    (criteria.eliminate dtChained).kuFreeLabels = dtChained.kuFreeLabels ∧
-    OneElementOut Fun.mun (criteria.eliminate dtChained) := by
-  decide +kernel
-
 /-! ## The chain step at a union: one element out
 
 On the traces the criteria keep, the union deconstruction concludes an element, so the chain step
@@ -710,7 +668,7 @@ private def takenOut (cases : Option (List (Ctx S))) : Option (List (List S.GTer
     | _ => none
 
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def unP (x y : S.GTermPattern) : S.GTermPattern := .func .mun [x, y]
+private def unP (x y : S.GTermPattern) : S.GTermPattern := .func Fun.mun [x, y]
 
 /-- **One case per element**: over the non-redundant traces the step takes `?0`, `?1` or `'c'`
 out of the union, and reads the union, the element with the other two… -/
@@ -853,7 +811,7 @@ run_meta do
       ``Tamalean.Metatheory.oneElementOutStep, ``Tamalean.Metatheory.oneElementOut_unionInsert,
       ``Tamalean.Metatheory.oneElementOut_freshEliminate, ``Tamalean.Engine.RTheory.UnionAt.takeOut,
       ``Tamalean.Engine.RTheory.UnionAt.elem] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

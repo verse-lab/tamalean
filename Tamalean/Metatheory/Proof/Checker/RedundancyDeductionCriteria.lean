@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Metatheory.Proof.Constraints.IrreducibleClashSound
+public import Tamalean.Engine.Proof.Checker.TrivialDeconstruction
 
 /-!
 # Normal deduction among a model's criteria
@@ -24,13 +26,18 @@ redundancy criterion of a model, for a registry with its requirements
     instance;
   - `kdUnadmittedPremise`: a node of a deconstruction rule of the theory whose `KD` premise,
     after the context's definitions, has no admitted instance;
-  - `kdTwice`: an edge from the conclusion of a deconstruction at a symbol whose deconstruction
-    does not follow itself into the `KD` premise of another at that symbol (Tamarin's
-    `forbiddenEdge` for `d_exp`);
+  - `kdTwice`: an edge from the conclusion of a deconstruction at the first argument of `g` into
+    the `KD` premise of one at the first argument of `h`, where `h` does not follow `g` (Tamarin's
+    `forbiddenEdge` for `d_exp` after `d_exp`);
   - `kuCancels`: a node of a construction rule of the theory whose arguments, after the
     context's definitions, are those of no normal application, or a step of one that logs a
     term no normal application of its symbol has as normal form (Tamarin's N1 for the
     instances of a construction rule);
+  - `kdTrivial`: a node of a deconstruction rule of the theory, at a symbol where every admitted
+    deconstruction rewrites its application (`Requirements.rewrites`), whose application, read
+    after the context's definitions, is its own normal form in every instance (Tamarin's
+    `ruvariant /= ru`);
+  - and the theory's own (`PatternTests.more`), such as xor's `kdUnadmittedKey`;
 * **the built-in criteria with it** (`Builtin.deductionCriteria`): normal construction, normal
   deduction, pairing, the merges, and deconstruction at the first argument of a commutative
   symbol, with the checker's evidence for them (`Builtin.deductionEvidence`: eager splitting and
@@ -123,7 +130,7 @@ theorem normalDeduction_pairingEliminate (hr : NormalDeduction.Requirements regi
       exact List.mem_singleton.mp hst'
     · exact .inr (hout st' hst').normal
   · exact (key pre st hp).imp_right fun hout x hx y =>
-      (hout x hx).single (fun g hg => hr.single_spec hg) y
+      (hout x hx).follows hr.notFollows_spec y
 
 /-- **The elimination of deconstruction at the second argument of a commutative symbol keeps
 normal deduction**: the theory admits no deconstruction there, so a step the elimination
@@ -132,7 +139,7 @@ theorem normalDeduction_commutativeEliminate (hr : NormalDeduction.Requirements 
     (hc : CommutativeDeconstruction.Requirements registry) {dt : GDetailedTrace Sig}
     (h : normalDeduction hr.deduction dt) :
     normalDeduction hr.deduction (CommutativeDeconstruction.eliminate registry dt) := by
-  refine normalDeduction_map (fun g hg => hr.single_spec hg) (fun st hst => ?_) h
+  refine normalDeduction_map hr.notFollows_spec (fun st hst => ?_) h
   rcases CommutativeDeconstruction.commuteStep_cases registry.theory.commutative st with
     ⟨f, hf, hd, hrule, heq⟩ | ⟨heq, -⟩
   · right
@@ -208,22 +215,22 @@ def unadmittedPremise : ForbiddenPattern registry fun dt => Pre dt ∧ normalDed
       · cases hb
 
 /-- **The forbidden pattern `kdTwice`**: a context with an edge from the conclusion of a
-deconstruction at a symbol of `single` into the `KD` premise of another at that symbol.  The
-edge's fact is the `KD` the earlier step concluded and the later one reads, which the criterion
-excludes.  Tamarin's `forbiddenEdge` for two `d_exp` rules (`solveChain`,
+deconstruction at the first argument of `g` into the `KD` premise of one at the first argument of
+`h`, where `h` does not follow `g`.  The edge's fact is the `KD` the earlier step concluded and
+the later one reads, which the criterion excludes.  Tamarin's `forbiddenEdge` for two `d_exp` rules (`solveChain`,
 `lib/theory/src/Theory/Constraint/Solver/Goals.hs`). -/
-def twice (D : TheoryDeduction Sig) (hsingle : ∀ g ∈ D.single, 0 < Sig.funArity g) :
+def twice (D : TheoryDeduction Sig) (hnf : ∀ p ∈ D.notFollows, 0 < Sig.funArity p.2) :
     ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
   ForbiddenPattern.ofEdge "kdTwice" (twiceShape D)
     @fun dt hn k₁ k₂ h₁ h₂ hlt k l f hb hcf hpf => by
       simp only [twiceShape, Bool.and_eq_true, beq_iff_eq, List.any_eq_true,
         decide_eq_true_eq] at hb
-      obtain ⟨⟨rfl, rfl⟩, g, hg, ha, hbr⟩ := hb
-      refine List.pairwise_iff_getElem.mp hn.2.2 k₁ k₂ h₁ h₂ hlt g hg ha hbr ?_
+      obtain ⟨⟨rfl, rfl⟩, p, hp, ha, hbr⟩ := hb
+      refine List.pairwise_iff_getElem.mp hn.2.2 k₁ k₂ h₁ h₂ hlt p hp ha hbr ?_
       have hf : f = GFact.KD ((dt[k₂]).theory.normTerm ((dt[k₂]).valuation ⟨0⟩)) := by
         have := hpf
         simp only [GStep.premise?, hbr, AttackerRules.kdTheoryRule, List.getElem?_map,
-          List.getElem?_range (hsingle g hg), Option.map_some, ↓reduceIte, Option.some.injEq,
+          List.getElem?_range (hnf p hp), Option.map_some, ↓reduceIte, Option.some.injEq,
           evalT_KD] at this
         exact this.symm
       rw [← hf]
@@ -298,6 +305,84 @@ def cancelling (syms : List Sig.FunSym) :
   ForbiddenPattern.any "kuCancels"
     (cancellingArguments tests Pre :: syms.map (cancellingConclusion tests Pre))
 
+/-- **The forbidden pattern `kdTrivial`**: a context with a node of the deconstruction rule of a
+theory symbol `g` at which every admitted deconstruction rewrites its application (`rewrites`,
+`AdmitsRewritesAt`), whose application, read after the context's definitions, is normal at its
+root in every instance (`trivialDeconstructionCheck`, `rootNormal_sound`).  A step that realizes
+the node applies `g` to the normal forms of the node's parameters, which is then its own normal
+form, so the theory admits the step nowhere. -/
+def trivialDeconstruction (rewrites : Sig.FunSym → Bool)
+    (hrw : ∀ g, rewrites g = true → AdmitsRewritesAt registry.theory D g) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt where
+  name := "kdTrivial"
+  check := trivialDeconstructionCheck registry.theory D.inT rewrites
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
+    have hex := Ctx.expand_holds hreal
+    have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry hex)
+      ((ctxDefs registry.theory ctx.expand).length + 1)
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | node j n =>
+        obtain ⟨h, hrule, hparams⟩ := hreal _ hc
+        suffices key : ∀ st ∈ dt, st.lawfulRule = n.rule →
+            (∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
+              registry.theory.normTerm ((n.σ x).eval tv)) → False from
+          key _ (List.getElem_mem h) hrule hparams
+        intro st hst hrule hparams
+        have hth : st.theory = registry.theory := by
+          obtain ⟨_, hs⟩ := hv.1
+          exact hs.step_theory _ hst
+        simp only at hb
+        split at hb
+        · rename_i g _ hconc
+          simp only [Bool.and_eq_true] at hb
+          obtain ⟨⟨⟨hg, hrg⟩, hsome⟩, hroot⟩ := hb
+          obtain ⟨⟨g', i⟩, hd⟩ := Option.isSome_iff_exists.mp hsome
+          obtain ⟨-, hi, hr⟩ := theoryDeconstruction?_eq_some hd
+          have hgg : g' = g := by
+            rw [hr] at hconc
+            simp only [AttackerRules.kdTheoryRule] at hconc
+            injection hconc with hc1
+            injection hc1 with hc2
+            injection hc2 with hc3
+          subst hgg
+          have hadm := (hn.2.1 st hst).2 g' i hg hi (hrule ▸ hr)
+          rw [hth] at hadm
+          have hpar : ∀ k < Sig.funArity g', registry.theory.normTerm (st.valuation ⟨k⟩) =
+              registry.theory.normTerm ((n.σ ⟨k⟩).eval tv) := fun k hk => by
+            refine hparams _ ?_
+            rw [hr]
+            simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range]
+            exact ⟨k, hk, rfl⟩
+          change rootNormal registry.theory (closeUnderDefs (ctxDefs registry.theory ctx.expand)
+              ((ctxDefs registry.theory ctx.expand).length + 1) (atomMetas ctx.expand))
+              ((irreducibleApps ctx.expand).map (resolveN (ctxDefs registry.theory ctx.expand)
+                ((ctxDefs registry.theory ctx.expand).length + 1)))
+              (trivialApplication (ctxDefs registry.theory ctx.expand) g' n) = true at hroot
+          have hnf := rootNormal_sound registry hex hroot
+          refine hrw g' hrg hg i _ _ ?_ hadm ?_
+          · intro a ha
+            rw [keys_put_back (fun k => registry.theory.normTerm (st.valuation ⟨k⟩)) hi] at ha
+            obtain ⟨k, -, rfl⟩ := List.mem_map.mp ha
+            exact registry.theory.normTerm_idempotent _
+          · rw [keys_put_back (fun k => registry.theory.normTerm (st.valuation ⟨k⟩)) hi]
+            have hargs : ((List.range (Sig.funArity g')).map fun k =>
+                resolveN (ctxDefs registry.theory ctx.expand)
+                  ((ctxDefs registry.theory ctx.expand).length + 1) (n.σ ⟨k⟩)).map
+                  (fun b => registry.theory.normTerm (b.eval tv)) =
+                (List.range (Sig.funArity g')).map fun k =>
+                  registry.theory.normTerm (st.valuation ⟨k⟩) := by
+              rw [List.map_map]
+              refine List.map_congr_left fun k hk => ?_
+              simp only [Function.comp_apply]
+              rw [hres, hpar k (List.mem_range.mp hk)]
+            rw [hargs, GTermPattern.eval_func] at hnf
+            rw [← hnf]
+            exact registry.theory.normTerm_idempotent _
+        · cases hb
+    | _ => simp at hb
+
 end Patterns
 
 /-! ## The package -/
@@ -305,19 +390,25 @@ end Patterns
 /-- **Normal deduction as a redundancy criterion**, for a registry that passes its requirements,
 on top of normal construction for the theory's symbols, which its elimination keeps: the
 elimination's result meets the criterion, which implies normal construction's.  Its forbidden
-patterns are `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`. -/
+patterns are `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels`, the theory's own,
+and `kdTrivial` where some symbol has `Requirements.rewrites`, last, so that the patterns of a
+theory without it keep their places. -/
 def step (hr : Requirements registry) :
     RedundancyStep registry
       (RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).NonRedundant where
   criterion := normalDeduction hr.deduction
-  eliminate := eliminate hr
-  valid _ hv _ := eliminate_valid hr hv
-  establishes _ hv _ := eliminate_criterion hr hv.1
-  preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
-  labels _ hv _ := kuFreeLabels_eliminate hr hv.1
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := eliminate hr
+      valid _ hv _ := eliminate_valid hr hv
+      establishes _ hv _ := eliminate_criterion hr hv.1
+      preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
+      labels _ hv _ := kuFreeLabels_eliminate hr hv.1 }
   patterns := [unadmittedRule hr.patterns _, unadmittedPremise hr.patterns _,
-    twice _ hr.deduction fun _ hg => (hr.single_spec hg).2,
-    cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)]
+    twice _ hr.deduction fun p hp => (hr.notFollows_spec p hp).2.2,
+    cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)] ++
+    hr.patterns.more.map (·.weaken fun _ h => h.2.1) ++
+    if Sig.funSymbols.any hr.rewrites then [trivialDeconstruction _ hr.rewrites hr.rewrites_sound]
+    else []
 
 end NormalDeduction
 
@@ -374,22 +465,28 @@ theorem Builtin.nonRedundant_iff_deduction :
 
 end Deduction
 
-/-- **A construction at a symbol of `irreducibleAt` is its own normal form** on the traces that
-meet normal deduction: the step's construction is a normal application (`NormalApplication`), and
-the theory's normal applications at that symbol are irreducible
-(`NormalDeduction.Requirements.irreducibleAt_sound`).  The certificate the checker's
-`Reduction.constructionNormal` takes (`ConstructionIrreducible`). -/
-theorem NormalDeduction.Requirements.constructionIrreducible
+/-- **A construction at `g` is `canon` of itself** on the traces that meet normal deduction, where
+the theory sends each normal application at `g` to `canon` of it (`hs`): the step's construction
+is a normal application (`NormalApplication`). -/
+private theorem NormalDeduction.Requirements.construction_canon
     (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
     (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
-    {g : Sig.FunSym} (hg : g ∈ hr.irreducibleAt) :
-    Refutation.Checker.ConstructionIrreducible registry NR g := by
+    {g : Sig.FunSym} (canon : Sig.GTerm → Sig.GTerm)
+    (hs : hr.deduction.inT g = true ∧ ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a) → hr.deduction.normalApp g args = true →
+        registry.theory.normTerm (.func g args) = canon (.func g args)) :
+    ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+      (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+        registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
+            registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
+          canon (.func g ((List.range (Sig.funArity g)).map fun k =>
+            registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) := by
   intro dt hv hn i hi hrule
   have hst : dt[i]'hi ∈ dt := List.getElem_mem hi
   have hth : (dt[i]'hi).theory = registry.theory := by
     obtain ⟨_, hs⟩ := hv.1
     exact hs.step_theory _ hst
-  obtain ⟨hinT, hlaw⟩ := hr.irreducibleAt_sound g hg
+  obtain ⟨hinT, hlaw⟩ := hs
   have hnorm := ((hND dt hv hn).1 _ hst).1 g hinT hrule
   rw [hth] at hnorm
   have h := hlaw ((constructionArgs (dt[i]'hi).valuation g).map registry.theory.normTerm)
@@ -399,31 +496,28 @@ theorem NormalDeduction.Requirements.constructionIrreducible
       exact registry.theory.normTerm_idempotent b) hnorm
   simpa [constructionArgs, List.map_map, Function.comp_def] using h
 
+/-- **A construction at a symbol of `irreducibleAt` is its own normal form** on the traces that
+meet normal deduction: the theory's normal applications at that symbol are irreducible
+(`NormalDeduction.Requirements.irreducibleAt_sound`).  The certificate the checker's
+`Reduction.constructionNormal` takes (`ConstructionIrreducible`). -/
+theorem NormalDeduction.Requirements.constructionIrreducible
+    (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
+    (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
+    {g : Sig.FunSym} (hg : g ∈ hr.irreducibleAt) :
+    Refutation.Checker.ConstructionIrreducible registry NR g :=
+  hr.construction_canon hND (fun t => t) (hr.irreducibleAt_sound g hg)
+
 /-- **A construction at a symbol of `irreducibleACAt` is its own normal form up to the
-arrangement of AC factors** on the traces that meet normal deduction: the step's construction is a
-normal application (`NormalApplication`), and the theory's normal applications at that symbol
-have their canonical arrangement for their normal form
+arrangement of AC factors** on the traces that meet normal deduction: the theory's normal
+applications at that symbol have their canonical arrangement for their normal form
 (`NormalDeduction.Requirements.irreducibleACAt_sound`).  The certificate the checker's
 `Reduction.constructionNormal` takes at such a symbol (`ConstructionIrreducibleAC`). -/
 theorem NormalDeduction.Requirements.constructionIrreducibleAC
     (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
     (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
     {g : Sig.FunSym} (hg : g ∈ hr.irreducibleACAt) :
-    Refutation.Checker.ConstructionIrreducibleAC registry NR g := by
-  intro dt hv hn i hi hrule
-  have hst : dt[i]'hi ∈ dt := List.getElem_mem hi
-  have hth : (dt[i]'hi).theory = registry.theory := by
-    obtain ⟨_, hs⟩ := hv.1
-    exact hs.step_theory _ hst
-  obtain ⟨hinT, hlaw⟩ := hr.irreducibleACAt_sound g hg
-  have hnorm := ((hND dt hv hn).1 _ hst).1 g hinT hrule
-  rw [hth] at hnorm
-  have h := hlaw ((constructionArgs (dt[i]'hi).valuation g).map registry.theory.normTerm)
-    (by simp [constructionArgs])
-    (fun a ha => by
-      obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
-      exact registry.theory.normTerm_idempotent b) hnorm
-  simpa [constructionArgs, List.map_map, Function.comp_def] using h
+    Refutation.Checker.ConstructionIrreducibleAC registry NR g :=
+  hr.construction_canon hND registry.theory.acCanon (hr.irreducibleACAt_sound g hg)
 
 /-- **The checker's evidence for the built-in criteria with normal deduction**, with
 `MergeFacts`: eager splitting of every transparent head (`Reduction.kuImplicit`), the merges

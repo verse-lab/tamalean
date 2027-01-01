@@ -1,0 +1,17 @@
+/* `gm`, `gi` and `gu` as free functions, which `with_theories` makes an abelian group written as a
+   table (`Tamalean/Test/Redundancy/Groups.lean`).  A secret is published blinded by a fresh
+   factor. */
+theory GroupTable
+begin
+
+functions: gm/2, gi/1, gu/0
+
+rule Blind:
+  [ Fr(~a), Fr(~b) ]
+--[ Secret(~a) ]->
+  [ Out(gm(~a, ~b)) ]
+
+lemma secret:
+  "All a #i. Secret(a) @ #i ==> not (Ex #j. K(a) @ #j)"
+
+end

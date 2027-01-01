@@ -45,14 +45,13 @@ variable (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory xr zr))
 abbrev Nm : GTerm TSig → GTerm TSig := norm (destrTop (rtheory xr zr) D)
 
 theorem xr_not_opaque : (rtheory xr zr).isOpaque xr = false := by
-  simp [rtheory]
+  simp
 
 include hd in
 /-- Every combined normal form is xor-canonical. -/
 theorem canon_Nm (t : GTerm TSig) : Canon xr zr (Nm xr zr D t) := by
   have h := Normalization.canon_norm (destrTop_topCanon (rtheory xr zr) D (rtheory_composable xr zr) hd) t
-  exact (canon_iff xr zr _).mpr
-    (canon_c_to_r (rtheory xr zr) D hd h)
+  exact (canon_iff xr zr _).mpr (rtheory_top (xr := xr) (zr := zr) ▸ canon_c_to_r (rtheory xr zr) D hd h)
 
 include hd in
 /-- At `xr` the combined normalizer is `xorTop` on the normalized arguments. -/
@@ -61,7 +60,7 @@ theorem Nm_xor (a b : GTerm TSig) :
   show norm (destrTop (rtheory xr zr) D) (.func xr [a, b]) = _
   rw [norm_func, destrTop_of_none (rtheory xr zr) D
     (ruleFor_of_inTheory (rtheory xr zr) D hd
-      (xr_not_opaque xr zr))]
+      (xr_not_opaque xr zr)), rtheory_top]
   rfl
 
 include hd in

@@ -11,10 +11,9 @@ meta import Tamalean.Examples.DHModule.Model
 signed response and Alice's signed confirmation, each relayed by the attacker's `irecv`, `coerce`
 and `isend`.  Alice computes `('g'^~y)^~x` and Bob `('g'^~x)^~y`; the module identifies the two
 (both normalize to `'g'^(~x * ~y)`), so both commits carry the one key and the run satisfies
-`exec`.  `witness` has the kernel replay the run and evaluate the formula on it, transports
-the result to the statement modulo the model's equations (`ModuloTheory.sat_of_witness`), through
-the carrier's faithfulness, and takes it to the textbook attacker by the bridge one way
-(`TextbookAttacker.sat_of_moduloSat`).
+`exec`.  `witness` has the kernel replay the run and evaluate the formula on it, over the
+normalized traces of the registry's attacker, and the model's bridge takes the result to the
+model's statement, modulo the model's equations and against the textbook attacker.
 -/
 
 public section
@@ -40,12 +39,12 @@ private def ridB : Term := .fresh 3
 private def x : Term := .fresh 4
 private def y : Term := .fresh 5
 
-private def exp (a b : Term) : Term := .func .exp [a, b]
-private def mult (a b : Term) : Term := .func .mult [a, b]
-private def add (a b : Term) : Term := .func .add [a, b]
-private def gmult (a b : Term) : Term := .func .gmult [a, b]
-private def sign (m k : Term) : Term := .func .sign [m, k]
-private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+private def exp (a b : Term) : Term := .func Fun.exp [a, b]
+private def mult (a b : Term) : Term := .func Fun.mult [a, b]
+private def add (a b : Term) : Term := .func Fun.add [a, b]
+private def gmult (a b : Term) : Term := .func Fun.gmult [a, b]
+private def sign (m k : Term) : Term := .func Fun.sign [m, k]
+private def format (a b c d e : Term) : Term := .func Fun.format [a, b, c, d, e]
 
 /-! ## The key, modulo the model's equations -/
 

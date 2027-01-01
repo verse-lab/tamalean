@@ -56,8 +56,7 @@ instance : LawfulCarrier registry₀ :=
   LawfulCarrier.ofCarrier registry₀ _ rfl
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) (fun _ => rfl) (fun _ => rfl)
 
-theorem standard₀ : registry₀.Standard :=
-  ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
+theorem freshPayload₀ : registry₀.freshPayloadCheck = true := by decide
 
 theorem split₀ : ProtocolSplit registry₀ axioms [R] := ⟨rfl, by decide⟩
 
@@ -71,8 +70,10 @@ def secretFormula : TraceFormula protocolSig :=
   .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))))
 
-/-- The reader states it as the model's statement, against the textbook attacker. -/
-example : Lemmas.secret_s = model.Holds secretFormula := rfl
+/-- The reader states it, renamed back to the model's symbols, as the model's statement, against
+the textbook attacker. -/
+example : Lemmas.secret_s =
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols) secretFormula) := rfl
 
 /-! ## The invariant -/
 
@@ -82,46 +83,48 @@ abbrev N : Term → Term := registry₀.theory.normTerm
 /-- The name `~n` is reached from a term by the pair projections. -/
 inductive Reach (n : Nat) : Term → Prop
   | here : Reach n (.fresh n)
-  | fst {a b : Term} : Reach n a → Reach n (.func .pair [a, b])
-  | snd {a b : Term} : Reach n b → Reach n (.func .pair [a, b])
+  | fst {a b : Term} : Reach n a → Reach n (.func Fun.pair [a, b])
+  | snd {a b : Term} : Reach n b → Reach n (.func Fun.pair [a, b])
 
 /-- **A union's normal form is a union**: no name, and no pair. -/
-theorem not_reach_union (n : Nat) (as : List Term) : ¬ Reach n (N (.func .mun as)) := by
-  have h : Spine.topShape (N (.func .mun as)) = some (Fun.mun, as.length) :=
+theorem not_reach_union (n : Nat) (as : List Term) : ¬ Reach n (N (.func Fun.mun as)) := by
+  have h : Spine.topShape (N (.func Fun.mun as)) = some (Fun.mun, as.length) :=
     rtheory.gated.shape Fun.mun (by decide) as
   intro hr
-  generalize N (.func .mun as) = t at h hr
-  cases hr <;> simp [Spine.topShape] at h
+  generalize N (.func Fun.mun as) = t at h hr
+  cases hr <;> simp [Spine.topShape] at h <;> exact absurd h.1 (by decide +kernel)
 
 /-- Normalization is argument-wise at `pair`. -/
-theorem norm_pair (as : List Term) : N (.func .pair as) = .func .pair (as.map N) :=
+theorem norm_pair (as : List Term) : N (.func Fun.pair as) = .func Fun.pair (as.map N) :=
   registry₀.theory.argwise_sound Fun.pair rfl as
 
 /-- A constructed term the projections reach `~n` from has an argument they reach it from: the
 term is a pair. -/
 theorem reach_args (n : Nat) (f : Fun) (as : List Term) (hf : protocolSig.isDestructor f = false)
     (h : Reach n (N (.func f as))) : ∃ a ∈ as, Reach n (N a) := by
-  cases f with
-  | mun => exact absurd h (not_reach_union n as)
-  | pair =>
-      rw [norm_pair] at h
-      generalize hx : GTerm.func Fun.pair (as.map N) = x at h
-      cases h with
-      | here => cases hx
-      | fst ha =>
-          injection hx with _ hargs
-          match as, hargs with
-          | [a, b], hargs =>
-              simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs
-              exact ⟨a, by simp, hargs.1 ▸ ha⟩
-      | snd hb =>
-          injection hx with _ hargs
-          match as, hargs with
-          | [a, b], hargs =>
-              simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs
-              exact ⟨b, by simp, hargs.2 ▸ hb⟩
-  | fst => cases hf
-  | snd => cases hf
+  have hmem := protocolSig.funSymbols_complete f
+  rw [show protocolSig.funSymbols = [Fun.pair, Fun.fst, Fun.snd, Fun.mun] by decide +kernel] at hmem
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hmem
+  rcases hmem with rfl | rfl | rfl | rfl
+  · rw [norm_pair] at h
+    generalize hx : GTerm.func Fun.pair (as.map N) = x at h
+    cases h with
+    | here => cases hx
+    | fst ha =>
+        injection hx with _ hargs
+        match as, hargs with
+        | [a, b], hargs =>
+            simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs
+            exact ⟨a, by simp, hargs.1 ▸ ha⟩
+    | snd hb =>
+        injection hx with _ hargs
+        match as, hargs with
+        | [a, b], hargs =>
+            simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hargs
+            exact ⟨b, by simp, hargs.2 ▸ hb⟩
+  · exact absurd hf (by decide +kernel)
+  · exact absurd hf (by decide +kernel)
+  · exact absurd h (not_reach_union n as)
 
 variable {dt : GDetailedTrace protocolSig}
 
@@ -139,7 +142,7 @@ theorem Generated.mono {n p p' : Nat} (hle : p ≤ p') (h : Generated dt n p) :
 theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
     ∀ p T, Reach n T → KnownAt registry₀ dt p T →
       Generated dt n p ∨ LoggedBefore dt (.fresh n) p := by
-  refine knowledge_induction standard₀ split₀ htr _
+  refine knowledge_induction freshPayload₀ split₀ htr _
     (fun p => Generated dt n p ∨ LoggedBefore dt (.fresh n) p)
     (fun p p' hle h => h.imp (Generated.mono hle) (LoggedBefore.mono hle))
     ?_ ?_ ?_ ?_ (by simp) (kdPath_vacuous (by decide)) (by simp)
@@ -166,13 +169,13 @@ theorem reach_logged (htr : registry₀.DetailedTraces dt) (n : Nat) :
     simp only [axioms, List.mem_cons, List.not_mem_nil, or_false] at hax
     rcases hax with rfl | rfl
     · have hc : KDAt registry₀ dt q
-          (N (.func .pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
-        hcar (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
+          (N (.func Fun.pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
+        hcar (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
       rw [norm_pair] at hc
       exact below q hqp _ (.fst hT) (.inr hc)
     · have hc : KDAt registry₀ dt q
-          (N (.func .pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
-        hcar (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
+          (N (.func Fun.pair [(dt[q]'hq).valuation ⟨0⟩, (dt[q]'hq).valuation ⟨1⟩])) :=
+        hcar (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (by decide) (by decide)
       rw [norm_pair] at hc
       exact below q hqp _ (.snd hT) (.inr hc)
 
@@ -211,7 +214,7 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
   have hFr : GFact.Fr (N s) ∈ (dt[i]'hi).premise := by
     rw [GStep.mem_premise, hR]
     exact ⟨.Fr (.metaVar ⟨0⟩), by simp [R, RRule], by simp [hthi, hmemS]⟩
-  have hfresh := reachable_Fr_isFresh registry₀ standard₀.1 hpreS (hpremS _ hFr)
+  have hfresh := reachable_Fr_isFresh registry₀ freshPayload₀ hpreS (hpremS _ hFr)
   obtain ⟨n, hn⟩ : ∃ n, N s = .fresh n := by
     cases h : N s with
     | metaVar e => exact e.elim
@@ -246,14 +249,13 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
 
 /-- **`secret_s` is a theorem without the rule**: over the rules without the union
 deconstruction, modulo the model's equations, the lemma holds. -/
-theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
-  ModuloTheory.holds_of_checker registry₀ secret_s_checker
+theorem secret_s_before : TraceFormula.Holds registry₀ secretFormula :=
+  secret_s_checker
 
 /-- With the rule it is false (`UnionGap.secret_s_attack`): against the model's textbook attacker,
-as the reader states it, and so against the model's attacker, by the bridges. -/
-example : ¬ ModuloTheory.Holds registry secretFormula := fun h =>
-  secret_s_attack <| (model_holds_iff (by decide +kernel)).mpr <|
-    (TextbookAttacker.holds_iff (by decide)).mpr ((ModuloTheory.holds_iff registry _).mp h)
+as the reader states it, and so against the model's attacker, by the model's bridge. -/
+example : ¬ TraceFormula.Holds registry secretFormula := fun h =>
+  secret_s_attack <| (model_holds_iff (by decide +kernel) (by decide +kernel)).mpr h
 
 /--
 info: 'Tamalean.Test.Attacker.UnionGap.Before.secret_s_before' depends on axioms: [propext, Classical.choice, Quot.sound]

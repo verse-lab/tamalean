@@ -30,14 +30,16 @@ nothing.
 
 **What is out of scope.**
 
-- Equational theories other than Diffie–Hellman, xor, multiset union and the module of group
-  elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
+- Equational theories other than Diffie–Hellman, xor, multiset union, the module of group
+  elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's)
+  and additively homomorphic encryption (`builtins: additive-homomorphic-encryption`, neither),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements: no redundancy criteria are proved for it, so their
-  lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
-  tables of variants at the module's symbols, and there is no source table over every trace
-  ([§7.3](#73-the-module-as-a-builtin)).
+- Models over the module of group elements: the carrier has tables of variants at `mult`, `gmult`
+  and `exp` alone, and there is no source table, neither over every trace nor for the traces the
+  criteria keep ([§7.3](#73-the-module-as-a-builtin)).
+- Models over additively homomorphic encryption: there is no source table over every trace
+  ([§7.5](#75-additively-homomorphic-encryption-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -109,6 +111,8 @@ and examples in [§6.1](#61-the-completeness-statements-and-their-gaps):
    - [7.1 Well-formedness of a step's valuation is not enforced](#71-well-formedness-of-a-steps-valuation-is-not-enforced)
    - [7.2 The exponent ring and the module against prime-order groups](#72-the-exponent-ring-and-the-module-against-prime-order-groups)
    - [7.3 The module as a builtin](#73-the-module-as-a-builtin)
+   - [7.4 Theories described per symbol](#74-theories-described-per-symbol)
+   - [7.5 Additively homomorphic encryption as a builtin](#75-additively-homomorphic-encryption-as-a-builtin)
 8. [Lemmas that mention `KU`, and redundancy criteria](#8-lemmas-that-mention-ku-and-redundancy-criteria)
 9. [Trace induction, and reasoning that is not automated](#9-trace-induction-and-reasoning-that-is-not-automated)
 10. [What is proved for MinimalPSK](#10-what-is-proved-for-minimalpsk)
@@ -147,8 +151,12 @@ by contrast, is modulo the theory (end of this section).
 `solvePremise`, `chainStep`) unifies the rule's pattern with the goal, as Tamarin does when it
 inserts a node (`Engine/Proof/Checker/NodeBinding.lean`). A rule parameter that faces a pattern is
 bound to it; an equation between two applications of one symbol is decomposed only where the
-carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`); every other pair stays an
-equation of the case, which the closers decide modulo the theory. It differs from Tamarin's:
+carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`), or at a symbol of the theory
+that keeps its arguments at the declared arity (`GTheory.keepsArgs`: a table's kept symbols,
+as the tally's `henc` and `pk`); every other pair stays an equation of the case, which the closers decide modulo the
+theory. The same holds of the equation with which a chain ends (`unifyParts`) and of `decomposeTermEq`; the
+closers' own split of the context's equations (`alignArgwise`) reads `GTheory.argwise` only. It
+differs from Tamarin's:
 
 - not modulo the theory: under Diffie–Hellman `exp(?y, ?z) = exp('g', ~a)` stays whole and does
   not give `?y = 'g'`; the closers or the moves below handle it;
@@ -164,7 +172,15 @@ unification algorithm, solve an equation with an application of a symbol that ha
 or an equation in a group the carrier records (`Engine/Proof/Checker/SolveFor.lean`). The frontend
 records a variant table for `exp` only, and two groups: the Diffie–Hellman exponents (`mult`,
 `inv`, `one`) and the xor sums (`⊕`, `zero`). Multiset union, with no inverses and no unit, is no
-group, and its equations are not solved so.
+group, and its equations are not solved so. An equation at a union the carrier records
+(`GTheory.unions`, an associative and commutative symbol with no further equation) is split by
+`splitAtoms` on the ways to distribute the elements of one side over the parts of the other, where
+that side's parts are names, metavariables sorted fresh or public, or applications of argument-wise
+symbols:
+`comb(?x, ?y) = comb(~a, ~b)` gives `?x = ~a ∧ ?y = ~b` and `?x = ~b ∧ ?y = ~a`. It does not apply
+where both sides have other metavariables. The AC engine's rewrite theory records every symbol it
+declares as a union (`RTheory.unions`), and the layer of a model's equations and the union of two
+theories (`RTheory.join`) keep them: multiset union, and the `comb` of `Tamalean/Examples/UserTheory`.
 
 | Reduction | What it does | Example |
 |---|---|---|
@@ -194,6 +210,21 @@ Limits:
   `?x·?x·~b = ~a` with `isFresh(~a)` has one (`~a = ~b`, `?x = one`), and the search stops there
   (`Tamalean/Test/Checker/GroupMoves.lean`). No trace is built from a leaf with an open exponent
   equation.
+- A table's group whose product merges atoms of one key, by a linear merge into `g`
+  (`hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` of
+  `Tamalean/Test/Theories/HEncGroup.lean`), is recorded with `g` keyed (`SymbolGroup.keyed`), and
+  as not torsion-free, so with no `changeVar` or `root`. No degree counts an application of `g`,
+  and the counting closers take none for an atom. Where two keyed atoms' keys may coincide, the
+  group's table (`SymbolNormalizer.groupTable?`) has the merge's case, which makes them one: on
+  `hadd(henc(?1, ?k), henc(?2, ~3)) = henc(~4, ~3)` the search finds `?k = ~3`,
+  `padd(?1, ?2) = ~4`, and the solutions in which an encryption is `hzero`. The table's case that
+  keeps the sum leaves the group's steps, which take the two atoms apart; no closer counts keyed
+  atoms, so that case may end at leaves with no move (on the equation above, two, which hold no
+  solution the merge's case misses).
+  The table splits a sum only where its last part is a name, an atom, or an application at an
+  argument-wise or keyed head (`Search.boundedPart`), so two atoms of one key in a longer sum are
+  brought together only as far as the context says what its parts are. A group with any other
+  merge gets no record (`Tamalean/Test/Search/TableVariants.lean`).
 - The search never solves for a sorted variable (`~x`, `$A`), or one the definitions identify with
   one: a fresh name is no product. Where such an equation has no solution (`~z = ~x·~y`,
   `~z = ~x⁻¹`, `~z = ~x ⊕ ~y`), the degree test below closes it, and Lean's context too (§4.1).
@@ -271,9 +302,9 @@ every trace, or the non-redundant traces of the model's criteria `R` (`R.NonRedu
 over every trace gives one for any `NR` (`CertifiedGraphSources.extendsOnOn`).
 
 - `certify` and the plan and step tactics work over non-redundant traces and accept either kind
-  (`checkLeafPlan_sound_graph` takes `CertifiedGraphSourcesOn R.NonRedundant`).
+  (`checkTree_sound` takes `CertifiedGraphSourcesOn R.NonRedundant`).
 - `certify_all_traces` proves a lemma over every trace and accepts only certificates over every
-  trace (`checkLeafPlan_sound_all_graph` takes `CertifiedGraphSources`). It refuses sources
+  trace (`checkTree_sound` takes `CertifiedGraphSources`). It refuses sources
   certified only under the criteria, by name, before the search: the plan check reads sources as
   data, so such a source could refute a context that a redundant trace realizes
   (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`). So do the step tactics, `certify_leaf` and
@@ -398,7 +429,7 @@ Limits of the tables:
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
   models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too, and so
-  does the module of group elements, which has no criteria and so no table at all. A destructor layer with ground equations (`builtins: signing`)
+  does the module of group elements, which has criteria but no table at all. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -670,8 +701,13 @@ chain into it, as in Tamarin. Three backstops bound these moves:
   such steps, and Tamalean states them as the criterion *normal deduction* (§8). Past the bound
   two kinds of chains are deferred: from a message-variable base such as `?X^~y` (`d_inv_0` and
   `d_exp_0` alternate), and through `d_xor`, whose key the chain's end solves for (`solveFor`) as a
-  received sum, one summand larger each round. Tamalean lacks Tamarin's split of the key by the
-  summands it cancels, so the search runs out of fuel on `Tamalean/Test/Attacker/XorGap.lean`.
+  received sum, one summand larger each round. A key that cancels all of the received sum or
+  none of it is excluded (`kdUnadmittedKey`, §8) where every summand of the sum is equal to or apart
+  from every summand of the key, and the search splits on two fresh names of either until they are;
+  this proves the one-time pad's secrecy (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). Two
+  applications of one constructor, such as `pair(~a, ~b)` and `pair(~c, ~d)`, are not told apart,
+  and the keys of `Tamalean/Test/Attacker/XorGap.lean` are sums of pairs: the search still runs out
+  of fuel there.
 - `rawLeafBound` (8): open leaves below a path's first such move. Past it, `certify` explores later
   cases by fuel-free steps only (`goUntil`) and reports a case that needs fuel as not explored
   (`refute` leaves it open). No case is dropped; a search that succeeds has no open leaf.
@@ -731,10 +767,11 @@ The reductions and closers cover only part of the checker's formula language. **
 - complementary signed atoms, compared as they stand; an observed action against `∀ #i. ¬A@i`,
   `∀ X. ∀ #i. ¬A(X)@i` or `∀ X. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i`; two nodes of distinct rules at one slot;
 - modulo the theory, after the context's equations are substituted: `openContra`; `sortedClash` (a
-  head the normal forms rule out: `verify(…)` is never a signature); `atomDistinctClash` (two
-  different names, as Tamarin's unification fails on them, or ground terms with different normal
-  forms); `sortConflict`; and over a table of variants or a group, `irreducibleClash`,
-  `groupConflict` and `atomConflict` (§1.2);
+  head the normal forms rule out: `verify(…)` is never a signature, and an application of a symbol
+  whose head the theory keeps, a shape-safe one as `henc(…)` or an AC symbol's, never a name);
+  `atomDistinctClash` (two different names, as Tamarin's unification fails on them, or ground terms
+  with different normal forms); `sortConflict`; and over a table of variants or a group,
+  `irreducibleClash`, `groupConflict` and `atomConflict` (§1.2);
 - the occurs check `occursClash`: `?x = t` with `?x` strictly inside `t`, only where every symbol on
   the path normalizes argument-wise (`GTheory.argwise`) or is an application the context says is
   irreducible (elsewhere it declines: `?x = sdec(senc(?x, k), k)` holds for every `?x`). It is
@@ -769,7 +806,7 @@ tactics that close a leaf by a search plan (`certify_all_traces`, `check`, `chas
 the source-table command; the step tactics close the same way each case the syntactic closer judges
 closed (`NamedCloser.closes`).
 
-**The plans the kernel checks** (`LeafPlan`, `checkLeafPlan`, sound by `checkLeafPlan_sound`) have
+**The plans the kernel checks** (`LeafPlan`, `checkLeafPlan`, sound by `checkTree_sound`) have
 an explicit leaf for every case of every reduction: no closer prunes a case in the kernel. Each leaf
 names Lean's context or one closer (`NamedCloser`) with the positions of the constraints it needs,
 and the kernel evaluates only that closer on those constraints. The search picks the closer
@@ -778,7 +815,7 @@ of §4 and per forbidden pattern (§8), each sound by its test's theorem (`Named
 
 **Large plans in pieces.** The kernel's memory grows with the plan it checks in one declaration. A
 plan of more than `tamalean.kernelPieceNodes` nodes (default 200; `0`: whole) is checked in pieces,
-each a kernel-checked auxiliary theorem with its own `maxHeartbeats` (`checkLeafPlanPiece_sound`),
+each a kernel-checked auxiliary theorem with its own `maxHeartbeats` (`checkTree_sound`),
 unless the search cannot compute a piece's context (trace class `tamalean.kernelPieces`). Source
 tables are never cut.
 
@@ -910,12 +947,15 @@ the search appears in a proof.
   searching without criteria. It builds no attack: at a solved or stuck leaf it points to `certify`.
 - The step tactics (`refute_enter`, `rstep`, `chase`, `refute`, `certify_leaf`, …) build a
   refutation step by step, over non-redundant traces or, where `refute_enter` enters a lemma over
-  every trace (§8), over every trace; `check plan` checks a given plan.
+  every trace (§8), over every trace; `check plan` checks a given plan. A step is one of the
+  search's: its move, then its simplification of every case (`rstep_raw` applies a reduction
+  alone).
 
 **Fuel and bounds.** The search is one greedy pass (`Search.synthPlanE`): at every node it takes the
 first move the checker accepts, with no backtracking and no retry. Its step is Tamarin's
 (`Engine/Search/Step.lean`): it solves one goal, then simplifies each case (collisions of fresh
-values, substitutions in rounds, the splits of the equations the step added), asks the leaf test
+values, substitutions in rounds, conjunctions split and existentials opened, the splits of the
+equations the step added), asks the leaf test
 before each move inside the step, and the whole contradiction test where the step ends. The fuel
 (26 by default; `certify 52` sets 52) bounds the steps along each path: a step whose goal costs
 fuel costs one unit, and no move inside it is charged. A path that runs out fails, and no attack
@@ -960,7 +1000,7 @@ message variable, a move the checker accepts but the search does not propose, or
 checker accepts no move), with the reason for a known gap or a leaf outside the check's scope.
 
 ```text
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #64` — case-split the sources of Out(?35)
   raise it (`certify 52`) or continue by hand
 ```
 
@@ -1018,6 +1058,9 @@ kernel's check of the trace `certify` builds makes an attack. Differences from T
   closers to decide, where Tamarin's sorted unification rejects it. The plan keeps a substitution
   only where a step needs it (`respell`). The collision through two observations of one action
   (`chainUnique`) is not proposed once a substitution puts a theory symbol inside the action.
+- **Formulas.** A conjunction is split and an existential opened inside the step that adds them
+  (`Search.formulaInsertMoves`), as Tamarin does where it inserts a formula (`insertFormula`); a
+  disjunction stays a goal.
 - **Normal forms.** The checker writes new and substituted constraints and the goal's seed in normal
   form (`Constraint.toNormal`, sound by `Constraint.holds_toNormal`). Left as written: normal-form
   conditions, terms that mention a bound variable, and a term whose normal form would apply a
@@ -1043,9 +1086,8 @@ stopped at for want of a move (never one out of fuel) whose trace the kernel acc
 (`Witness.check`, plus `Witness.nonRedundantB` under the built-in criteria). An open variable
 becomes an attacker-fresh name or a public name `A'`, `B'`, … (a prime, which no quoted Tamarin name
 contains). Where the trace is invalid, the report names the step that cannot fire, the fresh name
-generated twice or the redundant step. Under other criteria, `certify` runs the trace through their
-redundancy elimination (`Search.eliminateWitness`), and notes where that changes the trace or
-removes the violation (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
+generated twice or the redundant step. Under other criteria, `certify` reports the trace as built,
+which they need not keep (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
 
 - **xor.** No attack found on `Tamalean/Test/Attacker/XorGap.lean` (receive `<~s, ~t> ⊕ ~m` and
   `~m`, cancel, project; 11 steps): out of fuel on a `KU` of an xor sum that grows each round. None
@@ -1067,7 +1109,8 @@ failures, and moves reach a few more (above). A leaf with another one and no mov
   In the scope of §6.1 the search records where the variable comes from (`provenanceMoves`) and the
   cycle closer ends the leaf; a rule that binds an output variable in no premise leaves it stuck;
 - an equation between applications of a symbol not normalized argument-wise (Diffie–Hellman
-  exponentiation, xor) that neither the open comparison, a split on fresh names, the moves of §1.2
+  exponentiation, xor; not the symbols of a theory that keep their arguments, `GTheory.keepsArgs`)
+  that neither the open comparison, a split on fresh names, the moves of §1.2
   nor the atom conflict settles.
 
 **Exists-trace lemmas and `witness`.** An exists-trace lemma (`Sat`) or the negation of an
@@ -1086,18 +1129,21 @@ under `⊕` or `^`) and names a quantifier it does not decide (invariants and `K
 
 **Other limitations.** The completeness statements of §6.1 say that `certify` proves the lemma in
 their scope (`certify_proves`), not that its search ends. Plans refer to exact syntactic formulas
-and patterns, so a change in reflection order, binder numbering or normalization can break a written
-plan; the order of source branches fixes the order of a plan's children. The plan-taking tactics
+and patterns, numbered as the lemma's seed numbers them (`Seed.seedOf`: the universal message
+variables in the order they are quantified), so a change in that numbering or in normalization can
+break a written plan; the order of source branches fixes the order of a plan's children. The plan-taking tactics
 expect concrete, reducible list or tree syntax, not an opaque definition.
 
 None of these is a soundness gap: an accepted plan is lifted to a kernel-checked proof. The option
 `tamalean.check` sets who checks the search's answer: `"kernel"` (default), `"native"` (compiled
 code, as `native_decide`, trusting the Lean compiler) or `"none"` (the goal is closed with `sorry`).
+Under `"kernel"`, `tamalean.settle` sets how the proof is built: `"slice"` (default) with frames
+(`checkTreeFrom`), `"trial"` without (`checkLeafPlan`); the guarantee is the same.
 The modes measure each part of the work, with `tamalean.timePhases`. CI rejects `"native"` outside
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
 proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's
 examples on MinimalPSK and the WireGuard example, every proof of which compiled code checks: the
-kernel's check of `forward_secrecy`'s plan alone takes about an hour.
+kernel's check of `forward_secrecy`'s plan alone takes about 2 minutes instead of about 30 s.
 
 ### 6.1 The completeness statements and their gaps
 
@@ -1118,7 +1164,7 @@ criteria `Witness.nonRedundantB` does not decide (normal deduction, normal const
 commutative deconstruction) once their carriers are in the scope. In the strong form
 (`SearchReachable.attack_of_solved`, on `Scope`), with the built-in criteria and a theory without
 symbols (`NoTheorySymbols`), the built-in criteria also keep the trace, so the lemma is false over
-the non-redundant traces (`SearchReachable.not_holds_of_solved`).
+the non-redundant traces (`Witness.not_holdsNonRedundant_of_check`).
 
 **The search is never stuck** (`synthPlanE_never_stuck`): with any fuel it finds a plan or fails
 at leaves, each of which has a move that costs fuel or gives an attack. No bound withholds a
@@ -1137,7 +1183,7 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
   by `enterSeed`). A trace realizes the seed exactly when it violates the closed lemma
   (`Seed.seedOf_spec`). The reused lemmas must hold on every valid trace (`LemmasHold`).
 - `certify_proves`: with criteria `R` and graph sources the plan checker's soundness theorem
-  takes (`checkLeafPlan_sound_graph`; the model's source table and no other table), `certify`
+  takes (`checkTree_sound`; the model's source table and no other table), `certify`
   proves the lemma over the traces `R` keeps, reports an attack the kernel accepts, or runs out of
   fuel. Neither the checker nor the scope reads the move order or the induction hypotheses.
 - `certify_proves_lemma`: on the data `certify` builds for a model (`builtinData`: the built-in
@@ -1310,7 +1356,8 @@ in `Reached.invariant`; `Tamalean/Test/Search/Completeness.lean` pins their numb
 terms. The scope (`ModelScope`) asks nothing of it; the statements take the carrier's certificate
 beside the scope. The certificate holds six laws, which the frontend proves for every model it
 builds (`{registry}_tableLaws`, `{registry}_searchFacts`, `{registry}_generic`,
-`{registry}_namesKept`, `{registry}_tableHeads`, `{registry}_tableHeadsTabled`), and five gaps
+`{registry}_namesKept`, `{registry}_tableHeads`, `{registry}_tableHeadsTabled`; the three about
+tables not for a model over a theory it supplies with tables of variants, §7.4), and five gaps
 (`CarrierGaps`, below). A gap is a conclusion the proofs draw from a fact that holds on a
 structural carrier and fails over Diffie–Hellman, stated for any carrier.
 
@@ -1333,8 +1380,8 @@ carrier (Diffie–Hellman, destructor equations, and one ground equation at `ver
 `dh.spthy`'s carrier has the same shape and residual cases (`Examples/DH/Completeness.lean`).
 
 **What is not a gap**, on every carrier with the certificate's laws: that the contexts the checker
-reaches keep the invariant, gain no last position and realize the seed
-(`CarrierCertificate.invariant`, `CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`);
+reaches keep the invariant and realize the seed
+(`CarrierCertificate.invariant`, `CarrierCertificate.seedRealized`);
 and a move or a closer at a pending ordering of a `KD` before a `KU` (`movesAt_unordered`), at a
 fresh name that nodes of two classes take (`movesAt_freshTwice`), at a formula the leaf has not
 opened (`movesAt_unopened`), at a reducible normal-form condition outside the residual cases of
@@ -1362,7 +1409,7 @@ must prove it as an obligation of the scope (`GraphSource.HeadsKept`), since a c
 | Gap (`CarrierGaps`) | What it states | Residual cases, with examples | What would discharge it |
 |---|---|---|---|
 | `realized` | The trace read off a solved leaf realizes the leaf. That the trace is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier (`BuiltFromSolved.traced`); the realization is proved over the certificate's laws outside the residual cases (`RealizedResidual`, `CarrierCertificate.builtRealized`). | `laws`: a carrier without the construction laws (`GTheory.ConstructionLaws`), such as a hand-written carrier whose normal form of `h(~0)` is `fst(~0)`; every carrier the frontend builds has them. `split`: criteria data that split a head where the carrier is not argument-wise, such as hand-written data with `exp` among their transparent heads. With the built-in criteria neither occurs (`CriteriaScope.not_realizedResidual`), so neither occurs on WireGuard. | a proof for such carriers and criteria, or a scope that excludes them |
-| `equation` | An open leaf with an equation it does not satisfy has a move (`EquationResidual`, `equation_residual`). Elsewhere the search decomposes the smallest failing equation, splits at a ground equation's head or substitutes a definition, or a closer closes the leaf. Proved over a carrier argument-wise at every constructor (`movesAt_equation_of_argwise`). | `sorted`: a side has a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`isFresh(?2)` with `?0·?0·~1 = ?2`). `base`: in every description of the carrier as ground equations over a base (`GroundHeads`), the equation fails at a head of the base; on WireGuard at `exp`, `mult`, `inv`, `one` or `DH-neutral`. The counting closers close such a leaf where a ground normal form is an atom (`?0·?0 = DH_neutral`) or a metavariable inside an atom counts it `0` times (`?0·?1 = <?0, ?1>`, `inv(?0) = h(?0)`, §1.2), and the search splits an `exp` not known irreducible inside a product or an inverse of such an equation where it stands, so a leaf open there has a move unless the path split it already. An equation is no such case where a side is an application the leaf marks irreducible, at a symbol with a table, against a name, an application of another argument-wise symbol, a closed term of another head or another marked application, which the closer of irreducible applications or the search's decomposition of the two answers (`MarkedSide`, `baseMarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both irreducible), nor where a metavariable sits below argument-wise heads and marked applications only, which the occurs check closes, nor where a side is headed by a symbol of the exponents' group (`mult`, `inv`, `one`) and the search's moves or closers in the group answer the equation (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`): the counting closers refute it (`?0·?0 = ~1`), the search splits a sorted metavariable and a name or sorted metavariable of its sort that the leaf neither equates nor keeps apart into equal or apart (`?0·?0·?2 = ~1` with `?2` sorted fresh, `splitGroupAtoms`), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`, and `?0 = ?0·?0`, solved by `?0 = one`), has a change of variables or a root in the torsion-free group (`?0·?0 = ~1·~1`, root `?0 = ~1`; `?0 = inv(?0)`, root `?0 = one`, whose definition differs from the equation since the normal form of `?0·?0⁻¹` mentions no `?0`), or splits two atoms that are applications of one symbol with as many arguments, at an argument-wise symbol or both marked irreducible, into equal or apart (`pk(?0)·?2·?2 = pk(?1)`, whose equal case adds `?0 = ?1`, `appsSettled_of_noMove`): that split is a move unless the leaf has every equation of its equal case already, and then one of them fails and is smaller than the equation, so the proof answers it first (`SmallerFails`). The case stays for the equations these leave, such as a group equation without a metavariable of coefficient `±1`, without a linear move and with counts that do not refute it, where two atoms were split on the path already and the leaf neither equates nor keeps them apart (the split's case would still be in the leaf unless a substitution dropped a metavariable that a later move brought back, which a path invariant like the one for the splits at ground heads would have to exclude), where at an occurs check two atoms are applications as above and the leaf fails a smaller equation, a metavariable inside an atom only below a product (`exp(?0, ?1·?2) = ?1·?2` with the `exp` irreducible, which has no solution, though only a count of atoms through the product shows it). Over a carrier whose normalization makes a pattern without destructors larger, every equation is here. `ground`: a side the path split already, whose split the path records and which holds at every leaf the search reaches where no move brings back a metavariable the record has and the context dropped (`SearchReachable.splitsHeld_of_fresh`), but which the proof at the leaf does not read yet; or a metavariable inside a term at none of the base's heads, below a head that is neither argument-wise nor marked irreducible, where the split of no application below the root at which the occurs check stops is a move. The search splits such an application where it stands (`occursSplitTargets`) where it has a table, no irreducible pattern of the leaf denotes it, the path has not split it, and each case names something new (`variantCaseNews`): so `?0 = <?1, exp(?0, ?3)>` is no residual case, but `?0 = <?1, inv(?0)>` is, as `inv` has no table. `?0 = verify(?1, ?2, <?0, ?3>, ?4)` with `verify(…)` irreducible is none either, since the occurs check closes it, and `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible is no leaf the search reaches, since the arguments of a marked application have only argument-wise heads (`Invariant.normalConditions`). `coveredModulo`: a side that an irreducible pattern denotes only modulo the theory, where the normal-form conditions leave a residual case. On WireGuard and `dh.spthy`, a leaf whose equations fail only at `verify`, `true` or argument-wise heads is in the gap only at `ground` or at a case of `sort`. | progress at Diffie–Hellman's heads (the split of an exponentiation not known irreducible, the splits of two atoms of a group equation that the path recorded, and at an occurs check the smaller equation the leaf fails, which the proof answers first only at the other equations); a proof at the leaf that reads the splits the path recorded at ground heads, with an occurs check below the heads the leaf does not mark irreducible; the moves at the residual cases of `reducible` |
+| `equation` | An open leaf with an equation it does not satisfy has a move (`EquationResidual`, `equation_residual`). Elsewhere the search decomposes the smallest failing equation, splits at a ground equation's head or substitutes a definition, or a closer closes the leaf. Proved over a carrier argument-wise at every constructor (`movesAt_equation_of_argwise`). | `sorted`: a side has a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`isFresh(?2)` with `?0·?0·~1 = ?2`). `base`: in every description of the carrier as ground equations over a base (`GroundHeads`), the equation fails at a head of the base; on WireGuard at `exp`, `mult`, `inv`, `one` or `DH-neutral`. The counting closers close such a leaf where a ground normal form is an atom (`?0·?0 = DH_neutral`) or a metavariable inside an atom counts it `0` times (`?0·?1 = <?0, ?1>`, `inv(?0) = h(?0)`, §1.2), and the search splits an `exp` not known irreducible inside a product or an inverse of such an equation where it stands, so a leaf open there has a move unless the path split it already. An equation is no such case where a side is an application the leaf marks irreducible, at a symbol with a table, against a name, an application of another argument-wise symbol, a closed term of another head or another marked application, which the closer of irreducible applications or the search's decomposition of the two answers (`MarkedSide`, `baseMarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both irreducible), nor where a metavariable sits below argument-wise heads and marked applications only, which the occurs check closes, nor where a side is headed by a symbol of the exponents' group (`mult`, `inv`, `one`) and the search's moves or closers in the group answer the equation (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`): the counting closers refute it (`?0·?0 = ~1`), the search splits a sorted metavariable and a name or sorted metavariable of its sort that the leaf neither equates nor keeps apart into equal or apart (`?0·?0·?2 = ~1` with `?2` sorted fresh, `splitGroupAtoms`), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`, and `?0 = ?0·?0`, solved by `?0 = one`), has a change of variables or a root in the torsion-free group (`?0·?0 = ~1·~1`, root `?0 = ~1`; `?0 = inv(?0)`, root `?0 = one`, whose definition differs from the equation since the normal form of `?0·?0⁻¹` mentions no `?0`), or splits two atoms that are applications of one symbol with as many arguments, at an argument-wise symbol or both marked irreducible, into equal or apart (`pk(?0)·?2·?2 = pk(?1)`, whose equal case adds `?0 = ?1`, `appsSettled_of_noMove`): that split is a move unless the leaf has every equation of its equal case already, and then one of them fails and is smaller than the equation, so the proof answers it first (`SmallerFails`). The case stays for the equations these leave, such as a group equation without a metavariable of coefficient `±1`, without a linear move and with counts that do not refute it, where two atoms were split on the path already and the leaf neither equates nor keeps them apart (the split's case would still be in the leaf unless a substitution dropped a metavariable that a later move brought back, which a path invariant would have to exclude), where at an occurs check two atoms are applications as above and the leaf fails a smaller equation, a metavariable inside an atom only below a product (`exp(?0, ?1·?2) = ?1·?2` with the `exp` irreducible, which has no solution, though only a count of atoms through the product shows it). Over a carrier whose normalization makes a pattern without destructors larger, every equation is here. `ground`: a side the path split already (`Memo.variantSplit`), whose case the proof at the leaf does not read; or a metavariable inside a term at none of the base's heads, below a head that is neither argument-wise nor marked irreducible, where the split of no application below the root at which the occurs check stops is a move. The search splits such an application where it stands (`occursSplitTargets`) where it has a table, no irreducible pattern of the leaf denotes it, the path has not split it, and each case names something new (`variantCaseNews`): so `?0 = <?1, exp(?0, ?3)>` is no residual case, but `?0 = <?1, inv(?0)>` is, as `inv` has no table. `?0 = verify(?1, ?2, <?0, ?3>, ?4)` with `verify(…)` irreducible is none either, since the occurs check closes it, and `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible is no leaf the search reaches, since the arguments of a marked application have only argument-wise heads (`Invariant.normalConditions`). `coveredModulo`: a side that an irreducible pattern denotes only modulo the theory, where the normal-form conditions leave a residual case. On WireGuard and `dh.spthy`, a leaf whose equations fail only at `verify`, `true` or argument-wise heads is in the gap only at `ground` or at a case of `sort`. | progress at Diffie–Hellman's heads (the split of an exponentiation not known irreducible, the splits of two atoms of a group equation that the path recorded, and at an occurs check the smaller equation the leaf fails, which the proof answers first only at the other equations); a proof at the leaf for a side the path split already at ground heads, with an occurs check below the heads the leaf does not mark irreducible; the moves at the residual cases of `reducible` |
 | `sort` | An open leaf with a sort condition it does not meet has a move (`SortResidual`, `sort_residual`). Elsewhere a closer closes the leaf, or the search evaluates by a table's variants, decomposes an equation between argument-wise applications that hides such a definition or a definition by a group term (`isFresh(?x)` with `<?x, ?c> = <?a·?b, ?d>`), and then substitutes the group term's solution although the definitions skip it as cyclic (as Tamarin's unification splits an equation between pairs and applies the unifier to the whole system), names a group term, solves a group equation for a metavariable of coefficient ±1, or, in a torsion-free group, changes variables (`acceptedMoves_ne_nil_of_linearMove`: from `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`, `?0 = ?3·?1⁻¹` leaves `?3·?3·?1 = ?2`, which is solved for `?1`). Proved over a carrier argument-wise at every constructor (`movesAt_sort_of_argwise`). | a sorted metavariable defined by a group term the search does not solve (`GroupUnsolved`): the group's symbols are not of arities 2 and 1 (none on WireGuard), or no unsorted metavariable has coefficient ±1 and the search has no linear move (`linearMove`: a group that is not torsion-free, or one unsorted metavariable whose coefficient does not divide another atom's, as in `isFresh(?2)` with `?0·?0·~1 = ?2`, which `?0 = one`, `?2 = ~1` solves); a head with arguments that has neither a table nor a group (none on WireGuard). | progress at Diffie–Hellman's heads, and a move for a group equation without a linear move |
 | `reducible` | An open leaf with a reducible instance of a normal-form condition has a move (`ReducibleResidual`, `reducible_residual`). Over a carrier without tables and groups no leaf has such a condition (`leafFailure_ne_reducible`). | `ac`: a condition up to the arrangement of AC factors that a graph source brings of its own (`irreducibleAC (?0·?1)` with `?1` defined as `inv(?0)`). `untabled`: a condition at a symbol without a table, brought by a graph source (`irreducible (inv(?0))` with `?0` defined as `inv(?1)`). `sorted`: a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`irreducible (exp(?2, ?6))` with `isFresh(?2)` and `?0·?0·~1 = ?2`). `unnormal`: an argument whose factors the check's names reorder, at a table whose argument pattern reads the order of a product's factors (such as `inv(?0)·?1`). With the tables the frontend registers, only `sorted` and `unnormal` occur (`ReducibleResidual.substituted_of_tables`), and only `sorted` where every argument pattern sits at heads that renaming keeps (`SubstitutedResidual.sortResidual_of_headsKept`), as on WireGuard and `dh.spthy`. | `unnormal`: a carrier law that the check's names change an argument only below the metavariables of the matching case's patterns; `sorted`: the move that `sort` needs; `ac`, `untabled`: a scope that asks hand-written graph sources to bring no condition of their own |
 | `trace` | No open leaf fails only the trace check (`TraceResidual`, `trace_residual`). Elsewhere the trace read off a leaf without a move replays, generates each fresh name once, and meets the criteria. | only over a carrier without `TermFacts` (WireGuard's: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), and only at one criterion, `deconstructionFirst`: a `KU` of a fresh name after its `KD`, from a construction at a symbol where the carrier is not argument-wise, which normalization may collapse to the name (`nameCollapsePairB`: over Diffie–Hellman `ku_exp` of `exp(~n, c)` and `inv(c)`, whose value is `~n`; over xor `ku_xor` of `~n ⊕ a` and `a`). The search marks a construction node irreducible only in the suffixes that close a leaf, so no condition at an open leaf excludes it; Tamarin closes such a node by its test of non-normal terms (`hasNonNormalTerms`, `Constraint/Solver/Contradictions.hs`). Every other step that concludes the `KU` is no case (`Witness.nameCoercedPairB_of_collapse`): `pub` concludes a public name; `gen_fresh` consumes the name's `Fr`, which a step at or before the `KD` consumed, since every rule but `fr` concludes only the fresh names of its premises (`ModelScope.bound`, `fresh_drawn_conclusion`); and a construction at an argument-wise symbol concludes an application of its symbol. It is not excluded on WireGuard. Pairing, the `KD` merges, fresh names and the rest of deconstruction before construction hold on every carrier (`SolvedLaid.deconstructionFirst_of_names`). | Tamarin's normal-form condition on construction nodes at the leaves the search leaves open |
@@ -1654,34 +1701,120 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the module's symbols, and its carrier with the model's destructor and ground equations on top
   (`RTheory.withDestructors`), with the `ModuloTheory` instance;
 - the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
-- the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
+- the laws of the carrier the completeness proofs read (`emitCarrierLaws`), except its tables'
+  laws (§7.4);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
-  certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`);
+  certified from the layer-atom law of the module's table
+  (`NormalizedEquationalTheory.layerAtomsClosed`);
+- the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
+  not following themselves (`DHModule.DeductionRequirements.criteriaOfCheck`): sound with no gap
+  left for a theory whose symbols are the module's, which the kernel checks at the model with the
+  model's rules (`holds_iff_module`), so `certify` searches the traces they keep. Where a check
+  fails, the model gets its table's slices instead (its table parts, `TableParts`), and the frontend
+  says so in an info. On `Tamalean/Examples/DHModule` it proves `ni_agreement_init`; forward
+  secrecy still needs its helper `honest_key_secret`, as over every trace;
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
-  module's swap law (`DHModule.Swap.destructorNormal`, `…_addGround`) and, since the module
-  cancels, the model's normal-construction evidence, which the frontend declares for the bridge
-  alone. The model's lemmas are stated against the textbook attacker, as every model's are.
+  swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
+  `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
+  evidence, which comes with the criteria. The model's lemmas are stated against the textbook attacker, as every model's are.
 
 What it does not get:
 
-- **Redundancy criteria.** They are not proved for the module: normal deduction is proved for
-  Diffie–Hellman and xor only, and the criteria without theory symbols need a carrier that keeps
-  argument-wise roots. Normal construction's requirements are proved for the module's carrier
-  (`DHModule.rtheory_layerAtomsClosed`), and the frontend declares them for the bridge only, not
-  as a criterion. The frontend does not try the criteria, and says so in an info.
-  `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
-- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
-  model has no source table; its sources are the exposure analysis's.
-- **Tables of variants at its symbols.** The carrier records none
-  (`DHModule.rtheory_variants_soundModulo` holds for the empty list). The search splits no
-  equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
-  closed. An equation with a variable below one of them stays open where a table would have split
-  it. The info says this too.
+- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, and
+  the frontend computes no table for the traces the criteria keep either; the model's sources are
+  the exposure analysis's.
+- **Tables of variants at its symbols** but `mult`'s, `gmult`'s and `exp`'s (§7.4). The search
+  splits no equation at `add`, and compares normal forms once both sides are closed. An equation
+  with a variable below it stays open where a table would have split it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
 `Tamalean/Test/Frontend/ModuleBuiltin.lean` pins all of this down on a small model, and
 `Tamalean/Examples/DHModule` is `dh.spthy`'s protocol over the module.
+
+### 7.4 Theories described per symbol
+
+A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
+primitives (`SymbolNormalizer`, `Tamalean/Engine/Theory/SymbolNormalizer.lean`), whose laws
+`symbol_normalizer_laws` proves from the table (`LawfulSymbolNormalizer.ofShapes`,
+`Tamalean/Metatheory/Theories/SymbolNormalizer/Shapes.lean`). What the primitives cannot say needs a
+proof of its own (`MergeForm.rule`, or a `LawfulSymbolNormalizer` proof written by hand):
+
+- **Every entry gives its symbol search moves**, computed from the entry: a group's record or a
+  table of variants, or none needed (kept, AC only). The frontend rejects a model whose base
+  theory's table has an entry that gives none, with an error that names the symbol, the entry and
+  why (`SymbolNormalizer.withoutMoves`): a merge or rules at the root given by a function
+  (`MergeForm.fn`, `RootForm.fn`), which have no patterns to compute moves from, though such a
+  table can have its laws; and an entry whose mechanism the kernel's checks refuse, such as a merge
+  by a rule that fails `ruleMergeOk` (below). A group without a merge whose inverse and unit are
+  not the table's has no laws, so no lawful table has one
+  (`Tamalean/Test/Frontend/TableMoves.lean`).
+
+- **Exponentiation** (`RootForm.action`) is a binary symbol whose second argument is the exponent,
+  with an absorbing base; its product is a group's without a merge or a ring's; it distributes only
+  over an AC symbol with that base as its unit, without a merge or with the merge linear in its
+  exponent over the ring's sum. A symbol has the action or rules at its root, not both.
+- **Rules at a root** have arguments of the theory's symbols and a right side of kept symbols over
+  variables of the left side, and left sides that clash pairwise. One that is an equation of the
+  theory agrees when its arguments are kept, or when its first is a group's linear merge's symbol
+  with the merge's value a variable, and the rules have its unit instance; otherwise its laws are
+  the theory's to prove. A rule that is no equation of the theory holds as a group's unit rule, as
+  a unit instance, or by a proof the theory passes (`symbol_normalizer_laws … with h`).
+- **A group's merge** is linear only, at a group's sum, with the unit rule at its symbol.
+- **A ring's symbols** must be passed distinct and at their arities
+  (`symbol_normalizer_laws … using`).
+- **Tables of variants** (`SymbolNormalizer.variants`): a symbol with rules at its root gets one
+  where the kernel decides that each rule's right side has only variables of its left side, its
+  arguments only kept or foreign symbols below their roots, and its two sides no common instance
+  (`SymbolNormalizer.ruleOk`). An AC symbol with a unit gets one without a merge, with equal atoms
+  that cancel, or with a linear merge, with `one` only into an action that distributes over the sum
+  (`SymbolNormalizer.acTable?`), unless the table records a group at it (`SymbolNormalizer.grouped`,
+  as xor with its unit kept): a sum gets either
+  its group's moves or tables. A sum whose merge is a rule gets a table where the kernel decides that
+  `left` is an application of neither the sum nor its unit, `left` and `right` have only kept or
+  foreign symbols below their roots, `right` is `left` with its variables renamed one to one and the
+  shared ones kept, and the result has only their variables and only symbols at which normalization
+  agrees with the merges' (`SymbolNormalizer.ruleMergeOk`), and none otherwise.
+  The split takes one part of a sum at a time, and the search makes it
+  only where the part it takes off, the sum's last argument, is a name, a metavariable sorted as one
+  or an application at an argument-wise symbol (`splitBounded`). So it does not unfold a sum of any
+  length, and a leaf with a sum of parts the context does not know, `f(?0, ?1)` equal to a name,
+  stays open. A sum that never cancels, with no merge or a linear merge or a rule into a kept symbol
+  other than its unit, also gets a table for sort conditions (`SymbolNormalizer.sortTable?`),
+  which the search splits without the bound: such a sum is a name only where one part is the unit.
+  An equation of such a sum with a name is still split by its first table, with the bound. The
+  closer of irreducible applications reads an irreducible sum as written, so a split of a sum equal
+  to a name may leave the case of two atoms out of order open. The frontend proves no
+  `{registry}_tableLaws`, `{registry}_tableHeads` or `{registry}_tableHeadsTabled` for a model with
+  such a table.
+- **A ring's product** gets a table (`SymbolNormalizer.ringTable?`): the cases of a sum at the
+  product and the ring's unit, and those of the zero, a sum and a negation as an argument, with the
+  same bound on the split. It covers every application, so the search is complete modulo
+  termination, and it does not terminate in general: a ring's equations include Diophantine
+  equations, which no procedure decides. On `f(?0, n)` equal to a name `m`, a sum for `?0`
+  distributes, and each part's product is split again. Nor does the frontend prove those three
+  laws of the tables for a model with this table.
+- **An action** gets Tamarin's variants of exponentiation, with a ring's zero exponent and, where it
+  distributes over an AC symbol, a base that is an application of that symbol, distributed
+  (`SymbolNormalizer.actionTableOf`); a group's over no symbol gets exactly Tamarin's five cases.
+  Its product and the symbol it distributes over must be the table's entries
+  (`SymbolNormalizer.expsAtB`, `SymbolNormalizer.overAtB`).
+- The theory's equations besides AC must be ones the table agrees on, syntactically: those its
+  entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
+  order of its symbol's arguments (`linPats`).
+
+### 7.5 Additively homomorphic encryption as a builtin
+
+`builtins: additive-homomorphic-encryption` (`Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption`,
+no Tamarin builtin) has the symbols `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzero`, `padd`, `pneg`
+and `pzero`, written as applications, and the equations AC of `padd` and `hadd`, their units and
+inverses, `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` and `hdec(henc(x, hpk(y)), y) = x`.
+Its key symbol `hpk` is its own, not the `pk` of other builtins. A model over it gets and lacks
+exactly what a model over the module does (§7.3), from its own table (§7.4), but for the criteria
+and the tables of variants: its table, one theory with a group whose atoms merge, gives it the
+built-in criteria (§8); its table's rules at `henc` and `hdec` give one table of variants each,
+and its ciphertext group's merge gives one at `hadd`; the search splits on them.
+`Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
@@ -1742,7 +1875,7 @@ name the reason, and offer two ways forward:
   the criteria of the `HasRedundancyCriteria` instance in scope; a lemma over every trace never
   does;
 - prove it over every trace with `certify_all_traces`: the same search with no criteria (no eager
-  splits, merges, ordering or forbidden patterns), checked by `checkLeafPlan_sound_all`. It only
+  splits, merges, ordering or forbidden patterns), checked by `checkTree_sound`. It only
   proves; at a leaf with no move its report points back to `certify`, and to
   `refute_enter all_traces` to go on by hand.
 
@@ -1785,7 +1918,15 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-additive`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
+| the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
+| additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |
+
+A table that is one theory with a group whose atoms merge (homomorphic encryption over groups,
+the builtin's or one a model supplies) gets the built-in criteria for its first such group only,
+and with a rule over it only where the rule is decryption's two rules at the root
+(`SymbolNormalizer.overShape`). A table with two such groups, decryption written with other rules,
+or a declaration of the slices that fails gets the exempt slice: up to deconstruction at the first
+argument of a commutative symbol (an info says why).
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
@@ -1854,15 +1995,28 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.DeductionRequirements`): normal
   construction's, the carrier's laws (proved with destructor and ground equations), the symbols `⊕`
   and `zero`, and covered readers of `KD`. Nothing is asked of the protocol's rules.
+- *diffie-hellman-additive* (`Metatheory/Theories/NormalForm/`, `Metatheory/Theories/DHModule/`):
+  normal constructions are Tamarin's normal-form condition N1, the application is its own normal
+  form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`
+  and `gmult` do not follow themselves. These tests read nothing of the module; what the module
+  proves is a closure at each of its symbols, once for normal deduction and for what the first
+  pass keeps (`NormalForm.Mode`), from which the criteria follow (`Requirements.closuresCriteria`).
+  The closures at `add`, `neg` and `zero` are any abelian group's (`NormalForm/GroupSum.lean`),
+  the one at `mult` any commutative ring's (`NormalForm/RingProduct.lean`); those at `exp` and
+  `gmult` are the module's. A weaker condition, such as one
+  that only asks a construction to keep its arguments' atoms, would prune more traces and could
+  probably be proved too; that is future work.
 
 Its patterns are `kdUnadmittedRule` (a step of `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_xor_1`),
 `kdUnadmittedPremise` (a premise of an unadmitted shape under every valuation, such as a `d_exp_0`
 premise that is no exponentiation), `kdTwice` (a realized edge from one `d_exp_0` or `d_xor_0` into
 another) and `kuCancels` (a construction with the arguments of no normal application, such as
-`ku_exp` with exponent `one`). **Gaps under xor:** in LAK06
-(`Tamalean/Examples/Xor/AgreementTag.lean`) the search for READER runs out of fuel splitting pairs
-of the five names its received value sums (`splitEq`), where Tamarin splits the attacker's knowledge
-of a sum into its parts. The regress on the key of a `d_xor` chain is in §3.2.
+`ku_exp` with exponent `one`); under xor also `kdUnadmittedKey` (a `d_xor_0` node whose key cancels
+all of the received sum or none of it, read where each summand of the sum and each of the key are
+equal or atoms apart by their heads, their sorts or a negated equation). **Gaps under xor:** in
+LAK06 (`Tamalean/Examples/Xor/AgreementTag.lean`) the search for READER runs out of fuel splitting
+pairs of the five names its received value sums (`splitEq`), where Tamarin splits the attacker's
+knowledge of a sum into its parts. The regress on the key of a `d_xor` chain is in §3.2.
 
 **The product split** (`RedundancyProductSplit.lean`) is Tamarin's condition on the `KU` of
 products and inverses (`insertAction`; `illegalCoerce` forbids a `coerce` of a product): a step that
@@ -1878,6 +2032,15 @@ once. Its pattern acts in the search and in source tables; the base must be a pu
 written. **Not done:** Tamarin's other conditions on these rules (a chain that starts at a variable
 the attacker already knows), and recording that a construction's conclusion and the `KD` premise
 of `d_exp_0` are irreducible.
+
+**Bounded chains of deconstructions** (Tamarin's N12, `maxApplications` in
+`Theory/Tools/IntruderRules.hs`) restricts nothing on the equations the frontend reads, in Tamarin
+either, so there is nothing to port. Tamarin bounds a deconstruction rule from a user's equation
+only where the rule's conclusion unifies with the term it takes apart. It generates a rule only
+where the conclusion is a proper subterm of that term (for `f(g(h(x))) = g(h(x))` it generates
+none), and a term never unifies with a proper subterm of itself, so every such rule gets the bound
+0, which the solver reads as no bound. Tamarin's one bounded chain is at xor: a xor deconstruction
+never takes apart another's conclusion. Here that is `kdTwice`.
 
 **Union elements** (`RedundancyUnion.lean`) follows Tamarin's solver (no numbered condition):
 Tamarin never solves the `KU` of a union by a rule in trace mode, and `insertAction` adds the `KU`
@@ -1938,7 +2101,9 @@ argument of the construction that built the union); and Tamarin's chain conditio
 **A model's own criteria.** A model may add criteria (`RedundancyCriteria.extend` with a
 `RedundancyStep`), proving only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones and the labels that are not `KU` actions
-(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). **The
+(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). The
+elimination is a proof that such a trace exists (`RedundancyStep.Pass.exists` gives one from a
+function), and nothing runs it. **The
 soundness of a lemma over every trace never depends on the criteria**; they only affect search.
 
 **Patterns and evidence in the checker.** The checker over non-redundant traces (`checkPlanR`)

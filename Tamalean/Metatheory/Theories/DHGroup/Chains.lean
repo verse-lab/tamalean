@@ -53,7 +53,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Checker
   Tamalean.Engine.Refutation.Checker
@@ -249,7 +249,7 @@ private theorem carried_step {o : Sig.GTerm} {i k d kd : Nat} {u : Sig.GTerm}
         rcases hu with hu | ⟨⟨hi, hri⟩, -⟩
         · exact hu
         · exfalso
-          refine List.pairwise_iff_getElem.mp hn.2 i d hi hd hlt S.exp
+          refine List.pairwise_iff_getElem.mp hn.2 i d hi hd hlt (S.exp, S.exp)
             (by simp [DeductionRequirements.tests, DHGroup.deduction]) hri hr ?_
           rw [hth, hkdu]
           exact hui

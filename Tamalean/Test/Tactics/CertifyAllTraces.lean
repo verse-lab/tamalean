@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Metatheory
@@ -41,7 +42,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +120,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +129,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +138,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +171,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -209,12 +206,13 @@ import all Tamalean.Examples.Minimal.Properties
 # `certify_all_traces`: a lemma proved over every trace
 
 `certify` searches and checks over the traces the model's redundancy criteria keep, and takes a
-lemma over every trace there through the bridge.  `certify_all_traces` proves a lemma over every
-trace without the bridge and without the criteria: its search runs with no criteria, and the kernel
-checks its plan, with an explicit leaf for every case, with the data of no criteria
-(`checkLeafPlan_sound_all`); its leaves are closed in Lean's context.  It is there for a lemma the
+lemma over every trace there through the bridge.  `certify_all_traces` is `certify` over the traces
+no criteria keep, which are every trace (`RedundancyCriteria.holds_iff_none`): without the bridge
+and without the model's criteria, its search runs with no criteria, and the kernel checks its plan,
+with an explicit leaf for every case, with the data of no criteria (`checkTree_sound`); its leaves
+are closed in Lean's context.  It is there for a lemma the
 bridge does not apply to, such as one that mentions `KU`.  Such a lemma is stated explicitly against
-the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`): the bridge from the
+the registry's attacker (`TraceFormula.Holds registry (tamarinFormula …)`): the bridge from the
 textbook attacker, against which `model.Holds` states a lemma, does not take `KU` either.  What
 is checked here, on MinimalPSK:
 
@@ -248,7 +246,7 @@ abbrev S := protocolSig
 out of an initiator's first message.  Over every trace of the registry's attacker, modulo the
 equations. -/
 theorem first_payload_pair :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
@@ -292,15 +290,18 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``first_payload_pair, ``first_payload_pair_normalized, ``running_implies_fresh] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound_all ||
-        consts.contains ``checkLeafPlan_sound_all_graph do
-      throwError "the proof of {thm} does not mention checkLeafPlan_sound_all"
-    for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound, ``checkLeafPlan_sound_graph,
-        ``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
+    unless ← takesSound thm true do
+      throwError "the proof of {thm} does not take the plan checker over every trace"
+    if ← takesSound thm false then
+      throwError "the proof of {thm} takes the plan checker over non-redundant traces"
+    -- over the traces no criteria keep, which are every trace, and not through the bridge to the
+    -- model's criteria
+    unless consts.contains ``RedundancyCriteria.holds_iff_none do
+      throwError "the proof of {thm} does not mention RedundancyCriteria.holds_iff_none"
+    for c in [``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
-  unless (← proofConstants ``running_implies_fresh).contains
-      ``TextbookAttacker.holds_iff do
-    throwError "the lemma against the textbook attacker is not taken through the bridge from it"
+  unless (← proofConstants ``running_implies_fresh).contains ``model_holds_iff do
+    throwError "the lemma of the model is not taken through the model's bridge"
 
 /--
 info: 'Tamalean.Test.Tactics.CertifyAllTraces.first_payload_pair' depends on axioms: [propext,
@@ -324,29 +325,29 @@ A goal that a trace proves, and a statement over non-redundant traces, are `cert
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is an exists-trace lemma, which a trace proves: use `certify`
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry
+example : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify_all_traces
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is the negation of a lemma, which a trace proves: use `certify`
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
-example : ¬ (ModuloTheory.Holds registry
+example : ¬ (TraceFormula.Holds registry
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify_all_traces
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is stated over non-redundant traces: use `certify`
 -/
 #guard_msgs in
@@ -357,7 +358,7 @@ example : ModuloTheory.HoldsNonRedundant registry
 
 /--
 error: certify_all_traces: this tactic proves an all-traces lemma over every trace
-(`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
+(`model.Holds φ`, `TraceFormula.Holds registry φ`) and nothing else, and this goal
 is stated over non-redundant traces: use `certify`
 -/
 #guard_msgs in

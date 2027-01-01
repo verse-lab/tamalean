@@ -39,7 +39,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -118,7 +117,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -128,7 +126,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -138,9 +135,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -171,7 +168,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -249,7 +245,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 example : (tamarinFormula All x y #i. Reveal(x) @ #i & y = h(x) ==> not (x = y) :
       TraceFormula S) =
     .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
-      (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func .h [mv 0])))
+      (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩) (.mEq (mv 1) (.func Fun.h [mv 0])))
       (.neg (.mEq (mv 0) (mv 1)))))) := rfl
 
 /-- Timepoint equality and ordering, and negation, in an antecedent. -/
@@ -260,7 +256,7 @@ example : (tamarinFormula All x #i #j.
       (.and (.action (.ProtoAction .Reveal [mv 0]) ⟨0⟩)
         (.and (.action (.ProtoAction .Honest [mv 0]) ⟨1⟩)
           (.and (.neg (.tEq ⟨0⟩ ⟨1⟩)) (.tLt ⟨1⟩ ⟨0⟩))))
-      (.neg (.mEq (mv 0) (.func .h [mv 0])))))) := rfl
+      (.neg (.mEq (mv 0) (.func Fun.h [mv 0])))))) := rfl
 
 /-- The formula atom means equality modulo the theory … -/
 example (dt : GDetailedTrace S) (tv : S.TermValuation) (iv : TimeValuation)
@@ -270,9 +266,9 @@ example (dt : GDetailedTrace S) (tv : S.TermValuation) (iv : TimeValuation)
 
 /-- … under MinimalPSK's equations: `fst(<a, b>) = a`, and `h(a) = a` does not hold. -/
 example :
-    registry.theory.TermEq (.func .fst [.func .pair [.const "a", .const "b"]]) (.const "a") := by
+    registry.theory.TermEq (.func Fun.fst [.func Fun.pair [.const "a", .const "b"]]) (.const "a") := by
   decide
-example : ¬ registry.theory.TermEq (.func .h [.const "a"]) (.const "a") := by decide
+example : ¬ registry.theory.TermEq (.func Fun.h [.const "a"]) (.const "a") := by decide
 
 -- An antecedent must guard every variable and timepoint of the prefix, as in Tamarin: here `y`
 -- occurs in no action, and the equality that mentions it has no guarded side.
@@ -366,14 +362,14 @@ registry's attacker and proved over every trace, as `secrecy_KU` is
 (`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the textbook
 attacker, reused the same way (`secrecy_K_eq`, `Tamalean/Test/Textbook/Frontend.lean`). -/
 theorem secrecy_KU_eq :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
 
 /-- `secrecy_KU_eq`, ready to be seeded. -/
 def secrecyKUEq : ReusableLemma registry :=
-  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU_eq)
+  ReusableLemma.ofHolds (show TraceFormula.Holds registry _ from secrecy_KU_eq)
 
 /-- Seeded, the lemma's guard matches once the branch's `K(s)` is logged as `KU(s)`, and its
 filter holds.  (Without it the search proves the corollary too, with the model's source tables:
@@ -393,8 +389,8 @@ theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
 theorem running_implies_fresh_by_eq_reuse :
     model.Holds (tamarinFormula
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
-  certify with [ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp
+  certify with [ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
       running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in

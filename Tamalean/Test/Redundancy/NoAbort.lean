@@ -4,6 +4,7 @@ public import Tamalean.Metatheory.NonRedundant.TraceSurgery
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Metatheory.NonRedundant.TraceSurgery
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
 meta import Tamalean.Engine.Tactics.RefutationInteractive
@@ -45,7 +46,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -124,7 +124,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -134,7 +133,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -144,9 +142,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -177,7 +175,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -228,9 +225,9 @@ No formula appears: the bridge to the traces the criterion keeps is proved once,
 criteria (`RedundancyCriteria.holds_iff`).
 
 What is checked here:
-* the elimination on a concrete trace with an abort, by `decide`: the abort is gone, the
-  other steps are unchanged and still replay, the labels are the same, and the result meets the
-  criterion while the input does not;
+* the criterion's elimination on a concrete trace with an abort, by `decide`: the abort is gone,
+  the other steps are unchanged and still replay, the labels are the same, and the result meets
+  the criterion while the input does not;
 * the model declaring the criterion on top of its built-in criteria (pairing, fresh names, the
   merges and deconstruction before construction), the composition obligation discharged because
   the built-in criteria survive dropping steps, and a bridgeable lemma refuted over the traces
@@ -297,22 +294,27 @@ theorem not_mem_label {st : GStep S} (h : FiresAbort st) (a : GAction S) :
   simp [FiresAbort] at h
   simp [GStep.label, h, abort, abortRule]
 
+/-- The elimination of "no aborts": it drops the steps that fire `abort`. -/
+def dropAborts (dt : GDetailedTrace S) : GDetailedTrace S :=
+  dt.filter fun st => st.lawfulRule != abort
+
 /-- **The criterion "no aborts"**, on top of earlier criteria `Pre` that survive dropping
 steps. -/
 def noAbort (Pre : GDetailedTrace S → Prop)
     (hPre : ∀ dt dt', List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre where
   criterion := StepLocal fun st => ¬ FiresAbort st
-  eliminate := List.filter fun st => st.lawfulRule != abort
-  labels dt _ _ := GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-    absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a)
-  valid dt hv _ := hv.of_kuFreeLabels
-    (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresAbort] using hk) f)
-    (GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-      absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a))
-  establishes dt _ _ st hst := by
-    simpa [FiresAbort] using StepLocal.filter _ dt st hst
-  preserves dt _ hpre := hPre _ _ List.filter_sublist hpre
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := dropAborts
+      labels dt _ _ := GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
+        absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a)
+      valid dt hv _ := hv.of_kuFreeLabels
+        (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresAbort] using hk) f)
+        (GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
+          absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a))
+      establishes dt _ _ st hst := by
+        simpa [FiresAbort] using StepLocal.filter _ dt st hst
+      preserves dt _ hpre := hPre _ _ List.filter_sublist hpre }
   patterns := [ForbiddenPattern.ofStep "abort" (fun r _ _ => r == abort)
     fun hn st hst _ _ _ _ hbad hm => hn.2 st hst (hm.1.trans (by simpa using hbad))]
 
@@ -374,26 +376,28 @@ example : (registry.replay withAbort).isSome = true := by decide
 example : ¬ StepLocal (fun st => ¬ FiresAbort st) dt := by
   unfold StepLocal FiresAbort; decide
 
-/-- **The elimination drops the abort**, and keeps the other steps in order… -/
-example : (criteria.eliminate dt).map (·.lawfulRule) =
+/-- **The criterion's elimination drops the abort** (`dropAborts`), and keeps the other steps in
+order… -/
+example : (dropAborts dt).map (·.lawfulRule) =
     (registry.traceOf withoutAbort).map (·.lawfulRule) := by decide
 
-example : (criteria.eliminate dt).length = 6 := by decide
+example : (dropAborts dt).length = 6 := by decide
 
 /-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+example : (registry.replayFrom initialState (dropAborts dt)).isSome = true := by decide
 
 /-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+example : (dropAborts dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
-example : StepLocal (fun st => ¬ FiresAbort st) (criteria.eliminate dt) := by
+example : StepLocal (fun st => ¬ FiresAbort st) (dropAborts dt) := by
   unfold StepLocal FiresAbort; decide
 
-/-- The same, from the elimination's specification. -/
-example : criteria.NonRedundant (criteria.eliminate dt) :=
-  (criteria.eliminate_spec dt ⟨GRuleRegistry.replay_traces (by decide),
-    GDetailedTrace.freshUnique_of_occ (by decide)⟩).2.1
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+example : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt ⟨GRuleRegistry.replay_traces (by decide),
+    GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 /-! ## The model declares the criterion -/
 
@@ -446,10 +450,9 @@ private theorem dt_starts :
     someStart.evalT registry.theory dt (TraceFormula.dummyTV S) TraceFormula.dummyIV :=
   ⟨n₀, trivial, 1, by simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx]; decide⟩
 
-/-- **The witness, run through the elimination**, is a non-redundant witness. -/
+/-- **The witness gives a non-redundant witness**, which the elimination says exists. -/
 example : someStart.SatNonRedundant registry criteria :=
-  let ⟨hv, hn, hφ⟩ := criteria.eliminate_witness (by decide) dt_valid dt_starts
-  ⟨_, hv, hn, hφ⟩
+  criteria.eliminate_witness (by decide) dt_valid dt_starts
 
 /-- The same through the bridge for witnesses. -/
 example : someStart.SatNonRedundant registry criteria :=
@@ -480,8 +483,9 @@ example : checkLeafPlan registry criteria.checkerData abortCtx (.leaf (.closer (
 /-- So no trace without aborts realizes the context. -/
 theorem abortCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt abortCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 9) [0])) abortCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 9) [0])) _ abortCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## Which proofs go through the bridge -/
 
@@ -501,22 +505,25 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``finish_implies_start
-  for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
+  for c in [``model_holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
-      ``criteria, ``checkLeafPlan_sound_graph] do
-    unless consts.contains c do throwError "the proof of finish_implies_start does not mention {c}"
+      ``criteria] do
+    unless consts.contains c do
+      throwError "the proof of finish_implies_start does not mention {c}"
+  expectSoundForm ``finish_implies_start false true
   let consts ← proofConstants ``finish_implies_start_certify
-  for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
+  for c in [``model_holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
-      ``declared, ``checkLeafPlan_sound_graph] do
+      ``declared] do
     unless consts.contains c do
       throwError "the proof of finish_implies_start_certify does not mention {c}"
+  expectSoundForm ``finish_implies_start_certify false true
 
 -- Lean's axioms only.
 run_meta do
   for thm in [``finish_implies_start, ``finish_implies_start_certify,
       ``finish_implies_start_nonRedundant, ``dt_valid, ``dt_starts, ``abortCtx_not_realized] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

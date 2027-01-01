@@ -1,12 +1,12 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.Native"]
+defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.UserTheory", "Tamalean.Examples.HEncMonoid", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
-rev = "v4.37.0"
+rev = "v4.38.0-rc2"
 
 # A library is named after its root module, which is its path and its namespace too.  For the
 # precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
@@ -92,13 +92,41 @@ leanOptions = { weak.tamalean.searchCompiled = true }
 name = "Tamalean.Examples.DHModule"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
+# A theory of the example's own, an associative and commutative `comb`, added to the model that
+# the reader reads from `comb_key.spthy` (`Tamalean/Examples/UserTheory/Model.lean`).  Lake does
+# not see a file a command reads, so the library declares it: a change to it rebuilds the library.
+[[input_file]]
+name = "comb_key_spthy"
+path = "Tamalean/Examples/UserTheory/comb_key.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.UserTheory"
+leanOptions = { weak.tamalean.searchCompiled = true }
+needs = ["comb_key_spthy"]
+
+# A theory of the example's own, additively homomorphic encryption, with its normalizer and proofs,
+# added to the model that the reader reads from `henc_tally.spthy`
+# (`Tamalean/Examples/HEncMonoid/Model.lean`).  Its normalizer is this library's code, which the
+# search runs interpreted, so the library does not set `tamalean.searchCompiled`.
+[[input_file]]
+name = "henc_tally_spthy"
+path = "Tamalean/Examples/HEncMonoid/henc_tally.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.HEncMonoid"
+needs = ["henc_tally_spthy"]
+
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
 # "native"): the one folder where that mode is used, and whose declarations alone may depend on the
-# axioms it adds (`scripts/guards/AxiomGate.lean`).  The library is the option's examples on
-# MinimalPSK; its root does not import the WireGuard example, a library of its own (below).
+# axioms it adds (`scripts/guards/AxiomGate.lean`).  Lean accepts those axioms only where
+# `trustEvalAsAxioms` is set: in this library and WireGuard's.  The library is the option's
+# examples on MinimalPSK; its root does not import the WireGuard example, a library of its own
+# (below).
 [[lean_lib]]
 name = "Tamalean.Examples.Native"
-leanOptions = { weak.tamalean.searchCompiled = true }
+leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
 
 # WireGuard, read from its `.spthy` file (`Tamalean/Examples/Native/WireGuard/Model.lean`), every
 # proof checked by compiled code.  Lake does not see a file a command reads, so the library
@@ -112,7 +140,7 @@ text = true
 
 [[lean_lib]]
 name = "Tamalean.Examples.Native.WireGuard"
-leanOptions = { weak.tamalean.searchCompiled = true }
+leanOptions = { weak.tamalean.searchCompiled = true, trustEvalAsAxioms = true }
 needs = ["wireguard_spthy"]
 
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`

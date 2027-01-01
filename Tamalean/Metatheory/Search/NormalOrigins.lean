@@ -341,7 +341,7 @@ theorem normalOrigins_keeps (registry : GRuleRegistry Sig) [RegistryCarrier regi
   case imported g n u leaf =>
     intro next ctx _ hf hctx _ _ d hd
     obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+    obtain ⟨d₀, hd₀, rfl⟩ := GraphSource.exists_of_mem_kept_map hd
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
     exact GraphSource.originIn_at_use hg happ.1.1 hctx hcs hleaf hd₀
       (hsrc g hg _ _ cs hcs leaf hleaf d₀ hd₀) _ _
@@ -400,7 +400,7 @@ theorem PremiseImported.normalOrigins {registry : GRuleRegistry Sig} [RegistryCa
   simp only [GraphSource.caseAt]
   refine (normalOrigins_respells registry.theory sources H).respell
     (Respelled.case _ next _ ctx) ((normalOriginInv _ sources H).holds_append hctx fun d hd => ?_)
-  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+  obtain ⟨d₀, hd₀, rfl⟩ := GraphSource.exists_of_mem_kept_map hd
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   exact GraphSource.originIn_at_use hg happ.1.1 hctx hcs hleaf hd₀
     (hsrc g hg _ _ cs hcs leaf hleaf d₀ hd₀) _ _

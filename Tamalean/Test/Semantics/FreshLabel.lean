@@ -136,7 +136,7 @@ logging the built-in `Fresh(n)`.  In the DSL's notation, with `FreshBuiltin` for
 step that consumes the name, is the robust kind of statement about when a name is generated
 (`LIMITATIONS.md`, §3.1). -/
 theorem generation_precedes_use :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (.allM VarSort.msg ⟨0⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩)
         (.exT ⟨1⟩ (.and (.action (.Fresh (.metaVar ⟨0⟩)) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩)))))) := by

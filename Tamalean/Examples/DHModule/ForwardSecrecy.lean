@@ -25,8 +25,9 @@ there as a reusable lemma (`ReusableLemma.ofHolds`).
 
 * **The helper** is entered by `refute_enter`; the step tactics follow Alice's and Bob's sessions
   to the leaf where the attacker knows `'g'^(~x * ~y)` (`KU`), `~x` drawn by `Alice_send` and `~y`
-  by `Bob_recvAndSend`.  No step closes that leaf: the chase through the theory's deconstructions
-  has no end over every trace.  It is closed in Lean's context by the module's forward invariant
+  by `Bob_recvAndSend`.  `refute_enter` enters the helper over the traces the model's criteria
+  keep; there the steps reach that leaf and leave it open, as over every trace.  It is closed in
+  Lean's context by the module's forward invariant
   (`Honest.key_unknown`): every term the attacker knows has, in each monomial of each exponent,
   at most one of these two names, of degree 1, and the key's `~x * ~y` has two.  The invariant is
   proved once for the theory (`Metatheory/Theories/DHModule/Honest.lean`); what the model adds is its table,
@@ -104,8 +105,8 @@ theorem honest_key_secret : honestKeyFormula.Holds registry := by
   refute_enter
   origin IN_ALICE
   origin OUT_BOB
-  origin K 3
-  iterate 15 chase
+  origin K #2
+  iterate 8 chase
   realize
   apply key_unknown registry carrier rfl table_valid payload frFromFresh htr hfu
   case hk => dsimp only [theorySymbols]; with_reducible assumption

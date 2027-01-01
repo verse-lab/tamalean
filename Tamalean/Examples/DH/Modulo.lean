@@ -10,29 +10,30 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 
 `Model.lean` reads every equation of `dh.spthy`:
 
-* Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`BuiltinTheory.equations` of `Tamalean.Spec.Theories.DHGroup.Symbols`);
+* Tamarin's `diffie-hellman` builtin, as the specification states it: AC multiplication of
+  exponents and five axioms (`Tamalean.Spec.Theories.DHGroup.theory`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
 
-`dhE` is their union, and `Dh.registry`'s carrier is faithful to it (`registry_faithful`).
-Every lemma the reader states (`Dh.Lemmas`) is about `Dh.registry` and therefore modulo `dhE`
-(`ModuloTheory.equations registry` is `dhE` by `rfl`; `Tamalean/Test/Frontend/DHModel.lean` pins
-that and the parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation
-is among them.
+`dhE` is their union: the model's equations, which `Dh.registry`'s statements are modulo, and to
+which its carrier is faithful (`registry_faithful`).  Every lemma the reader states (`Dh.Lemmas`) is
+about `Dh.registry` and therefore modulo `dhE` (`Tamalean/Test/Frontend/DHModel.lean` pins the
+parts of `dhE` down).  The carrier's certificate is over Tamarin's thirteen rules in place of the
+five axioms (`rtheory_equations`), which prove the same (`dhE_iff`).  `verifyEq_mem` checks by
+`decide` that the verify equation is among them.
 
 ## The honest run, and the labels modulo the equations
 
 `honestRun` is the honest run of the protocol, written out: the steps of the trace `certify`
 builds for `exec` (`Lemmas.lean`), in another order.  The examples below evaluate `exec`'s formula
 on its labels: both commits carry the one normal form of the key, so a formula may spell the key
-as either role computes it.  `ModuloTheory.Sat registry φ` is `TraceFormula.SatE registry.rules
-dhE φ`, which evaluates the formula over `dhE`-classes and consults no normalizer anywhere;
-`witness` (and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
-semantics and transports the result (`ModuloTheory.sat_of_witness`).  The only model-specific
-input of the transport is the faithfulness of the carrier (`registry_faithful`, which the model's
-`LawfulCarrier` instance carries).
+as either role computes it.  The model's statement `model.Sat φ` evaluates the formula over
+`dhE`-classes and consults no normalizer anywhere; `witness` (and `certify`, which closes the goal
+as `witness` does) checks a trace of the registry's attacker in the checker's semantics, and the
+model's bridge carries the result over.  The only model-specific input of the transport is the
+faithfulness of the carrier (`registry_faithful`, which the model's `LawfulCarrier` instance
+carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics; nor is the carrier
@@ -49,23 +50,19 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-@[expose] def dhSyms : Tamalean.Spec.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
+@[expose] def dhSyms : Tamalean.Engine.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide, by decide⟩
 
-/-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
-Tamarin's `diffie-hellman` (AC multiplication of exponents together with Lankford's thirteen
-rules), the model's six destructor equations, and the ground equation
-`verify(sign(m, k), pk(k)) = true`.  The model's equations are one layer over the group
-(`RTheory.withDestructors`), and one certificate covers their union. -/
+/-- **The equational theory the statements below mention**: all of `dh.spthy`'s, the model's
+equations (its theories'), which are the registry's. -/
 abbrev dhE : Equations protocolSig.toGTermSignature :=
-  rtheory.equations
+  ModuloTheory.equations registry
 
-/-- `dhE` is Tamarin's own DH theory, the model's six destructor equations, and the ground
-equation. -/
-theorem dhE_eq :
-    dhE = BuiltinTheory.equations dhSyms ++ destructors.equations ++
+/-- The carrier's equations: Tamarin's own DH theory, then the layer of the model's destructor
+equations and the ground equation over it (`RTheory.withDestructors`). -/
+theorem rtheory_equations :
+    rtheory.equations = EquationalTheory.equations dhSyms ++ destructors.equations ++
       groundRules.equations := by
-  show rtheory.equations = _
   rw [List.append_assoc]
   erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations]
   rfl
@@ -78,16 +75,17 @@ theorem dhE_eq :
 /-- **`verify(sign(m, k), pk(k)) = true` is one of the model's equations.** -/
 theorem verifyEq_mem : verifyEq ∈ dhE := by decide
 
-/-- …and so it is one of the equations the reader's statements (`Dh.Lemmas`) are modulo. -/
-theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry := by decide
-
 /-- **Faithfulness of the registry's carrier to all of `dh.spthy`'s equations**: two terms
-have the same normal form exactly when they are equal modulo `dhE`.  This rests on the
-certificate of the layer of the model's equations (`destrTop_cert`) over the group and
-`DHGroup.top_cert`. -/
+have the same normal form exactly when they are equal modulo `dhE` (the model's `LawfulCarrier`). -/
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
-  fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm
+  LawfulCarrier.normalizing
+
+/-- **The carrier's equations prove what `dhE` proves**: Tamarin's thirteen rules stand for the
+five axioms, and the carrier decides both. -/
+theorem dhE_iff (s t : protocolSig.GTerm) :
+    EquationalEq rtheory.equations s t ↔ EquationalEq dhE s t :=
+  (GTheory.ofRTheory_termEq_iff rtheory s t).symm.trans (registry_faithful s t).symm
 
 /-! ## The honest run -/
 
@@ -102,9 +100,9 @@ private def ridB : Term := .fresh 3
 private def x : Term := .fresh 4
 private def y : Term := .fresh 5
 
-private def exp (a b : Term) : Term := .func .exp [a, b]
-private def sign (m k : Term) : Term := .func .sign [m, k]
-private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+private def exp (a b : Term) : Term := .func Fun.exp [a, b]
+private def sign (m k : Term) : Term := .func Fun.sign [m, k]
+private def format (a b c d e : Term) : Term := .func Fun.format [a, b, c, d, e]
 
 private def gx : Term := exp (.const "g") x
 private def gy : Term := exp (.const "g") y
@@ -132,7 +130,7 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 /-- `exec` with the agents and the key written out. -/
 private def execWith (k : Term) : TraceFormula protocolSig :=
   let data : protocolSig.GTermPattern :=
-    .func .pair [A.toPattern, .func .pair [B.toPattern, k.toPattern]]
+    .func Fun.pair [A.toPattern, .func Fun.pair [B.toPattern, k.toPattern]]
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .and
     (.action (.ProtoAction .Commit [.const "R", .const "I", data]) ⟨0⟩)
     (.action (.ProtoAction .Commit [.const "I", .const "R", data]) ⟨1⟩)
@@ -154,8 +152,8 @@ position, has no candidates: the evaluator leaves the quantifier undecided, and 
 so. -/
 example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
     ((TraceFormula.exM .msg ⟨0⟩ <| .exT ⟨0⟩ <| .action (.ProtoAction .Commit
-        [.const "R", .const "I", .func .pair [A.toPattern,
-          .func .pair [B.toPattern, .func .exp [gx.toPattern, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
+        [.const "R", .const "I", .func Fun.pair [A.toPattern,
+          .func Fun.pair [B.toPattern, .func Fun.exp [gx.toPattern, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
       TraceFormula protocolSig).toNNF true)
     (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
 
@@ -165,8 +163,8 @@ example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
 private def unitValuation : protocolSig.TermValuation := fun _ => .fresh 0
 
 /-- The free carrier — the identity, i.e. no normalizer at all — is **not** faithful to
-Tamarin's DH equations: rule 1 relates `exp(~0, one)` and `~0`, which the identity keeps
-apart.  So a proof against the free semantics transfers to the empty theory, never to
+Tamarin's DH equations: `exp(x, one) = x` relates `exp(~0, one)` and `~0`, which the identity
+keeps apart.  So a proof against the free semantics transfers to the empty theory, never to
 `dhE`: a statement modulo `dhE` needs a carrier faithful to `dhE`, which is what
 `registry_faithful` supplies. -/
 theorem free_not_faithful :

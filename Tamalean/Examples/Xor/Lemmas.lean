@@ -27,14 +27,12 @@ nilpotence, `Tamalean.Metatheory.Theories.Xor`), together with the model's two p
 The trace lemmas are statements **against the textbook attacker**, the
 attacker of the message deduction rules of Tamarin's publications, which applies every function
 symbol, destructors included, and **modulo the equations**, over equivalence classes and consulting
-no normalizer (`ModuloTheory.Holds LAK06.registry.textbook`).  Each is proved in the checker's
-normalized reading against the registry's attacker, and transferred by the registry's faithfulness
-certificate (`ModuloTheory.holds_of_checker`, `ModuloTheory.holds_iff`) and the bridge from the
-textbook attacker (`TextbookAttacker.holds_iff`), which `certify` crosses itself. `executable` is
-stated with `ModuloTheory.Sat`, the exists-trace statement against the same attacker and modulo the
-same equations; its trace, and the attack on `noninjectiveagreementREADER`, are traces of the
-registry's attacker, which the bridge one way takes to the textbook attacker
-(`TextbookAttacker.sat_of_sat`).
+no normalizer (`model.Holds`).  Each is proved in the checker's normalized reading against the
+registry's attacker, and transferred by the model's bridge (`model_holds_iff`), which `certify`
+crosses itself. `executable` is stated with `model.Sat`, the exists-trace statement against the
+same attacker and modulo the same equations; its trace, and the attack on
+`noninjectiveagreementREADER`, are traces of the registry's attacker, which the model's bridge takes
+to the textbook attacker (`model_sat_iff`).
 
 **Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU`, as Tamarin's
 `c_f` rules do, and the xor symbols have KD-side deconstruction rules, as Tamarin's `d_xor`

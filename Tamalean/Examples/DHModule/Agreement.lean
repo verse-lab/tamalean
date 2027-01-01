@@ -10,11 +10,11 @@ The four agreement lemmas of `dh.spthy`, for the initiator and for the responder
 of group elements over the ring of exponents, against the textbook attacker, over every trace
 and modulo every equation of the model, each proved by one `certify_all_traces` call at the default
 fuel, which crosses the bridge from the textbook attacker to the registry's attacker
-(`registryTextbook`) and searches there, with the sources the frontend registers for the model and
-no redundancy criteria: the
-exposure analysis with a fresh name as its target (`registry_exposureGraphSource`) and with each
-protocol symbol, `sign`, `pk` and `format` (`registry_headSources`), certified from the module's
-layer-atom law.
+(`registryTextbook`) and searches there, over every trace, where no criterion applies, with the
+sources the frontend registers for the model: the exposure analysis with a fresh name as its
+target (`registry_exposureGraphSource`) and with each protocol symbol, `sign`, `pk` and `format`
+(`registry_headSources`), certified from the module's layer-atom law.  `certify` proves
+`ni_agreement_init` over the traces the model's criteria keep too.
 
 The plan for `ni_agreement_init` has 72 nodes and 24 leaves:
 
@@ -62,6 +62,10 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
 -/
 theorem ni_agreement_init : Lemmas.ni_agreement_init := by
   certify_all_traces
+
+/-- Over the model's non-redundant traces, with the module's criteria, `certify` proves it too. -/
+example : Lemmas.ni_agreement_init := by
+  certify
 
 section HeadSourcesOnly
 

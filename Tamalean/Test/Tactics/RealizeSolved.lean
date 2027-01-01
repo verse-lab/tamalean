@@ -14,8 +14,8 @@ leaves `check_open_partial` closes in Lean's context) realize such a leaf withou
 through `Leaf.ctxRealized_sublist`: the instance the opening added is in the leaf.
 
 The lemma below holds over every trace of MinimalPSK's registry, and is proved there.  Its negation
-has an existential in the consequent, `∃#j. KU(x) @ #j ∧ #i ≠ #j ∧ #i ≮ #j ∧ #j ≮ #i`, which the
-first `chase` opens.  The leaf it leaves holds the time points' contradiction as three
+has an existential in the consequent, `∃#j. KU(x) @ #j ∧ #i ≠ #j ∧ #i ≮ #j ∧ #j ≮ #i`, which
+`refute_enter` opens.  The leaf it leaves holds the time points' contradiction as three
 constraints, and the record:
 
     [KU(?0) @ #2, #0 ≠ #2, #0 ≮ #2, #2 ≮ #0, opened (∃#1. …), KU(?0) @ #0, ∃#1. …]
@@ -42,20 +42,18 @@ abbrev trichotomyFormula : TraceFormula protocolSig :=
 
 /-- `realize` at the leaf the opening leaves: the record gets no hypothesis, and the comparisons
 are `h1`, `h2`, `h3`. -/
-theorem trichotomy_realize : ModuloTheory.Holds registry trichotomyFormula := by
-  rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
+theorem trichotomy_realize : TraceFormula.Holds registry trichotomyFormula := by
+  rw [RedundancyCriteria.holds_iff_none]
   refute_enter
-  chase
   realize
   clear h0 h4 h5
   omega
 
 /-- At the same leaf, the step that splits the negated ordering; the closers close both cases. -/
-theorem trichotomy_split : ModuloTheory.Holds registry trichotomyFormula := by
-  rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
+theorem trichotomy_split : TraceFormula.Holds registry trichotomyFormula := by
+  rw [RedundancyCriteria.holds_iff_none]
   refute_enter
-  chase
-  rstep (.splitNotBefore ⟨0⟩ ⟨2⟩)
+  rstep_raw (.splitNotBefore ⟨0⟩ ⟨2⟩)
 
 /--
 info: 'Tamalean.Test.Tactics.RealizeSolved.trichotomy_realize' depends on axioms: [propext, Classical.choice, Quot.sound]

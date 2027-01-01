@@ -270,9 +270,7 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .coerce t j => [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   | .edge s k t l => [.edge s k t l]
   | .chain d t l => [.chain d 0 t l]
-  | .imported g next u leaf =>
-      (leaf.map (g.renameAt next u)).filter fun c =>
-        !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved
+  | .imported g next u leaf => (g.kept leaf).map (g.renameAt next u)
   | .solved φ => [.solved φ]
   | .normal c => [c]
 
@@ -366,9 +364,25 @@ inductive EqsFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx
       (Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx) →
       EqsFrom registry ctx true
         [(afterDefs registry.theory ctx l, afterDefs registry.theory ctx r)]
-  /-- Pairs of metavariables (`splitEq`, `splitAtoms`). -/
+  /-- The equations of a case of the split of the context's equation `l = r`, after its
+  definitions, at a union (`splitAtoms`, `unionSplit`). -/
+  | union {l r : Sig.GTermPattern} {fresh pub : List TermMetaId}
+      {Es : List (List (Sig.GTermPattern × Sig.GTermPattern))}
+      {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (l, r) ∈ ctxEqPairs registry.theory ctx →
+      unionSplit registry.theory fresh pub (afterDefs registry.theory ctx l)
+        (afterDefs registry.theory ctx r) = some Es → E ∈ Es → EqsFrom registry ctx true E
+  /-- Pairs of metavariables (`splitEq`). -/
   | names {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       (∀ e ∈ E, (∃ x, e.1 = .metaVar x) ∧ ∃ y, e.2 = .metaVar y) → EqsFrom registry ctx b E
+  /-- Pairs of atoms of the context's equation `l = r` after its definitions, each a metavariable
+  or a name of its sides (`splitAtoms`). -/
+  | atoms {b : Bool} {l r : Sig.GTermPattern} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (l, r) ∈ ctxEqPairs registry.theory ctx →
+      (∀ e ∈ E, ∀ x ∈ [e.1, e.2], (∃ y, x = .metaVar y) ∨
+        x ∈ patNames (afterDefs registry.theory ctx l) ++
+          patNames (afterDefs registry.theory ctx r)) →
+      EqsFrom registry ctx b E
   /-- The arguments at one position of the premises of two nodes of the context
   (`injectiveMono`, at a constant position of an injective fact). -/
   | premiseArgs {i j : TimeMetaId} {l l' p : Nat} {n m : Node Sig} {P Q : GFactPattern Sig}
@@ -819,9 +833,9 @@ theorem Piece.node_mem_imported (registry : GRuleRegistry Sig) [RegistryCarrier 
     {g : GraphSource Sig} {next : Supply} {u : EntryUse Sig} {leaf : Ctx Sig} {s : TimeMetaId}
     {n : Node Sig} (h : Constraint.node s n ∈ (Piece.imported g next u leaf).denote registry) :
     ∃ s₀ n₀ θ, Constraint.node s₀ n₀ ∈ leaf ∧ n = Node.ofSubst n₀.rule θ := by
-  obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  obtain ⟨c, hc, hce⟩ := List.mem_map.mp h
   obtain ⟨s₀, n₀, rfl, -, rfl⟩ := Constraint.rename_eq_node hce
-  exact ⟨s₀, n₀, _, hc, rfl⟩
+  exact ⟨s₀, n₀, _, (List.mem_filter.mp hc).1, rfl⟩
 
 /-! ## The obligations of an invariant -/
 
@@ -878,12 +892,15 @@ theorem LocalInv.OnSources.right {I J : LocalInv Sig} {sources : List (GraphSour
 
 /-! ## A case of pieces -/
 
-/-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
-supply raised above them (`Supply.case`, which writes them in normal form). -/
+/-- **A case built of pieces**: its context is the pieces `ps` in front of the context, each
+fitting, written in normal form (`Supply.case`).  Its supply is the one `Supply.case` raises above
+the pieces, or the one a graph source gives its case (`GraphSource.caseSupply`): the invariants
+read the context. -/
 def Decomposed (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
-  ∃ ps : List (Piece Sig), c = next.case registry.theory (ps.flatMap (·.denote registry)) ctx ∧
+  ∃ ps : List (Piece Sig),
+    c.2 = (next.case registry.theory (ps.flatMap (·.denote registry)) ctx).2 ∧
     ∀ p ∈ ps, p.Fits registry sources next ctx (ps.flatMap (·.denote registry) ++ ctx)
 
 theorem Decomposed.case {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1003,7 +1020,8 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryCarrier registr
     {next : Supply} {ctx : Ctx Sig}
     {c : Supply × Ctx Sig} (hd : Decomposed registry sources next ctx c) (h : I.Holds ctx) :
     I.Holds c.2 := by
-  obtain ⟨ps, rfl, hfit⟩ := hd
+  obtain ⟨ps, hc, hfit⟩ := hd
+  rw [hc]
   refine hn.respell (Respelled.case _ next _ ctx) (I.holds_append h fun d hd => ?_)
   obtain ⟨p, hp, hdp⟩ := List.mem_flatMap.mp hd
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
@@ -1536,17 +1554,10 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryCarrie
     exact hinst hψ (h _ hφ φ rfl)
   case imported g n u leaf =>
     rintro _ _ _ ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ _ _ _ c hc χ hχ
-    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hdk, rfl⟩ := List.mem_map.mp hc
+    have hd := (List.mem_filter.mp hdk).1
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
-    have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) d hd
-    -- the case keeps no constraint of the goal, renamed, so `d` is none of the goal's
-    have hdg : g.goal.contains d = false := by
-      cases h' : g.goal.contains d
-      · rfl
-      · have h'' := (List.mem_filter.mp hc).2
-        rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp h'))] at h''
-        cases h''
-    rw [hdg, Bool.false_or] at hs
+    have hs := GraphSource.renameSafe_of_casesSafe happ.2 hleaf hdk
     cases d with
     | formula φ =>
         simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ
@@ -1755,13 +1766,14 @@ def argNormalB (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
     decide (T.normTerm (p.eval fun _ => .const "") = p.eval fun _ => .const ""))
 
 /-- **The argument patterns of a case, as the closer of irreducible applications reads them**
-(`rewritingVariant`): no fresh name in any, and each one of the case's normal-form patterns at a
+(`rewritingVariant`): the case is not marked as one that may keep the application
+(`Variant.mayKeep`), no fresh name in any, and each one of the case's normal-form patterns at a
 symbol where the carrier is not argument-wise and that has a table the search splits on
 (`splitVariantsOf`), or one whose instances are normal forms at normal values (`argNormalB`).  Diffie–Hellman's cases of `exp`: `exp(?0, ?1)`, a normal-form pattern;
 `?0`, `one`, `DH-neutral`.  A ground equation's cases: its argument patterns, of constructors,
 and metavariables. -/
 def caseArgsB (T : GTheory Sig) (c : Variant Sig.toGTermSignature) : Bool :=
-  c.args.all fun p => p.freshFree &&
+  !c.mayKeep && c.args.all fun p => p.freshFree &&
     if c.normal.contains p then
       (match p with
         | .func g qs => !T.argwise g && (splitVariantsOf T g qs.length).isSome
@@ -1775,6 +1787,15 @@ ground right-hand side (`TablesArgsNormal.withDestructors`); the kernel decides 
 (`TablesArgsNormal.of_decide`). -/
 def TablesArgsNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, caseArgsB registry.theory c = true
+
+/-- **No case of the carrier's tables may keep the application** (`Variant.mayKeep`) where their
+argument patterns are as the closer reads them. -/
+theorem TablesArgsNormal.noKeep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : TablesArgsNormal registry) :
+    ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false := fun V hV c hc => by
+  have hc := h V hV c hc
+  unfold caseArgsB at hc
+  simpa using ((Bool.and_eq_true _ _).mp hc).1
 
 /-- **The check of the argument patterns of the carrier's tables** (`TablesArgsNormal`), as one
 test. -/
@@ -1807,13 +1828,12 @@ one** (`Constraint.normalShapedB`), where the table's normal-form patterns are a
 arguments have normal-form instances under normal values (`TablesNormalApplied`): the split
 instantiates the variant's metavariables with such patterns (`evalNormal_variantSubst`). -/
 theorem variantCondition_normalShapedB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hN : TablesNormalApplied registry) {f : Sig.FunSym} {n : Nat}
-    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f n = some V)
+    (hN : TablesNormalApplied registry)
+    {V : SymbolVariants Sig.toGTermSignature} (hVmem : V ∈ registry.theory.variants)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {p : Sig.GTermPattern}
     (hp : p ∈ c.normal) (k : Nat) (cargs args : List Sig.GTermPattern) :
     (Constraint.irreducible (p.subst (variantSubst registry.theory k cargs args))).normalShapedB
       registry.theory = true := by
-  have hVmem := List.mem_of_find?_eq_some hV
   have hne : registry.theory.variants.isEmpty = false :=
     List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hVmem)
   simp only [Constraint.normalShapedB, hne, Bool.not_false, Bool.true_or, Bool.true_and]
@@ -1984,47 +2004,6 @@ theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryCarrier regi
 
 /-! ## Invariants that hold over some carriers only -/
 
-/-- **The invariant `I` where `p` holds**: a constraint is good where `p` makes it good in `I`.
-For an invariant a theory's reductions break, which the scope's carriers keep. -/
-def LocalInv.onlyIf (p : Prop) (I : LocalInv Sig) : LocalInv Sig where
-  Good C c := p → I.Good C c
-  mono h hC hp := I.mono (h hp) hC
-  cats := I.cats
-  off h _ := I.off h
-
-theorem LocalInv.holds_onlyIf {p : Prop} {I : LocalInv Sig} {ctx : Ctx Sig} :
-    (I.onlyIf p).Holds ctx ↔ (p → I.Holds ctx) :=
-  ⟨fun h hp c hc => h c hc hp, fun h c hc hp => h hp c hc⟩
-
-theorem Piece.Keeps.onlyIf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {sources : List (GraphSource Sig)} {I : LocalInv Sig} {p : Prop} {q : Piece Sig}
-    (h : p → q.Keeps registry sources I) : q.Keeps registry sources (I.onlyIf p) :=
-  fun hf hI hctx hq d hd hp => h hp hf (LocalInv.holds_onlyIf.mp hI hp) hctx hq d hd
-
-theorem LocalInv.OnSources.ofOnlyIf {I : LocalInv Sig} {p : Prop}
-    {sources : List (GraphSource Sig)} (h : (I.onlyIf p).OnSources sources) (hp : p) :
-    I.OnSources sources :=
-  fun g hg => ⟨(h g hg).1, fun u ctx cs hcs leaf hl =>
-    LocalInv.holds_onlyIf.mp ((h g hg).2 u ctx cs hcs leaf hl) hp⟩
-
-theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {I : LocalInv Sig} {p : Prop}
-    (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
-  substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
-  renameSlot he hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).renameSlot he (LocalInv.holds_onlyIf.mp hI hp)
-  drop hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).drop hf (LocalInv.holds_onlyIf.mp hI hp)
-  dropSlot hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).dropSlot hf (LocalInv.holds_onlyIf.mp hI hp)
-
-theorem LocalInv.Respells.onlyIf {T : GTheory Sig} {I : LocalInv Sig} {p : Prop}
-    (h : p → I.Respells T) : (I.onlyIf p).Respells T :=
-  ⟨fun hC hI => LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).respell hC (LocalInv.holds_onlyIf.mp hI hp)⟩
-
 /-! ## The reductions without a case in the scope -/
 
 section NoCase
@@ -2075,7 +2054,7 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
   split
   · dsimp only
     split
-    · rw [variantsOf_eq_none hv]
+    · rw [show sortTableOf registry.theory _ _ = none by simp [sortTableOf, variantsOf, hv]]
     · rfl
   · rfl
 
@@ -2149,7 +2128,7 @@ tables**: each table is sound modulo every extension of the equations `E`
 decides `E` (`SymbolVariants.SoundModulo.sound`), the shape check holds
 (`GTheory.variantsShapedB`), and the argument patterns are as the closer of irreducible
 applications reads them (`TablesArgsNormal`).  A model of the frontend has it with the equations
-it is about (`LawfulCarrier.normalizing`), its layer's tables
+of its carrier's rewrite theory (`RTheory.rNorm_isNormalizingFor`), its layer's tables
 (`RTheory.withDestructors_variants_soundModulo`) and their argument patterns
 (`TablesArgsNormal.withDestructors`), over Diffie–Hellman too. -/
 theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig} [RegistryCarrier registry]

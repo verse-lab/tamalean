@@ -89,12 +89,12 @@ end Formulas
 
 /-- **`alice_key_secrecy`**, modulo all of the model's equations, by plan search over the graph
 sources. -/
-theorem alice_key_secrecy : ModuloTheory.Holds Dh.registry aliceKeySecrecyFormula := by
+theorem alice_key_secrecy : TraceFormula.Holds Dh.registry aliceKeySecrecyFormula := by
   certify
 
 /-- `alice_key_secrecy`, ready to be seeded. -/
 def aliceKeySecrecy : ReusableLemma Dh.registry :=
-  ReusableLemma.ofModuloHolds alice_key_secrecy
+  ReusableLemma.ofHolds alice_key_secrecy
 
 section TwoEntries
 
@@ -124,10 +124,10 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria Dh.registry
 
 -- Without `alice_key_secrecy`, `certify` fails on Bob's key with these two entries.
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Setup_Alice #92` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: supplies: no edge ends at the premise St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55) (position 0) of the step at #85
-path from the goal (75 steps):
+  the leaf is not solved: supplies: no edge ends at the premise Setup_Alice(?50, ?51, ?52, ?53, ?54) (position 0) of the step at #92
+path from the goal (76 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin K` — the step that emitted K(exp($g, mult(~?8, ~?20))) → isend at #1
   3. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?20))))) → Bob_recv at #0
@@ -136,7 +136,7 @@ path from the goal (75 steps):
   6. `chase Setup_Bob` — case-split the sources of Setup_Bob(~?3, $?1, $?0, ~?6, ~?7) → Bob_init at #15
   7. `chase Sk` — case-split the sources of Sk($?1, ~?6) → Register_key at #17
   8. `chase Pubk` — case-split the sources of Pubk($?0, pk(~?7)) → Register_key at #19
-  9. `origin KU 2` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?20)), ~?7)) → case 1 of 3: Register_key at #37
+  9. `origin KU #7` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?20)), ~?7)) → case 1 of 3: Register_key at #37
   10. substitute sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?20)), ~?7) for ?14, which the context defines so
   11. substitute ~?7 for ?18, which the context defines so
   12. substitute exp($g, ~?20) for ?9, which the context defines so
@@ -148,7 +148,7 @@ path from the goal (75 steps):
   18. #20 = #36: rename #36 to #20, and keep one copy of what becomes one
   19. split exp($g, mult(~?8, ~?20)) on the variants of its symbol, where it stands → case 2 of 2
   20. substitute mult(~?8, ~?20) for ?23, which the context defines so
-  21. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6)) → case 2 of 3: Register_key at #53
+  21. `origin KU #28` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6)) → case 2 of 3: Register_key at #53
   22. substitute sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6) for ?28, which the context defines so
   23. substitute ~?6 for ?32, which the context defines so
   24. substitute exp($g, ~?20) for ?35, which the context defines so
@@ -179,30 +179,31 @@ path from the goal (75 steps):
   49. #20 = #54: rename #54 to #20, and keep one copy of what becomes one
   50. #8 = #42: rename #42 to #8, and keep one copy of what becomes one
   51. #11 = #45: rename #45 to #11, and keep one copy of what becomes one
-  52. `origin KU 4` — the step that emitted KU(exp($g, mult(~?8, ~?20))) → case 1 of 7: coerce at #3
-  53. `chase KD 1` — case-split the sources of KD(exp($g, mult(~?8, ~?20))) → irecv at #55
-  54. `chase Out 1` — case-split the sources of Out(sign(format($1, $?38, $?39, ?43, exp($g, ~?42)), ~?40)) → case 4 of 5: Alice_recvAndSend at #56
+  52. `origin KU #3` — the step that emitted KU(exp($g, mult(~?8, ~?20))) → case 1 of 7: coerce at #3
+  53. `chase KD #3` — case-split the sources of KD(exp($g, mult(~?8, ~?20))) → irecv at #55
+  54. `chase Out #55` — case-split the sources of Out(sign(format($1, $?38, $?39, ?43, exp($g, ~?42)), ~?40)) → case 4 of 5: Alice_recvAndSend at #56
   55. substitute sign(format($1, $?38, $?39, ?43, exp($g, ~?42)), ~?40) for ?36, which the context defines so
   56. the chain (#55, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 6: kd_extract at #61
   57. the chain (#61, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 10: kd_ex4 at #62
-  58. `chase St_Alice_1 1` — case-split the sources of St_Alice_1(~?37, $?38, $?39, ~?40, ~?41, ~?42) → Alice_send at #63
-  59. `chase Setup_Alice 1` — case-split the sources of Setup_Alice(~?37, $?38, $?39, ~?40, ~?41) → Alice_init at #67
-  60. `chase Sk 1` — case-split the sources of Sk($?38, ~?40) → Register_key at #69
-  61. `chase Pubk 1` — case-split the sources of Pubk($?39, pk(~?41)) → Register_key at #71
-  62. `origin KU 1` — the step that emitted KU(sign(format($0, $?39, $?38, exp($g, ~?42), ?43), ~?41)) → case 3 of 3: ku_sign at #60
-  63. `origin KU 2` — the step that emitted KU(~?41) → case 1 of 2: Register_key at #82
+  58. `chase St_Alice_1 #56` — case-split the sources of St_Alice_1(~?37, $?38, $?39, ~?40, ~?41, ~?42) → Alice_send at #63
+  59. `chase Setup_Alice #63` — case-split the sources of Setup_Alice(~?37, $?38, $?39, ~?40, ~?41) → Alice_init at #67
+  60. `chase Sk #67` — case-split the sources of Sk($?38, ~?40) → Register_key at #69
+  61. `chase Pubk #67` — case-split the sources of Pubk($?39, pk(~?41)) → Register_key at #71
+  62. `origin KU #60` — the step that emitted KU(sign(format($0, $?39, $?38, exp($g, ~?42), ?43), ~?41)) → case 3 of 3: ku_sign at #60
+  63. `origin KU #77` — the step that emitted KU(~?41) → case 1 of 2: Register_key at #82
   64. substitute ~?41 for ?47, which the context defines so
   65. `collide 41` — the steps that take Fr(~?41) coincide, and so do those that generate it
   66. #71 and #82 are one step: its nodes have one rule, and equal parameters → $?39 = $?39
   67. substitute $?39 for ?48, which the context defines so
   68. #71 = #82: rename #82 to #71, and keep one copy of what becomes one
   69. #72 = #83: rename #83 to #72, and keep one copy of what becomes one
-  70. `origin KU 1` — the step that emitted KU(format($0, $?39, $?38, exp($g, ~?42), ?43)) → case 1 of 8: coerce at #75
-  71. `chase KD 1` — case-split the sources of KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) → irecv at #84
-  72. `chase Out 1` — case-split the sources of Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53)) → case 4 of 5: Alice_recvAndSend at #85
-  73. substitute sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53) for ?49, which the context defines so
+  70. `origin KU #75` — the step that emitted KU(format($0, $?39, $?38, exp($g, ~?42), ?43)) → case 1 of 8: coerce at #75
+  71. `chase KD #75` — case-split the sources of KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) → irecv at #84
+  72. `chase Out #84` — case-split the sources of Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53)) → case 4 of 5: Alice_recvAndSend at #85
+  73. substitute sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53) for ?49, which the context defines so
   74. the chain (#84, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 1 of 6: kd_extract at #90
   75. the chain (#90, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 2 of 10: kd_ex2 at #91
+  76. `chase St_Alice_1 #85` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55) → Alice_send at #92
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #11  fr
@@ -237,8 +238,11 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #72  fr
     actions:  FreshBuiltin(~?41)
     ⤷ before #71  [Fr(~?41)]
-■ #89  KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    ⤷ before #88  [KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
+■ #89  KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    ⤷ before #88  [KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))]
+■ #95  fr
+    actions:  FreshBuiltin(~?55)
+    ⤷ before #92  [Fr(~?55)]
 ■ #13  isend
     consumes: KU(exp($g, ~?20))
     actions:  K(exp($g, ~?20))
@@ -259,9 +263,12 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #81  [Sk($?39, ~?41)]
     ⤷ before #67  [Sk($?38, ~?40) ?, Pubk($?39, pk(~?41)) ?]
 ■ #88  isend
-    consumes: KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    actions:  K(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    ⤷ before #85  [In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
+    consumes: KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    actions:  K(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    ⤷ before #85  [In(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))]
+■ #92  Alice_send
+    consumes: Setup_Alice(?50, ?51, ?52, ?53, ?54), Fr(~?55)
+    ⤷ before #85  [St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55)]
 ■ #15  Bob_init
     consumes: Fr(~?3), Sk($?1, ~?6), Pubk($?0, pk(~?7))
     ⤷ before #8  [Setup_Bob(~?3, $?1, $?0, ~?6, ~?7)]
@@ -276,9 +283,9 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Corrupt($?39)
     ⤷ before #80  [Out(~?41)]
 ■ #85  Alice_recvAndSend
-    consumes: St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55), In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    actions:  IN_ALICE(?56, format($0, ?52, ?51, exp($g, ?55), ?56)), Secret(?51, ?52, exp(?56, ?55)), Running($R, $I, pair(?51, pair(?52, exp(?56, ?55)))), Commit($I, $R, pair(?51, pair(?52, exp(?56, ?55))))
-    ⤷ before #84  [Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))]
+    consumes: St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55), In(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    actions:  IN_ALICE(?56, format($0, ?52, ?51, exp($g, ~?55), ?56)), Secret(?51, ?52, exp(?56, ~?55)), Running($R, $I, pair(?51, pair(?52, exp(?56, ~?55)))), Commit($I, $R, pair(?51, pair(?52, exp(?56, ~?55))))
+    ⤷ before #84  [Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))]
 ■ #8  Bob_recvAndSend
     consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?20))
     actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?20)))))
@@ -294,8 +301,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Out(~?41)
     ⤷ before #77  [KD(~?41)]
 ■ #84  irecv
-    consumes: Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))
-    ⤷ before #90  [KD(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))]
+    consumes: Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))
+    ⤷ before #90  [KD(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))]
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #41  irecv
     consumes: Out(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
@@ -305,15 +312,15 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  KU(~?41)
     ⤷ before #60  [KU(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?, KU(~?41) ?]
 ■ #90  kd_extract
-    consumes: KD(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))
-    ⤷ before #91  [KD(format($1, ?51, ?52, ?56, exp($g, ?55)))]
+    consumes: KD(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))
+    ⤷ before #91  [KD(format($1, ?51, ?52, ?56, exp($g, ~?55)))]
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #28  coerce
     consumes: KD(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
     actions:  KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
     ⤷ before #27  [KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))]
 ■ #91  kd_ex2
-    consumes: KD(format($1, ?51, ?52, ?56, exp($g, ?55)))
+    consumes: KD(format($1, ?51, ?52, ?56, exp($g, ~?55)))
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #27  isend
     consumes: KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
@@ -372,29 +379,29 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(exp($g, mult(~?8, ~?20)))
     actions:  K(exp($g, mult(~?8, ~?20)))
 constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0); (#80, 0) ~~> (#77, 0); (#62, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#55, 0) ~~> (#3, 0); (#41, 0) ~~> (#28, 0); irreducible exp($g, mult(~?8, ~?20)); (#23, 0) ~~> (#7, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-32 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#62, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?50, ?51, ?52, ?53, ?54)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?50, ?51, ?52, ?53, ?54)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#79, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?53, ?54, ?55, ?56, ?57, ?58)
+33 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #92` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #92` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#93, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Sk #94` — case-split the sources of Sk(?51, ?53)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Sk #94` — case-split the sources of Sk(?51, ?53)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #75` — case-split the sources of Setup_Alice(?53, ?54, ?55, ?56, ?57)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #80` — case-split the sources of Setup_Alice(?53, ?54, ?55, ?56, ?57)
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#80, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#74, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?8 = ~?20
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split exp($g, ~?51) on the variants of its symbol, where it stands
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(mult(exp($g, mult(~?8, ~?20)), inv(mult(?52, exp($g, ~?51)))))
-  … and 20 more
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split exp($g, ~?51) on the variants of its symbol, where it stands
+  … and 21 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
+example : TraceFormula.Holds Dh.registry bobKeySecrecyFormula := by
   certify
 
 /-- **`bob_key_secrecy`**, modulo all of the model's equations, from `alice_key_secrecy`: its guard
 meets Bob's key only modulo the theory. -/
-theorem bob_key_secrecy : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
+theorem bob_key_secrecy : TraceFormula.Holds Dh.registry bobKeySecrecyFormula := by
   certify with [aliceKeySecrecy]
 
 end TwoEntries
@@ -403,11 +410,11 @@ end TwoEntries
 
 /-- **`key_secrecy`**, modulo all of the model's equations, by plan search over the graph
 sources. -/
-theorem key_secrecy : ModuloTheory.Holds Dh.registry keySecrecyFormula := by
+theorem key_secrecy : TraceFormula.Holds Dh.registry keySecrecyFormula := by
   certify
 
 /-- `key_secrecy`, ready to be seeded. -/
-def keySecrecy : ReusableLemma Dh.registry := ReusableLemma.ofModuloHolds key_secrecy
+def keySecrecy : ReusableLemma Dh.registry := ReusableLemma.ofHolds key_secrecy
 
 /--
 warning: certify: the lemma `key_secrecy_commuted` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
@@ -417,7 +424,7 @@ So `certify` may end without a verdict on it.  Any verdict it gives is still che
 #guard_msgs (warning) in
 /-- **`key_secrecy_commuted`**, modulo all of the model's equations, from `key_secrecy`: its guard
 matches only modulo the theory. -/
-theorem key_secrecy_commuted : ModuloTheory.Holds Dh.registry keySecrecyCommutedFormula := by
+theorem key_secrecy_commuted : TraceFormula.Holds Dh.registry keySecrecyCommutedFormula := by
   certify with [keySecrecy]
 
 #print axioms alice_key_secrecy

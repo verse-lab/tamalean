@@ -46,7 +46,7 @@ example :
 
 -- Well-formedness respects function arities
 example : msg1.wellFormed = true := rfl
-example : (GTermPattern.func (TSig := protocolSig.toGTermSignature) .h [mv 0, mv 1]).wellFormed
+example : (GTermPattern.func (TSig := protocolSig.toGTermSignature) Fun.h [mv 0, mv 1]).wellFormed
     = false := rfl
 
 -- Fact patterns: the i1Send In-premise and a state-fact premise

@@ -27,7 +27,7 @@ together with the using context, under valuations that agree with the using cont
 supply that every other metavariable and each local slot move above.  A metavariable the goal
 does not have keeps the leaf's value for it there, whatever that is: the leaf says nothing of
 the using context's name of the same number.  With the plan checker in the extending form
-(`checkLeafPlan_extends`)
+(`checkTreeFrom_extends`)
 this is the covering of a checked partial plan at a use (`checkLeafPlan_rename`): if the goal
 holds at the use, some leaf, renamed, holds together with the using context.  The code they are
 about is in `Rename.lean`.
@@ -304,7 +304,7 @@ under the use's patterns `θ` and slots `ς` for its metavariables and slots, so
 renamed at the use, the goal's names to the use's and the others above `cU` and `sU` (at least
 the using context's ceilings), holds together
 with the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The plan
-checker in the extending form (`checkLeafPlan_extends`), then the renaming lemma
+checker in the extending form (`checkTreeFrom_extends`), then the renaming lemma
 (`leaf_rename_holds`). -/
 theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
@@ -328,7 +328,8 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryCarrier reg
           (useSlots ς (ctxSlotCeil goal) sU)) ++ use,
         c.holds registry dt tvU' ivU' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
-    checkLeafPlan_extends registry R hv hn hπ hchk hgoal
+    checkTreeFrom_extends registry R [] (extendsOn_nil registry R.NonRedundant) hv hn hn hπ _ _ _
+      _ _ hchk (Supply.ofCtx_bounds _) hgoal
   exact ⟨leaf, hleaf,
     leaf_rename_holds huse hcU hsU (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm)) hς
       (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv hholds

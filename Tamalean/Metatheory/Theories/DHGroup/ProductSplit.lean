@@ -38,32 +38,33 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff)
 open Tamalean.Metatheory.DeductionOrder (Kept Grows)
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The group of exponents, as the carrier records it -/
 
 /-- **The groups of the split**: those the carrier records at the DH group's `mult`, `inv` and
-`one`. -/
+`one`, with no keyed atoms. -/
 def splitGroups (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) :
     List (SymbolGroup Sig.toGTermSignature) :=
   registry.theory.groups.filter fun G =>
-    decide (G.op = S.mult) && decide (G.inv = some S.inv) && decide (G.unit = S.one)
+    decide (G.op = S.mult) && decide (G.inv = some S.inv) && decide (G.unit = S.one) &&
+      G.keyed.isEmpty
 
 theorem mem_splitGroups {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature}
     {G : SymbolGroup Sig.toGTermSignature} (h : G ∈ splitGroups registry S) :
-    G ∈ registry.theory.groups ∧ G = ⟨S.mult, some S.inv, S.one⟩ := by
-  simp only [splitGroups, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨hG, ⟨h₁, h₂⟩, h₃⟩ := h
+    G ∈ registry.theory.groups ∧ G = ⟨S.mult, some S.inv, S.one, []⟩ := by
+  simp only [splitGroups, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq,
+    List.isEmpty_iff] at h
+  obtain ⟨hG, ⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩ := h
   refine ⟨hG, ?_⟩
   cases G
   simp_all
@@ -75,7 +76,7 @@ def productOrInv (S : Symbols Sig.toGTermSignature) : Sig.GTerm → Bool
   | _ => false
 
 theorem headedT_eq {S : Symbols Sig.toGTermSignature} (t : Sig.GTerm) :
-    (SymbolGroup.mk S.mult (some S.inv) S.one).headedT t = productOrInv S t := by
+    (SymbolGroup.mk S.mult (some S.inv) S.one []).headedT t = productOrInv S t := by
   match t with
   | .func f [_, _] => simp [SymbolGroup.headedT, productOrInv]
   | .func f [_] => simp [SymbolGroup.headedT, productOrInv, eq_comm]
@@ -86,7 +87,7 @@ theorem headedT_eq {S : Symbols Sig.toGTermSignature} (t : Sig.GTerm) :
 
 /-- **The atoms of the group's degree are the leaves of the signed bag.** -/
 theorem mem_atomsT_iff {S : Symbols Sig.toGTermSignature} {u : Sig.GTerm} :
-    ∀ t : Sig.GTerm, u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one).atomsT t ↔ u ∈ leaves S t := by
+    ∀ t : Sig.GTerm, u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one []).atomsT t ↔ u ∈ leaves S t := by
   intro t
   induction t using GTerm.inductionOn with
   | fresh n => simp [SymbolGroup.atomsT, leaves, gflat]
@@ -121,7 +122,7 @@ theorem mem_atomsT_iff {S : Symbols Sig.toGTermSignature} {u : Sig.GTerm} :
 
 /-- An atom the split reads off a term is a leaf of its signed bag. -/
 theorem leaves_of_splitAtoms {S : Symbols Sig.toGTermSignature} {u t : Sig.GTerm}
-    (h : u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one).splitAtoms t) : u ∈ leaves S t := by
+    (h : u ∈ (SymbolGroup.mk S.mult (some S.inv) S.one []).splitAtoms t) : u ∈ leaves S t := by
   unfold SymbolGroup.splitAtoms at h
   split at h
   · exact (mem_atomsT_iff t).mp (List.mem_filter.mp h).1
@@ -405,8 +406,7 @@ theorem kuFromKDSplit_spec :
     ∃ t', DeductionOrder.SplitGrows registry C.tests heads (splitGroups registry S) cur t
         (kuFromKDSplit registry heads C.constructors n cur u) t' ∧
       GFact.KU u ∈ t'.persistent := by
-  have hs : ∀ g ∈ C.tests.single, C.tests.inT g = true ∧ 0 < Sig.funArity g :=
-    fun g hg => C.requirements.single_spec hg
+  have hs : NotFollowsOk C.tests := C.requirements.notFollows_spec
   have hna : ∀ g, C.tests.inT g = true → registry.theory.argwise g = false :=
     fun g hg => C.normal.not_argwise hg
   have hco := C.normal.coerce_mem
@@ -715,8 +715,8 @@ theorem kuFromKDSplit_spec :
                       · rw [hval v hv]
                         have := hk.kd_freshFree hcur rfl hKDi
                         simpa [GTerm.freshFree_func] using this
-                      · rw [show C.tests.single = [S.exp] from rfl, List.mem_singleton] at hg
-                        subst hg
+                      · obtain ⟨hp1, -⟩ := TheoryDeduction.mem_notItself.mp hg
+                        rw [List.mem_singleton.mp hp1] at hg'
                         exact S.exp_ne_inv (kdTheoryRule_inj hi (hrule.symm.trans hg')).1.symm
                     have hnoKU : ∀ x, GFact.KU x ∉
                         (dInv registry C.constructors (.func S.inv [w])).conclusion := by
@@ -780,8 +780,7 @@ def splitClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.SplitClosure registry C.tests heads where
   groups := splitGroups registry S
   group _ hG := C.splitGroup hG
-  block := splitBlock registry heads C.constructors
-  spec := by
+  exists_block := ⟨splitBlock registry heads C.constructors, by
     intro acc t v hF hacc hk hc hv hKD _
     unfold splitBlock
     by_cases hku : kuConcludedIn acc v = true
@@ -790,7 +789,7 @@ def splitClosure (heads : List (TransparentHead registry)) :
         fun _ h => .inl h⟩
     · rw [ite_eq_right hku]
       obtain ⟨t', s, hKU⟩ := C.kuFromKDSplit_spec hF (termSize v + 1) v acc t (by omega) hacc hk hc hv hKD
-      exact ⟨t', s.grows, hKU, s.split, s.kuFrom⟩
+      exact ⟨t', s.grows, hKU, s.split, s.kuFrom⟩⟩
 
 end DeductionRequirements
 

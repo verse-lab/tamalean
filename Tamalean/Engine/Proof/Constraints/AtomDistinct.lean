@@ -52,6 +52,17 @@ def freshMetasR (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : 
     List TermMetaId :=
   closeUnderDefs defs n (freshMetas ctx)
 
+/-- Metavariables the context pins to a public name. -/
+def pubMetas (ctx : Ctx Sig) : List TermMetaId :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isConst (.metaVar m)) => some m
+    | _ => none
+
+/-- `pubMetas`, closed under the context's definitions (`closeUnderDefs`). -/
+def pubMetasR (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
+    List TermMetaId :=
+  closeUnderDefs defs n (pubMetas ctx)
+
 /-- A negated equation of the context whose two sides resolve to `?a` and `?b`. -/
 def knownDistinct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : TermMetaId) : Bool :=
@@ -73,6 +84,7 @@ def pairwiseDistinct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 /-- `l = r` (after substituting the definitions) cannot hold: both sides are over fresh
 names only, pairwise known distinct, and the open comparison separates them.  A side's fresh
 name is allowed where neither side has a metavariable. -/
+@[nospecialize]
 def distinctClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (l r : Sig.GTermPattern) : Bool :=
@@ -91,6 +103,7 @@ def isApp : Sig.GTerm → Bool
 definitions it is built over pairwise-distinct fresh names only, and its open normal form is
 an application, which renaming the names never turns into an atom.  (Tamarin's unification
 is sorted; this is the check that `'g'^~x` is not a fresh name.) -/
+@[nospecialize]
 def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (c : GTermCondition Sig.toGTermSignature) : Bool :=

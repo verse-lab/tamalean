@@ -41,11 +41,11 @@ decrypted down to the nonce each received, where the chain waits; its refined so
 
 **`nonce_secrecy`** (Tamarin: 54 steps).  With `types` seeded into the search instead
 (`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
-gives no verdict in 30 minutes.  With the refined table, and the frontend's table of premise goals
+gives no verdict.  With the refined table, and the frontend's table of premise goals
 behind it, `certify` finds a plan of 344 nodes and 142 leaves, 117 of them closed by the closer for
-a fresh name taken twice, in a few seconds, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
+a fresh name taken twice, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
 of at most 200 nodes (`tamalean.kernelPieceNodes`), each in a declaration of its own: in one
-declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file, with
+declaration the Lean process needed far more memory.  It is stated at the end of this file, with
 `Elab.async false`: the kernel then checks the piece's theorem on the tactic's thread, and its
 heartbeats are not charged to the goal's (`Leaf.mkAuxTheoremOwnBudget`); when they were, the
 command stopped at the default `maxHeartbeats`.
@@ -69,7 +69,7 @@ abbrev D : CriteriaData S := criteria.checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The goals: a fresh name `~?0`, `aenc(?0, ?1)` and `pk(?0)`, those of the model's table. -/
-def goals : List S.GTermPattern := [mv 0, .func .aenc [mv 0, mv 1], .func .pk [mv 0]]
+def goals : List S.GTermPattern := [mv 0, .func Fun.aenc [mv 0, mv 1], .func Fun.pk [mv 0]]
 
 /-- Print an emitted table: per entry its goal and one line per case in the comparison form
 (`Search.caseView`), with the name Tamarin gives the case (`CaseView.tamarinName`). -/
@@ -192,20 +192,28 @@ place of the model's table and followed by the frontend's table of premise goals
 certificate: `certify` and the step tactics read it. -/
 
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq := rfl
 
 /-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
 kernel checks once), so the sources it registers are the refined table's graph sources. -/
 theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_refinedTable ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := by
-  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq]
+  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq,
+    ← SourceEntry.graphSourcesD_false_eq registry_refinedTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
   rfl
 
 example : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
+    (SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq) :=
   inferInstance
 
 /-! ## The refined table in the completeness statements' scope
@@ -251,7 +259,7 @@ private theorem refinedScope :
 
 /-- **NSLPK3's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **NSLPK3's table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides
 that each of its ten entries passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -292,9 +300,11 @@ abbrev nonceSecrecyFormula : TraceFormula protocolSig :=
     (.and (.and (.and (.action (.ProtoAction .Secret [v 0, v 1, v 2]) ⟨0⟩)
       (.exT ⟨1⟩ (.action (.K (v 2)) ⟨1⟩))) (revealed 0)) (revealed 1))))))
 
-/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the model, against
-the textbook attacker. -/
-example : Lemmas.nonce_secrecy = model.Holds nonceSecrecyFormula := rfl
+/-- The file's statement of `nonce_secrecy` is this formula renamed back to the model's symbols,
+over every trace of the model, against the textbook attacker. -/
+example : Lemmas.nonce_secrecy =
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols) nonceSecrecyFormula) :=
+  rfl
 
 /-- **`nonce_secrecy` is a lemma of the scope, with the refined table and the table of premise
 goals as its sources** (`LemmaScope`): the model's and the criteria's parts, the lemma's checks,
@@ -326,7 +336,7 @@ example (h : Heuristic protocolSig) (fuel : Nat) :=
 `AlwaysStarts` of `induction_example.spthy`, stated by the reader against the textbook attacker
 (`InductionExample.Lemmas.AlwaysStarts`, a definition the line unfolds) and proved by `certify
 by_induction`, refines its model's table as a lemma over every trace
-(`ReusableLemma.ofTextbook`), here under a name of its own. -/
+(`ReusableLemma.ofHolds`, through the model's bridge), here under a name of its own. -/
 
 source_table alwaysStartsTable with [InductionExample.alwaysStarts]
 
@@ -355,7 +365,7 @@ source_table with [typesNR]
 /--
 error: source_table: `typesLemma` states
   ReusableLemma registry
-which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of these under restrictions (`ModuloTheory.HoldsUnder`, as a lemma of a `.spthy` file with restrictions states it, `TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)
+which refines no table: a table is refined by a lemma over every trace (a lemma `Lemmas.l` of a `.spthy` file, `model.Holds φ`, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of these under restrictions (a lemma of a `.spthy` file with restrictions, `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)
 -/
 #guard_msgs in
 source_table wrapped with [typesLemma]
@@ -375,11 +385,11 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 444 nodes in 3 pieces: 173 nodes in the goal's declaration, [173, 100] in auxiliary theorems
+info: certify: the kernel checks the plan of 296 nodes in 2 pieces of [172, 125] nodes
 ---
-info: certify: plan of 444 nodes, 201 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×172, openContra ×21, 9 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 296 nodes, 118 leaves, all by a reflected closer: clashEquation ×6, freshTwiceClash ×98, openContra ×14, 6 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 87, freshUnique 47, nodeEq 47, solveAction 43, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 70 substitute steps right after a source case or table entry; 377 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 259, substituteSlot 206, freshUnique 109, nodeEq 70, solveAction 43, kuUnique 15, edgeUnique 14, kdBeforeKu 9, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 135 substitute steps right after a source case or table entry; 835 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the

@@ -160,35 +160,6 @@ private theorem passes_subst_of {P : ShapeTest Sig} {τ : TermMetaId → Sig.GTe
       exact ih a ha (hp.2 a ha) fun m hm => h m (by
         simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
 
-/-- **A substitution keeps the variables of `vars` at argument-wise positions** where it leaves
-each of them alone and puts none of them in for another variable. -/
-private theorem varsArgwise_subst {arg : Sig.FunSym → Bool} {vars : List TermMetaId}
-    {τ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern,
-      (∀ m ∈ p.metas, (m ∈ vars → τ m = .metaVar m) ∧ (m ∉ vars → ∀ v ∈ (τ m).metas, v ∉ vars)) →
-      varsArgwise arg vars p = true → varsArgwise arg vars (p.subst τ) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m =>
-      intro h _
-      by_cases hm : m ∈ vars
-      · rw [GTermPattern.subst_metaVar, (h m (by simp)).1 hm]; rfl
-      · rw [GTermPattern.subst_metaVar]
-        exact varsArgwise_of_metas _ ((h m (by simp)).2 hm)
-  | fresh _ | const _ => intro _ h; exact h
-  | func f ps ih =>
-      intro h hp
-      rw [varsArgwise_func] at hp
-      rw [GTermPattern.subst_func, varsArgwise_func]
-      refine ⟨fun hf q hq => ?_, fun hf v hv => ?_⟩
-      · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hq
-        exact ih a ha (fun m hm => h m (by
-          simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩))
-          (hp.1 hf a ha)
-      · rw [← GTermPattern.subst_func] at hv
-        obtain ⟨m, hm, hvm⟩ := exists_of_mem_metas_subst τ _ hv
-        exact (h m hm).2 (hp.2 hf m hm) v hvm
-
 /-! ## The syntactic matcher binds parts of the subject -/
 
 section Syntactic
@@ -510,7 +481,7 @@ private theorem mem_metas_resolveN_binder (hapart : BindersApart xs (readCtx X))
     {x : TermMetaId} (hx : x ∈ xs) (k : Nat) {p : Sig.GTermPattern} (hp : x ∈ p.metas) :
     x ∈ (resolveN (ctxDefs T (readCtx X)) k p).metas := by
   rw [resolveN_eq_subst]
-  exact mem_metas_subst_of_mem _ p hp (by rw [resolveN_binder hapart T hx]; simp)
+  exact Spec.GTermPattern.mem_metas_subst_of_mem _ p hp (by rw [resolveN_binder hapart T hx]; simp)
 
 /-- The leaf's definitions are within the construction's base and names. -/
 private theorem defs_within (T : GTheory Sig) :
@@ -575,7 +546,7 @@ private theorem bindable_resolveN (hsh : Passes ShapeTest.scope X)
     · exact hm m hm'
     · exact hdefsX d hd m hm'
   have hfix : defsSubst (ctxDefs registry.theory (readCtx X)) m = .metaVar m :=
-    metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
+    GTermPattern.metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
   rw [htv m hmX]
   simp only [valuation]
   rw [← ctxDefs_readCtx, resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]
@@ -665,8 +636,10 @@ private theorem resolved_guard (hsh : Passes ShapeTest.scope X)
     | none => exact ⟨Nat.zero_le _, by simp [patConsts]⟩
     | some p => exact (hσ.lookup m p hl).1.within
   · rw [resolveN_eq_subst]
-    exact varsArgwise_subst _ (fun m _ => resolveN_unbound hapart _ k m)
-      (varsArgwise_subst g (fun m _ => toSubst_unbound hσ m) hga)
+    exact varsArgwise_subst_true _
+      (varsArgwise_subst_true g hga (fun m _ => (toSubst_unbound hσ m).1)
+        fun m _ => (toSubst_unbound hσ m).2)
+      (fun m _ => (resolveN_unbound hapart _ k m).1) fun m _ => (resolveN_unbound hapart _ k m).2
   · rcases mem_metas_resolveN k _ h with h | ⟨d, hd, h⟩
     · obtain ⟨m, hm, hxm⟩ := exists_of_mem_metas_subst _ g h
       by_cases hmU : m ∈ unboundIn xs σ
@@ -676,7 +649,7 @@ private theorem resolved_guard (hsh : Passes ShapeTest.scope X)
       · exact absurd hx ((toSubst_unbound hσ m).2 hmU x hxm)
     · exact absurd (List.mem_filter.mp hx).1 ((defs_apart hapart _ d hd).2 x h)
   · exact mem_metas_resolveN_binder hapart _ (List.mem_filter.mp hx).1 k
-      (mem_metas_subst_of_mem _ g h (by rw [(toSubst_unbound hσ x).1 hx]; simp))
+      (Spec.GTermPattern.mem_metas_subst_of_mem _ g h (by rw [(toSubst_unbound hσ x).1 hx]; simp))
 
 /-- **The instance of a resolved guard argument at patterns of the unbound binders' values has the
 argument's value modulo the theory**: a bound variable is bound to a pattern of its value, whose
@@ -856,7 +829,7 @@ private theorem satStep_syn (hsh : Passes ShapeTest.scope X)
       | none =>
           exfalso
           obtain ⟨g, a, hga, hmg⟩ := exists_arg_of_mem_metas hlen hmG
-          have h := mem_metas_subst_of_mem (x := m) σ'.toSubst g hmg
+          have h := Spec.GTermPattern.mem_metas_subst_of_mem (x := m) σ'.toSubst g hmg
             (by simp [Bindings.toSubst, hn])
           have hs := hspair _ hga
           dsimp only at hs

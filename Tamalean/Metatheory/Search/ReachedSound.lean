@@ -383,16 +383,6 @@ theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} [RegistryCarrier reg
   rw [he]
   rfl
 
-/-- **A substitution of a round supplies no data the step would check**. -/
-theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {next : Supply} {ctx : Ctx Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
-    m.1.dataChecked = true := by
-  obtain ⟨_, _, hx⟩ := h
-  obtain ⟨-, pos, he⟩ := substitutionFor?_pruned (D := {}) hx
-  rw [he]
-  rfl
-
 end Tamalean.Engine.Refutation.Search
 
 namespace Tamalean.Metatheory.Refutation.Search
@@ -493,69 +483,52 @@ theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier reg
           Option.map_some, filter_singleton_pruned]
     · cases hr
 
-/-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
-accepts, with its cases, and the moves it folds over are no `solveAction`. -/
-theorem evaluationMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+/-- **The evaluation move is one of `evaluationMoves`, with the cases the checker gives it**: the
+fold keeps a move the checker accepts, with its cases. -/
+theorem evaluationMove?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) :
-    prunedCasesR registry D next ctx m.1 = some m.2 := by
+    m.1 ∈ evaluationMoves registry ctx ∧ prunedCases registry next ctx m.1 = some m.2 := by
   unfold evaluationMove? at h
-  have key : ∀ (rs : List (Reduction Sig)),
-      (∀ r ∈ rs, (∀ s A, r ≠ .solveAction s A) ∧ (∀ t l, r ≠ .solvePremise t l) ∧
-        ∀ s k t l, r ≠ .chainStep s k t l) →
-      ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → prunedCasesR registry D next ctx b.1 = some b.2) →
-      ∀ b, rs.foldl (fun best r =>
+  generalize evaluationMoves registry ctx = rs at h ⊢
+  suffices ∀ (rs' : List (Reduction Sig)), (∀ r ∈ rs', r ∈ rs) →
+      ∀ best : Option (Reduction Sig × List (Supply × Ctx Sig)),
+      (∀ b, best = some b → b.1 ∈ rs ∧ prunedCases registry next ctx b.1 = some b.2) →
+      ∀ b, rs'.foldl (fun best r =>
         match prunedCases registry next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
             | none => some (r, cases)
-        | none => best) best = some b → prunedCasesR registry D next ctx b.1 = some b.2 := by
-    intro rs
-    induction rs with
-    | nil => exact fun _ best hb => hb
-    | cons r rs ih =>
-        intro hrs best hb
-        refine ih (fun r' hr' => hrs r' (List.mem_cons_of_mem _ hr')) _ fun b hb' => ?_
-        have hr := hrs r List.mem_cons_self
-        dsimp only at hb'
+        | none => best) best = some b → b.1 ∈ rs ∧ prunedCases registry next ctx b.1 = some b.2 from
+    this rs (fun _ h => h) none (fun _ h => by cases h) m h
+  intro rs' hrs'
+  induction rs' with
+  | nil => exact fun best hb => hb
+  | cons r rs' ih =>
+      intro best hb
+      refine ih (fun r' hr' => hrs' r' (List.mem_cons_of_mem _ hr')) _ fun b hb' => ?_
+      have hr := hrs' r List.mem_cons_self
+      dsimp only at hb'
+      split at hb'
+      · rename_i hc
         split at hb'
-        · rename_i cases hc
-          split at hb'
-          · split at hb'
-            · cases hb'
-              exact prunedCasesR_of_prunedCases hr.1 hr.2.1 hr.2.2 hc
-            · exact hb b hb'
-          · cases hb'
-            exact prunedCasesR_of_prunedCases hr.1 hr.2.1 hr.2.2 hc
-        · exact hb b hb'
-  exact key _ (fun _ hr => ⟨ne_solveAction_of_mem_evaluationMoves hr,
-    ne_solvePremise_of_mem_evaluationMoves hr, ne_chainStep_of_mem_evaluationMoves hr⟩) none
-    (fun _ h => by cases h) m h
+        · split at hb'
+          · cases hb'; exact ⟨hr, hc⟩
+          · exact hb b hb'
+        · cases hb'; exact ⟨hr, hc⟩
+      · exact hb b hb'
 
-/-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
-cases kept where they progress or where there are none) is checked, with those cases. -/
-theorem mem_filterMap_accept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
-    {next : Supply} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rs.filterMap fun r =>
-      match prunedCasesR registry D next ctx r with
-      | some [] => some (r, [])
-      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
-      | none => none) :
-    prunedCasesR registry D next ctx m.1 = some m.2 := by
-  obtain ⟨r, -, hr⟩ := List.mem_filterMap.mp h
-  split at hr
-  · rename_i hc
-    cases hr
-    exact hc
-  · split at hr
-    · cases hr
-      assumption
-    · cases hr
-  · cases hr
+/-- **The evaluation move is checked**, with its pruned cases: the moves it folds over are no
+`solveAction` (`evaluationMove?_spec`). -/
+theorem evaluationMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry ctx next = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 :=
+  let ⟨hr, hc⟩ := evaluationMove?_spec h
+  prunedCasesR_of_prunedCases (ne_solveAction_of_mem_evaluationMoves hr)
+    (ne_solvePremise_of_mem_evaluationMoves hr) (ne_chainStep_of_mem_evaluationMoves hr) hc
 
 /-- An eager collision the search takes is checked, with the cases it keeps. -/
 theorem collisionCases_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -647,7 +620,8 @@ property of the move of each tier: the substitution, the solution in a group, a 
 round (`RoundMove`, which the substitution of a group's solution the definitions skip is), a
 collision the search takes with its cases (`collisionCases`), the substitution of a slot, an eager
 move the search accepts (`searchAccept`), a move on the goal's equations with its checked cases,
-kept where they progress or where there are none, and an instance with its checked cases. -/
+kept where they progress or where there are none, a formula move of the simplification the
+search accepts, and an instance with its checked cases. -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -663,6 +637,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
       searchAccept registry D next ctx r = some m → Q m)
     (heq : ∀ r cs, r ∈ equationMoves registry ctx →
       prunedCases registry next ctx r = some cs → Q (r, cs))
+    (hform : ∀ r m, r ∈ formulaInsertMoves registry.theory ctx memo →
+      searchAccept registry D next ctx r = some m → Q m)
     (hsat : ∀ r cs, saturationStep? registry ctx memo next = some r →
       prunedCases registry next ctx r = some cs → Q (r, cs))
     {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -711,6 +687,11 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
         exact heq r _ hr (by assumption)
       · cases hr'
     · cases hr'
+  split at h
+  · rename_i m' hm'
+    cases h
+    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hm'
+    exact hform r _ hr hr'
   · obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     exact hsat r cs hr hcs
@@ -718,8 +699,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
 solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
 (`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
-no instance with checked cases; no substitution of a slot, and no substitution of a group's
-solution the definitions skip. -/
+no instance with checked cases; no substitution of a slot, no substitution of a group's
+solution the definitions skip, and no formula move of the simplification it accepts. -/
 theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -734,7 +715,9 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarr
       ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
       substituteSlotMove? registry ctx next = none ∧
-      skippedSolutionMove? registry ctx next = none := by
+      skippedSolutionMove? registry ctx next = none ∧
+      (∀ r ∈ formulaInsertMoves registry.theory ctx memo,
+        searchAccept registry D next ctx r = none) := by
   unfold simplificationMove? at h
   split at h
   · cases h
@@ -760,7 +743,11 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarr
   split at h
   · cases h
   rename_i heq
-  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hskip⟩
+  split at h
+  · cases h
+  rename_i hform
+  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hskip,
+    fun r hr => List.findSome?_eq_none_iff.mp hform r hr⟩
   · have := List.findSome?_eq_none_iff.mp hcol r hr
     cases hc : collisionCases registry D next ctx r (readCtx ctx) with
     | none => rfl
@@ -896,7 +883,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig} [RegistryCarrier
       (fun _ hm => substitutionMove?_pruned hm) (fun _ hm => groupSolveMove?_pruned hm)
       (fun _ hm => hm.pruned) (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ hm => substituteSlotMove?_pruned hm)
       (fun _ _ _ hm => searchAccept_pruned hm)
-      (fun r _ hmem hcs => ?_)
+      (fun r _ hmem hcs => ?_) (fun _ _ _ hm => searchAccept_pruned hm)
       (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
         (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) hm'
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_mem_equationMoves hmem)
@@ -1187,7 +1174,7 @@ theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryCarr
   · rename_i n hn
     obtain ⟨g, hg, hcs⟩ := List.exists_of_findSome?_eq_some h
     obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold GraphSource.casesAt? at hcu
+    rw [GraphSource.casesAt?_eq] at hcu
     split at hcu
     · rename_i cs hcases
       split at hcu
@@ -1274,13 +1261,13 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrie
       p.dataPasses ShapeTest.scope = true → next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
       Reached registry D ctx₀ ctx → ∀ c ∈ leaves, Reached registry D ctx₀ c
   | .leaf .lean, _, _, _, _, _, h, hctx => by
-      simp only [checkLeafPlanFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanFrom_lean, Option.some.injEq] at h
       subst h
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
   | .leaf (.closer _ _), _, _, _, _, _, h, _ => by
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_closer] at h
       split at h
       · cases h
         intro _ hc
@@ -1288,7 +1275,7 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrie
       · cases h
   | .reduce r ps, next, ctx, _, hd, hnext, h, hctx => by
       simp only [LeafPlan.dataPasses, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanFrom] at h
+      simp only [checkLeafPlanFrom_reduce] at h
       split at h
       · cases h
       · rename_i cs hcs
@@ -1305,15 +1292,15 @@ theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryCa
       (∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) →
       ∀ c ∈ leaves, Reached registry D ctx₀ c
   | [], [], _, _, h, _ => by
-      simp only [checkLeafPlanListFrom, Option.some.injEq] at h
+      simp only [checkLeafPlanListFrom_nil, Option.some.injEq] at h
       subst h
       intro _ hc
       cases hc
-  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom_nil_cons] at h
+  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom_cons_nil] at h
   | c :: cs, p :: ps, _, hd, h, hcs => by
       simp only [LeafPlan.dataPassesList, Bool.and_eq_true] at hd
-      simp only [checkLeafPlanListFrom] at h
+      simp only [checkLeafPlanListFrom_cons] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
         cases h

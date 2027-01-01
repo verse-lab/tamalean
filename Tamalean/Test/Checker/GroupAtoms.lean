@@ -33,8 +33,10 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
    by the kernel: `h(?0) = h(?3)·~1·~2⁻¹` with the hashes and the names apart, a fresh name and a
    public one, one atom apart from all others, and `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2` with the pairs
    apart; with a term that may be anything, where its count does not divide the atom's
-   (`?0·?0 = ~1`, `?0 ⊕ ?0 ⊕ ~1 = zero`), and a term sorted as a name whose counts have a common
-   divisor (`?0·?0` for `~1`); and what it leaves: no atom known apart from the others, a term
+   (`?0·?0 = ~1`, `?0 ⊕ ?0 ⊕ ~1 = zero`), a term sorted as a name whose counts have a common
+   divisor (`?0·?0` for `~1`), and one with an atom that is no such name and that no other atom
+   counts (`~0 ⊕ ~1 ⊕ $2` sorted public, `<~0, ~1> ⊕ <?2, ~1>` sorted fresh with the pairs apart by
+   an argument); and what it leaves: no atom known apart from the others, a term
    that may be anything whose count divides the atom's, a true equation, a count xor takes
    modulo 2;
 4. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
@@ -98,9 +100,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def hP (a : Pat) : Pat := .func .h [a]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
+private def hP (a : Pat) : Pat := .func Fun.h [a]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
@@ -145,9 +147,9 @@ example : checkReduction registry hashes.dropLast
 
 /-- **Rejected: a carrier without groups.**  `Plain`'s free theory records none. -/
 example : checkReduction Plain.registry
-    [Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])]
-    (.splitGroupAtoms (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])
-      (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])) = none := by decide +kernel
+    [Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])]
+    (.splitGroupAtoms (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])
+      (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])) = none := by decide +kernel
 
 /-! ## 2. The search -/
 
@@ -171,7 +173,7 @@ private def pairsOf (ctx : Ctx S) (memo : Search.Memo S := {}) : List (Pat × Pa
   [(hP (mv 0), hP (mv 3))]
 -- none under a carrier without groups
 #guard (Search.groupAtomMoves Plain.registry
-  [Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])] {}).isEmpty
+  [Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])] {}).isEmpty
 
 -- where nothing else is accepted, it is the move, with its two cases; it costs fuel
 #guard match (Search.acceptedMoves registry {} hashes {}).head? with
@@ -246,8 +248,8 @@ example {dt : GDetailedTrace S}
   [isFresh (mv 1), eq (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 1))) (hP (mv 0))]
 -- none under a carrier without groups
 #guard !atomConflict Plain.registry
-  [.formula (.atom false (.mEq (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩]))),
-    Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])]
+  [.formula (.atom false (.mEq (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩]))),
+    Constraint.eqTerm (.func Plain.Fun.h [.metaVar ⟨0⟩]) (.func Plain.Fun.h [.metaVar ⟨3⟩])]
 
 /-! ## 4. The search to its end -/
 
@@ -270,7 +272,7 @@ info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "deco
 
 /-! ## 5. Two irreducible exponentiations -/
 
-private def expP (a b : Pat) : Pat := .func .exp [a, b]
+private def expP (a b : Pat) : Pat := .func Fun.exp [a, b]
 private def irr (t : Pat) : Constraint S := .irreducible t
 
 /-- `exp(?2, ?1·?3)`, which `exp(?2, ?5)` with `?5 = ?1·?3` denotes, and `exp(?2, ?3)`. -/
@@ -354,8 +356,8 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
@@ -399,7 +401,7 @@ example {dt : GDetailedTrace S} (h : CtxRealized registry dt shared) : False :=
 /-- **A term that may be anything, by parity**: `?0 ⊕ ?0 ⊕ ~1 = zero` counts `~1` once, and `?0`
 twice, which is `0` modulo 2. -/
 example : atomConflict registry
-    [isFresh (mv 1), eq (xorP (xorP (mv 0) (mv 0)) (mv 1)) (.func .zero [])] = true := by
+    [isFresh (mv 1), eq (xorP (xorP (mv 0) (mv 0)) (mv 1)) (.func Fun.zero [])] = true := by
   decide +kernel
 
 -- left: `?0 ⊕ ~1 = ~2`, which `?0 = ~1 ⊕ ~2` meets
@@ -407,6 +409,40 @@ example : atomConflict registry
 -- a term sorted as a name: `?0 ⊕ ?0` is `zero`, `?0 ⊕ ?1` may be a name
 #guard atomConflict registry [isFresh (mv 1), eq (xorP (mv 0) (mv 0)) (mv 1)]
 #guard !atomConflict registry [isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (mv 2)]
+
+private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
+
+/-- **A sum sorted public whose atoms are apart**: `~0 ⊕ ~1 ⊕ $2`, where `~0 ≠ ~1`.  Its atom `~0`
+is no public name, and no other atom counts it, so the public name counts it once. -/
+private def publicSum : Ctx S :=
+  [neq (mv 0) (mv 1), isFresh (mv 0), isFresh (mv 1), isConst (mv 2),
+    isConst (xorP (xorP (mv 0) (mv 1)) (mv 2))]
+
+example : atomConflict registry publicSum = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt publicSum) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: the fresh names not known apart, where `~0 = ~1` makes the sum `$2`
+#guard !atomConflict registry publicSum.tail
+-- left: a term that may be anything, which may cancel `~0`
+#guard !atomConflict registry
+  [neq (mv 0) (mv 1), isFresh (mv 0), isFresh (mv 1), isConst (xorP (xorP (mv 0) (mv 1)) (mv 3))]
+
+/-- **A sum sorted fresh whose pairs are apart by an argument**: `<~0, ~1> ⊕ <?2, ~1>`, where
+`?2 ≠ ~0`.  The pair `<~0, ~1>` is no name, and the other pair, apart from it by its first
+argument, does not count it. -/
+private def pairSum : Ctx S :=
+  [neq (mv 2) (mv 0), isFresh (mv 0), isFresh (mv 1),
+    isFresh (xorP (pairP (mv 0) (mv 1)) (pairP (mv 2) (mv 1)))]
+
+example : atomConflict registry pairSum = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt pairSum) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: the first arguments not known apart
+#guard !atomConflict registry pairSum.tail
 
 /-- The open leaves of the search from a context, as for `DH.openLeaves`. -/
 private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=

@@ -10,8 +10,9 @@ import Tamalean.Metatheory.Normalized.FormulaInstSound
 /-!
 # Source tables refined by lemmas under restrictions
 
-A model with restrictions states its lemmas over the traces the restrictions admit
-(`ModuloTheory.HoldsUnder`).  Tamarin proves its `[sources]` lemmas under the restrictions,
+A model with restrictions states its lemmas over the traces the restrictions admit; through the
+model's bridge, a lemma is its formula under them (`(ψ.restricted Rs).Holds registry`).  Tamarin
+proves its `[sources]` lemmas under the restrictions,
 refines its sources with them, and proves every later lemma, all under the same restrictions,
 with the refined sources.  A lemma under restrictions holds on the traces where they hold, not on
 every trace, so a table it refines is certified over those traces only:
@@ -20,8 +21,8 @@ every trace, so a table it refines is certified over those traces only:
   on which every restriction of `Rs` holds (`GRuleRegistry.RestrictionsHold`).  A table entry's
   certificate (`SourceEntry.CheckedOn`) is over a set of traces already, and a refined table is
   certified over this one: its closed leaves need the criteria's traces only, and its seeds hold
-  there, a lemma under restrictions among `Rs` (`ReusableLemma.ofTextbookUnder_holdsOnUnder` and
-  the other forms) as a lemma over every trace or the criteria's traces does;
+  there, a lemma under restrictions among `Rs` (`ReusableLemma.ofHoldsRestricted_holdsOnUnder` and
+  the form over the criteria's traces) as a lemma over every trace or the criteria's traces does;
 * **the table as graph sources** (`SourceEntry.graphSourcesExtendOnUnder`): certified over the
   same traces (`SourceEntry.graphExtendsOnOn`), and registered as the registry's sources under
   the restrictions (`DefaultGraphSourcesUnderRestrictions`, with `CertifiedGraphSourcesOn` over
@@ -30,7 +31,7 @@ every trace, so a table it refines is certified over those traces only:
   the restrictions hold on the trace (`Seed.holdsNonRedundant_restricted_of_seedOf`: a trace that
   realizes the seed of `Rs → φ` satisfies `Rs`; and, by induction,
   `Induction.holdsNonRedundant_of_stepCasesUnder`, for the safe ones), and a plan with the table
-  is checked by `checkLeafPlan_sound_graphOn` at these traces, the trace's membership built from
+  is checked by `checkTree_sound` at these traces, the trace's membership built from
   that hypothesis and the containment of the table's restrictions in the goal's
   (`RedundancyCriteria.NonRedundantUnder.of`, the kernel deciding `TraceFormula.restrictionsIn`).
 
@@ -108,15 +109,6 @@ namespace ReusableLemma
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
-/-- The lemma of a closed formula proved over the normalized traces the restrictions `Rs` admit
-(`TraceFormula.HoldsUnder`): its negation normal form.  Its certificate over the traces of a table
-under restrictions that contain `Rs` is `ofHoldsUnderNormalized_holdsOnUnder`. -/
-def ofHoldsUnderNormalized {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
-    (_h : ψ.HoldsUnder registry Rs) (hc : (ψ.toNNF true).closed = true := by decide) :
-    ReusableLemma registry where
-  formula := ψ.toNNF true
-  closed := hc
-
 /-- The lemma of a closed formula proved over the admitted traces the criteria `R` keep
 (`TraceFormula.HoldsNonRedundantUnder`, and `ModuloTheory.HoldsNonRedundantUnder`, which is it for
 the registry's criteria): its negation normal form.  Its certificate is
@@ -156,40 +148,16 @@ theorem holdsOn_of_evalT {ψ : TraceFormula Sig} (hc : (ψ.toNNF true).closed = 
   exact (NNFFormula.evalT_congr_free registry.theory dt (ψ.toNNF true)
     (by simp [hc'.1]) (by simp [hc'.2])).mp h1
 
-/-- **A lemma proved under the restrictions `Rs`, modulo the equations, holds on the traces of a
-table under restrictions `Rs'` that contain them** (`ModuloTheory.HoldsUnder.on_admittedT`). -/
-theorem ofHoldsUnder_holdsOnUnder [ModuloTheory registry] [LawfulCarrier registry]
-    {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
-    (h : ModuloTheory.HoldsUnder registry Rs ψ) (hc : (ψ.toNNF true).closed = true)
+/-- **A lemma of a model proved under its restrictions** (through the model's bridge, its formula
+under them over normalized traces) **holds on the traces of a table under restrictions that contain
+them.** -/
+theorem ofHoldsRestricted_holdsOnUnder {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
+    (h : (ψ.restricted Rs).Holds registry) (hc : (ψ.toNNF true).closed = true)
     (R : RedundancyCriteria registry) {Rs' : List (TraceFormula Sig)}
     (hin : TraceFormula.restrictionsIn Rs Rs' = true) :
-    (ofHoldsUnder h hc).HoldsOn (R.NonRedundantUnder Rs') :=
-  holdsOn_of_evalT hc fun _ htr hfu hn => h.on_admittedT hin ⟨⟨htr, hfu⟩, hn.2⟩
-
-/-- **A lemma proved under the restrictions `Rs` against the textbook attacker** (a `.spthy`
-lemma of a theory with restrictions) **holds on the traces of a table under restrictions `Rs'`
-that contain them**: the bridge under restrictions (`TextbookAttacker.holdsUnder_iff`, for a
-formula that is stuck-invariant under them, which the kernel decides) takes it to the registry's
-normalized traces. -/
-theorem ofTextbookUnder_holdsOnUnder [ModuloTheory registry] [LawfulCarrier registry]
-    [TextbookRequirements registry] {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
-    (h : ModuloTheory.HoldsUnder registry.textbook Rs ψ) (hc : (ψ.toNNF true).closed = true)
-    (hφ : (ψ.restricted Rs).stuckInvariantB = true)
-    (R : RedundancyCriteria registry) {Rs' : List (TraceFormula Sig)}
-    (hin : TraceFormula.restrictionsIn Rs Rs' = true) :
-    (ofTextbookUnder h hc).HoldsOn (R.NonRedundantUnder Rs') :=
+    (ofHoldsRestricted h hc).HoldsOn (R.NonRedundantUnder Rs') :=
   holdsOn_of_evalT hc fun dt htr hfu hn =>
-    (TraceFormula.evalT_restricted _ _ _ _ Rs ψ).mp
-      ((TextbookAttacker.holdsUnder_iff Rs hφ).mp h dt htr hfu) (hn.2.mono hin)
-
-/-- **A lemma proved over the normalized traces the restrictions `Rs` admit holds on the traces of
-a table under restrictions that contain them.** -/
-theorem ofHoldsUnderNormalized_holdsOnUnder {Rs : List (TraceFormula Sig)}
-    {ψ : TraceFormula Sig} (h : ψ.HoldsUnder registry Rs) (hc : (ψ.toNNF true).closed = true)
-    (R : RedundancyCriteria registry) {Rs' : List (TraceFormula Sig)}
-    (hin : TraceFormula.restrictionsIn Rs Rs' = true) :
-    (ofHoldsUnderNormalized h hc).HoldsOn (R.NonRedundantUnder Rs') :=
-  holdsOn_of_evalT hc fun _ htr hfu hn => h _ ⟨⟨htr, hfu⟩, hn.2.mono hin⟩
+    (TraceFormula.evalT_restricted _ _ _ _ Rs ψ).mp (h dt htr hfu) (hn.2.mono hin)
 
 /-- **A lemma proved over the admitted traces the criteria `R` keep holds on the traces of a table
 under restrictions that contain its own, for the same criteria.** -/

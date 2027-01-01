@@ -71,6 +71,79 @@ instance instDecidableEqGActionPattern (Sig : GActionSignature) :
     DecidableEq (GActionPattern Sig) :=
   inferInstance
 
+/-- `instDecidableEqGTermPattern`'s compiled code: the comparison at `TermMetaId`, specialized,
+borrowing the signature and the patterns. -/
+def patDecEq (TSig : @& GTermSignature) (p q : @& GTermPattern TSig) : Decidable (p = q) :=
+  GTerm.decEq p q
+
+@[csimp] theorem instDecidableEqGTermPattern_eq_patDecEq :
+    @instDecidableEqGTermPattern = @patDecEq := by
+  funext TSig p q; exact Subsingleton.elim _ _
+
+/-! The compiled code of `GTerm.eval` and `GTerm.metas` (`@[csimp]`): the same recursions, which
+borrow the term; `evalB` is specialized to the valuation at each call. -/
+
+mutual
+@[specialize] def GTerm.evalB {TSig : GTermSignature} {V W : Type} :
+    (t : @& GTerm TSig V) → (V → GTerm TSig W) → GTerm TSig W
+  | .metaVar x, σ => σ x
+  | .fresh n, _ => .fresh n
+  | .const s, _ => .const s
+  | .func f args, σ => .func f (GTerm.evalListB args σ)
+
+@[specialize] def GTerm.evalListB {TSig : GTermSignature} {V W : Type} :
+    (ts : @& List (GTerm TSig V)) → (V → GTerm TSig W) → List (GTerm TSig W)
+  | [], _ => []
+  | t :: ts, σ => GTerm.evalB t σ :: GTerm.evalListB ts σ
+end
+
+mutual
+theorem GTerm.evalB_eq {TSig : GTermSignature} {V W : Type} :
+    ∀ (t : GTerm TSig V) (σ : V → GTerm TSig W), GTerm.evalB t σ = t.eval σ
+  | .metaVar _, _ | .fresh _, _ | .const _, _ => rfl
+  | .func f args, σ => by rw [GTerm.evalB, GTerm.eval, GTerm.evalListB_eq]
+
+theorem GTerm.evalListB_eq {TSig : GTermSignature} {V W : Type} :
+    ∀ (ts : List (GTerm TSig V)) (σ : V → GTerm TSig W), GTerm.evalListB ts σ = GTerm.evalList ts σ
+  | [], _ => rfl
+  | t :: ts, σ => by rw [GTerm.evalListB, GTerm.evalList, GTerm.evalB_eq, GTerm.evalListB_eq]
+end
+
+@[csimp] theorem GTerm.eval_eq_evalB : @GTerm.eval = @GTerm.evalB := by
+  funext TSig V W t σ; exact (GTerm.evalB_eq t σ).symm
+
+@[csimp] theorem GTerm.evalList_eq_evalListB : @GTerm.evalList = @GTerm.evalListB := by
+  funext TSig V W ts σ; exact (GTerm.evalListB_eq ts σ).symm
+
+mutual
+def GTerm.metasB {TSig : GTermSignature} {V : Type} : (t : @& GTerm TSig V) → List V
+  | .metaVar x => [x]
+  | .fresh _ | .const _ => []
+  | .func _ args => GTerm.metasListB args
+
+def GTerm.metasListB {TSig : GTermSignature} {V : Type} : (ts : @& List (GTerm TSig V)) → List V
+  | [] => []
+  | t :: ts => GTerm.metasB t ++ GTerm.metasListB ts
+end
+
+mutual
+theorem GTerm.metasB_eq {TSig : GTermSignature} {V : Type} :
+    ∀ t : GTerm TSig V, GTerm.metasB t = t.metas
+  | .metaVar _ | .fresh _ | .const _ => rfl
+  | .func _ args => by rw [GTerm.metasB, GTerm.metas, GTerm.metasListB_eq]
+
+theorem GTerm.metasListB_eq {TSig : GTermSignature} {V : Type} :
+    ∀ ts : List (GTerm TSig V), GTerm.metasListB ts = GTerm.metasList ts
+  | [] => rfl
+  | t :: ts => by rw [GTerm.metasListB, GTerm.metasList, GTerm.metasB_eq, GTerm.metasListB_eq]
+end
+
+@[csimp] theorem GTerm.metas_eq_metasB : @GTerm.metas = @GTerm.metasB := by
+  funext TSig V t; exact (GTerm.metasB_eq t).symm
+
+@[csimp] theorem GTerm.metasList_eq_metasListB : @GTerm.metasList = @GTerm.metasListB := by
+  funext TSig V ts; exact (GTerm.metasListB_eq ts).symm
+
 end Tamalean.Engine
 
 namespace Tamalean.Spec
@@ -80,7 +153,7 @@ open Tamalean.Engine
 namespace GTerm
 
 /-- Substitute the variables by terms: `eval`, its arguments swapped. -/
-def subst {TSig : GTermSignature} {V W : Type} (σ : V → GTerm TSig W) (t : GTerm TSig V) :
+@[inline] def subst {TSig : GTermSignature} {V W : Type} (σ : V → GTerm TSig W) (t : GTerm TSig V) :
     GTerm TSig W :=
   t.eval σ
 
@@ -285,6 +358,70 @@ theorem eval_subst (σ : TermMetaId → GTermPattern TSig) :
       (p.subst σ).eval tv = p.eval (fun id => (σ id).eval tv) :=
   fun p tv => eval_eval σ tv p
 
+/-- A list a function maps to itself has each of its members fixed by it. -/
+theorem _root_.List.eq_of_map_eq_self {α : Type} {g : α → α} :
+    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
+  | [], _, c, hc => absurd hc List.not_mem_nil
+  | a :: cs, h, c, hc => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact h.1
+      · exact List.eq_of_map_eq_self h.2 c hc
+
+/-- A substitution that leaves every metavariable of a pattern alone leaves the pattern alone. -/
+theorem subst_eq_self_of {σ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => intro h; exact h id (by simp)
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and]
+      conv => rhs; rw [← List.map_id args]
+      exact List.map_congr_left fun a ha => ih a ha fun m hm =>
+        h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
+
+/-- A pattern a substitution leaves alone has each of its metavariables left alone. -/
+theorem metaVar_of_subst_eq_self {θ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, p.subst θ = p → ∀ m ∈ p.metas, θ m = .metaVar m := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro h m' hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      simpa using h
+  | fresh _ | const _ => intro _ m hm; simp at hm
+  | func f args ih =>
+      intro h m hm
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hm⟩ := hm
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
+      have h2 := congrArg (fun l => l[k]?) h
+      simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
+        Option.some.injEq] at h2
+      exact ih _ ha h2 m hm
+
+/-- The substitute of a metavariable of a pattern is in the substituted pattern. -/
+theorem mem_metas_subst_of_mem (σ : TermMetaId → GTermPattern TSig) {m x : TermMetaId} :
+    ∀ p : GTermPattern TSig, m ∈ p.metas → x ∈ (σ m).metas → x ∈ (p.subst σ).metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro hm hx
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      exact hx
+  | fresh _ | const _ => intro hm; simp at hm
+  | func f args ih =>
+      intro hm hx
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
+      exact ⟨_, ⟨a, ha, rfl⟩, ih a ha hma hx⟩
+
 -- ----------------------------------------------------------------------------
 -- Syntactic pattern replacement (equation-directed rewriting of observations)
 -- ----------------------------------------------------------------------------
@@ -482,6 +619,30 @@ variable [Destructors TSig] in
 
 end GTerm
 
+-- ----------------------------------------------------------------------------
+-- Sizes
+-- ----------------------------------------------------------------------------
+
+namespace GTerm
+
+variable {TSig : GTermSignature}
+
+/-- An argument is smaller than the application. -/
+theorem sizeOf_lt_of_mem_args {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
+    (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
+  have := List.sizeOf_lt_of_mem h
+  rw [GTerm.func.sizeOf_spec]
+  omega
+
+/-- No term is an application with itself as its first argument. -/
+theorem ne_func_left (f : TSig.FunSym) (t r : GTerm TSig) : t ≠ .func f [t, r] := by
+  intro h
+  have h1 := sizeOf_lt_of_mem_args (f := f) (a := t) (args := [t, r]) (by simp)
+  rw [← h] at h1
+  exact Nat.lt_irrefl _ h1
+
+end GTerm
+
 -- ============================================================================
 -- Fact patterns
 -- ============================================================================
@@ -489,6 +650,7 @@ end GTerm
 namespace GFact
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+@[specialize]
 def subst {Sig : GProtocolSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
     GFact Sig V → GFact Sig W
   | .In t => .In (t.subst σ)
@@ -601,6 +763,7 @@ end GFact
 namespace GAction
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+@[specialize]
 def subst {Sig : GActionSignature} {V W : Type} (σ : V → GTerm Sig.toGTermSignature W) :
     GAction Sig V → GAction Sig W
   | .Fresh t => .Fresh (t.subst σ)

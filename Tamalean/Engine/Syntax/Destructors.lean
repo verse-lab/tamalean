@@ -36,7 +36,10 @@ class Destructors (TSig : GTermSignature) where
 /- The compiler does not specialize code to a signature's destructors, as it does not to a
 registry's normalizer (`RegistryCarrier`): the search takes them as an argument, and the
 compiled engine is the code it runs.  Specialized, the functions of the search are compiled again
-where a model's search is evaluated, and a model's tactics spent their time in the compiler. -/
+where a model's search is evaluated, and a model's tactics spent their time in the compiler.
+A function with an instance argument is compiled as a template, whose body the compiler does not
+specialize, unless it is itself `@[nospecialize]`: the search's hot functions are, so that their
+loops are specialized and borrow what they read. -/
 attribute [nospecialize] Destructors
 
 /-- **No symbol is a destructor**: the destructors of a signature with no layer of destructor

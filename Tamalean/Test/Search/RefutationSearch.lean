@@ -31,7 +31,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
-from the interpreted search measured 14% slower on MinimalPSK), on the context, and the sort,
+from the interpreted search measured slower on MinimalPSK), on the context, and the sort,
 group and atom conflicts on its expansion (`readCtx`), which no reflected closer reads and Lean's
 automation closes (`sortConflict`, `groupConflict`, `atomConflict`), the reflected closer on a
 sorted application with a table (`variantSortClash`), and, on the context itself, whose nodes it

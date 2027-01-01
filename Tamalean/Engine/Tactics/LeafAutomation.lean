@@ -67,6 +67,8 @@ one criteria. -/
 structure Cache where
   /-- `T.argwise f`, per symbol. -/
   argwise : IO.Ref (Std.HashMap Expr Bool)
+  /-- Each symbol of a plan in normal form, one term per declaration (`Builder.symbol`). -/
+  symbols : IO.Ref (Std.HashMap Expr Expr)
   /-- The name of each rule, as a string literal (`none`: it does not evaluate to one). -/
   ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
   /-- The facts every leaf gets (`registryFacts`, `theoryFacts`), once computed: name,
@@ -84,7 +86,7 @@ structure Cache where
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
-  return { argwise := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
+  return { argwise := ← IO.mkRef {}, symbols := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
            facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], groupAttrs := ← IO.mkRef #[],
            groupFacts := ← IO.mkRef none, records := ← IO.mkRef {} }
 
@@ -178,6 +180,45 @@ private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
         ++ (← splitAnd b (mkApp3 (mkConst ``And.right) a b pf))
   | _ => return #[(ty, pf)]
 
+/-- The closed applications of constants in `e`: where a fact may name a symbol. -/
+private partial def symbolCandidates (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
+  let acc := if !e.hasLooseBVars && !e.hasFVar && e.getAppFn.isConst then acc.push e else acc
+  match e with
+  | .app f a => symbolCandidates a (symbolCandidates f acc)
+  | .lam _ t b _ | .forallE _ t b _ => symbolCandidates b (symbolCandidates t acc)
+  | .letE _ t v b _ => symbolCandidates b (symbolCandidates v (symbolCandidates t acc))
+  | .mdata _ b | .proj _ _ b => symbolCandidates b acc
+  | _ => acc
+
+/-- The symbols the theory's facts name, each equal to its `funSymbols` entry (as the leaves write
+it) and apart from the other entries (`hsym…`): the theories' lemma sets ask `g ≠ xr`. -/
+private def symbolFacts (sig : Expr) (facts : Array (Name × Expr × Expr)) :
+    MetaM (Array (Name × Expr × Expr)) := do
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let funSym := mkApp (mkConst ``GTermSignature.FunSym) tsig
+  let funs ← (← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)).mapM kernelNormalize
+  let mut named : Array (Expr × Expr) := #[]
+  for (_, ty, _) in facts do
+    for e in symbolCandidates ty do
+      if named.any (·.1 == e) then continue
+      if ← isDefEq (← inferType e) funSym then
+        let n ← kernelNormalize e
+        if let some c ← funs.findM? (isDefEq n ·) then named := named.push (e, c)
+  let mut out := #[]
+  for (e, c) in named do
+    unless e == c do
+      out := out.push (Name.mkSimple s!"hsym{out.size}", ← mkEq e c, ← mkEqRefl c)
+    for g in funs do
+      if g == c then continue
+      let ty := mkNot (← mkEq g e)
+      let inst ← synthInstance (mkApp (mkConst ``Decidable) ty)
+      if (← kernelWhnf (mkApp2 (mkConst ``Decidable.decide) ty inst)).isConstOf ``Bool.true then
+        out := out.push (Name.mkSimple s!"hsym{out.size}", ty,
+          mkApp3 (mkConst ``of_decide_eq_true) ty inst (mkApp2 (mkConst ``Eq.refl [Level.one])
+            (mkConst ``Bool) (mkConst ``Bool.true)))
+  return out
+
 /-- **The facts of the registry's theory**, when it has a lemma set for the leaf tactics (a
 `Leaf.LeafTheory` instance, which the frontend emits): its `fact`, one hypothesis `htheory…` per
 conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), the
@@ -195,6 +236,7 @@ def theoryFacts (sig registry : Expr) :
     mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.proof) sig D registry C inst
   let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
   let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
+  let facts := facts ++ (← symbolFacts sig facts)
   let names := fun (field : Name) => do
     let mut attrs := #[]
     for a in ← peelList (← kernelWhnf (mkApp5 (mkConst field) sig D registry C inst)) do
@@ -272,6 +314,14 @@ private def Builder.isArgwise (b : Builder) (f : Expr) : MetaM Bool := do
   b.cache.argwise.modify (·.insert f v)
   return v
 
+/-- The symbol `f` in normal form: a plan writes a theory's symbol by its declaration's constant
+and the model's by a literal declaration, which `grind` would not identify. -/
+private def Builder.symbol (b : Builder) (f : Expr) : MetaM Expr := do
+  if let some v := (← b.cache.symbols.get)[f]? then return v
+  let v ← kernelNormalize f
+  b.cache.symbols.modify (·.insert f v)
+  return v
+
 private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
   mkApp4 (mkConst ``GTheory.normTerm) b.sig b.inst b.theory t
 
@@ -294,6 +344,7 @@ private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := d
   | GTerm.fresh tsig _ n => pure (mkApp3 (mkConst ``GTerm.fresh) tsig groundE n)
   | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
   | GTerm.func tsig _ f args =>
+      let f ← b.symbol f
       let app := mkApp4 (mkConst ``GTerm.func) tsig groundE f (← bTerms b env tsig args)
       if ← b.isArgwise f then pure app else pure (b.normTerm app)
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
@@ -314,7 +365,7 @@ private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
   | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
   | GTerm.func tsig _ f args =>
       let as ← (← peelList args).mapM (bEval b)
-      pure (mkApp4 (mkConst ``GTerm.func) tsig groundE f
+      pure (mkApp4 (mkConst ``GTerm.func) tsig groundE (← b.symbol f)
         (← mkListLit (mkApp2 (mkConst ``GTerm) tsig groundE) as.toList))
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
 
@@ -919,8 +970,8 @@ and that check can cost more than `grind` and the kernel together: it decides th
 equalities of `grind`'s certificates by `Meta.whnf`, which unfolds the carrier's normal form at
 the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) whose base is
 `DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
-over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
-group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
+over `Leaf.opN` it proves made the check costly, through the Diffie–Hellman
+group's normal form; the kernel checks the whole theorem far faster. -/
 def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g

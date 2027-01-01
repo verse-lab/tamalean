@@ -11,17 +11,17 @@ import Tamalean.Metatheory.Normalized.NodeSound
 `certify` refutes a lemma `φ` from its seed, `Seed.seedOf φ` (`Tamalean/Engine/Search/Seed.lean`).
 This module proves that the seed means the lemma's negation: on every trace of the model, a
 closed `φ` is false exactly where some valuation realizes the seed (`seedOf_spec`).  So a
-refutation of the seed proves the lemma, over non-redundant traces
-(`holdsNonRedundant_of_seedOf`) and over every trace (`holds_of_seedOf`), which is how the tactic
-enters a goal (`enterSeed`); and a trace that realizes the seed violates the lemma, which is what
+refutation of the seed proves the lemma over non-redundant traces
+(`holdsNonRedundant_of_seedOf`), over every trace with no criteria, which is how the tactic enters
+a goal (`enterSeed`); and a trace that realizes the seed violates the lemma, which is what
 the statements about where `certify`'s search ends need (`Tamalean/Metatheory/Search/Completeness.lean`).
 
 The proof follows `seedOf`:
 
-* the formula as `simp` leaves the goal means the formula (`simpGoal_evalT`);
+* the simplified formula means the formula (`simpGoal_evalT`);
 * the formula is its prefix of universals over its body (`peelPrefix_spec`), which holds where the
   body holds at every value of the prefix's variables (`closeAll_evalT`);
-* a formula with its variables renamed, as the reflection reads it back, means the formula, where
+* a formula with its variables renamed means the formula, where
   the valuations agree at the free variables up to normal forms (`reflectFormula_evalT`);
 * the antecedent's time equations, solved by substitution, hold where the substitution keeps the
   time points' values (`solveTimeEqs_sound`), and the slots cover every time point a conjunct or
@@ -154,7 +154,7 @@ theorem lookup_cons_ne {α β : Type} [DecidableEq α] {x y : α} (b : β) (l : 
     (h : y ≠ x) : ((x, b) :: l).lookup y = l.lookup y := by
   rw [List.lookup, show (y == x) = false from beq_false_of_ne h]
 
-/-- **A formula with its variables renamed, as the reflection reads it back, means the formula**,
+/-- **A formula with its variables renamed means the formula**,
 where the renaming gives each free message variable a pattern with the normal form of its value,
 whose metas are below `m`, and each free time point a slot below `n` with its value. -/
 theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : TraceFormula Sig) :
@@ -239,7 +239,7 @@ theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : T
         | exact forall_congr' key
         | exact exists_congr key
 
-/-! ## The goal as `simp` leaves it -/
+/-! ## The simplified formula -/
 
 theorem andGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (a b : TraceFormula Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -253,7 +253,7 @@ theorem impGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (a b : TraceFo
   unfold impGoal
   split <;> simp [TraceFormula.evalT]
 
-/-- **The formula as `simp` leaves the goal means the formula.** -/
+/-- **The simplified formula means the formula.** -/
 theorem simpGoal_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : TraceFormula Sig) :
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation),
       (simpGoal ψ).evalT T dt tv iv ↔ ψ.evalT T dt tv iv := by
@@ -300,7 +300,7 @@ theorem freeTimes_impGoal (a b : TraceFormula Sig) :
     ∀ i ∈ freeTimes (impGoal a b), i ∈ freeTimes a ∨ i ∈ freeTimes b := by
   unfold impGoal; split <;> simp_all [freeTimes]
 
-/-- The formula as `simp` leaves the goal has no free message variable the formula has not. -/
+/-- The simplified formula has no free message variable the formula has not. -/
 theorem freeMetas_simpGoal (ψ : TraceFormula Sig) :
     ∀ x ∈ freeMetas (simpGoal ψ), x ∈ freeMetas ψ := by
   induction ψ with
@@ -329,7 +329,7 @@ theorem freeMetas_simpGoal (ψ : TraceFormula Sig) :
       exact ⟨ih x hx.1, hx.2⟩
   | allT i b ih | exT i b ih => intro x hx; exact ih x hx
 
-/-- The formula as `simp` leaves the goal has no free time point the formula has not. -/
+/-- The simplified formula has no free time point the formula has not. -/
 theorem freeTimes_simpGoal (ψ : TraceFormula Sig) :
     ∀ i ∈ freeTimes (simpGoal ψ), i ∈ freeTimes ψ := by
   induction ψ with
@@ -1025,7 +1025,7 @@ theorem violates_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier regis
   (seedOf_spec hc htr).mpr h
 
 /-- **A refutation of the seed proves a closed lemma over the traces the criteria `R` keep**: how
-`certify` enters a goal over non-redundant traces (`enterSeed`). -/
+every tactic enters a goal (`enterSeed`). -/
 theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true)
@@ -1035,14 +1035,57 @@ theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarr
   TraceFormula.HoldsNonRedundant.intro fun dt htr hfu hn =>
     Classical.byContradiction fun hne => h dt htr hfu hn ((seedOf_spec hc htr).mp hne)
 
-/-- **A refutation of the seed proves a closed lemma over every trace**: how `certify_all_traces`
-enters a goal (`enterSeed`). -/
-theorem holds_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {φ : TraceFormula Sig}
-    (hc : (φ.toNNF true).closed = true)
-    (h : ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
-      CtxRealized registry dt (seedOf φ) → False) :
-    φ.Holds registry := fun dt htr hfu =>
-  Classical.byContradiction fun hne => h dt htr hfu ((seedOf_spec hc htr).mp hne)
+/-! ## The lemmas seeded in front of the seed -/
+
+/-- A free slot of a formula with its variables renamed is the renaming of a free slot of the
+formula. -/
+theorem mem_freeTimeMetas_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ (φ : NNFFormula Sig) (s : TimeMetaId), s ∈ (φ.mapVars f g).freeTimeMetas →
+      ∃ t ∈ φ.freeTimeMetas, s = g t
+  | .tt, _, h | .ff, _, h => by simp [NNFFormula.mapVars, NNFFormula.freeTimeMetas] at h
+  | .atom _ a, s, h => by
+      cases a <;>
+        simp only [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.freeTimeMetas,
+          FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
+          or_false] at h ⊢ <;>
+        aesop
+  | .and a b, s, h | .or a b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      rcases h with h | h
+      · obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g a s h
+        exact ⟨t, .inl ht, rfl⟩
+      · obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g b s h
+        exact ⟨t, .inr ht, rfl⟩
+  | .allM _ _ b, s, h | .exM _ _ b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_mapVars f g b s h
+  | .allT i b, s, h | .exT i b, s, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, List.mem_filter,
+        decide_eq_true_eq] at h ⊢
+      obtain ⟨t, ht, rfl⟩ := mem_freeTimeMetas_mapVars f g b _ h.1
+      exact ⟨t, ⟨ht, fun hti => h.2 (hti ▸ rfl)⟩, rfl⟩
+
+/-- **The lemmas seeded into a context are formulas in front of it**, each a reused lemma with its
+variables moved up. -/
+theorem seedLemmas_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
+    ∀ (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig), ∃ X,
+      seedLemmas lemmas ctx = X ++ ctx ∧
+        ∀ c ∈ X, ∃ L ∈ lemmas, ∃ a b, c = .formula (L.seeded a b)
+  | [], ctx => ⟨[], rfl, by simp⟩
+  | L :: lemmas, ctx => by
+      unfold seedLemmas
+      rw [List.foldl_cons]
+      split
+      · obtain ⟨X, hX, hXm⟩ := seedLemmas_eq lemmas ctx
+        exact ⟨X, hX, fun c hc => let ⟨L', hL', h⟩ := hXm c hc;
+          ⟨L', List.mem_cons_of_mem _ hL', h⟩⟩
+      · obtain ⟨X, hX, hXm⟩ := seedLemmas_eq lemmas
+          (.formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx)) :: ctx)
+        refine ⟨X ++ [.formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx))], ?_, fun c hc => ?_⟩
+        · exact hX.trans (by simp)
+        · rcases List.mem_append.mp hc with hc | hc
+          · obtain ⟨L', hL', h⟩ := hXm c hc
+            exact ⟨L', List.mem_cons_of_mem _ hL', h⟩
+          · exact ⟨L, List.mem_cons_self, _, _, List.mem_singleton.mp hc⟩
 
 end Tamalean.Metatheory.Refutation.Seed

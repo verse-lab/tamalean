@@ -1,11 +1,10 @@
 module
 
 public import Tamalean.Metatheory.Search.Invariants
-public import Tamalean.Metatheory.Search.Invariant.NoLast
 public import Tamalean.Metatheory.Search.Invariant.Solved
 import Tamalean.Metatheory.Proof.Checker.RenameSound
 import Tamalean.Metatheory.Search.Invariant.Decompositions
-import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.GuardSim
 import Tamalean.Metatheory.Search.CaseParts
 import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
 import Tamalean.Metatheory.Search.NormalHeads
@@ -251,22 +250,17 @@ theorem renameAt_mem_premiseImport (hg0 : g.goal = [.node s₀ (Node.ofSubst lr 
     (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig} (hc : c ∈ leaf)
     (hs : c.isSolved = false := by rfl) :
     g.renameAt next u c ∈ (Piece.imported g next u leaf).denote registry ++ ctx := by
-  have hs' : (g.renameAt next u c).isSolved = false := by
-    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
-  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
-  · exact List.mem_append_left _
-      (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin, hs']; rfl⟩)
-  · rw [hg0] at hin
-    simp only [List.map_cons, List.map_nil, List.contains_cons, List.contains_nil, Bool.or_false,
-      beq_iff_eq] at hin
-    exact List.mem_append_right _ (hin ▸ renameAt_premiseGoal_mem hg0 hgoalAt)
+  by_cases hin : c ∈ g.goal
+  · rw [hg0, List.mem_singleton] at hin
+    subst hin
+    exact List.mem_append_right _ (renameAt_premiseGoal_mem hg0 hgoalAt)
+  · exact List.mem_append_left _ (GraphSource.mem_kept_map _ hc hin hs)
 
 /-- **A constraint of the case is a constraint of the leaf, renamed.** -/
 theorem mem_premiseImport {d : Constraint Sig}
     (hd : d ∈ (Piece.imported g next u leaf).denote registry) :
     ∃ c ∈ leaf, g.renameAt next u c = d := by
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
-  exact ⟨c, hc, rfl⟩
+  exact GraphSource.exists_of_mem_kept_map hd
 
 /-- **A constraint of the goal's body**: a side condition of the node, or an action of it
 observed at its slot. -/
@@ -324,9 +318,9 @@ structure PremiseUse (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   goal : g.goal = [.node s₀ (Node.ofSubst lr .metaVar)]
   /-- The goal occurs in the context at the use. -/
   goalAt : g.goalAt registry ctx u = true
-  /-- The renaming at the use means what it says for every constraint of the leaf but the
-  goal's own. -/
-  safe : ∀ c ∈ leaf, (g.goal.contains c || c.renameSafe registry.theory
+  /-- The renaming at the use means what it says for every constraint the case adds
+  (`GraphSource.kept`). -/
+  safe : ∀ c ∈ g.kept leaf, (g.goal.contains c || c.renameSafe registry.theory
     (useSubst u.termOf (goalMetas g.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) (knownMetasAt g.goal ctx u.termOf)) = true
   /-- The use's patterns pass the shape tests of the scope. -/
@@ -569,9 +563,10 @@ theorem normalConditions
     NormalConditions registry.theory ((Piece.imported g next u leaf).denote registry ++ ctx) := by
   intro d hd
   rcases List.mem_append.mp hd with hd | hd
-  · obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
+  · obtain ⟨c, hck, rfl⟩ := List.mem_map.mp hd
+    have hc := GraphSource.mem_of_mem_kept hck
     have h₀ := hL c (List.mem_append_left _ hc)
-    have hs := h.safe c hc
+    have hs := h.safe c hck
     have hknown : knownMetasAt g.goal ctx u.termOf = [] := by
       rw [h.goal]
       simp [knownMetasAt, irreducibles]
@@ -659,12 +654,13 @@ theorem ofFormulas {ok : NNFFormula Sig → Bool} {hatom : ∀ b a, ok (.atom b 
       ((Piece.imported g next u leaf).denote registry ++ ctx) := by
   intro d hd φ hφ
   rcases List.mem_append.mp hd with hd | hd
-  · obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
+  · obtain ⟨c, hck, rfl⟩ := List.mem_map.mp hd
+    have hc := GraphSource.mem_of_mem_kept hck
     cases c with
     | formula ψ =>
         simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hφ
         subst hφ
-        have hs := h.safe _ hc
+        have hs := h.safe _ hck
         rw [show g.goal.contains (.formula ψ) = false by rw [h.goal]; simp, Bool.false_or] at hs
         simp only [Constraint.renameSafe] at hs
         exact hsubst hs (hL _ (List.mem_append_left _ hc) ψ rfl)
@@ -751,7 +747,8 @@ theorem PremiseImported.invariant {registry : GRuleRegistry Sig} [RegistryCarrie
   have hU : PremiseUse registry g next ctx u leaf s₀ lr :=
     { goal := hg0
       goalAt := happ.1.1
-      safe := fun c hc => List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) c hc
+      safe := fun c hc => by
+        rw [GraphSource.renameSafe_of_casesSafe happ.2 hleaf hc, Bool.or_true]
       passes := useAtPremise?_passes hctx.shape hn hu }
   have hL := hP.keeps u ctx cs hcs leaf hleaf
   rw [premiseBody_eq hg0] at hL
@@ -804,13 +801,13 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the statements take of the contexts the checker reaches
 
-Three conclusions of the generic theorem on the contexts the checker reaches (`Reached.holdsP`),
+Two conclusions of the generic theorem on the contexts the checker reaches (`Reached.holdsP`),
 each stated for any carrier: the proofs give them where the tables of variants have their laws
 (`TableLaws`), which the carrier's certificate holds (`CarrierCertificate.tables`), for every
 carrier, the checker writing what it adds in normal form (`Invariant.respells`):
-`Reached.invariantInScope`, `Reached.noLast`, `Reached.holds_seed_withoutLast`.  Every proof of
-the completeness statements reads them through the certificate (`CarrierCertificate.invariant`,
-`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`).  Each admits premise sources
+`Reached.invariantInScope`, `Reached.holds_seed_withoutLast`.  Every proof of the completeness
+statements reads them through the certificate (`CarrierCertificate.invariant`,
+`CarrierCertificate.seedRealized`).  Each admits premise sources
 beside action sources. -/
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, on a
@@ -824,14 +821,6 @@ def InvariantOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     registry.sidesOnVariablesB = true → E.kuLogged = true →
     (∀ g ∈ D.graphSources, g.InScope registry) → Invariant registry ctx₀ →
     @Reached Sig _ registry _ E D ctx₀ ctx → Invariant registry ctx
-
-/-- **Every context the checker reaches from a seed without a last position has none**, where
-the cases of the data's graph sources have none: the conclusion of `Reached.noLast`, for any
-carrier. -/
-def NoLastOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
-  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ g ∈ D.graphSources, g.CasesNoLast) →
-    NoLast ctx₀ → @Reached Sig _ registry _ E D ctx₀ ctx → NoLast ctx
 
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**: the conclusion of `Reached.holds_seed_withoutLast`, for any
@@ -861,12 +850,6 @@ theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig} [RegistryCar
     (ht : TableLaws registry) : InvariantOnReached registry :=
   fun E _ _ _ hrules ha hsv hku hD hseed h =>
     @Reached.invariantInScope Sig _ registry _ E _ _ _ ht hrules ha hsv hku hD hseed h
-
-/-- **Where the tables of variants have their laws, no context the checker reaches from a seed
-without a last position has one** (`Reached.noLast`), over every carrier. -/
-theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (ht : TableLaws registry) : NoLastOnReached registry :=
-  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig _ registry _ E _ _ _ ht hsrc h₀ h
 
 /-! ## A table of premise goals of the scope -/
 
@@ -1109,28 +1092,6 @@ theorem PremiseTableScope.premiseKeepsInvariant (ht : PremiseTableScope registry
     (fun g hg => by rw [ht.noSources] at hg; nomatch hg) ?_ hr
   rw [hgoal, hrest]
   exact Invariant.premiseSeed hrules hsv hlr hku hfol s
-
-/-- **The cases of an entry of a table of premise goals of the scope have no last position**: its
-leaves with the goal's body behind them are contexts the checker reaches from the goal with its
-body, which has none, where no context the checker reaches from a seed without one has one
-(`NoLastOnReached`, the carrier's certificate). -/
-theorem PremiseTableScope.casesNoLast (ht : PremiseTableScope registry D table)
-    (hnl : NoLastOnReached registry) {e : SourceEntry Sig} (he : e ∈ table) :
-    (e.toGraphSource e.premise?).CasesNoLast := by
-  obtain ⟨hs, -, -, hd, -, hchk, s, lr, hgoal, -, -, -⟩ :=
-    SourceEntry.premiseScopeB_spec (ht.entries e he)
-  intro u ctx cs hcs leaf hl
-  have hl : leaf ∈ e.cases := by
-    simp only [SourceEntry.toGraphSource] at hcs
-    split at hcs
-    · exact (Option.some.inj hcs) ▸ hl
-    · cases hcs
-  have hr := checkLeafPlan_reached hd hchk (leaf ++ e.premiseBody)
-    (List.mem_map_of_mem (f := (· ++ e.premiseBody)) (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
-  have h₀ : NoLast (e.goal ++ e.premiseBody) := fun t ht' => by
-    simp [hgoal, SourceEntry.premiseBody, premiseRest, Constraint.observed] at ht'
-  exact fun t ht' => hnl _ (fun g hg => by rw [ht.noSources] at hg; nomatch hg) h₀ hr t
-    (List.mem_append_left _ ht')
 
 end PremiseTableScope
 

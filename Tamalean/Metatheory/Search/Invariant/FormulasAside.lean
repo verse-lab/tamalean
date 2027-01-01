@@ -139,10 +139,6 @@ theorem LocalInv.ReadsNoFormula.and {I J : LocalInv Sig} (hI : I.ReadsNoFormula)
     (hJ : J.ReadsNoFormula) : (I.and J).ReadsNoFormula :=
   fun h hk => ⟨hI h.1 hk, hJ h.2 hk⟩
 
-theorem LocalInv.ReadsNoFormula.onlyIf {I : LocalInv Sig} {p : Prop} (hI : I.ReadsNoFormula) :
-    (I.onlyIf p).ReadsNoFormula :=
-  fun h hk hp => hI (h hp) hk
-
 /-- An invariant of nodes reads no formula where its property of a node reads none. -/
 theorem LocalInv.readsNoFormula_ofNodes {P : Ctx Sig → TimeMetaId → Node Sig → Prop}
     {mono : ∀ {C C' : Ctx Sig} {s : TimeMetaId} {n : Node Sig}, P C s n → C ⊆ C' → P C' s n}

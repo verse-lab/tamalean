@@ -19,8 +19,9 @@ every other hypothesis decided by the kernel or one of the model's declarations,
 
 **The carrier and its residual cases.**  The carrier has WireGuard's shape: Tamarin's
 Diffie–Hellman theory, a layer of destructor equations (`extract`, the five `exᵢ`, implicit
-pairing's two) and one ground equation, `verify(sign(m, k), pk(k)) = true`.  The residual cases of
-the gaps that it reaches are WireGuard's:
+pairing's two) and one ground equation, `verify(sign(m, k), pk(k)) = true`.  The leaves and
+counterexamples below the cases are in `CompletenessCarrier.lean`, over this carrier.  The residual
+cases of the gaps that it reaches are WireGuard's:
 
 * `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
@@ -29,11 +30,11 @@ the gaps that it reaches are WireGuard's:
   search solves for a metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root
   (`?0·?0 = ~1·~1`), that the counting closers refute (`?0·?0 = ~1`), where the search splits a
   sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh), or where
-  it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`) (below);
+  it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`);
   `ground`, the
   cases the moves and closers at `verify` and `true`
   leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
-  `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
+  `?0 = <?1, exp(?0, ?3)>`; `sorted` and `coveredModulo`, through the residual cases of
   `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `coefficients`, only where the search has no linear move on the equation,
@@ -43,8 +44,8 @@ the gaps that it reaches are WireGuard's:
   leaves only its own cases (`reducibleResidual_substituted`), and their `unnormal` case does not
   occur, since every argument pattern of the model's tables is at heads that renaming keeps
   (`tablesHeadsKept`);
-* `trace`: every case of `TraceResidual`, since the carrier lacks the construction's facts
-  (below), with Diffie–Hellman's deconstruction rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
+* `trace`: every case of `TraceResidual`, since the carrier lacks the construction's facts,
+  with Diffie–Hellman's deconstruction rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
   `d_mult_1` and `d_inv_0` in the case of deconstruction before construction, which is left only
   at a `KU` of a fresh name after its `KD` from a step that is no `coerce`.
 
@@ -79,36 +80,6 @@ theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate re
     heads := registry_tableHeads
     tabled := registry_tableHeadsTabled }
 
-/-! ## What the carrier lacks: the facts the proofs of the gaps read on a structural carrier -/
-
-/-- The term `exp('g', ~0)`. -/
-def gx : protocolSig.GTerm := .func .exp [.const "g", .fresh 0]
-
-/-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`): normalization does not
-commute with `exp`, as `exp(exp('g', ~0), one)` normalizes to `exp('g', ~0)`.  So a leaf that
-fails only the trace check is a residual case of `CarrierGaps.trace` at each criterion the trace
-read off it fails (`TraceResidual`). -/
-example : ¬ SolvedForm.TermFacts registry := fun h => by
-  have := h.constructorsNormal .exp rfl [gx, .func .one []]
-  revert this
-  decide +kernel
-
-/-- The carrier is argument-wise neither at Diffie–Hellman's heads nor at the ground equation's;
-it is at the free constructors. -/
-example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .verify, .«true»].all
-      (registry.theory.argwise · = false) = true ∧
-    [Fun.sign, .pk, .format].all (registry.theory.argwise · = true) = true := by
-  decide +kernel
-
-/-- Diffie–Hellman's own deconstruction rules fail deconstruction before construction's check of
-one rule (`DeconstructionFirst.ruleOkB`), as on WireGuard, which the completeness statements do
-not read.  The case `TraceResidual.deconstructionFirst` is a construction instead, whose
-application normalizes to a fresh name the attacker has as `KD` (`Witness.nameCollapsePairB`):
-`ku_exp` of `exp(~n, c)` and `inv(c)`. -/
-example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
-    (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
-  decide +kernel
-
 /-! ## The equations and sort conditions the gaps name -/
 
 /-- **The carrier has what the progress cases at the ground equation's heads read**
@@ -118,7 +89,7 @@ theorem groundHeads : GroundHeads registry.theory groundRules
   have hB : (fun f => !(Theories.DHGroup.rtheory theorySymbols :
       RTheory protocolSig.toGTermSignature).isOpaque f) =
       fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
-    funext fun f => by cases f <;> decide +kernel
+    funext (GTermSignature.forall_of_funSymbols (by decide +kernel))
   exact hB ▸ registry_groundHeads
 
 /-- **Every argument pattern of the cases of the model's tables is at heads where the carrier keeps
@@ -150,393 +121,6 @@ theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual 
       obtain ⟨c, hc, hs⟩ := h.sortResidual_of_headsKept tablesHeadsKept
       exact .inr (.inr ⟨c, Ctx.mem_expand_of_mem hc rfl, hs⟩)
 
-/-- The pattern `verify(<?0, ?3>, ?4)`. -/
-def verifyPair : protocolSig.GTermPattern :=
-  .func .verify [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩], .metaVar ⟨4⟩]
-
-/-- The context `irreducible R`, `?0 = R`. -/
-def occursLeaf (R : protocolSig.GTermPattern) : Ctx protocolSig :=
-  [.irreducible R, .eqTerm (.metaVar ⟨0⟩) R]
-
-/-- **The occurs check on the model** (`GroundResidual.occursUnmarked`): in
-`?0 = verify(<?0, ?3>, ?4)` with the application irreducible the occurs check that looks inside
-marked applications closes the leaf (`occursClash`). -/
-example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) verifyPair = false ∧
-    (irreducibleCover registry.theory (irreducibles (occursLeaf verifyPair))
-      (resolvedIn registry (occursLeaf verifyPair)) verifyPair).isSome = true ∧
-    occursClash registry (readCtx (occursLeaf verifyPair)) = true := by
-  decide +kernel
-
-/-- The pattern `exp(?0, ?3)`. -/
-def expArg : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩]
-
-/-- The pattern `<?1, exp(?0, ?3)>`. -/
-def pairExp : protocolSig.GTermPattern :=
-  .func .pair [.metaVar ⟨1⟩, expArg]
-
-/-- The context `?0 = <?1, exp(?0, ?3)>`. -/
-def pairExpLeaf : Ctx protocolSig :=
-  [.eqTerm (.metaVar ⟨0⟩) pairExp]
-
-/-- **`?0 = <?1, exp(?0, ?3)>` is no residual case at the ground heads**
-(`GroundResidual.occursUnmarked`).  Its normal-form conditions are as the search writes them in
-every leaf it reaches (`NormalConditions`, kept by `Invariant.normalConditions`): it has none.
-The occurs check follows `?0` below the pair, at which the carrier is argument-wise, and stops at
-`exp(?0, ?3)`, which is neither argument-wise nor marked (`occursSplitTargets`), so the closer
-does not fire (`occursClash`); each of `exp`'s five cases names something new
-(`variantCaseNews`). -/
-example : NormalConditions registry.theory pairExpLeaf ∧
-    occursClash registry (readCtx pairExpLeaf) = false ∧
-    occursSplitTargets registry.theory.argwise
-      ((irreducibleApps (readCtx pairExpLeaf)).map (resolvedIn registry pairExpLeaf)) ⟨0⟩
-      pairExp = [expArg] ∧
-    (variantsOf registry.theory .exp 2).any (fun V =>
-      V.cases.all (variantCaseNews registry.theory .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩])) = true := by
-  refine ⟨fun c hc => ?_, by decide +kernel⟩
-  simp only [pairExpLeaf, List.mem_singleton] at hc
-  subst hc
-  rfl
-
-/-- **So the leaf has a move** (`acceptedMoves`): the search proposes the split of `exp(?0, ?3)`
-where it stands (`occursSplit_mem_variantEquationMoves`) and accepts it (`searchAccept`,
-`acceptedMoves_ne_nil_of_variantEquation`). -/
-example : acceptedMoves registry {} pairExpLeaf {} ≠ [] := by
-  have hacc : (searchAccept registry {} (Supply.ofCtx pairExpLeaf) pairExpLeaf
-      (.variants expArg expArg)).isSome = true := by
-    decide +kernel
-  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
-  refine acceptedMoves_ne_nil_of_variantEquation (occursSplit_mem_variantEquationMoves (x := ⟨0⟩)
-    (R := pairExp) (g := .exp) (as := [.metaVar ⟨0⟩, .metaVar ⟨3⟩]) ?_ ?_ ?_ ?_ ?_ rfl ?_ ?_
-    (fun _ h => by cases h) ?_) hm
-  all_goals decide +kernel
-
-/-- The context `?0 = <?1, inv(?0)>`. -/
-def pairInvLeaf : Ctx protocolSig :=
-  [.eqTerm (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .func .inv [.metaVar ⟨0⟩]])]
-
-/-- **What is left of `GroundResidual.occursUnmarked`: a head without a table on the way.**  In
-`?0 = <?1, inv(?0)>`, whose normal-form conditions are as the search writes them (it has none),
-the occurs check stops at `inv(?0)`, which is neither argument-wise nor marked, and `inv` has no
-table at arity one, so the search has no split there (`variantEquationMoves`); the leaf has no
-move. -/
-example : NormalConditions registry.theory pairInvLeaf ∧
-    occursClash registry (readCtx pairInvLeaf) = false ∧
-    (variantsOf registry.theory .inv 1).isNone = true ∧
-    (variantEquationMoves registry pairInvLeaf {}).isEmpty = true := by
-  refine ⟨fun c hc => ?_, by decide +kernel⟩
-  simp only [pairInvLeaf, List.mem_singleton] at hc
-  subst hc
-  rfl
-
-/-- The pattern `exp(?0, ?1)`. -/
-def exp01 : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
-
-/-- The pattern `exp(?2, ?3)`. -/
-def exp23 : protocolSig.GTermPattern :=
-  .func .exp [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
-
-/-- The context with `exp(?0, ?1)` and `exp(?2, ?3)` irreducible and `exp(?0, ?1) = exp(?2, ?3)`:
-the case of the two splits of the equation by the variants of its sides that keeps both
-applications. -/
-def markedLeaf : Ctx protocolSig :=
-  [.irreducible exp01, .irreducible exp23, .eqTerm exp01 exp23]
-
-/-- **Two exponentiations the leaf marks irreducible are no residual case at Diffie–Hellman's
-heads** (`BaseEquation.step`).  The equation fails, the checker does not decompose it, as the
-carrier is not argument-wise at `exp`, and the closers leave the leaf open (so the heads do not
-clash, `leafCloses_of_headsClash`): the gap named it before.  But each side is an application the
-leaf marks irreducible, read against the other (`MarkedSide`). -/
-example : equated registry (ctxDefs registry.theory (readCtx markedLeaf))
-      ((ctxDefs registry.theory (readCtx markedLeaf)).length + 1) exp01 exp23 = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx markedLeaf) markedLeaf exp01 exp23 =
-      none ∧
-    leafCloses registry markedLeaf = false ∧
-    MarkedSide registry markedLeaf exp01 exp23 :=
-  ⟨by decide +kernel, by decide +kernel, by decide +kernel, Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-    by decide +kernel, by decide +kernel, by decide +kernel,
-    .inr (.inr ⟨Fun.exp, [.metaVar ⟨2⟩, .metaVar ⟨3⟩], by decide +kernel, by decide +kernel⟩)⟩
-
-/-- **So the leaf has a move** (`acceptedMoves`): the search proposes the decomposition of the two
-applications (`irreducibleEq_mem_variantEquationMoves`) and accepts it (`searchAccept`). -/
-example : acceptedMoves registry {} markedLeaf {} ≠ [] := by
-  have hacc : (searchAccept registry {} (Supply.ofCtx markedLeaf) markedLeaf
-      (.irreducibleEq exp01 exp23 exp01 exp23)).isSome = true := by
-    decide +kernel
-  have htab : (variantsOf registry.theory .exp 2).isSome = true := by decide +kernel
-  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
-  refine acceptedMoves_ne_nil_of_variantEquation (irreducibleEq_mem_variantEquationMoves
-    (f := Fun.exp) (is := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (js := [.metaVar ⟨2⟩, .metaVar ⟨3⟩])
-    ?_ ?_ (fun h => by simp [variantsOf, h] at htab) ?_ ?_ rfl) hm
-  all_goals decide +kernel
-
-/-- The pattern `<?2, ?3>`. -/
-def pair23 : protocolSig.GTermPattern :=
-  .func .pair [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
-
-/-- The context with `exp(?0, ?1)` irreducible and `exp(?0, ?1) = <?2, ?3>`. -/
-def markedPairLeaf : Ctx protocolSig :=
-  [.irreducible exp01, .eqTerm exp01 pair23]
-
-/-- **An exponentiation the leaf marks irreducible against a pair is no residual case at
-the Diffie–Hellman heads either**: the heads do not clash as `sortedClash` reads them, since
-`exp(?0, ?1)` may normalize to a pair (`?1 = one`), so the gap named it before; but the leaf marks
-it irreducible, which the closer of irreducible applications reads (`MarkedSide`,
-`irreducibleClash`). -/
-example : mayBeHeaded registry.theory [] .pair exp01 = true ∧
-    MarkedSide registry markedPairLeaf exp01 pair23 ∧
-    leafCloses registry markedPairLeaf = true := by
-  have hpair : registry.theory.argwise .pair = true := by decide +kernel
-  exact ⟨by decide +kernel, ⟨Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide +kernel,
-    by decide +kernel, by decide +kernel, .inl fun _ => by simp [mayBeHeaded, pair23, hpair]⟩,
-    by decide +kernel⟩
-
-/-- The pattern `exp('g', ?0)`. -/
-def expG0 : protocolSig.GTermPattern :=
-  .func .exp [.const "g", .metaVar ⟨0⟩]
-
-/-- **A metavariable inside an exponentiation the leaf marks irreducible is no residual case at
-the Diffie–Hellman heads** (`BaseEquation.occurs`): in `?0 = exp('g', ?0)` with the application
-irreducible, `?0` is below `exp`, at which the carrier is not argument-wise, so the occurs check
-below argument-wise heads only does not fire (`occursPair`), but the one that looks inside marked
-applications closes the leaf (`occursClash`, `leafCloses_of_occursPairIn`). -/
-example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false ∧
-    occursClash registry (readCtx (occursLeaf expG0)) = true := by
-  decide +kernel
-
-/-- The exponents' group: `mult`, `inv`, `one`. -/
-def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨.mult, some .inv, .one⟩
-
-/-- The carrier records one group, the exponents'. -/
-theorem groups_eq : registry.theory.groups = [exponents] := rfl
-
-/-- The pattern `?0·~1`. -/
-def mult0f1 : protocolSig.GTermPattern :=
-  .func .mult [.metaVar ⟨0⟩, .fresh 1]
-
-/-- The context with `?0·~1 = ~2`. -/
-def solveLeaf : Ctx protocolSig :=
-  [.eqTerm mult0f1 (.fresh 2)]
-
-/-- **An equation in the exponents with a metavariable of coefficient `1` is no residual case at
-Diffie–Hellman's heads** (`BaseEquation.step`).  `?0·~1 = ~2` fails, the checker does not
-decompose it, as the carrier is not argument-wise at `mult`, and the closers leave the leaf open
-(so the heads do not clash): the gap named it before.  But the search's moves in the group do not
-leave it (`GroupLeft`): `?0` cancels from the normal form of `?0·~2·(?0·~1)⁻¹`. -/
-example : equated registry (ctxDefs registry.theory (readCtx solveLeaf))
-      ((ctxDefs registry.theory (readCtx solveLeaf)).length + 1) mult0f1 (.fresh 2) = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx solveLeaf) solveLeaf mult0f1 (.fresh 2) =
-      none ∧
-    leafCloses registry solveLeaf = false ∧
-    ¬ GroupLeft registry solveLeaf {} mult0f1 (.fresh 2) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
-    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
-    (by decide +kernel) (by decide +kernel)
-  revert this
-  decide +kernel
-
-/-- **So the leaf has a move**: the search's solution for `?0` (`groupSolveMove?`, the solution
-`?0 = ~2·~1⁻¹`). -/
-example : acceptedMoves registry {} solveLeaf {} ≠ [] := by
-  intro h
-  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
-  have hs : (groupSolveMove? registry solveLeaf (Supply.ofCtx solveLeaf)).isSome = true := by
-    decide +kernel
-  rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
-  cases hs
-
-/-- The pattern `?0·?0`. -/
-def mult00 : protocolSig.GTermPattern :=
-  .func .mult [.metaVar ⟨0⟩, .metaVar ⟨0⟩]
-
-/-- The pattern `~1·~1`. -/
-def multf1f1 : protocolSig.GTermPattern :=
-  .func .mult [.fresh 1, .fresh 1]
-
-/-- The context with `?0·?0 = ~1·~1`. -/
-def rootLeaf : Ctx protocolSig :=
-  [.eqTerm mult00 multf1f1]
-
-/-- **Nor is an equation whose linear move is a root**: in `?0·?0 = ~1·~1`, no metavariable has
-coefficient `1` or `-1`, but `?0`'s, `2`, divides `~1`'s, and the exponents' group is torsion-free,
-so the search has the root `?0 = ~1` (`linearMove`); the gap named the equation before. -/
-example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
-      ((ctxDefs registry.theory (readCtx rootLeaf)).length + 1) mult00 multf1f1 = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx rootLeaf) rootLeaf mult00 multf1f1 =
-      none ∧
-    leafCloses registry rootLeaf = false ∧
-    ¬ GroupLeft registry rootLeaf {} mult00 multf1f1 := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
-    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
-    (by decide +kernel)
-  revert this
-  decide +kernel
-
-/-- **So the leaf has a move**: the root, among the linear moves and namings (`nameTermMove?`). -/
-example : acceptedMoves registry {} rootLeaf {} ≠ [] := by
-  intro h
-  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
-  have hs : (nameTermMove? registry rootLeaf (Supply.ofCtx rootLeaf)).isSome = true := by
-    decide +kernel
-  rw [nameTermMove?_eq_none_of_rankedMoves h] at hs
-  cases hs
-
-/-- The context with `?0 = ?0·?0`. -/
-def selfLeaf : Ctx protocolSig :=
-  [.eqTerm (.metaVar ⟨0⟩) mult00]
-
-/-- **Nor is a metavariable whose term in the group has it inside, where the search solves for
-it** (`BaseEquation.occurs`): in `?0 = ?0·?0`, `?0` is below `mult`, at which the carrier is not
-argument-wise, so the occurs check does not fire and the gap named the equation before; but `?0`
-has coefficient `-1` in `?0·(?0·?0)⁻¹`, and the search solves for it, `?0 = one`, whose case
-replaces the equation by another, since `?0·?0` mentions `?0` and `one` does not. -/
-example : occursPairIn registry.theory.argwise
-      ((irreducibleApps (readCtx selfLeaf)).map (resolvedIn registry selfLeaf)) (.metaVar ⟨0⟩)
-      mult00 = false ∧
-    equated registry (ctxDefs registry.theory (readCtx selfLeaf))
-      ((ctxDefs registry.theory (readCtx selfLeaf)).length + 1) (.metaVar ⟨0⟩) mult00 = false ∧
-    resolvedIn registry selfLeaf (.metaVar ⟨0⟩) = .metaVar ⟨0⟩ ∧
-    resolvedIn registry selfLeaf mult00 = mult00 ∧
-    leafCloses registry selfLeaf = false ∧
-    ¬ GroupLeft registry selfLeaf {} (.metaVar ⟨0⟩) mult00 := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel, fun h => ?_⟩
-  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
-    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
-    (by decide +kernel) (by decide +kernel)
-  revert this
-  decide +kernel
-
-/-- **So the leaf has a move**: the search's solution for `?0` (`groupSolveMove?`). -/
-example : acceptedMoves registry {} selfLeaf {} ≠ [] := by
-  intro h
-  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
-  have hs : (groupSolveMove? registry selfLeaf (Supply.ofCtx selfLeaf)).isSome = true := by
-    decide +kernel
-  rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
-  cases hs
-
-/-- The context with `?0·?0 = ~1`. -/
-def countLeaf : Ctx protocolSig :=
-  [.eqTerm mult00 (.fresh 1)]
-
-/-- **Nor is an equation the counting closers refute** (`CountedApart`): `?0·?0 = ~1` fails, the
-checker does not decompose it and its heads do not clash, so the gap named it before; but it
-counts `~1` once on the right and `?0` twice on the left, and `2` does not divide `1`, so the
-count test closes the leaf (`atomConflict`). -/
-example : equated registry (ctxDefs registry.theory (readCtx countLeaf))
-      ((ctxDefs registry.theory (readCtx countLeaf)).length + 1) mult00 (.fresh 1) = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx countLeaf) countLeaf mult00 (.fresh 1) =
-      none ∧
-    HeadsClash registry countLeaf mult00 (.fresh 1) = false ∧
-    CountedApart registry (readCtx countLeaf) mult00 (.fresh 1) ∧
-    leafCloses registry countLeaf = true :=
-  ⟨by decide +kernel, by decide +kernel, by decide +kernel,
-    ⟨exponents, by rw [groups_eq]; exact List.mem_singleton_self _, .inr (by decide +kernel)⟩,
-    by decide +kernel⟩
-
-/-- The pattern `?0·?0·?2`. -/
-def mult002 : protocolSig.GTermPattern :=
-  .func .mult [mult00, .metaVar ⟨2⟩]
-
-/-- The context with `?0·?0·?2 = ~1` and `?2` sorted fresh. -/
-def splitLeaf : Ctx protocolSig :=
-  [.eqTerm mult002 (.fresh 1), .termCondition (.isFresh (.metaVar ⟨2⟩))]
-
-/-- **Nor is an equation with a sorted metavariable and a name of its sort among its atoms, which
-the leaf neither equates nor keeps apart** (`AtomsSettled`): in `?0·?0·?2 = ~1` with `?2` sorted
-fresh, `?2` is no metavariable the search solves for, `?0` has coefficient `2`, which does not
-divide `~1`'s, and the counts do not refute the equation, as `?2` may be `~1`; so the gap named it
-before.  But `?2` and `~1` are fresh, not equal open terms, not apart in the leaf, and the path has
-not split them. -/
-example : equated registry (ctxDefs registry.theory (readCtx splitLeaf))
-      ((ctxDefs registry.theory (readCtx splitLeaf)).length + 1) mult002 (.fresh 1) = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx splitLeaf) splitLeaf mult002 (.fresh 1) =
-      none ∧
-    leafCloses registry splitLeaf = false ∧
-    ¬ GroupLeft registry splitLeaf {} mult002 (.fresh 1) := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := h.2.1 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
-    ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
-  revert this
-  decide +kernel
-
-/-- **So the leaf has a move**: the split of `?2` and `~1` into equal or apart
-(`atomsSettled_of_noMove`, `splitGroupAtoms`), whose equal case leaves `?0·?0 = one` and whose
-apart case the count of `~1` closes. -/
-example : acceptedMoves registry {} splitLeaf {} ≠ [] := by
-  intro h
-  have := atomsSettled_of_noMove h (l := mult002) (r := .fresh 1) (List.mem_cons_self ..)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) exponents
-    (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
-    ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
-  revert this
-  decide +kernel
-
-/-- The pattern `pk(?0)`. -/
-def pk0 : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
-
-/-- The pattern `pk(?1)`. -/
-def pk1 : protocolSig.GTermPattern := .func .pk [.metaVar ⟨1⟩]
-
-/-- The pattern `pk(?0)·?2·?2`. -/
-def multPk022 : protocolSig.GTermPattern :=
-  .func .mult [.func .mult [pk0, .metaVar ⟨2⟩], .metaVar ⟨2⟩]
-
-/-- The context with `pk(?0)·?2·?2 = pk(?1)`. -/
-def appLeaf : Ctx protocolSig :=
-  [.eqTerm multPk022 pk1]
-
-/-- **Nor is an equation in the exponents with two atoms that are applications of one
-argument-wise symbol, which the leaf neither equates nor keeps apart** (`AppsSettled`): in
-`pk(?0)·?2·?2 = pk(?1)`, `?0` and `?1` are inside atoms and `?2` has coefficient `2`, so the
-search solves for no metavariable, and the counts do not refute the equation, as `pk(?0)` may
-be `pk(?1)`; so the gap named it before.  But `pk(?0)` and `pk(?1)` are not equal open
-terms, not apart in the leaf, and the path has not split them; and the leaf fails no equation
-smaller than this one, its only one (`SmallerFails`). -/
-example : equated registry (ctxDefs registry.theory (readCtx appLeaf))
-      ((ctxDefs registry.theory (readCtx appLeaf)).length + 1) multPk022 pk1 = false ∧
-    checkDecomposeTermEqReduction registry (Supply.ofCtx appLeaf) appLeaf multPk022 pk1 =
-      none ∧
-    leafCloses registry appLeaf = false ∧
-    ¬ GroupLeft registry appLeaf {} multPk022 pk1 := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  rcases h.2.2.1 with h | ⟨p, q, hpq, -, hs⟩
-  · have := h exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-      (by decide +kernel) (fun i hi => by cases hi; decide +kernel) (by decide +kernel) pk0
-      (by decide +kernel) pk1 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    revert this
-    decide +kernel
-  · have hread : readCtx appLeaf = [.eqTerm multPk022 pk1] := by decide +kernel
-    rw [hread, List.mem_singleton] at hpq
-    simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
-      FormulaAtom.mEq.injEq, true_and] at hpq
-    obtain ⟨rfl, rfl⟩ := hpq
-    rw [show resolvedIn registry appLeaf multPk022 = multPk022 by decide +kernel,
-      show resolvedIn registry appLeaf pk1 = pk1 by decide +kernel] at hs
-    exact Nat.lt_irrefl _ hs
-
-/-- **So the leaf has a move**: the split of `pk(?0)` and `pk(?1)` into equal or apart
-(`equalCaseHeld_of_noMove`, `splitGroupAtoms`), whose equal case adds `?0 = ?1`, which the leaf
-lacks. -/
-example : acceptedMoves registry {} appLeaf {} ≠ [] := by
-  intro h
-  have := equalCaseHeld_of_noMove h (G := exponents)
-    (by rw [groups_eq]; exact List.mem_singleton_self _) (l := multPk022) (r := pk1)
-    (List.mem_cons_self ..) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := pk0) (b := pk1) (i := 0) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  unfold EqualCaseHeld at this
-  revert this
-  decide +kernel
-
 /-- **No sort condition is a residual case at another head** (`SortResidual.otherHead`): every
 constructor with arguments at which the carrier is not argument-wise has a table the search splits
 on (`exp`), is a symbol of the exponents' group (`mult`, `inv`), or has a head in every case of its
@@ -546,9 +130,8 @@ example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.ar
     (splitVariantsOf registry.theory f (protocolSig.funArity f)).isSome = true ∨
       registry.theory.groups.any (·.headed (.func f [])) = true ∨
       (variantsOf registry.theory f (protocolSig.funArity f)).any (fun V =>
-        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true := by
-  intro f
-  cases f <;> decide +kernel
+        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true :=
+  GTermSignature.forall_of_funSymbols (by decide +kernel)
 
 /-- **Nor for the arities of its group** (`GroupUnsolved.arity`). -/
 example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
@@ -620,7 +203,8 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨scopeTable, tableScope, .ofTables rfl premiseTableScope
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -636,9 +220,9 @@ theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
 neither `mult` nor `inv`: the residual case `SubstitutedResidual.unnormal` asks for a case whose
 argument pattern reads the order of a product's factors. -/
 example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).eraseDups =
-    [.metaVar ⟨0⟩, .func .one [], .func .DH_neutral [], .metaVar ⟨1⟩,
-      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
-      .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func .pk [.metaVar ⟨1⟩]] := by
+    [.metaVar ⟨0⟩, .func Fun.one [], .func Fun.DH_neutral [], .metaVar ⟨1⟩,
+      .func Fun.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
+      .func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]] := by
   decide +kernel
 
 /-- **On the model's data a residual case of a normal-form condition is one of the sort
@@ -751,7 +335,8 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
   { registry_facts with
     graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl premiseTableScope
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -803,15 +388,15 @@ theorem refinedLemmaScope (gaps : CarrierGaps registry) (φ : TraceFormula proto
 
 /-- **The formula of an exists-trace lemma of the file** (`model.Sat`, against the textbook
 attacker), read off its statement by unification. -/
-abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
+abbrev satFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Sat φ) : TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- **The formula of an all-traces lemma of the file** (`model.Holds`, against the textbook
 attacker), read off its statement by unification. -/
-abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+abbrev holdsFormula (φ : TraceFormula modelSig) {P : Prop}
     (_ : P = model.Holds φ) : TraceFormula protocolSig :=
-  φ
+  SymbolRenaming.formula numbering φ
 
 /-- **`certify` proves the negation of `exec` against the textbook attacker, reports a trace that
 violates it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps

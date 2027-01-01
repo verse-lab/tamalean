@@ -11,7 +11,7 @@ meta import Tamalean.Examples.DH.Modulo
 Each theorem below is a lemma of the file, as the reader states it (`Dh.Lemmas`): against the
 textbook attacker, which applies every function symbol, destructors included, and modulo every
 equation of the file (`Modulo.dhE`).  The statements are over equivalence classes of terms and
-consult no normalizer (`ModuloTheory.Holds`, `ModuloTheory.Sat`).  `certify` proves each over the
+consult no normalizer (`model.Holds`, `model.Sat`).  `certify` proves each over the
 model's table refined by `types` (`Types.lean`), as Tamarin proves them over its sources refined by
 the sources lemma, with no ranking, no hint and no proof written by hand; the kernel checks every
 plan and every trace.
@@ -25,10 +25,9 @@ plan and every trace.
 | `i_agreement_resp` | injective agreement, responder | `certify 60` | 53 steps |
 | `forward_secrecy` | forward secrecy of the key | `certify` | 117 steps |
 
-`certify` searches and checks against the registry's attacker, and takes an all-traces lemma from
-the textbook attacker there through the bridge (`TextbookAttacker.holds_iff`), whose condition
-on the formula the kernel decides; the bridge one way takes a trace of the registry's attacker to
-one of the textbook attacker (`TextbookAttacker.sat_of_sat`), which proves `exec`.
+`certify` searches and checks against the registry's attacker, and takes each lemma there through
+the model's bridge (`model_holds_iff`, `model_sat_iff`), whose conditions on the formula the
+kernel decides; a trace of the registry's attacker proves `exec` through it.
 
 The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
 out: the search for a proof of the formula's negation stops at the first leaf whose trace
@@ -74,22 +73,21 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 theorem exec : Lemmas.exec := by
   certify 52
 
-/-- `exec`, taken to the textbook attacker by the model's bridge and unfolded: a valid trace of
-the textbook attacker modulo `dhE` in which the class of `Commit('R', 'I', <a, <b, k>>)` occurs
-at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at `j`. -/
+/-- `exec`, unfolded: a valid trace of the model modulo its equations in which the class of
+`Commit('R', 'I', <a, <b, k>>)` occurs at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at
+`j`. -/
 theorem exec_unfolded :
-    existsTraceE registry.textbook.rules Modulo.dhE fun dt =>
-      ∃ (i j : Nat) (a b k : protocolSig.GTerm),
-        dt.actionAtIdx Modulo.dhE
-          (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
+    existsTraceE model.rules model.equations fun dt =>
+      ∃ (i j : Nat) (a b k : modelSig.GTerm),
+        dt.actionAtIdx model.equations
+          (Quot.mk (GAction.EqModE (Sig := modelSig) model.equations)
             (.ProtoAction .Commit
-              [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
-        dt.actionAtIdx Modulo.dhE
-          (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
+              [.const "R", .const "I", .func ModelFun.pair [a, .func ModelFun.pair [b, k]]])) i ∧
+        dt.actionAtIdx model.equations
+          (Quot.mk (GAction.EqModE (Sig := modelSig) model.equations)
             (.ProtoAction .Commit
-              [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
-  obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ :=
-    (model_sat_iff (by decide +kernel)).mp exec
+              [.const "I", .const "R", .func ModelFun.pair [a, .func ModelFun.pair [b, k]]])) j := by
+  obtain ⟨dt, ⟨htr, hfu, -⟩, _tv, _iv, i, j, a, -, b, -, k, -, hi, hj⟩ := exec
   exact ⟨dt, htr, hfu, i, j, a, b, k, hi, hj⟩
 
 /-- **`lemma ni_agreement_init`**:

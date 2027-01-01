@@ -40,7 +40,7 @@ Since the registry's rules come first, a rule keeps its index
 with destructor constructions (`Inclusion.lean`).
 
 That removing the destructor constructions changes no lemma of a class of formulas, the way back
-to the registry, is in `Bridge.lean` (`ModuloTheory.holds_withDestructorConstructions_iff`).
+to the registry, is in `Bridge.lean` (`TraceFormula.holds_withDestructorConstructions_iff`).
 -/
 
 @[expose] public section

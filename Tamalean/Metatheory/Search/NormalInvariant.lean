@@ -196,8 +196,9 @@ theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryCarrier reg
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) (hctx : Ctx.Normal registry.theory ctx) :
     Ctx.Normal registry.theory c.2 := by
-  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, -, hX⟩
-  · exact hctx.case next _
+  rcases h with ⟨ps, hps, -⟩ | h | ⟨X, keep, hC, -, hX⟩
+  · rw [hps]
+    exact hctx.case next _
   · obtain ⟨n, C⟩ := c
     cases h with
     | substitute _ =>

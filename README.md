@@ -17,7 +17,7 @@ If you use Tamalean, please cite it as follows.
 
 ```bibtex
 @misc{tamalean,
-  author = {Linard Arquint and Yueyang Feng and Ilya Sergey},
+  author = {Linard Arquint and Yueyang Feng and Vasilii Nesterov and Ilya Sergey},
   title  = {Tamalean: Foundational Automation for Security Proofs},
   year   = {2026},
   url    = {https://www.linardarquint.com/assets/publications/tamalean26.pdf}
@@ -27,8 +27,8 @@ If you use Tamalean, please cite it as follows.
 ## Installation
 
 Tamalean builds with the Lean toolchain that `lean-toolchain` names,
-`leanprover/lean4:v4.37.0`. Install [elan](https://github.com/leanprover/elan), and it picks
-that toolchain up. The only direct dependency is Mathlib at the tag `v4.37.0` (see
+`leanprover/lean4:v4.38.0-rc2`. Install [elan](https://github.com/leanprover/elan), and it picks
+that toolchain up. The only direct dependency is Mathlib at the tag `v4.38.0-rc2` (see
 `lakefile.toml`), which brings Batteries, Aesop, Qq, ProofWidgets and its other dependencies.
 The engine library, `Tamalean.Engine`, uses only Lean and ProofWidgets; the proof library
 `Tamalean.Metatheory` and the other libraries use Mathlib.
@@ -60,7 +60,8 @@ rev = "main"
 ```
 
 Then `import Tamalean`, which brings the front ends, the tactics and the equational builtins
-(`diffie-hellman`, `xor`, `multiset` and `diffie-hellman-additive`). In a file of Lean's module
+(`diffie-hellman`, `xor`, `multiset`, `diffie-hellman-additive` and
+`additive-homomorphic-encryption`). In a file of Lean's module
 system (one that starts with `module`), also `meta import` it, as the files under
 `Tamalean/Examples` do: the front ends and `certify` run the model's definitions while Lean
 elaborates the file.
@@ -126,10 +127,19 @@ builtin) and a product of group elements: the module of group elements over the 
 without inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
 `add(…)`, `-` (or `neg(…)`), `DH_zero`, `*` and `one`, and the product of group elements with `·` (or
 `gmult(…)`); `+` stays multiset union. Tamarin has no such builtin, so a `.spthy` file with it does
-not load in Tamarin. No redundancy criteria are proved for it: a model over it is declared without
-them, which the frontend says in an info, and its lemmas are stated against the textbook
+not load in Tamarin. A model over it gets part of the redundancy criteria (its table's exempt
+slice), which the frontend says in an info. Its lemmas are stated against the textbook
 attacker, as every model's are, and proved over every trace by `certify_all_traces`
 ([LIMITATIONS.md, §7.3](LIMITATIONS.md#73-the-module-as-a-builtin)).
+
+**Additively homomorphic encryption.** Both front ends also know
+`builtins: additive-homomorphic-encryption` (no Tamarin builtin): public-key encryption
+`henc(m, hpk(k))` with decryption `hdec`, whose ciphertexts (`hadd`, `hneg`, `hzero`) and plaintexts
+(`padd`, `pneg`, `pzero`) form abelian groups, with `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`.
+Its symbols are written as applications. A model over it is treated as one over
+`diffie-hellman-additive`: part of the redundancy criteria (its table's exempt slice), lemmas over
+every trace by `certify_all_traces`
+([LIMITATIONS.md, §7.5](LIMITATIONS.md#75-additively-homomorphic-encryption-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never
 skip a part of a model silently. They reject a lemma or restriction that is not guarded as Tamarin
@@ -314,17 +324,18 @@ end TheoryCommandsRestricted.Proofs
 
 ## Proving lemmas interactively
 
-The step tactics build a proof one step at a time. Each step is a reduction of the verified
-checker, so a step tactic adds nothing to what the proof trusts.
+The step tactics build a proof one step at a time. Each is one step of the search: its move, then
+the search's simplification of every case, so that what is left is a choice. Each reduction is one
+of the verified checker, so a step tactic adds nothing to what the proof trusts.
 
 | Tactic | What it does |
 |---|---|
-| `refute_enter` | turns the goal into its refutation: the lemma's negation as constraints (`by_induction`: its step cases) |
-| `chase` | takes the search's next step; `chase F [n]` solves the premise named `F` (the `n`-th one) |
-| `origin A [n]` | finds the step that logged the action named `A` |
+| `refute_enter` | turns the goal into its refutation: the lemma's negation as constraints, simplified (`by_induction`: its step cases) |
+| `chase` | takes the search's next step; `chase F [#t [l]]` solves the premise named `F` (of the step at `#t`, its `l`-th) |
+| `origin A [#t]` | finds the step that logged the action named `A` (at `#t`) |
 | `collide n` | identifies the steps that consume `Fr(?n)`, and the steps of `fr` that generate `?n` |
 | `saturate`, `close_suffix` | closes the leaf if the search's saturation steps reach a contradiction |
-| `rstep r`, `rclose` | applies the reduction `r`; closes the leaf by a closer |
+| `rstep r`, `rstep_raw r`, `rclose` | applies the reduction `r`, then the simplification (`rstep_raw`: `r` alone); closes the leaf by a closer |
 | `refute [fuel]` | runs the search from this leaf and leaves the leaves it cannot close |
 | `certify_leaf` | finishes the leaf as `certify` finishes a lemma |
 | `visualize`, `steps?` | show the leaf's constraint graph, and every applicable step as a clickable suggestion |
@@ -332,7 +343,7 @@ checker, so a step tactic adds nothing to what the proof trusts.
 | `witness w` | proves an exists-trace lemma, or an attack, by a trace written by hand |
 
 The command `tamarin_panel` shows the graph and the applicable steps for every goal of a file in
-the infoview. A short session on MinimalPSK's nonce secrecy
+the infoview, and what each step simplified (`trace.tamalean.step`). A short session on MinimalPSK's nonce secrecy
 (`Tamalean/Examples/Minimal/TacticShowcase.lean`):
 
 ```lean
@@ -346,34 +357,29 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   · -- responder (`b2Send`)
     chase St_R_1  -- its state came from `r1Receive`, whose setup came from `initB`, whose key
                   -- came from `registerPsk`: one case of the table of premise goals
-    origin KU 1
+    origin KU #8  -- the step closes the case of a responder's output
     · certify_leaf -- an initiator's output
-    · certify_leaf -- a responder's output
-    · -- the attacker built it: it knows the key
-      chase        -- split the pair's knowledge into its components'
-      certify_leaf
+    · certify_leaf -- the attacker built it, and the step split the pair: it knows the key
   · -- initiator (`a2Receive`)
     certify_leaf
 ```
 
-Where a name is ambiguous, the tactic fails and lists the candidates; an index picks one
-(`origin KU 1` above).
+Where a name is ambiguous, the tactic fails and lists the candidates, each named by its time point
+(`origin KU #8` above).
 
 **By hand over every trace.** A lemma the bridge to the non-redundant traces does not take (it
 mentions `KU`, or the model has no redundancy criteria) is entered by `refute_enter` over every
 trace, which it says in an info line; `refute_enter all_traces` does so for any lemma over every
 trace. The steps then work without criteria, read only the sources certified over every trace, and
 seed only lemmas that hold on every trace. A leaf the search's closers do not decide is closed by
-the steps the search takes there (`refute`; `Tamalean/Test/Tactics/AllTracesByHand.lean`, on
+the simplification of the step that follows (`Tamalean/Test/Tactics/AllTracesByHand.lean`, on
 `dh.spthy`):
 
 ```lean
 theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
   refute_enter all_traces
-  origin OUT_BOB 1
-  chase        -- the half-key is `'g'^~y`
-  chase        -- the other step that sends it
-  refute       -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
+  origin OUT_BOB #0
+  origin OUT_BOB #1 -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
 ```
 
 ## Configuring plan checking
@@ -383,19 +389,22 @@ The option `tamalean.check` says who checks the plan or the trace that the searc
 | Value | What happens | What the proof trusts |
 |---|---|---|
 | `"kernel"` (default) | the search drops the steps of the plan that the rest of it does not need, and the kernel checks the plan, in pieces where it is large, and the trace | the Lean kernel and its axioms |
-| `"native"` | compiled code checks the plan, as the search found it, and the trace, as `native_decide` does | also the Lean compiler, through the axiom `native_decide` adds for each use, which `#print axioms` lists |
+| `"native"` | compiled code checks the plan and the trace, as `native_decide` does: under `tamalean.settle "slice"` the settled plan in pieces with their frames, under `"off"` the plan as the search found it | also the Lean compiler, through the axiom `native_decide` adds for each use, which `#print axioms` lists |
 | `"none"` | nothing checks them: the goal is closed with `sorry`, and Lean warns that the declaration uses `sorry` | nothing: it proves nothing |
 
 The option applies wherever a goal is closed by what the search found: `certify`,
-`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. A plan written
-by hand (`check`) and a single step are checked by the kernel in every mode. The modes let one
+`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. It also applies
+to each step of the step tactics (`rstep`, `rstep_raw`, `chase`, `origin`, `collide`, `refute`, and
+the simplification `refute_enter` takes after its entry) and to each entry's plan in the tables
+`source_table` emits. A plan written by hand (`check`, `check_open_partial`), `refute_enter`'s
+entry and `witness` are checked by the kernel in every mode. The modes let one
 measure each part of the work: with `set_option tamalean.timePhases true`, `certify` logs the
 milliseconds of the search, of preparing the plan (dropping steps, encoding, rebuilding it as
 terms) and of the check. The theorems that use `"native"` are in `Tamalean/Examples/Native/`, and
 only their declarations may depend on the axioms it adds: the option's examples on MinimalPSK, and
 the WireGuard example, every proof of which compiled code checks, since the kernel's check of
-`forward_secrecy`'s plan alone takes about an hour; `"none"` is used only in the option's
-own test (`Tamalean/Test/Tactics/CheckModes.lean`). CI rejects both elsewhere. From
+`forward_secrecy`'s plan alone takes about 2 minutes instead of about 30 s; `"none"` is used only
+in the option's own test (`Tamalean/Test/Tactics/CheckModes.lean`). CI rejects both elsewhere. From
 `Tamalean/Examples/Native/Minimal.lean`:
 
 ```lean
@@ -408,6 +417,14 @@ theorem nonceSecrecy : nonceSecrecyProperty := by
 
 In the default mode, the kernel checks a plan of more than `tamalean.kernelPieceNodes` nodes
 (200 by default) in pieces, each an auxiliary theorem, to bound its memory.
+
+How the kernel's proof is built is `tamalean.settle`'s. With `"slice"`, the default, compiled code
+drops the steps nothing below reads and names, for each reduction, the constraints it reads (its
+frame), and the kernel runs each reduction on those alone (`checkTreeFrom`). The frames are not
+trusted: a wrong one only makes the check fail, and a guard falls back to the standard check
+before that can happen. With `"trial"` the search settles the plan itself and the kernel runs each
+reduction on the whole context (`checkLeafPlan`). Both give a proof the kernel checks, with the
+same axioms.
 
 **Timing.** With `set_option tamalean.timing "text"`, `tamarin_theory_file`, `certify`,
 `certify_all_traces` and `source_table` each log one line when they are done: the outcome (for
@@ -442,7 +459,8 @@ A theorem rests on the Lean kernel and its three axioms (`propext`, `Classical.c
 `Quot.sound`); CI checks with `scripts/guards/AxiomGate.lean` that no declaration of the
 libraries, the examples and the tests uses another, except those under
 `Tamalean/Examples/Native/`, which may also use the axioms of `"native"` (above) and so rest on
-the Lean compiler too. The WireGuard example, which is there, is checked when CI builds it, once a
+the Lean compiler too, and that no check reaches an `implemented_by` of ours. The WireGuard
+example, which is there, is checked when CI builds it, once a
 night. It also rests on the definitions it is stated with: the trace semantics,
 the attacker's rules and each builtin's equations, which no theorem relates to Tamarin's own code.
 For a model read by a front end, the translation of the model into Lean is trusted too: the kernel
@@ -460,7 +478,9 @@ and which completeness gaps remain.
 | Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
 | Signed Diffie–Hellman with addition in the exponent: `dh.spthy`'s protocol over the module of group elements over the ring of exponents (`builtins: diffie-hellman-additive`), written with `tamarin_theory` | `Tamalean/Examples/DHModule` | over every trace, against the textbook attacker: the exists-trace lemma by the honest run checked by `witness`, and the four agreement lemmas by `certify_all_traces` from the sources the frontend registers, the exposure analysis's of fresh names and of protocol symbols; `forward_secrecy` by `certify_all_traces` with a helper lemma, proved against the registry's attacker and closed by the module's forward invariant; and `types`, which mentions `KU`, against the registry's attacker, by `refute_enter` and the step tactics |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
-| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
+| A key built by an associative and commutative `comb`, a theory the example supplies: `comb_key.spthy` declares `comb` as a free function, and `with_theories` adds the theory to the model the reader reads | `Tamalean/Examples/UserTheory` | the exists-trace lemma by a trace `certify` builds; the secrecy of each party's key over every trace by `certify_all_traces` |
+| A homomorphic tally over additively homomorphic encryption, a theory the example supplies with its normalizer, described per symbol, and a few facts per symbol from which the engine derives that it decides exactly its equations: `henc_tally.spthy` declares the theory's symbols as free functions, and `with_theories` adds the theory to the model the reader reads | `Tamalean/Examples/HEncMonoid` | the exists-trace lemma and tally integrity (two ballots cast under the tallier's key decrypt, summed, to the sum of their votes) by `certify`, under the built-in criteria; that no ballot cancels a vote (a cast ballot tallied with any other never decrypts to `pzero`) over every trace by step tactics, the leaf closed in Lean's context |
+| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about 2 minutes instead of about 30 s |
 
 The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.
@@ -472,8 +492,8 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Spec/` | the trusted specification: the definitions a user checks by hand to trust a theorem (what a protocol, the textbook attacker, a trace modulo the equations and a lemma's statement are) |
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Metatheory/` | why the engine is right: the bridges between the textbook attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
-| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
-| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
+| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), additively homomorphic encryption (`AdditiveHomomorphicEncryption`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
+| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): four on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, that the trusted specification imports only Lean, Mathlib and itself, what it reaches (`SpecClosure.lean`) |
 

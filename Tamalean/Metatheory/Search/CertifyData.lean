@@ -68,8 +68,8 @@ The rebuilding of the data as the terms the kernel checks is the tactic's: nothi
 succeeds, and a wrong term is one the kernel refuses.  The search and the conversion read the
 registry's evidence as the checks themselves (`RegistryEvidence.ofChecks`), and so do the
 statements.  The kernel checks with the model's record, which is the same record where its
-Booleans are the checks' values (`RegistryEvidence.eq_ofChecks`), as for every model the frontend
-builds (`RegistryEvidence.ofSplit_eq_ofChecks`, `<registry>Evidence_eq`).
+Booleans are the checks' values, as for every model the frontend builds
+(`RegistryEvidence.ofSplit_eq_ofChecks`, `<registry>Evidence_eq`).
 -/
 
 public section
@@ -330,91 +330,6 @@ end
 
 /-! ## The search's plans are accepted by its judgement -/
 
-/-- A step of a respelled plan is taken at its context with the cases the search's judgement
-reads, as many as the plan has sub-plans. -/
-theorem respellStep_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {D : CriteriaData Sig} {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
-    {ctx : Ctx Sig} {r r' : Reduction Sig} {n : Nat} {ctxs : List (Supply × Ctx Sig)}
-    (h : respellStep registry D x t next ctx r n = some (r', ctxs)) :
-    prunedCasesR registry D next ctx r' = some ctxs ∧ ctxs.length = n := by
-  have key : ∀ r₀ : Reduction Sig, casesOfLength registry D next ctx n r₀ = some (r', ctxs) →
-      prunedCasesR registry D next ctx r' = some ctxs ∧ ctxs.length = n := by
-    intro r₀ h₀
-    unfold casesOfLength at h₀
-    split at h₀
-    · rename_i cs hcs
-      split at h₀
-      · rename_i hn
-        cases h₀
-        exact ⟨hcs, by simpa using hn⟩
-      · cases h₀
-    · cases h₀
-  unfold respellStep at h
-  cases h₁ : casesOfLength registry D next ctx n (substituteHere registry ctx r) with
-  | some v =>
-      rw [h₁] at h
-      simp only [Option.orElse, Option.some.injEq] at h
-      subst h
-      exact key _ h₁
-  | none =>
-      rw [h₁] at h
-      simp only [Option.orElse] at h
-      exact key _ h
-
-mutual
-/-- **A respelled plan is one the search's judgement accepts** (`planChecksR`): `respell` takes
-each step with the cases that judgement reads, and closes each leaf by its test. -/
-theorem respell_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {D : CriteriaData Sig} {x : TermMetaId} :
-    ∀ (p : Plan Sig) {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} {q : Plan Sig},
-      respell registry D x t next ctx p = some q → planChecksR registry D next ctx q = true
-  | .close c, t, next, ctx, q, h => by
-      simp only [respell] at h
-      split at h
-      · rename_i hc
-        cases h
-        simpa [planChecksR] using hc
-      · cases h
-  | .reduce r cases, t, next, ctx, q, h => by
-      simp only [respell] at h
-      split at h
-      · cases h
-      · rename_i r' ctxs hs
-        obtain ⟨qs, hqs, rfl⟩ := Option.map_eq_some_iff.mp h
-        obtain ⟨hpr, hlen⟩ := respellStep_cases hs
-        obtain ⟨hl, hql⟩ := respellList_checks cases hqs
-        simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq]
-        exact ⟨hql.symm, hl⟩
-termination_by p => sizeOf p
-/-- Companion of `respell_checks`: the sub-plans, one for each case, each accepted at its
-case. -/
-theorem respellList_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {D : CriteriaData Sig} {x : TermMetaId} :
-    ∀ (ps : List (Plan Sig)) {t : Sig.GTermPattern} {cs : List (Supply × Ctx Sig)}
-      {qs : List (Plan Sig)},
-      respellList registry D x t cs ps = some qs →
-        planChecksListR registry D cs qs = true ∧ qs.length = cs.length
-  | [], t, [], qs, h => by
-      simp only [respellList, Option.some.injEq] at h
-      subst h
-      simp [planChecksListR]
-  | [], t, _ :: _, qs, h => by simp [respellList] at h
-  | _ :: _, t, [], qs, h => by simp [respellList] at h
-  | p :: ps, t, c :: cs, qs, h => by
-      simp only [respellList] at h
-      split at h
-      · rename_i q hq
-        obtain ⟨qs', hqs', rfl⟩ := Option.map_eq_some_iff.mp h
-        obtain ⟨hl, hlen⟩ := respellList_checks ps hqs'
-        simp only [planChecksListR, respell_checks p hq, hl, Bool.and_self, List.length_cons,
-          hlen, and_self]
-      · cases h
-termination_by ps => sizeOf ps
-end
-
 /-- A plan the search's judgement accepts, whose data pass the search's tests, is one it
 keeps. -/
 theorem planKept_of_dataKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -423,32 +338,6 @@ theorem planKept_of_dataKept {registry : GRuleRegistry Sig} [RegistryCarrier reg
     planKept registry D next ctx p = true := by
   simp only [dataKept, Bool.and_eq_true] at hd
   simp only [planKept, hc, hd, Bool.and_self]
-
-/-- **A step `dropStep` drops, or a substitution it respells, leaves a plan the search keeps**
-(`planKept`), where it kept the plan: a step is dropped only where the search's judgement accepts
-the rest, and a respelled plan is one that judgement accepts (`respell_checks`), kept where its
-data pass the search's tests. -/
-theorem dropStep_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
-    (h : planKept registry D next ctx p = true) :
-    planKept registry D next ctx (dropStep registry D next ctx p) = true := by
-  unfold dropStep
-  split
-  · rename_i x t _ sub
-    cases hr : (respell registry D x t next ctx sub).filter dataKept with
-    | none => simpa using h
-    | some q =>
-        simp only [Option.getD_some]
-        obtain ⟨hq, hd⟩ := Option.filter_eq_some_iff.mp hr
-        exact planKept_of_dataKept (respell_checks sub hq) hd
-  · rename_i r sub _
-    split
-    · rename_i hc
-      simp only [planKept, Plan.dataPasses, Plan.dataPassesList, Bool.and_true,
-        Bool.and_eq_true] at h ⊢
-      exact ⟨⟨⟨hc, h.1.1.2.2⟩, h.1.2.2⟩, h.2.2⟩
-    · exact h
-  · exact h
 
 /-- **A leaf the search closes at once is closed by a plan it keeps** (`planKept`): by its leaf
 test or a forbidden pattern, or by the closing suffix, which is kept only where that test accepts
@@ -1389,8 +1278,8 @@ theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} [RegistryC
     (next : Supply) :
     checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
   cases h with
-  | lean => simp [checkLeafPlanFrom]
-  | closer n keep => simp [checkLeafPlanFrom, leafHint_closer_check hh]
+  | lean => simp [checkLeafPlanFrom_lean]
+  | closer n keep => simp [checkLeafPlanFrom_closer, leafHint_closer_check hh]
 
 end Tamalean.Metatheory.Refutation.Search
 
@@ -1452,7 +1341,7 @@ theorem checkLeafPlanListFrom_pruned {registry : GRuleRegistry Sig} [RegistryCar
           obtain ⟨rfl, rfl⟩ := h
           obtain ⟨obs, hchk, hobs⟩ := ih _ subs acc'' hr
           refine ⟨(if hh' = .lean then [br.2] else []) ++ obs,
-            by simp [checkLeafPlanListFrom, checkLeafPlanFrom_leaf_of_hint hh, hchk], ?_⟩
+            by simp [checkLeafPlanListFrom_cons, checkLeafPlanFrom_leaf_of_hint hh, hchk], ?_⟩
           rw [hobs, LeafAcc.leanLeaves_add]
           cases hh' <;> simp
 
@@ -1482,7 +1371,7 @@ theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCar
         cases hh <;> simp
       · split at h
         · cases h
-          exact ⟨[ctx], by simp [checkLeafPlanFrom], by simp [LeafAcc.leanLeaves_add]⟩
+          exact ⟨[ctx], by simp [checkLeafPlanFrom_lean], by simp [LeafAcc.leanLeaves_add]⟩
         · cases h
   | .reduce r cases, acc, next, ctx, lp, acc', h => by
       simp only [leafPlanOf] at h
@@ -1501,7 +1390,7 @@ theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCar
               obtain ⟨rfl, rfl⟩ := h
               obtain ⟨obs, hchk, hobs⟩ :=
                 checkLeafPlanListFrom_leafPlanOfList openLeaves cs cases acc subs acc'' hl
-              exact ⟨obs, by simp [checkLeafPlanFrom, hcs, hchk, hg],
+              exact ⟨obs, by simp [checkLeafPlanFrom_reduce, hcs, hchk, hg],
                 by rw [LeafAcc.leanLeaves_tally]; exact hobs⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `checkLeafPlanFrom_leafPlanOf`: the cases, each from its supply, the pruned ones
@@ -1517,7 +1406,7 @@ theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
   | [], [], acc, lps, acc', h => by
       simp only [leafPlanOfList, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      exact ⟨[], by simp [checkLeafPlanListFrom], by simp⟩
+      exact ⟨[], by simp [checkLeafPlanListFrom_nil], by simp⟩
   | [], _ :: _, _, _, _, h => by simp [leafPlanOfList] at h
   | br :: brs, [], acc, lps, acc', h => by
       by_cases hp : prunedCase registry br.2 = true
@@ -1546,7 +1435,7 @@ theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
                   checkLeafPlanFrom_leafPlanOf openLeaves p acc br.1 br.2 sub acc₁ hsub
                 obtain ⟨obs₂, hchk₂, hobs₂⟩ :=
                   checkLeafPlanListFrom_leafPlanOfList openLeaves brs ps acc₁ subs acc₂ hr
-                exact ⟨obs₁ ++ obs₂, by simp [checkLeafPlanListFrom, hchk₁, hchk₂],
+                exact ⟨obs₁ ++ obs₂, by simp [checkLeafPlanListFrom_cons, hchk₁, hchk₂],
                   by rw [hobs₂, hobs₁, List.append_assoc]⟩
 termination_by cs ps => (sizeOf ps, cs.length)
 end
@@ -1593,24 +1482,6 @@ theorem leafPlanData_accepted {registry : GRuleRegistry Sig} [RegistryCarrier re
               subst h
               exact ⟨lp, acc, rfl, hdp, by rw [List.mapM_map]; exact hls,
                 checkLeafPlan_leafPlanOf hlp⟩
-
-/-- **An evidence record whose Booleans are the checks' values is the checks' own record**
-(`RegistryEvidence.ofChecks`): the rest of a record is proofs.  The search, `leafPlanOf` and the
-statements here read the checks' own record.  The kernel checks a plan with the model's record
-(`RegistryEvidence`), whose Booleans are literals with the checks' values on every model the
-frontend builds (`RegistryEvidence.ofSplit`), so that it is the same record
-(`RegistryEvidence.ofSplit_eq_ofChecks`). -/
-theorem _root_.Tamalean.Engine.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry]
-    (E : RegistryEvidence registry) (hkd : E.kdFromOutputs = registry.kdFromOutputsB)
-    (hku : E.kuLogged = registry.kuLoggedB) (hkc : E.kuConcluded = registry.kuConcludedB)
-    (hio : E.inOnlyFromSend = registry.inOnlyFromSendB)
-    (hff : E.frFromFresh = registry.frFromFreshB) (hfo : E.frOnlyFromFr = registry.frOnlyFromFrB) :
-    E = RegistryEvidence.ofChecks registry := by
-  cases E
-  simp only at hkd hku hkc hio hff hfo
-  subst hkd hku hkc hio hff hfo
-  rfl
 
 /-! ## The converted plan hands no leaf to Lean's context
 

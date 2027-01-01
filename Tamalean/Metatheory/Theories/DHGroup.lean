@@ -3,14 +3,12 @@ module
 public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
 public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHGroup.Theory
-public import Tamalean.Metatheory.Theories.DHGroup.Conservative
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.RenamingKeeps
 public import Tamalean.Metatheory.Theories.DHGroup.FreshSubterm
-public import Tamalean.Metatheory.Theories.DHGroup.Atoms
 public import Tamalean.Metatheory.Theories.DHGroup.Leaves
-public import Tamalean.Metatheory.Theories.DHGroup.Swap
 public import Tamalean.Metatheory.Theories.DHGroup.Factors
 public import Tamalean.Metatheory.Theories.DHGroup.MultRestricted
 public import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
@@ -25,5 +23,6 @@ public import Tamalean.Metatheory.Theories.DHGroup.FreshNames
 public import Tamalean.Metatheory.Theories.DHGroup.Heads
 public import Tamalean.Metatheory.Theories.DHGroup.Chains
 public import Tamalean.Metatheory.Theories.DHGroup.Weight
+public import Tamalean.Metatheory.Theories.DHGroup.Criteria
 
 public section

@@ -85,8 +85,9 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryCarrier r
       (∀ d ∈ ctx, d.isLast = false → d.holds registry dt tv' iv' π) ∧
       ((∀ d ∈ c.2, d.isLast = true → d.holds registry dt tv iv π) →
         ∀ d ∈ ctx, d.isLast = true → d.holds registry dt tv' iv' π) := by
-  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf, -⟩
-  · exact ⟨tv, iv, fun d hd => hall d (List.mem_append_right _ hd),
+  rcases h with ⟨ps, hps, -⟩ | h | ⟨X, keep, hC, hf, -⟩
+  · rw [hps] at hall ⊢
+    exact ⟨tv, iv, fun d hd => hall d (List.mem_append_right _ hd),
       fun hl d hd => hl d (List.mem_append_right _ hd)⟩
   · obtain ⟨n, C⟩ := c
     cases h with

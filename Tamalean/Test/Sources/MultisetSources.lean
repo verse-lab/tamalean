@@ -81,7 +81,7 @@ example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGr
 `sdec` projects, and both components of a pair; the key of an encryption and the argument of a
 hash are closed. -/
 example : registry_exposureOpen =
-    theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors := rfl
+    theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors := rfl
 
 example :
     [registry_exposureOpen Fun.mun 0 2, registry_exposureOpen Fun.mun 1 2,
@@ -92,7 +92,7 @@ example :
 
 /-- The carrier's two laws, from the multiset theory's package. -/
 example : ExposureLaw registry.theory registry_exposureOpen := registry_exposureLaw
-example : UnionExposure registry.theory registry_exposureOpen unionSymbols :=
+example : UnionExposure registry.theory registry_exposureOpen [Fun.mun] :=
   registry_unionExposure
 
 /-- **The table**, as the frontend printed it: a key drawn by `Key` and a name drawn by `Hash`
@@ -104,10 +104,11 @@ example : registry_exposureTable =
 /-- The heads the analysis reads as argument-wise: the carrier's, and the head of a ground
 equation the open table closes, of which this model has none… -/
 example : registry_exposureArgwise =
-    groundArgwise (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors registry.theory.argwise := rfl
+    groundArgwise (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors registry.theory.argwise := rfl
 
-example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f := by
-  intro f; cases f <;> decide
+example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f :=
+  GTermSignature.forall_of_funSymbols
+    (p := fun f => registry_exposureArgwise f = registry.theory.argwise f) (by decide +kernel)
 
 /-- …with the law the analysis takes at them. -/
 example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=
@@ -115,19 +116,19 @@ example : ArgwiseExposure registry.theory registry_exposureArgwise registry_expo
 
 /-- The table is the analysis's, which the kernel checked when the model was read, at the
 positions the analysis followed, which the frontend emitted with it… -/
-example : TableValid registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules
+example : TableValid registry_exposureArgwise registry_exposureOpen [Fun.mun] registry.rules
     registry_exposureTable := registry_exposureTable_valid
 
-example : tableValidAt registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules
+example : tableValidAt registry_exposureArgwise registry_exposureOpen [Fun.mun] registry.rules
     registry_exposureTable registry_exposureFollowed = true := by decide +kernel
 
 /-- …which are the clean positions the analysis computes… -/
 example : registry_exposureFollowed = registry_exposureTable.map (fun e =>
-    cleanPositions registry_exposureArgwise registry_exposureOpen unionSymbols e.target
+    cleanPositions registry_exposureArgwise registry_exposureOpen [Fun.mun] e.target
       registry.rules) := by decide +kernel
 
 /-- …and the analysis's own computation gives the table. -/
-example : (exposureTable registry_exposureArgwise registry_exposureOpen unionSymbols
+example : (exposureTable registry_exposureArgwise registry_exposureOpen [Fun.mun]
       registry.rules).map (fun e => ([Key, Send, Hash].map e.target.isName, e.sites)) =
     registry_exposureTable.map (fun e => ([Key, Send, Hash].map e.target.isName, e.sites)) := by
   decide +kernel
@@ -177,7 +178,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.E
 
 /-- `Forward` is `[In(x ++ y)] --> [Out(x)]`.  With the model's union symbol, the `x` it sends is
 a site of what it received: a back-edge, as at the attacker's union deconstruction… -/
-example : classify registry.theory.argwise registry_exposureOpen unionSymbols [] (.name Key) Forward
+example : classify registry.theory.argwise registry_exposureOpen [Fun.mun] [] (.name Key) Forward
     ⟨0⟩ = .backEdge := by decide
 
 /-- …and without it, the output would be one through which any name can reach the attacker. -/
@@ -287,7 +288,7 @@ example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGr
 /-- The model's open table is that of its layer with the ground equation, which opens what the
 layer without it opens: a ground equation projects nothing. -/
 example : registry_exposureOpen =
-    theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) equationRules := rfl
+    theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) equationRules := rfl
 
 example : [registry_exposureOpen Fun.verify 0 3, registry_exposureOpen Fun.verify 1 3,
     registry_exposureOpen Fun.verify 2 3] = [false, false, false] := by decide
@@ -308,7 +309,7 @@ example : registry_exposureTable.map (fun e => ([S, V].map e.target.isName, e.si
 
 /-- Reading the carrier's argument-wise heads alone, the analysis would open `verify`'s positions,
 and `V`'s output would be one through which `~n` reaches the attacker. -/
-example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymbols
+example : (exposureTable registry.theory.argwise registry_exposureOpen [Fun.mun]
       registry.rules).map (fun e => ([S, V].map e.target.isName, e.sites.map (·.2))) =
     [([true, false], []), ([false, true], [.mvar ⟨0⟩])] := by decide +kernel
 

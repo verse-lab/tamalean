@@ -73,9 +73,9 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def invP (a : Pat) : Pat := .func .inv [a]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def invP (a : Pat) : Pat := .func Fun.inv [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
@@ -85,7 +85,7 @@ private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
 /-- The carrier records the group of exponents, `mult` with `inv` and `one`, through the
 destructor layer of implicit pairing. -/
 example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.mult, some .inv, .one)] := by decide +kernel
+    [(Fun.mult, some Fun.inv, Fun.one)] := by decide +kernel
 
 /-- A carrier without an equational theory records none. -/
 example : Plain.registry.theory.groups.length = 0 := by decide +kernel
@@ -158,8 +158,8 @@ example : checkReduction registry [eq (multP (mv 0) (expP g (mv 0))) (mv 1)]
 
 /-- **Rejected: a carrier without groups.**  `Plain`'s free theory records none. -/
 example : checkReduction Plain.registry
-    [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
-    (.solveFor (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
+    [Constraint.eqTerm (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
+    (.solveFor (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
 
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
@@ -220,7 +220,7 @@ private def asSolution :
 #guard (Search.groupSolveMove? registry [eq (multP (mv 0) (mv 0)) (mv 1)]).isNone
 -- nor under a carrier without groups
 #guard (Search.groupSolveMove? Plain.registry
-  [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
+  [Constraint.eqTerm (.func Plain.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
 #guard ((Search.acceptedMoves registry {} keys.tail {}).map asSolution).map (·.isSome) == [true]
@@ -246,9 +246,10 @@ private def cancelledPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan cancelledPlan) cancelledPlan _ cancelled
     [[eq (mv 0) (mv 3), .formula (.atom false (.mEq (mv 0) (mv 3))), isFresh (mv 1)]]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
@@ -336,11 +337,12 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt)
     ∃ tv' iv', (∀ m : TermMetaId, m.val < 10 → tv' m = tv m) ∧
       ∀ x ∈ droppingLeaf, x.holds registry dt tv' iv' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, -, h⟩ :=
-    checkLeafPlan_extends_all registry hv hπ (plan := droppingPlan)
-      (ctx := dropping) (leaves := [droppingLeaf]) (by decide +kernel) henv
+    checkTreeFrom_extends registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True)
+      hv trivial trivial hπ (.ofPlan droppingPlan) droppingPlan _ dropping [droppingLeaf]
+      (by decide +kernel) (Supply.ofCtx_bounds _) henv
   rw [List.mem_singleton] at hleaf
   subst hleaf
-  have hceil : ctxTermCeil dropping = 10 := by decide +kernel
+  have hceil : (Supply.ofCtx dropping).term = 10 := by decide +kernel
   exact ⟨tv', iv', fun m hm => htv m (hceil ▸ hm), h⟩
 
 end Supply
@@ -354,12 +356,12 @@ info: 'Tamalean.Metatheory.Refutation.Checker.solveFor_extends' depends on axiom
 #print axioms solveFor_extends
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_extends_all' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTreeFrom_extends' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkLeafPlan_extends_all
+#print axioms checkTreeFrom_extends
 
 /--
 info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,
@@ -378,9 +380,9 @@ info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_iff' depend
 #print axioms checkSolveForReduction_iff
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHGroup.expGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.group_law' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.DHGroup.expGroup_law
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.group_law
 
 end Tamalean.Test.Checker.SolveFor

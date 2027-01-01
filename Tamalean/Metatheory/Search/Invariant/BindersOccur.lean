@@ -3,7 +3,6 @@ module
 import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Metatheory.Search.Invariant.RenameSim
-import Tamalean.Metatheory.Search.Invariant.InstanceSim
 
 /-!
 # Every binder of a context the checker reaches occurs in its body
@@ -73,10 +72,10 @@ theorem Sim.freeTermMetas_iff {E : List TermMetaId} {T : List TimeMetaId} {φ ψ
   | atom b ha =>
       rename_i E T a a'
       intro u hu
-      cases a <;> cases a' <;> simp only [AtomAgree] at ha <;>
+      cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
         simp only [NNFFormula.freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas,
           List.mem_append, List.not_mem_nil]
-      · exact ha.2.1 u hu
+      · exact ha.1.2 u hu
       · exact or_congr (ha.1 u hu) (ha.2 u hu)
   | and _ _ ihl ihr | or _ _ ihl ihr =>
       intro u hu
@@ -101,10 +100,10 @@ theorem Sim.freeTimeMetas_iff {E : List TermMetaId} {T : List TimeMetaId} {φ ψ
   | atom b ha =>
       rename_i E T a a'
       intro u hu
-      cases a <;> cases a' <;> simp only [AtomAgree] at ha <;>
+      cases a <;> cases a' <;> simp only [AtomSim] at ha <;>
         simp only [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas,
           List.mem_cons, List.not_mem_nil, or_false]
-      · exact ha.2.2 u hu
+      · exact ha.2 u hu
       · exact or_congr (ha.1 u hu) (ha.2 u hu)
       · rcases ha with ⟨h1, h2⟩ | ⟨h1, h2⟩
         · exact or_congr (h1 u hu) (h2 u hu)
@@ -135,19 +134,18 @@ theorem Sim.bindersOccur_eq {E : List TermMetaId} {T : List TimeMetaId} {φ ψ :
       simp only [NNFFormula.bindersOccur, ih]
       congr 1
       exact Bool.eq_iff_iff.mpr (by
-        simpa only [List.contains_iff_mem] using hb.freeTermMetas_iff x List.mem_cons_self)
+        simpa only [List.contains_iff_mem] using Sim.freeTermMetas_iff hb x List.mem_cons_self)
   | allT i hb ih | exT i hb ih =>
       simp only [NNFFormula.bindersOccur, ih]
       congr 1
       exact Bool.eq_iff_iff.mpr (by
-        simpa only [List.contains_iff_mem] using hb.freeTimeMetas_iff i List.mem_cons_self)
+        simpa only [List.contains_iff_mem] using Sim.freeTimeMetas_iff hb i List.mem_cons_self)
 
 /-- **A capture-free substitution keeps the binders of a formula occurring.** -/
 theorem bindersOccur_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
     {ρ : TimeMetaId → TimeMetaId} (hc : φ.captureFree σ ρ = true) :
     (φ.subst σ ρ).bindersOccur = φ.bindersOccur :=
-  (sim_subst φ (E := []) (T := []) nofun nofun (fun _ _ _ _ h => nomatch h)
-    (fun _ _ _ h => nomatch h) hc).bindersOccur_eq.symm
+  (sim_subst hc).bindersOccur_eq.symm
 
 /-- **A renaming by injective maps keeps the binders of a formula occurring.** -/
 theorem bindersOccur_mapVars {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}

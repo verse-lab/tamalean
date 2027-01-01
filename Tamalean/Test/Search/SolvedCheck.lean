@@ -53,7 +53,7 @@ This file has
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are those with a trace, but for leaves of the two
-  searches above, and for one leaf of a secrecy search cut at fuel 7 that has a trace and that
+  searches above, and for one leaf of a secrecy search cut at fuel 6 that has a trace and that
   the check rejects: a `KD` premise of a step there has no edge or chain into it yet, and the
   check asks for one, as Tamarin asks for its chain;
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
@@ -168,10 +168,10 @@ them as one (`equated`, which `nodeEq` tests: the carrier compares open terms), 
 check and the construction, which lays out one step for each class of slots: the class has one
 step, not two. -/
 private def moduloTheory : Ctx S :=
-  [.node ⟨0⟩ ⟨registerPsk, [mv 0, .func .fst [pairP (mv 1) (mv 4)], mv 2]⟩,
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, .func Fun.fst [pairP (mv 1) (mv 4)], mv 2]⟩,
    .node ⟨1⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, eqI 1 0]
 
-#guard equated registry [] 1 (.func .fst [pairP (mv 1) (mv 4)]) (mv 1)
+#guard equated registry [] 1 (.func Fun.fst [pairP (mv 1) (mv 4)]) (mv 1)
 #guard !(failure moduloTheory matches some (.graph (.twoInstances ..)))
 #guard (laidOrder moduloTheory).length == 1
 #guard (laidTrace registry moduloTheory (({} : Certificate S).withNodes moduloTheory)).length == 1
@@ -531,8 +531,8 @@ example : ModuloTheory.HoldsNonRedundant registry
     (.neg (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩)))) := by
   solved_table
 
-/-! `Tamalean/Test/Search/DeadEnds.lean` and `AttackExtraction.lean`: out of fuel after three
-steps. -/
+/-! `Tamalean/Test/Search/DeadEnds.lean` and `AttackExtraction.lean`: out of fuel at fuel 2, after
+three steps, the first free. -/
 
 /--
 error: 1 open leaf
@@ -547,7 +547,7 @@ example :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
-  solved_table 3
+  solved_table 2
 
 /--
 error: 1 open leaf
@@ -557,7 +557,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
     (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
-  solved_table 3
+  solved_table 2
 
 end Tamalean.Test.Search.SolvedCheck.Minimal
 
@@ -590,19 +590,19 @@ single `Start`, two `Use` steps would consume the one `St` it concludes.  No fre
 identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
 (`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
 out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
-against `#i ≠ #j`.  With fuel 5 the search runs out before the second premise: the leaf is not
+against `#i ≠ #j`.  With fuel 4 the search runs out before the second premise: the leaf is not
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 1` — case-split the sources of St($?0)
-  raise it (`certify 10`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 4 proof steps; the search's next move there: `chase St #0` — case-split the sources of St($?0)
+  raise it (`certify 8`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
 path from the goal (12 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  3. `origin Used 2` — the step that emitted Used($?0) → Use at #1
-  4. `origin Used 2` — the step that emitted Used($?0) → Use at #0
-  5. `chase St 2` — case-split the sources of St($?0) at #1 → Start at #5
+  3. `origin Used #1` — the step that emitted Used($?0) → Use at #1
+  4. `origin Used #0` — the step that emitted Used($?0) → Use at #0
+  5. `chase St #1` — case-split the sources of St($?0) → Start at #5
   6. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
   7. #2 and #5 are one step: its nodes have one rule, and equal parameters
   8. substitute $?0 for ?4, which the context defines so
@@ -632,7 +632,7 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 example : model.Holds
     (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
       ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
-  certify 5
+  certify 4
 
 /-- With the default fuel the search finds the plan. -/
 example : model.Holds
@@ -716,28 +716,28 @@ section Raw
 
 /--
 error: 24 open leaves
-  1. not solved (attacker facts: the chain from conclusion 0 at #49 to premise 0 at #41 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  2. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #44 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  3. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #44 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  4. not solved (supplies: no edge ends at the premise Out(?25) (position 0) of the step at #45), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  5. not solved (attacker facts: nothing explains KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  6. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), $?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  7. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ~?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  8. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ?25), ?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  9. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(?27, ?28))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  10. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  11. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ?22), ?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #44: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  12. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(?24, ?25))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  13. not solved (attacker facts: nothing explains KU(xor(xor(~?19, pair(~?17, ~?18)), pair(?22, ?23))), needed at #38: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  14. not solved (attacker facts: nothing explains KU(xor(xor(~?19, pair(~?17, ~?18)), pair(?22, ?23))), needed at #38: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  15. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #30 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  16. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isFresh(?16) does not hold: )
-  17. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12))), needed at #30: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  18. not solved (attacker facts: nothing explains KU(xor(xor(~?13, pair(~?11, ~?12)), pair(?16, ?17))), needed at #27: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  19. not solved (attacker facts: nothing explains KU(xor(xor(~?13, pair(~?11, ~?12)), pair(?16, ?17))), needed at #27: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  20. not solved (attacker facts: the chain from conclusion 0 at #20 to premise 0 at #19 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  21. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?0, ~?7), ?10), pair(~?5, ~?6))), needed at #19: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  22. not solved (attacker facts: nothing explains KU(xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))), needed at #16: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  1. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?15, ~?27), pair(?10, ?11)), pair(~?13, ~?14)), pair(~?25, ~?26))), needed at #50: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  2. not solved (attacker facts: nothing explains KU(xor(xor(~?27, pair(~?25, ~?26)), pair(?30, ?31))), needed at #50: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  3. not solved (attacker facts: nothing explains KU(xor(xor(~?27, pair(~?25, ~?26)), pair(?30, ?31))), needed at #50: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  4. not solved (equations and sorts: xor(xor(~?15, pair(?10, ?11)), pair(~?13, ~?14)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  5. not solved (equations and sorts: xor(xor(~?15, pair(?10, ?11)), pair(~?13, ~?14)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  6. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?15, ~?29), pair(?10, ?11)), pair(~?13, ~?14)), pair(~?27, ~?28))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  7. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #45 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  8. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?15, ~?26), pair(?10, ?11)), pair(~?13, ~?14))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  9. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?15, $?26), pair(?10, ?11)), pair(~?13, ~?14))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  10. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?15, ~?26), pair(?10, ?11)), pair(~?13, ~?14))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  11. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?15, pair(?10, ?11)), pair(~?13, ~?14)), pair(?26, ?27))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  12. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?15, ?24), ?26), pair(?10, ?11)), pair(~?13, ~?14))), needed at #45: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  13. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?7, ~?15), ~?21), pair(~?5, ~?6)), pair(?10, ?11)), pair(~?13, ~?14)), pair(~?19, ~?20))), needed at #39: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  14. not solved (attacker facts: nothing explains KU(xor(xor(~?21, pair(~?19, ~?20)), pair(?24, ?25))), needed at #39: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  15. not solved (attacker facts: nothing explains KU(xor(xor(~?21, pair(~?19, ~?20)), pair(?24, ?25))), needed at #39: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  16. not solved (attacker facts: the chain from conclusion 0 at #32 to premise 0 at #31 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  17. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?7, ~?15), ?18), pair(~?5, ~?6)), pair(?10, ?11)), pair(~?13, ~?14))), needed at #31: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  18. not solved (attacker facts: nothing explains KU(xor(xor(~?15, pair(~?13, ~?14)), pair(?18, ?19))), needed at #28: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  19. not solved (attacker facts: nothing explains KU(xor(xor(~?15, pair(~?13, ~?14)), pair(?18, ?19))), needed at #28: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  20. not solved (attacker facts: the chain from conclusion 0 at #21 to premise 0 at #19 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  21. not solved (equations and sorts: xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  22. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?7, ?12), pair(~?5, ~?6)), pair(?10, ?11))), needed at #19: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   23. not solved (attacker facts: nothing explains KU(xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))), needed at #16: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   24. not solved (attacker facts: the chain from conclusion 0 at #9 to premise 0 at #8 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
@@ -761,8 +761,8 @@ open, two of them solved, each with an attack; over its graph sources since it s
 the attack is expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 
 /--
-error:   fuel 18: 71 open, 0 solved, 0 with a trace, 0 of them rejected
-in all: 71 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 18: 44 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 44 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -777,37 +777,35 @@ example : XorPairGap.secret_s := by
 attacker's knowledge of a fresh name only: nothing explains his knowledge of a hash. -/
 
 /--
-error: 30 open leaves
+error: 28 open leaves
   1. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?16)), needed at #32: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   2. not solved (supplies: no edge ends at the premise Tag(~?17) (position 0) of the step at #46), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  3. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  3. not solved (supplies: no edge ends at the premise Tag(~?18) (position 0) of the step at #46), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   4. not solved (supplies: no edge ends at the premise Tag(~?18) (position 0) of the step at #46), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  5. not solved (supplies: no edge ends at the premise Tag(~?18) (position 0) of the step at #46), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  6. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) is no public name, and the leaf sorts it public): builds yes, checks no, non-redundant yes, realizes no (isConst(?17) does not hold: )
-  7. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) is no fresh name, and the leaf sorts it fresh): builds yes, checks no, non-redundant yes, realizes no (isFresh(?17) does not hold: )
-  8. not solved (supplies: no edge ends at the premise Reader(~?20) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  9. not solved (supplies: no edge ends at the premise Tag(~?20) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  10. not solved (supplies: no edge ends at the premise ReaderState1(~?20, ~?21) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  11. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), $?19)), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  12. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), ~?19)), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  13. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), ?17), ?19)), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  14. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?16)), needed at #32: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  15. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ?14), ?16)), needed at #44: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  16. not solved (supplies: no edge ends at the premise Tag(~?13) (position 0) of the step at #36), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  17. not solved (supplies: no edge ends at the premise ReaderState1(~?13, ~?14) (position 0) of the step at #36), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  18. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), $?12)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  19. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  20. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ?10), ?12)), needed at #34: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  21. not solved (supplies: no edge ends at the premise Tag(~?9) (position 0) of the step at #26), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  22. not solved (supplies: no edge ends at the premise ReaderState1(~?9, ~?10) (position 0) of the step at #26), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  23. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), $?8)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  24. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  25. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ?3), ~?5), ~?6), ?8)), needed at #21: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  26. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?1, ~?2), ~?5), ~?6)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  27. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), h(?8))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  28. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), pair(?8, ?9))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  29. not solved (supplies: no edge ends at the premise ReaderState1(~?5, ~?6) (position 0) of the step at #15), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  30. not solved (attacker facts: nothing explains KU(xor(xor(~?1, ~?2), ?3)), needed at #7: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  5. not solved (supplies: no edge ends at the premise Reader(~?20) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  6. not solved (supplies: no edge ends at the premise Tag(~?20) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  7. not solved (supplies: no edge ends at the premise ReaderState1(~?20, ~?21) (position 0) of the step at #49), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  8. not solved (supplies: no edge ends at the premise Out(?20) (position 0) of the step at #48), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  9. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), $?19), ?20)), needed at #45: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  10. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), ~?19)), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  11. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), ?17), ?19)), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  12. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?16)), needed at #32: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  13. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ?14), ?16)), needed at #44: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  14. not solved (supplies: no edge ends at the premise Tag(~?13) (position 0) of the step at #36), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  15. not solved (supplies: no edge ends at the premise ReaderState1(~?13, ~?14) (position 0) of the step at #36), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  16. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), $?12)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  17. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  18. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ?10), ?12)), needed at #34: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  19. not solved (supplies: no edge ends at the premise Tag(~?9) (position 0) of the step at #26), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  20. not solved (supplies: no edge ends at the premise ReaderState1(~?9, ~?10) (position 0) of the step at #26), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  21. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), $?8)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  22. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  23. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), pair(?8, ?9))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  24. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?1, ~?2), ?3), ~?5), ~?6), ?8)), needed at #21: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  25. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?1, ~?2), ~?5), ~?6)), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  26. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), h(?8))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  27. not solved (supplies: no edge ends at the premise ReaderState1(~?5, ~?6) (position 0) of the step at #15), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  28. not solved (attacker facts: nothing explains KU(xor(xor(~?1, ~?2), ?3)), needed at #7: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -850,7 +848,7 @@ open Tamalean.Metatheory Tamalean.Engine
 /-! `secret_s` of the union gap, which Tamarin falsifies: the search's chain step at the union
 `~s ++ 'a'` takes one element out, as Tamarin's does, and the case that takes `~s` out ends at
 the attacker's `coerce`: one leaf, solved, whose trace is the attack, as in
-`Tamalean/Test/Attacker/UnionGap.lean`.  From fuel 8 on the search reaches it. -/
+`Tamalean/Test/Attacker/UnionGap.lean`.  From fuel 7 on the search reaches it. -/
 
 /--
 error: 1 open leaf
@@ -863,9 +861,9 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 27 open leaves, 19 solved, 19 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 20 solved, 20 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -904,9 +902,9 @@ example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 26: the search finds a plan
-in all: 4 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 26: the search finds a plan
+in all: 3 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -934,12 +932,12 @@ open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
 set_option maxHeartbeats 2000000
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 5: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 26: the search finds a plan
-in all: 12 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2 to 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 10 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -948,9 +946,9 @@ example : nonceSecrecyProperty := by
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5 to 26: the search finds a plan
-in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 1 to 26: the search finds a plan
+in all: 1 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -959,11 +957,9 @@ example : nonceSecrecyProperty := by
   solved_sweep 0 26 with [secrecyKU]
 
 /--
-error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6 to 26: the search finds a plan
-in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -977,16 +973,16 @@ example :
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 7: 4 open, 2 solved, 3 with a trace, 1 of them rejected
-  fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
-  fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2 to 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6: 4 open, 2 solved, 3 with a trace, 1 of them rejected
+  fuel 7: 5 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 8: 7 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 9 to 10: 6 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 11 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
+in all: 120 open leaves, 99 solved, 100 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -995,14 +991,14 @@ example : model.Holds
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 6: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 7: 3 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 8: 4 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 9 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
-in all: 74 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 5: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 7: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 8 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
+in all: 76 open leaves, 63 solved, 63 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1032,11 +1028,11 @@ example : ModuloTheory.HoldsNonRedundant registry
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 26: the search finds a plan
-in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 1: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 26: the search finds a plan
+in all: 4 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1113,9 +1109,9 @@ example : model.Holds (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j
   solved_table
 
 /--
-error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 27 open leaves, 20 solved, 20 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 21 solved, 21 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1139,9 +1135,9 @@ example : model.Holds
 /-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
 
 /--
-error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 26: the search finds a plan
-in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

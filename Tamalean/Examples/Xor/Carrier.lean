@@ -14,9 +14,9 @@ meta import Tamalean.Metatheory.Theories
 
 Facts about the generated registry that every proof file uses.
 
-* **Discipline**: the registry is standard for the builtin's symbols, and every `Fr` fact is
-  fresh-payload (`registry_standard`, `registry_frFromFresh`), each by `decide`; that it is split
-  as the default attacker followed by the five protocol rules is the frontend's `registry_split`.
+* **Discipline**: every `Fr` fact is fresh-payload (`registry_freshPayload`,
+  `registry_frFromFresh`), each by `decide`; that it is split as the default attacker followed
+  by the five protocol rules is the frontend's `registry_split`.
 * **Carrier**: `nrm`, the registry's normalizer, is xor's normalizer with the two projections
   layered on top.  It is argument-wise at `h` and `pair` (`nrm_h`, `nrm_pair`), and at the
   xor symbols it is xor's `top` on normalized arguments (`nrm_theory`).  Every
@@ -37,10 +37,9 @@ namespace Tamalean.Examples.Xor.LAK06
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
   Tamalean.Engine.KnowledgeInvariant Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
-/-! ## The registry is standard -/
+/-! ## The registry's discipline -/
 
-theorem registry_standard : registry.StandardWith builtinSymbols :=
-  ⟨by decide, axioms, protocolRules, rfl, by decide, by decide⟩
+theorem registry_freshPayload : registry.freshPayloadCheck = true := by decide
 
 theorem registry_frFromFresh : registry.frFromFresh :=
   GRuleRegistry.frFromFresh_of_B (by decide)
@@ -98,8 +97,9 @@ theorem nrm_theory {f : Fun} (hf : xorR.isOpaque f = false) (args : List Term) :
 /-- Every non-destructor symbol is argument-wise for the combined carrier (`h`, `pair`) or a
 symbol of the xor theory (`xor`, `zero`). -/
 theorem fun_cases (f : Fun) (hf : protocolSig.isDestructor f = false) :
-    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false := by
-  cases f <;> first | exact .inl (by decide) | exact .inr (by decide) | exact absurd hf (by decide)
+    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false :=
+  GTermSignature.forall_of_funSymbols (p := fun f => protocolSig.isDestructor f = false →
+    rtheory.isOpaque f = true ∨ xorR.isOpaque f = false) (by decide +kernel) f hf
 
 /-! ## Reachable protocol state -/
 

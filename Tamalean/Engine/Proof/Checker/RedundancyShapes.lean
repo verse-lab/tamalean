@@ -43,8 +43,47 @@ structure TheoryDeduction (Sig : GProtocolSignature) where
   /-- The deconstruction rule of the symbol at this position may read `KD` of the term, with
   these keys: Tamarin has a non-trivial variant of this shape. -/
   admits : Sig.FunSym → Nat → Sig.GTerm → List Sig.GTerm → Bool
-  /-- The symbols whose deconstruction does not follow itself. -/
-  single : List Sig.FunSym
+  /-- The pairs `(g, h)` at which `h` does not follow `g`: a deconstruction at the first argument
+  of `h` may not read what one at the first argument of `g` concluded.  Every other pair
+  follows. -/
+  notFollows : List (Sig.FunSym × Sig.FunSym)
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **Every symbol follows every other, and a symbol of `gs` does not follow itself.** -/
+def TheoryDeduction.notItself (gs : List Sig.FunSym) : List (Sig.FunSym × Sig.FunSym) :=
+  gs.map fun g => (g, g)
+
+omit [Destructors Sig.toGTermSignature] in
+@[simp] theorem TheoryDeduction.mem_notItself {gs : List Sig.FunSym} {p : Sig.FunSym × Sig.FunSym} :
+    p ∈ TheoryDeduction.notItself gs ↔ p.1 ∈ gs ∧ p.2 = p.1 := by
+  obtain ⟨g, h⟩ := p
+  simp only [TheoryDeduction.notItself, List.mem_map, Prod.mk.injEq]
+  constructor
+  · rintro ⟨a, ha, rfl, rfl⟩; exact ⟨ha, rfl⟩
+  · rintro ⟨ha, h2⟩; exact ⟨g, ha, rfl, h2.symm⟩
+
+omit [Destructors Sig.toGTermSignature] in
+/-- The symbols of two theories. -/
+@[noinline] def TheoryDeduction.unionInT (in₁ in₂ : Sig.FunSym → Bool) (g : Sig.FunSym) : Bool :=
+  in₁ g || in₂ g
+
+omit [Destructors Sig.toGTermSignature] in
+/-- The one symbol `f`: the symbols of a theory of a single symbol. -/
+@[noinline] def symbolIs (f g : Sig.FunSym) : Bool := decide (g = f)
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **Dispatch on the owner**: at a symbol of `in₁` the first, elsewhere the second. -/
+@[noinline] def TheoryDeduction.dispatch {α : Type} (in₁ : Sig.FunSym → Bool) (a b : Sig.FunSym → α)
+    (g : Sig.FunSym) : α :=
+  if in₁ g then a g else b g
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **The union of two theories' tests**: each symbol's tests are its owner's. -/
+def TheoryDeduction.union (D₁ D₂ : TheoryDeduction Sig) : TheoryDeduction Sig where
+  inT := TheoryDeduction.unionInT D₁.inT D₂.inT
+  normalApp := TheoryDeduction.dispatch D₁.inT D₁.normalApp D₂.normalApp
+  admits := TheoryDeduction.dispatch D₁.inT D₁.admits D₂.admits
+  notFollows := D₁.notFollows ++ D₂.notFollows
 
 section Shapes
 
@@ -112,13 +151,13 @@ rule's `KD` premise, after the definitions, is admitted. -/
   | some (g, i) => unadmitted g i sorted (res (n.σ ⟨i⟩))
   | none => false
 
-/-- The edge leaves the conclusion of a deconstruction at the first argument of a symbol of
-`single` and enters the `KD` premise of another at that symbol. -/
+/-- The edge leaves the conclusion of a deconstruction at the first argument of `g` and enters the
+`KD` premise of one at the first argument of `h`, where `h` does not follow `g`. -/
 @[noinline] def twiceShape (D : TheoryDeduction Sig) : ForbiddenPattern.EdgeShape Sig := fun a b =>
   a.2 == 0 && b.2 == 0 &&
-    D.single.any fun g =>
-      decide (a.1.rule = AttackerRules.kdTheoryRule Sig g 0) &&
-        decide (b.1.rule = AttackerRules.kdTheoryRule Sig g 0)
+    D.notFollows.any fun p =>
+      decide (a.1.rule = AttackerRules.kdTheoryRule Sig p.1 0) &&
+        decide (b.1.rule = AttackerRules.kdTheoryRule Sig p.2 0)
 
 /-- The node is of a construction rule of the theory, and the patterns at its arguments, after
 the definitions, are those of no normal application. -/
@@ -130,5 +169,18 @@ the definitions, are those of no normal application. -/
   | none => false
 
 end NormalDeduction
+
+/-- **A normal application at a theory that cancels at most to an argument**: one whose normal
+form under the carrier `T` is on the layer of `inT`.  Here, in the precompiled engine, so that the
+search runs it compiled. -/
+@[noinline] def nonCancellingNormalApp (T : GTheory Sig) (inT : Sig.FunSym → Bool) (g : Sig.FunSym)
+    (args : List Sig.GTerm) : Bool :=
+  onLayer inT (T.normTerm (.func g args))
+
+/-- **What a theory without criteria of its own admits**: every deconstruction at its symbols but
+at the second argument of a commutative symbol. -/
+@[noinline] def exemptAdmits (T : GTheory Sig) (g : Sig.FunSym) (i : Nat) (_ : Sig.GTerm)
+    (_ : List Sig.GTerm) : Bool :=
+  !(decide (g ∈ T.commutative) && i == 1)
 
 end Tamalean.Engine

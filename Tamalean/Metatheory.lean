@@ -7,6 +7,7 @@ public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
 public import Tamalean.Metatheory.Theory.BagCountSound
 public import Tamalean.Metatheory.Theory.Canon
+public import Tamalean.Metatheory.Theory.NameFreeGeneric
 public import Tamalean.Metatheory.Proof.Matching.CertCheckSound
 public import Tamalean.Metatheory.Theory.ClashSound
 public import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
@@ -66,7 +67,6 @@ public import Tamalean.Metatheory.Normalized.NoTextbookKnowledge
 public import Tamalean.Metatheory.Theory.NormalizationSpecSound
 public import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Metatheory.Normalized.Origination
-public import Tamalean.Metatheory.Normalized.StandardRegistrySound
 public import Tamalean.Metatheory.Normalized.Providers
 public import Tamalean.Metatheory.Normalized.ProvidersReplay
 public import Tamalean.Metatheory.Search.SolvedFormSound
@@ -90,11 +90,8 @@ public import Tamalean.Metatheory.Search.FreshMoves
 public import Tamalean.Metatheory.Search.EquationMoves
 public import Tamalean.Metatheory.Search.MatchedForm
 public import Tamalean.Metatheory.Search.SearchInstances
-public import Tamalean.Metatheory.Search.CoveredSlots
-public import Tamalean.Metatheory.Search.GuardedSeed
 public import Tamalean.Metatheory.Search.MatchModuloShapes
 public import Tamalean.Metatheory.Search.SearchConcrete
-public import Tamalean.Metatheory.Search.LineageMoves
 public import Tamalean.Metatheory.Search.Invariant.Pieces
 public import Tamalean.Metatheory.Search.Invariant.Opened
 public import Tamalean.Metatheory.Search.Invariant.Solved
@@ -102,11 +99,10 @@ public import Tamalean.Metatheory.Search.Invariant.LayerTables
 public import Tamalean.Metatheory.Search.Invariant.Decompositions
 public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Metatheory.Search.Invariant.NormalConditions
-public import Tamalean.Metatheory.Search.Invariant.NoLast
 public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
 public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+public import Tamalean.Metatheory.Search.Invariant.FormulaSim
 public import Tamalean.Metatheory.Search.Invariant.GuardSim
-public import Tamalean.Metatheory.Search.Invariant.InstanceSim
 public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 public import Tamalean.Metatheory.Search.Invariant.Unifiers
 public import Tamalean.Metatheory.Search.Invariant.Unified
@@ -121,9 +117,6 @@ public import Tamalean.Metatheory.Search.Invariant.BindersOccur
 public import Tamalean.Metatheory.Search.Invariant.GuardsArgwise
 public import Tamalean.Metatheory.Search.Invariant.TakersCover
 public import Tamalean.Metatheory.Search.Invariant.FormulasAside
-public import Tamalean.Metatheory.Search.Invariant.SplitRecords
-public import Tamalean.Metatheory.Search.Invariant.SplitRecordsKept
-public import Tamalean.Metatheory.Search.SearchMetas
 public import Tamalean.Metatheory.Search.Invariants
 public import Tamalean.Metatheory.Search.CaseParts
 public import Tamalean.Metatheory.Search.PremiseSources
@@ -144,6 +137,8 @@ public import Tamalean.Metatheory.Search.CertifyData
 public import Tamalean.Metatheory.Search.AttackerMoves
 public import Tamalean.Metatheory.Search.CollapsedPremise
 public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Search.FramedAccept
+public import Tamalean.Metatheory.Search.FramedCompleteness
 public import Tamalean.Metatheory.Search.CompletenessInduction
 public import Tamalean.Metatheory.Search.EncodedMatch
 public import Tamalean.Metatheory.Search.RenamedNormal
@@ -160,8 +155,6 @@ public import Tamalean.Metatheory.Search.OccursStops
 public import Tamalean.Metatheory.Search.GroundProgress
 public import Tamalean.Metatheory.Search.BaseProgress
 public import Tamalean.Metatheory.Search.BaseGroupProgress
-public import Tamalean.Metatheory.Search.GroundFailures
-public import Tamalean.Metatheory.Search.GroundNormalForms
 public import Tamalean.Metatheory.Search.GroundHeadsInstance
 public import Tamalean.Metatheory.ModuloE.QuotientSemantics
 public import Tamalean.Metatheory.Normalized.QuotientTransfer
@@ -218,9 +211,10 @@ public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Metatheory.Theory.SortedInsertSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+public import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
+public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceNames
-public import Tamalean.Metatheory.Search.GraphSourceNamesScope
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.RestrictedSources
 public import Tamalean.Metatheory.Proof.Sources.TraceFacts
@@ -262,7 +256,6 @@ public import Tamalean.Metatheory.Search.LaidRules
 public import Tamalean.Metatheory.Search.LaidFresh
 public import Tamalean.Metatheory.Search.OpeningMoves
 public import Tamalean.Metatheory.Search.GraphProgress
-public import Tamalean.Metatheory.Search.UnifiedFacts
 public import Tamalean.Metatheory.Search.EdgeMoves
 public import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
 public import Tamalean.Metatheory.Proof.Checker.SolveForSound
@@ -282,6 +275,10 @@ public import Tamalean.Metatheory.SplitAttacker.Model
 public import Tamalean.Metatheory.SplitAttacker.Statements
 public import Tamalean.Metatheory.SplitAttacker.Bridge
 public import Tamalean.Metatheory.SplitAttacker.Checks
+public import Tamalean.Metatheory.SplitAttacker.Numbered
+public import Tamalean.Metatheory.SplitAttacker.Sharing
+public import Tamalean.Metatheory.SymbolRenaming.Names
+public import Tamalean.Metatheory.SymbolRenaming.Numbered
 
 /-! ## Mathlib's unused-tactic linter
 

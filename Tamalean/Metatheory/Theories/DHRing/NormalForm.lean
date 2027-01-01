@@ -31,7 +31,7 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
   polynomials have no zero divisors (`ExpRing.rmul_ne_zero`).
 -/
 
-namespace Tamalean.Spec.Theories.DHModule.DHRing
+namespace Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
@@ -74,12 +74,12 @@ theorem zero_ne_one : S.zero ≠ S.one := S.toRing.zero_ne_one
 
 end Symbols
 
-end Tamalean.Spec.Theories.DHModule.DHRing
+end Tamalean.Engine.Theories.DHRing
 
 namespace Tamalean.Metatheory.Theories.DHRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
-open Tamalean.Spec.Theories.DHModule.DHRing
+open Tamalean.Engine.Theories.DHRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul)
@@ -165,18 +165,6 @@ theorem expTop_of_ne {b e : GTerm TSig} (he : e ≠ .func S.zero []) :
   · rw [h1, DHMonoid.expTop_one]
   · exact DHMonoid.expTop_neutral h1
 
-private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
-    (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
-  have := List.sizeOf_lt_of_mem h
-  simp only [GTerm.func.sizeOf_spec]
-  omega
-
-private theorem ne_func_left (f : TSig.FunSym) (t r : GTerm TSig) : t ≠ .func f [t, r] := by
-  intro h
-  have h1 := sizeOf_lt_of_mem (f := f) (a := t) (args := [t, r]) (by simp)
-  rw [← h] at h1
-  exact Nat.lt_irrefl _ h1
-
 /-- **The fixed points of the DH monoid's layer**, for any exponent product: `exp(b, e)` is its own
 result exactly when `e` is not `one` and `b` is neither `DH-neutral` nor an exponentiation. -/
 theorem dhExpTop_fix {exp one neutral : TSig.FunSym} {mul : GTerm TSig → GTerm TSig → GTerm TSig}
@@ -185,7 +173,7 @@ theorem dhExpTop_fix {exp one neutral : TSig.FunSym} {mul : GTerm TSig → GTerm
   have he1 : e ≠ .func one [] := by
     intro he1
     rw [he1, DHMonoid.expTop_one] at h
-    exact ne_func_left exp b _ h
+    exact GTerm.ne_func_left exp b _ h
   have hbn : b ≠ .func neutral [] := by
     intro hbn
     rw [hbn, DHMonoid.expTop_neutral he1] at h
@@ -195,13 +183,13 @@ theorem dhExpTop_fix {exp one neutral : TSig.FunSym} {mul : GTerm TSig → GTerm
   rw [DHMonoid.expTop_exp he1] at h
   split at h
   · -- `b' = exp(exp(b', e'), e)`: too big
-    have h1 := sizeOf_lt_of_mem (f := exp) (a := b') (args := [b', e']) (by simp)
-    have h2 := sizeOf_lt_of_mem (f := exp) (a := .func exp [b', e'])
+    have h1 := GTerm.sizeOf_lt_of_mem_args (f := exp) (a := b') (args := [b', e']) (by simp)
+    have h2 := GTerm.sizeOf_lt_of_mem_args (f := exp) (a := .func exp [b', e'])
       (args := [.func exp [b', e'], e]) (by simp)
     rw [← h] at h2
     omega
   · simp only [GTerm.func.injEq, List.cons.injEq] at h
-    exact ne_func_left exp b' e' h.2.1
+    exact GTerm.ne_func_left exp b' e' h.2.1
 
 end ExpLayer
 

@@ -16,11 +16,13 @@ checker's result that compiled code computes, so each theorem also depends on th
 this folder, and no others, depend on such axioms (`scripts/guards/AxiomGate.lean`), and CI
 rejects the option elsewhere.
 
-This file exercises the option on MinimalPSK: a plan `certify` finds, the closing plan of a step
-tactic, and the trace of an exists-trace lemma.  It is in the library `Tamalean.Examples.Native`,
-which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
-example's (`WireGuard/`), all of which compiled code checks: a library of its own,
-`Tamalean.Examples.Native.WireGuard`, which only the nightly build builds.
+This file exercises the option on MinimalPSK: a plan `certify` finds, settled by its read trace
+and checked in pieces with their frames (`tamalean.settle "slice"`, the default) or as found
+(`"off"`), the closing plan of a step tactic, the steps of step tactics, and the trace of an
+exists-trace lemma.  It is in the library `Tamalean.Examples.Native`, which `lake build` builds, so
+every pull request does.  The folder's other proofs are the WireGuard example's (`WireGuard/`), all
+of which compiled code checks: a library of its own, `Tamalean.Examples.Native.WireGuard`, which
+only the nightly build builds.
 -/
 
 public section
@@ -40,6 +42,13 @@ theorem nonceSecrecy : nonceSecrecyProperty := by
   certify
 
 set_option tamalean.check "native" in
+set_option tamalean.settle "off" in
+/-- Full nonce secrecy, the plan `certify` finds checked whole and as found by compiled code. -/
+theorem nonceSecrecy_asFound : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+set_option tamalean.check "native" in
 /-- A nonce is registered once: the closing plan of the step tactic `refute`, checked by compiled
 code. -/
 theorem registerUnique :
@@ -48,6 +57,17 @@ theorem registerUnique :
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   refute
+
+set_option tamalean.check "native" in
+/-- A nonce is registered once, by step tactics: compiled code checks each step, its move and the
+search's simplification after it, which closes the goal at the second. -/
+theorem registerUniqueSteps :
+    model.Holds (tamarinFormula
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
+  refute_enter
+  origin Register #1
+  origin Register #0
 
 set_option tamalean.check "native" in
 /-- A run can finish: the trace `certify` builds, checked by compiled code. -/

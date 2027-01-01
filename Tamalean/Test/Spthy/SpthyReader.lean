@@ -57,25 +57,25 @@ tamarin_theory_file "spthy/builtins.spthy"
 
 namespace SpthyBuiltins
 
-/-- The builtins' symbols, in the order the `builtins:` line names them, then pairing's. -/
+/-- Pairing's symbols, then the builtins', in the order the `builtins:` line names them. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true", "revealSign",
-     "revealVerify", "getMessage", "pair", "fst", "snd"] := rfl
+    ["pair", "fst", "snd", "h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true",
+     "revealSign", "revealVerify", "getMessage"] := by decide +kernel
 
 /-- Two ground equations, in the one layer of the model's equations. -/
-example : groundRules.rules.map (·.head) = [.verify, .revealVerify] := rfl
+example : groundRules.rules.map (·.head) = [Fun.verify, Fun.revealVerify] := rfl
 example : registry.names.drop 21 = ["Register", "Send", "Receive"] := rfl
 
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/
 example : SendRule.conclusions =
-    [.Out (.func .pair [
-      .func .aenc [.func .senc [.func .pair [.const "msg", .metaVar ⟨4⟩],
-        .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]],
-      .func .pair [
-        .func .sign [.func .h [.func .aenc [.func .senc [.func .pair
-          [.const "msg", .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]]],
+    [.Out (.func Fun.pair [
+      .func Fun.aenc [.func Fun.senc [.func Fun.pair [.const "msg", .metaVar ⟨4⟩],
+        .metaVar ⟨5⟩], .func Fun.pk [.metaVar ⟨3⟩]],
+      .func Fun.pair [
+        .func Fun.sign [.func Fun.h [.func Fun.aenc [.func Fun.senc [.func Fun.pair
+          [.const "msg", .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func Fun.pk [.metaVar ⟨3⟩]]],
           .metaVar ⟨1⟩],
-        .func .revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
+        .func Fun.revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
 
 example : Lemmas.received_was_sent =
     model.Holds (tamarinFormula
@@ -97,7 +97,7 @@ tamarin_theory_file "spthy/formulas.spthy" restating_non_redundant [iff]
 
 namespace SpthyFormulas
 
-abbrev start (n i : Nat) : TraceFormula protocolSig :=
+abbrev start (n i : Nat) : TraceFormula modelSig :=
   .action (.ProtoAction .Start [.metaVar ⟨n⟩]) ⟨i⟩
 
 /-- `&` and `|` associate to the left and `&` binds tighter; `F` is false; `i < j` is a
@@ -121,17 +121,18 @@ example : Lemmas.equality =
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Tag [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
-          (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨2⟩])))))))) := rfl
+          (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func ModelFun.h [.metaVar ⟨2⟩])))))))) := rfl
 
 /-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
 knowledge action.  A lemma on `KU` is stated on the layer the command names: here the model's
 non-redundant traces (`restating_non_redundant [iff]`; `Tamalean/Test/Frontend/Restating.lean`).
 -/
 example : Lemmas.iff =
-    let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
-    let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
+    let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func Fun.h [.metaVar ⟨0⟩])) ⟨1⟩)
+    let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func Fun.h [.metaVar ⟨0⟩])) ⟨1⟩)
     ModuloTheory.HoldsNonRedundant registry
-      (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0) (.and (.imp ku k) (.imp k ku))))) := rfl
+      (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.and (.imp ku k) (.imp k ku))))) := rfl
 
 end SpthyFormulas
 
@@ -173,9 +174,9 @@ tamarin_theory_file "spthy/braces_app.spthy"
 
 /-- `f{t1, t2, t3}u` is `f(<t1, t2, t3>, u)`, in a premise as anywhere. -/
 example : SpthyBraces.ReceiveRule.premises =
-    [.In (.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-     .In (.func .sign [.func .pair [.const "tag", .func .pair [.metaVar ⟨0⟩,
-       .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
+    [.In (.func SpthyBraces.Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+     .In (.func SpthyBraces.Fun.sign [.func SpthyBraces.Fun.pair [.const "tag",
+       .func SpthyBraces.Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
 
 /-- The brace spelling and the application spelling read to the same rules … -/
 example : SpthyBraces.registry.rules.map (fun r => (toString r.rule,
@@ -216,9 +217,10 @@ tamarin_theory_file "spthy/minimal_saved.spthy"
 
 namespace MinimalExample
 
-/-- The saved file spells the signature out, in Tamarin's (alphabetical) order. -/
+/-- The saved file spells the signature out, in Tamarin's (alphabetical) order: pairing's symbols
+come first, then the others in that order. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["fst", "h", "pair", "sdec", "senc", "snd"] := rfl
+    ["pair", "fst", "snd", "h", "sdec", "senc"] := by decide +kernel
 
 /-- The protocol rules are `minimal.spthy`'s, rule by rule: same premises, actions,
 conclusions and side conditions. -/

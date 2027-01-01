@@ -45,7 +45,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -124,7 +123,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -134,7 +132,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -144,9 +141,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -177,7 +174,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -244,8 +240,9 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 
 open Lean Elab Term Meta in
 /-- `formula_of% l`: the formula of the lemma `l`, a theorem or a statement that unfolds to
-a lemma of a model (`model.Holds φ`, `model.Sat φ`), or to `ModuloTheory.Holds registry φ` or
-`ModuloTheory.Sat registry φ` (over `E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`). -/
+a lemma of a model (`model.Holds φ`, `model.Sat φ`; its formula numbered, by the model's
+`numbering`), to `TraceFormula.Holds registry φ` or `TraceFormula.Sat registry φ`, or to
+`TraceFormula.HoldsE` or `TraceFormula.SatE` (over `E`-classes). -/
 elab "formula_of% " l:ident : term => do
   let n ← realizeGlobalConstNoOverloadWithInfo l
   let ci ← getConstInfo n
@@ -254,9 +251,18 @@ elab "formula_of% " l:ident : term => do
   for _ in [0:64] do
     if e.isAppOfArity ``Tamalean.Spec.TraceFormula.HoldsE 4 ||
         e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 ||
-        e.isAppOfArity ``Tamalean.Spec.Model.Holds 3 ||
-        e.isAppOfArity ``Tamalean.Spec.Model.Sat 3 then
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.Holds 5 ||
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.Sat 5 then
       return e.appArg!
+    if e.isAppOfArity ``Tamalean.Spec.Model.Holds 3 ||
+        e.isAppOfArity ``Tamalean.Spec.Model.Sat 3 then
+      let env ← getEnv
+      let some (.const m _) := (e.getArg! 1).find? fun
+          | .const c _ => env.contains (c.getPrefix ++ `numbering)
+          | _ => false
+        | break
+      return ← mkAppM ``Tamalean.Metatheory.SymbolRenaming.formula
+        #[mkConst (m.getPrefix ++ `numbering), e.appArg!]
     match ← unfoldDefinition? e with
     | some e' => e := e'
     | none => break
@@ -328,7 +334,7 @@ end Spthy
 abbrev S := protocolSig
 
 /-- The stuck term `sdec('a', 'b')`: `'a'` is no encryption under `'b'`. -/
-private def stuck : Term := .func .sdec [.const "a", .const "b"]
+private def stuck : Term := .func Fun.sdec [.const "a", .const "b"]
 /-- Its stand-in, a public constant. -/
 private def standIn : Term := .const "s0"
 

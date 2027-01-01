@@ -2,155 +2,132 @@ module
 
 public import Tamalean.Metatheory.SplitAttacker.Statements
 public import Tamalean.Metatheory.SplitAttacker.Bridge
-public import Tamalean.Metatheory.SplitAttacker.Checks
-public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Examples.DH.Model
-public import Tamalean.Examples.Xor.Model
-public import Tamalean.Test.Sources.MultisetSources
+public import Tamalean.Metatheory.Theories.Builtins
 
 /-!
-# Four generated models, rebuilt as models
+# A model written by hand
 
-MinimalPSK (no builtin), Dh (Diffie–Hellman, with a ground equation), LAK06 (xor) and
-MultisetSecrecy (multiset), each written as a `DYModel` from the generated code's protocol rules
-and equations.  For each:
+A model over pairing, xor and symmetric encryption, written as a `DYModel` without the frontend:
 
-* the model's split registry has the generated registry's rules, in the same order;
-* the model's equations and unions are the generated registry's;
-* the kind check passes, and the builtins' attacker rules take the unions apart;
-* the model's all-traces statement of a closed formula is the statement the generated lemmas have
-  today, `ModuloTheory.Holds registry.textbook φ`, through `SplitAttacker.holds_iff_of_nil`.
+* xor is its one base theory, pairing and symmetric encryption are layers, and the theories bring
+  no attacker rule;
+* its split registry: the theory deconstructions at xor's symbols and a destruction rule per
+  destructor equation, in the order of the theory list;
+* its carrier: xor's table (`Theories.Xor.normalized`) at xor's symbols in the model
+  (`TheoryImpl.symbolsIn`), under the layer of destructor equations, whose certificate serves the
+  model's equations (`NormalizedEquationalTheory.equationalEq_builtin_equations`);
+* its all-traces statement of a closed formula is the statement over the textbook registry.
 
-The equations are given as the generated code has them: destructor equations, then ground ones.
-
-Last, MinimalPSK's protocol against an attacker without `pub` is a `Model`, not a `DYModel`: a
-model with its own meaning, which the engine proves no lemma of.
+Last, the protocol against an attacker without `pub` is a `Model`, not a `DYModel`: a model with
+its own meaning, which the engine proves no lemma of.
 -/
 
-namespace Tamalean.Test.SplitAttacker
+@[expose] public section
+
+namespace Tamalean.Test.SplitAttacker.Models
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Spec
+open GTermPattern (x y)
 
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+inductive Fact | St deriving DecidableEq
+inductive Action | Secret deriving DecidableEq
 
-/-- Two registries with the same equations and unions whose protocol rules are the model's give
-the model's statement: how a test model's statement is today's generated one. -/
-theorem holds_iff_textbook (M : DYModel Sig) (registry : GRuleRegistry Sig)
-    [ModuloTheory registry] (hU : SplitAttacker.TakesUnionsApart M)
-    (hnil : M.restrictions = [])
-    (heq : ModuloTheory.equations registry = M.equations)
-    (hu : ModuloTheory.unions registry = SplitAttacker.unions M)
-    (hr : registry.protocolRules = M.protocolRules)
-    {φ : TraceFormula Sig} (hφ : (φ.toNNF true).closed = true) :
-    M.Holds φ ↔ ModuloTheory.Holds registry.textbook φ := by
-  rw [SplitAttacker.holds_iff_of_nil M hU hnil hφ]
-  have h1 : (SplitAttacker.registry M).textbook.rules = registry.textbook.rules := by
-    rw [GRuleRegistry.textbook_rules, GRuleRegistry.textbook_rules,
-      SplitAttacker.protocolRules_registry, hr, hu]
-    rfl
-  have h2 : ModuloTheory.equations (SplitAttacker.registry M).textbook =
-      ModuloTheory.equations registry.textbook := heq.symm
-  unfold ModuloTheory.Holds
-  rw [h1, h2]
+def FA : FASig where
+  FactSym := Fact
+  factArity _ := 1
+  persistent _ := false
+  factName _ := "St"
+  ActionSym := Action
+  actionArity _ := 1
+  actionName _ := "Secret"
 
-section MinimalPSK
+def theories : List Theory :=
+  [Theories.Pairing.theory, Theories.Xor.theory, Theories.SymmetricEncryption.theory]
 
-open Tamalean.Examples.Minimal.MinimalPSK
+abbrev protocolSig : GProtocolSignature := Model.sig theories FA
 
-def M1 : DYModel protocolSig where
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
-  protocolRules := registry.protocolRules
-  protocol := by decide +kernel
+namespace Fun
+def pair : protocolSig.FunSym := ⟨Theories.Pairing.pair, by decide⟩
+def fst : protocolSig.FunSym := ⟨Theories.Pairing.fst, by decide⟩
+def snd : protocolSig.FunSym := ⟨Theories.Pairing.snd, by decide⟩
+def xor : protocolSig.FunSym := ⟨Theories.Xor.xor, by decide⟩
+def senc : protocolSig.FunSym := ⟨Theories.SymmetricEncryption.senc, by decide⟩
+def sdec : protocolSig.FunSym := ⟨Theories.SymmetricEncryption.sdec, by decide⟩
+end Fun
 
-example : (SplitAttacker.registry M1).rules = registry.rules := by decide +kernel
-example : M1.equations = ModuloTheory.equations registry := rfl
-example : SplitAttacker.unions M1 = ModuloTheory.unions registry := rfl
-example : SplitAttacker.TakesUnionsApart M1 := rfl
-example : SplitAttacker.wellKinded M1 = true := by decide +kernel
-example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
-    M1.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  holds_iff_textbook M1 registry rfl rfl rfl rfl rfl hφ
+def send : GLawfulProtocolRule protocolSig where
+  rule :=
+    { name := "send", params := [⟨0⟩, ⟨1⟩], premises := [.Fr x, .Fr y],
+      actions := [.ProtoAction .Secret [x]],
+      conclusions := [.Out (.func Fun.senc [.func Fun.xor [x, y], y])] }
 
-/-! The generated code reads `abbrev registry := SplitAttacker.registry model`.  An instance
-declared on the `abbrev` serves a statement over the model's split registry; one declared on a
-plain `def` would not be found. -/
+/-- Reducible, as the frontend's: instances keyed on `protocolSig` then serve statements over
+`Model.sig model.theories FA`. -/
+@[reducible] def model : DYModel FA := { theories, protocolRules := [send] }
 
-abbrev registry1 : GRuleRegistry protocolSig := SplitAttacker.registry M1
-instance : RegistryCarrier registry1 := ⟨RegistryCarrier.theory registry⟩
-example : Prop := SplitAttacker.Holds M1 .tt
+/-- The model's interpretation of its theories. -/
+abbrev interp : Interpretation theories protocolSig := .embed theories FA
 
-end MinimalPSK
+/-- The theories' images under it. -/
+abbrev imgs : List (SplitAttacker.TheoryImage protocolSig) := SplitAttacker.images interp
 
-section Dh
+/-! ## The destructors and the split registry -/
 
-open Tamalean.Examples.DH.Dh
+def fstAxiom : GRewriteRule protocolSig.toGTermSignature :=
+  { head := Fun.fst, args := [.func Fun.pair [x, y]], rhs := x }
+def sndAxiom : GRewriteRule protocolSig.toGTermSignature :=
+  { head := Fun.snd, args := [.func Fun.pair [x, y]], rhs := y }
+def sdecAxiom : GRewriteRule protocolSig.toGTermSignature :=
+  { head := Fun.sdec, args := [.func Fun.senc [x, y], y], rhs := x }
 
-def M2 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations :=
-    axioms.map (SplitAttacker.eqOf ·.rule) ++ groundRules.rules.map SplitAttacker.eqOf
-  protocolRules := registry.protocolRules
-  protocol := by decide +kernel
+instance destructors : DestructorRules protocolSig.toGTermSignature where
+  rules := [fstAxiom, sndAxiom, sdecAxiom]
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
 
-example : (SplitAttacker.registry M2).rules = registry.rules := by decide +kernel
-example : M2.equations = ModuloTheory.equations registry := rfl
-example : SplitAttacker.unions M2 = ModuloTheory.unions registry := rfl
-example : SplitAttacker.TakesUnionsApart M2 := rfl
-example : SplitAttacker.wellKinded M2 = true := by decide +kernel
-example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
-    M2.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  holds_iff_textbook M2 registry rfl rfl rfl rfl rfl hφ
+theorem model_wellKinded : SplitAttacker.wellKinded imgs = true := by decide +kernel
 
-end Dh
+example : SplitAttacker.baseTheories theories = [Theories.Xor.theory] := rfl
+example : SplitAttacker.unionSymbols imgs = [] := rfl
+example : (SplitAttacker.theorySymbols imgs).map (·.1.name) = ["xor", "zero"] := by decide
+example :
+    (SplitAttacker.destructorRules imgs).map (·.rule.head.1.name) = ["fst", "snd", "sdec"] := by
+  decide +kernel
+example : (SplitAttacker.registry imgs model.protocolRules).rules.map (·.rule.name) =
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_pair", "ku_xor", "ku_zero",
+      "ku_senc", "kd_fst", "kd_snd", "kd_sdec", "d_xor_0", "d_xor_1", "send"] := by decide +kernel
 
-section LAK06
+/-! ## The carrier: xor's table under the destructor equations -/
 
-open Tamalean.Examples.Xor.LAK06
+def theorySymbols : Tamalean.Engine.Theories.Xor.Symbols protocolSig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.Xor.theory) (interp.map (by simp [theories]))
 
-def M3 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
-  protocolRules := registry.protocolRules
-  protocol := by decide +kernel
+def rtheory : RTheory protocolSig.toGTermSignature :=
+  RTheory.withDestructors (Theories.NormalizedEquationalTheory.rtheory theorySymbols) destructors
+    (Theories.NormalizedEquationalTheory.composable theorySymbols)
+    ⟨by decide, by decide, by decide⟩
 
-example : (SplitAttacker.registry M3).rules = registry.rules := by decide +kernel
-example : M3.equations = ModuloTheory.equations registry := rfl
-example : SplitAttacker.unions M3 = ModuloTheory.unions registry := rfl
-example : SplitAttacker.TakesUnionsApart M3 := rfl
-example : SplitAttacker.wellKinded M3 = true := by decide +kernel
-example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
-    M3.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  holds_iff_textbook M3 registry rfl rfl rfl rfl rfl hφ
+abbrev registry : GRuleRegistry protocolSig := SplitAttacker.registry imgs model.protocolRules
 
-end LAK06
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry imgs model.protocolRules))
+instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
+instance : LawfulCarrier registry :=
+  LawfulCarrier.ofCarrier registry _ rfl
+    (SplitAttacker.isNormalizingFor_equations imgs model_wellKinded
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
+    (fun _ => rfl) (fun _ => rfl)
 
-section MultisetSecrecy
-
-open Tamalean.Test.Sources.MultisetSecrecy
-
-def M4 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
-  protocolRules := registry.protocolRules
-  protocol := by decide +kernel
-
-example : (SplitAttacker.registry M4).rules = registry.rules := by decide +kernel
-example : M4.equations = ModuloTheory.equations registry := rfl
-example : SplitAttacker.unions M4 = ModuloTheory.unions registry := rfl
-example : SplitAttacker.TakesUnionsApart M4 := rfl
-example : SplitAttacker.wellKinded M4 = true := by decide +kernel
-example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
-    M4.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  holds_iff_textbook M4 registry rfl rfl rfl rfl rfl hφ
-
-end MultisetSecrecy
+example : Prop := SplitAttacker.Holds imgs model.protocolRules .tt
 
 /-! ## A model with another attacker -/
 
-/-- MinimalPSK's protocol against an attacker without `pub`. -/
-def noPub : Model Tamalean.Examples.Minimal.MinimalPSK.protocolSig :=
-  { M1.toModel with attacker := M1.attacker.filter (·.rule.name != "pub") }
+/-- The protocol against an attacker without `pub`. -/
+def noPub : Model FA :=
+  { model.toModel with attacker := model.attacker.filter (·.rule.name != "pub") }
 
-example : noPub.attacker.length + 1 = M1.attacker.length := by decide +kernel
+example : noPub.attacker.length + 1 = model.attacker.length := by decide +kernel
 
-end Tamalean.Test.SplitAttacker
+end Tamalean.Test.SplitAttacker.Models

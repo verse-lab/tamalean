@@ -35,14 +35,18 @@ In a theory with restrictions, the model holds them (`NAME.restrictions`, each a
 `NAME.Restrictions.r`), and its traces are those they admit, as in Tamarin.  Every restriction
 applies to every lemma, wherever it is in the file.
 
+`with_theories [T]` after the path supplies a theory, as on `tamarin_theory`: the file declares
+`T`'s symbols as free functions, and the model has `T` among its builtins.
+
 **The tactics** prove a lemma of the model through its bridge, which the frontend emits next to
-the model (`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff`):
-for a closed formula, `model.Holds φ'` is `ModuloTheory.Holds registry.textbook φ'`, or
-`ModuloTheory.HoldsUnder registry.textbook restrictions φ'` in a theory with restrictions
-(`Tamalean/Metatheory/NonRedundant/Restrictions.lean`), and `model.Sat` the same with `Sat`.  Each
-tactic rewrites its goal with the bridge first (`ModelBridge.lean`), and a `with` clause its
-lemmas, then runs on that statement.  They prove a lemma under restrictions as the lemma of one
-formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
+the model (`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff_normalized`):
+for a closed formula, `model.Holds φ'` is `TraceFormula.Holds registry φ'`, over the normalized
+traces of the model's registry, or `TraceFormula.Holds registry (φ'.restricted restrictions)` in
+a theory with restrictions (`Tamalean/Metatheory/NonRedundant/Restrictions.lean`), and
+`model.Sat` the same with `Sat` and `admitted`.  Each tactic rewrites its goal with the bridge
+first (`ModelBridge.lean`), and a `with` clause its lemmas, then runs on that statement.  They
+prove a lemma under restrictions as the lemma of one formula, the restrictions' conjunction
+implying `φ'` (or conjoined with it).
 
 **Reused lemmas.**  Tamarin reuses an all-traces lemma with the attribute `reuse` in the proofs
 of the lemmas after it (`gatherReusableLemmas`, `lib/theory/src/CloseRule.hs:213-222`).  For
@@ -54,23 +58,19 @@ every lemma), and the list of a `[sources]` lemma has only the `[sources]` lemma
 `certify with NAME.Lemmas.l.reused` (or `certify_all_traces`, and their `by_induction` forms) is
 Tamarin's choice for `l`: each statement is taken with the theorem that proves it, and one no
 theorem proves yet is an error.  Without a `with` clause no `[reuse]` lemma is reused.  A lemma
-proved against the textbook attacker is taken through its model's bridge and seeded
-(`ReusableLemma.ofTextbook`); in a theory with restrictions, one proved under them is added to the
-goal's restrictions, which contain its own (`ReusableLemma.ofTextbookUnder`,
-`Tamalean/Metatheory/NonRedundant/RestrictedReuse.lean`).
+of the model is taken through its model's bridge and seeded (`ReusableLemma.ofHolds`); in a theory
+with restrictions, one proved under them is added to the goal's restrictions, which contain its
+own (`ReusableLemma.ofHoldsRestricted`, `Tamalean/Metatheory/NonRedundant/RestrictedReuse.lean`).
 
 Both are **against the textbook attacker**, the attacker of the message deduction rules of
 Tamarin's publications, which applies every function symbol, destructors included
 (`registry.textbook`: the registry's protocol rules after the textbook attacker's rules,
 `Tamalean/Metatheory/Textbook/Registry.lean`), and modulo the theory's equations.  The tactics search
 and check against the registry's split attacker, over normal forms, and take a lemma there
-through the bridge (`TextbookAttacker.holds_iff`), which applies to a formula whose value a stuck
-term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks below leave
-one open: an action must guard each of its time points.  A lemma against the textbook attacker
-mentions the attacker through `K` only; one on `KU` or `KD` is stated on another layer (below).
-An exists-trace lemma, and the negation of a lemma, are proved by a trace of the registry's
-split attacker, which the bridge one way (`TextbookAttacker.sat_of_sat`,
-`TextbookAttacker.not_holds_of_not_holds`) takes to one of the textbook attacker.
+through the model's bridge, which applies to a formula whose value a stuck term cannot change
+(`TraceFormula.stuckInvariantB`).  Of its conditions, the checks below leave one open: an action
+must guard each of its time points.  A lemma against the textbook attacker mentions the attacker
+through `K` only; one on `KU` or `KD` is stated on another layer (below).
 
 ## Lemmas on `KU` and `KD`
 
@@ -86,11 +86,13 @@ the command's two clauses names it, and so the layer it is stated on:
 * `restating_non_redundant [l, …]` states each `l` over the model's non-redundant traces, its
   built-in criteria, Tamarin's reading of `KU`: `ModuloTheory.HoldsNonRedundant registry φ'`, or
   `ModuloTheory.SatNonRedundant registry φ'` for an exists-trace lemma;
-* `restating [l, …]` states each `l` over every trace of the registry's attacker, redundant ones
-  included: `ModuloTheory.Holds registry φ'`, or `ModuloTheory.Sat registry φ'`.
+* `restating [l, …]` states each `l` over every normalized trace of the registry's attacker,
+  redundant ones included: `TraceFormula.Holds registry φ'`, or `TraceFormula.Sat registry φ'`.
 
-In a theory with restrictions, they are the `Under` forms (`HoldsNonRedundantUnder registry
-restrictions φ'`, `HoldsUnder`, and the exists-trace ones).  Each clause is optional and comes at
+In a theory with restrictions, they are the `Under` forms over non-redundant traces
+(`HoldsNonRedundantUnder registry restrictions φ'`, and the exists-trace one), and over every
+trace the formula under them (`TraceFormula.Holds registry (φ'.restricted restrictions)`,
+`TraceFormula.Sat registry (φ'.admitted restrictions)`).  Each clause is optional and comes at
 most once, in either order.  The error suggests two rewrites of the command, a click each, that
 name every lemma it lists in one clause: `restating_non_redundant` first, then `restating`,
 extending a clause the command has.  A name that is no lemma of the file, whose lemma mentions
@@ -130,7 +132,8 @@ blocks (applied as Tamarin applies them: a binding sees only the bindings before
 `Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  It reads Tamalean's own
 builtin `diffie-hellman-additive` as `tamarin_theory` does, with `add(…)`, `neg(…)` and
 `gmult(…)` for the sum and the inverse of exponents and the product of group elements (the
-reader has no `-` and no `·`, and `+` stays multiset union); Tamarin does not load such a file.
+reader has no `-` and no `·`, and `+` stays multiset union), and `additive-homomorphic-encryption`
+with its symbols as applications; Tamarin does not load such a file.
 The accepted items are `builtins:`, `functions:`, `equations:`, `rule` (also `rule (modulo E)`,
 as `tamarin-prover` saves a protocol rule), `lemma`, `restriction` and `axiom` (Tamarin's
 retired spelling of `restriction`, with an info message, as Tamarin warns), and
@@ -1428,17 +1431,14 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
            useInduction := attrs.useInduction }
 
 /-- The constants of the items read so far: the nullary function symbols the builtins and
-`functions:` declare, and the equational builtins' constants. -/
+`functions:` declare. -/
 def constsOf (items : Array Syntax) : List String := Id.run do
   let mut cs : List String := []
   for it in items do
     if it.getKind == ``itemBuiltin then
       for b in it[2].getSepArgs do
-        let name := builtinNameOf b
-        if let some (syms, _) := signatureBuiltin name then
-          cs := cs ++ (syms.filter (·.2 == 0)).map (·.1)
-        if let some (syms, consts) := equationalBuiltin name then
-          cs := cs ++ consts ++ (syms.filter (·.2 == 0)).map (·.1)
+        if let some (_, T) := builtinTheory? (builtinNameOf b) then
+          cs := cs ++ (T.decls.filter (·.arity == 0)).map (·.name)
     else if it.getKind == ``itemFuncs then
       for fd in it[2].getSepArgs do
         if fd[2].isNatLit? == some 0 then cs := idName fd[0] :: cs
@@ -1786,12 +1786,21 @@ def Restated.clause : Restated → String
   | .everyTrace => "restating"
   | .nonRedundant => "restating_non_redundant"
 
-/-- The head of a statement on the layer, all-traces or exists-trace; under restrictions the
-reader appends `Under` and puts the restrictions before the formula. -/
-def Restated.head (allTraces : Bool) : Restated → String
-  | .everyTrace => if allTraces then "ModuloTheory.Holds" else "ModuloTheory.Sat"
+/-- The statement on the layer of the formula `φ`, all-traces or exists-trace, under the theory's
+restrictions where it has any (`restricted`): over every trace, the formula under them
+(`TraceFormula.restricted`, `TraceFormula.admitted`); over non-redundant traces, the `Under`
+form, with the restrictions before the formula. -/
+def Restated.statement (allTraces restricted : Bool) (φ : String) : Restated → String
+  | .everyTrace =>
+      let stmt := if allTraces then "TraceFormula.Holds" else "TraceFormula.Sat"
+      let under := if allTraces then "TraceFormula.restricted" else "TraceFormula.admitted"
+      if restricted then s!"{stmt}\n    registry\n    ({under} restrictions\n    {φ})"
+      else s!"{stmt}\n    registry\n    {φ}"
   | .nonRedundant =>
-      if allTraces then "ModuloTheory.HoldsNonRedundant" else "ModuloTheory.SatNonRedundant"
+      let stmt := if allTraces then "ModuloTheory.HoldsNonRedundant"
+        else "ModuloTheory.SatNonRedundant"
+      if restricted then s!"{stmt}Under\n    registry\n    restrictions\n    {φ}"
+      else s!"{stmt}\n    registry\n    {φ}"
 
 /-- The layer, as the documentation of a statement on it names it. -/
 def Restated.doc : Restated → String
@@ -1823,7 +1832,8 @@ def lemmaIdent (env : Environment) (name : String) : String :=
 
 /-- **The command rewritten** with its clauses (`clauses`, in their order, each with the names it
 keeps), and the names `add` appended to the clause of `target`, or in a clause of its own after
-them where the command has none.  `lit` is the path's string literal as written. -/
+them where the command has none.  `lit` is the path's string literal as written, with the
+command's `with_theories` clause. -/
 def rewriteCommand (env : Environment) (lit : String) (clauses : Array (Restated × Array String))
     (target : Restated) (add : Array String) : String := Id.run do
   let render (layer : Restated) (names : Array String) : String :=
@@ -1932,17 +1942,24 @@ initialize theoryInfoExt :
       mods.foldl (fun m rs => rs.foldl (fun m r => m.insert r.name r) m) {}
   }
 
-/-- `tamarin_theory_file "model.spthy" [restating [l, …]] [restating_non_redundant [l, …]]` —
-the theory in a Tamarin file, read with Tamarin's syntax; the path is relative to the directory
-of the Lean file.  A lemma on `KU` or `KD` is stated only on the layer a clause names (in either
-order, each optional).  See the module documentation. -/
+/-- `tamarin_theory_file "model.spthy" [with_theories [T, …]] [restating [l, …]]
+[restating_non_redundant [l, …]]` — the theory in a Tamarin file, read with Tamarin's syntax;
+the path is relative to the directory of the Lean file.  `with_theories` adds the theories the
+model supplies (`NormalizedEquationalTheory` instances).  A lemma on `KU` or `KD` is stated only
+on the layer a clause names (the clauses in any order, each optional).  See the module
+documentation. -/
 syntax (name := theoryFileStx) "tamarin_theory_file " str
-  (restatingClause <|> restatingNonRedundantClause)* : command
+  (withTheoriesClause <|> restatingClause <|> restatingNonRedundantClause)* : command
 
 /-- The command's work (`elabTheoryFile`, which times it under `tamalean.timing`). -/
 def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
       let p : TSyntax `str := ⟨stx[1]⟩
-      let clauses : Array ClauseRead := stx[2].getArgs.map fun c =>
+      let (withs, restating) := stx[2].getArgs.partition (·.getKind == ``withTheoriesClause)
+      if let some c := withs[1]? then
+        throwErrorAt c "tamarin_theory_file: a second `with_theories` clause; name its theories \
+          in the first"
+      let theories := (withs.map (·[2].getSepArgs)).flatten
+      let clauses : Array ClauseRead := restating.map fun c =>
         { layer := if c.getKind == ``restatingNonRedundantClause then .nonRedundant
             else .everyTrace
           stx := c, names := c[2].getSepArgs }
@@ -1958,7 +1975,9 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
         | .error (pos, msg) => throwError "{rel}:{showPos cs pos}: tamarin_theory_file: {msg}"
       let cmd ← getRef
       -- the layer of each lemma on `KU` or `KD`, which a clause must name
-      let layers ← checkRestated rel cs cmd p.raw[0].getAtomVal clauses thy.lemmas
+      let withText := if withs.isEmpty then "" else
+        s!" with_theories [{", ".intercalate (theories.toList.map (·.getId.toString))}]"
+      let layers ← checkRestated rel cs cmd (p.raw[0].getAtomVal ++ withText) clauses thy.lemmas
       let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
       for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
       -- the model's guidance for Tamarin's search, which the reader skipped: one message, at the
@@ -1975,7 +1994,8 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           | none => m!"{rel}: " ++ msg
       -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
       -- no rule has, and the formula it is read as
-      let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String)) :=
+      let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String ×
+          String)) :=
         thy.restrictions.mapM fun r => do
           let t ← get
           let unknown := r.formula.actions.filter fun (n, _) =>
@@ -1983,7 +2003,8 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           let check ← genFml { what := "restriction", placeholder := true } {} 0 0 r.formula
           let φ := if unknown.isEmpty then r.formula
             else r.formula.dropActions (unknown.map (·.1))
-          return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
+          return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ,
+            ← asModel (genFml { what := "restriction" } {} 0 0 φ))
       -- the restrictions, emitted by `elabTheory` after the signature and before the model, which
       -- holds them: each must be guarded, as Tamarin requires
       let emitRestrictions (tables : Tables) : CommandElabM Bool := withRef cmd do
@@ -1996,8 +2017,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
             throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
               requires (`formulaToGuarded`)"
         let mut kept : Array String := #[]
-        emitCmd "namespace Restrictions"
-        for (r, _, unknown, φ, φStr) in rdefs do
+        for (r, _, unknown, φ, φStr, φModel) in rdefs do
           for (n, p) in unknown do
             logInfo m!"{at_ p}: the restriction `{r.name}` names the action `{n}`, which no rule \
               of the theory has, so that no trace has it: it is read with `F` in place of its \
@@ -2010,17 +2030,22 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
                 to the rule's actions), with `φ`"
             | none => s!"`{noCommentDelims rel}`, restriction `{r.name}`"
           emitCmd (s!"/-- {what}:\n\n{docText r.source}\n-/\n" ++
-            s!"def {ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
-          unless φ matches .tt do kept := kept.push s!"Restrictions.{ctorId r.name}"
-        emitCmd "end Restrictions"
+            s!"def ModelRestrictions.{ctorId r.name} : TraceFormula modelSig :=\n  {φModel}")
+          emitCmd (s!"/-- `ModelRestrictions.{ctorId r.name}` over the positions of the symbols. -/\n" ++
+            s!"def Restrictions.{ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
+          unless φ matches .tt do kept := kept.push (ctorId r.name)
         emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
-            those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
+            those of the model on which they all hold (`Model.Traces`), and its \
             lemmas are stated over them. -/\n" ++
+          s!"def modelRestrictions : List (TraceFormula modelSig) :=\n  \
+            [{", ".intercalate (kept.toList.map (s!"ModelRestrictions.{·}"))}]")
+        emitCmd (s!"/-- `modelRestrictions` over the positions of the symbols. -/\n" ++
           s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
-            [{", ".intercalate kept.toList}]")
+            [{", ".intercalate (kept.toList.map (s!"Restrictions.{·}"))}]")
         return true
       let tables ← withRef .missing <|
         elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt emitRestrictions
+          theories
       let restricted := !thy.restrictions.isEmpty
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
       -- each lemma: the formula Tamarin's guardedness check reads, the statement's formula,
@@ -2037,8 +2062,11 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
                 !["K", "KU", "KD"].contains n && !t.actArity.contains n then
               throwErrorAt (refAt p) s!"tamarin_theory_file: the lemma refers to the action \
                 `{n}`, which no rule of the theory has (Tamarin's wellformedness check)"
-          let φ ← genFml {} {} 0 0 (if kd then l.formula.dropActions ["KD"] else l.formula)
+          let read := if kd then l.formula.dropActions ["KD"] else l.formula
+          let φ ← genFml {} {} 0 0 read
           let check ← if kd then genFml { placeholder := true } {} 0 0 l.formula else pure φ
+          -- a statement of the model names the model's symbols
+          let φModel ← if layer?.isNone then asModel (genFml {} {} 0 0 read) else pure φ
           let (kind, allTraces) := if l.existsTrace then ("exists-trace", false)
             else ("all-traces", true)
           -- against the textbook attacker, as the model's statement, or, for a lemma on
@@ -2049,14 +2077,12 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           let under := if restricted then s!", under the restrictions {names}" else ""
           let (what, body) := match layer? with
             | some layer =>
-                let (stmt, rs) := if restricted then (layer.head allTraces ++ "Under",
-                    "restrictions\n    ") else (layer.head allTraces, "")
                 (s!"restated {layer.doc} (`{layer.clause}`), since it mentions {facts}, the \
                   attacker's facts as Tamarin's solver splits its knowledge, which no lemma \
                   against the textbook attacker mentions",
-                  s!"{stmt}\n    registry\n    {rs}{φ}")
+                  layer.statement allTraces restricted φ)
             | none => ("the model's statement, against the textbook attacker",
-                s!"model.{if allTraces then "Holds" else "Sat"}\n    {φ}")
+                s!"model.{if allTraces then "Holds" else "Sat"}\n    {φModel}")
           return (l, check, φ, kd, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), \
               {what}{under}:\n\n" ++
             s!"{docText l.source}\n-/\n" ++

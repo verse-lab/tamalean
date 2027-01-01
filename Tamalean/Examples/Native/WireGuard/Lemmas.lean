@@ -10,8 +10,7 @@ Each theorem below is a lemma of the file, as the reader states it (`WireGuard.L
 the textbook attacker and modulo every equation of the file.  `certify` proves it over the model's
 table refined by `sources` (`Sources.lean`), ranked by the model's oracle (`Oracle.lean`), as
 Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the order is Tamarin's
-smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
-minutes.
+smart ranking.  In the search's own order `first_message_exec` gives no verdict.
 
 The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas
 seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with Lemmas.auth_resp.reused
@@ -25,21 +24,22 @@ the refined table's cases to keep the atoms of the sources lemma and none of its
 formulas would have the search instantiate and split them again.
 
 **Compiled code checks the proofs** (`set_option tamalean.check "native"`, for the whole file, as
-in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan alone takes about an hour and
-8 GB on a laptop, too long for CI.  So compiled code checks every plan here, and the trace of
-`first_message_exec`: the search is the one the kernel mode runs, its plan is not settled, and the
-proof is the same soundness theorem, applied to the checker's result that compiled code computes.
+in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan takes longer than compiled
+code's.  So compiled code checks every plan here, and the trace of
+`first_message_exec`: the search is the one the kernel mode runs, its plan is settled by its read
+trace and checked in pieces with their frames (`tamalean.settle "slice"`), and the proof is the
+same soundness theorem, applied to the checker's result that compiled code computes.
 Each theorem rests on Lean's compiler besides the kernel, through the axiom `native_decide` adds
 for each check, which `#print axioms` lists.  That is why the example is under
 `Tamalean/Examples/Native/`, the folder of every proof that rests on the compiler, whose
 declarations alone the axiom gate lets depend on such axioms (`scripts/guards/AxiomGate.lean`).
-`forward_secrecy`'s plan has about 25,000 nodes, which compiled code takes in as some 2,000
-definitions of bounded depth (`cutDeep`).
+`forward_secrecy`'s plan has about 25,000 nodes as found and about 6,900 settled, in 40 pieces,
+which compiled code takes in as some 500 definitions of bounded depth (`cutDeepAll`).
 
 Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
-`auth_resp` and `auth_init`, settled as the kernel mode settles them, have 576 and 528 nodes.  A
-step of the search costs one unit of fuel, the unification of its own equations included, so 25
-and 26 would do for them; the fuel stays at 36, which gives the same plans.
+`auth_resp` and `auth_init`, settled by their read trace (`tamalean.settle "slice"`), have 312
+and 582 nodes.  A step of the search costs one unit of fuel, the unification of its own equations
+included, so 25 and 26 would do for them; the fuel stays at 36, which gives the same plans.
 -/
 
 open Tamalean.Spec
@@ -73,13 +73,13 @@ theorem first_message_exec : Lemmas.first_message_exec := by
 
 /-- `loop_induction_resp`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
-def loopResp : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp loop_induction_resp)
+def loopResp : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_induction_resp)
 
 /-- `loop_induction_init`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
-def loopInit : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp loop_induction_init)
+def loopInit : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_induction_init)
 
 /-- The lemmas the three security lemmas reuse, as the reader lists them: the two loop lemmas, in
 the order of the file. -/

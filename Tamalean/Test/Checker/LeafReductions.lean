@@ -168,17 +168,9 @@ info: 'Tamalean.Metatheory.Refutation.Checker.decomposeTermEq_sound' depends on 
 #print axioms decomposeTermEq_sound
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkTree_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms checkLeafPlan_sound_all
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionR_step' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms checkReductionR_step
+#print axioms checkTree_sound
 
 end Tamalean.Test.Checker.LeafReductions

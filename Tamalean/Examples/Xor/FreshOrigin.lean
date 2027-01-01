@@ -188,7 +188,9 @@ theorem offLayer_of_head {H : Term} (hH : ∀ g bs, H = .func g bs → g ≠ Fun
     OffLayer xorL H := by
   intro g bs h
   obtain ⟨h1, h2⟩ := hH g bs h
-  cases g <;> first | exact absurd rfl h1 | exact absurd rfl h2 | rfl
+  revert h1 h2
+  exact GTermSignature.forall_of_funSymbols
+    (p := fun g => g ≠ Fun.xor → g ≠ Fun.zero → xorL g = false) (by decide +kernel) g
 
 /-- The xor collapse for subterms, at the model's carrier. -/
 theorem subterm_xor {H : Term} (hH : OffLayer xorL H) (a b : Term)

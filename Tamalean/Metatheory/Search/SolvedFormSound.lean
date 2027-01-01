@@ -31,8 +31,7 @@ Statements over every trace need none of this: `sat_of_check` and `not_holds_of_
 criteria keep, where the formula is bridgeable: the bridge takes the checked witness there,
 whether the criteria keep its trace or not (`satNonRedundant_of_check_of_bridgeable`,
 `not_holdsNonRedundant_of_check_of_bridgeable`), which is how criteria `nonRedundantB` does not
-decide are reached.  The trace they keep is the checked trace's redundancy elimination
-(`eliminate_of_check_of_bridgeable`), which `certify` reports where it changes the trace.
+decide are reached.
 
 Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), on which the
 Boolean check and the criterion agree step by step, or pair by pair.
@@ -212,7 +211,7 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {D : CriteriaData Sig} {w : List (StepD Sig)}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (hT : D.transparent = heads.map fun h => (h.f, h.arity))
     (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
     (hO : D.kdBeforeKu = true) (h : nonRedundantB registry D w = true) :
@@ -231,7 +230,7 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       pairwise_of_B (fun _ _ => deconstructionFirstPair_of_B) _ hord,
       fun st hst => kdHasFreshName_of_B (hfresh st hst),
       by rw [R.split.groups_nil hT']; exact GroupSplit.criterion_nil _,
-      ForbiddenDeconstruction.criterion_of_false (R.closure.forbidden_of_single_nil hs) _⟩
+      ForbiddenDeconstruction.criterion_of_false (R.closure.forbidden_of_notFollows_nil hs) _⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
 (`Builtin.evidence`), which is the data the search and `certify` run with, on a
@@ -241,7 +240,7 @@ theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {w : List (StepD Sig)}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (h : nonRedundantB registry
       (@RedundancyCriteria.checkerData Sig _ registry _
         (Builtin.criteria registry heads R F)
@@ -284,19 +283,6 @@ keep**, whether they keep the witness's trace or not: it refutes `φ` over every
 theorem Witness.not_holdsNonRedundant_of_check_of_bridgeable (hc : check registry φ.neg w = true)
     (hb : φ.bridgeableB = true) : ¬ φ.HoldsNonRedundant registry R :=
   (R.not_holds_iff hb).mp (not_holds_of_check hc)
-
-/-- **The redundancy elimination of a checked attack on a bridgeable `φ` is an attack the
-criteria keep**: a valid trace that the criteria `R` keep and that violates `φ`
-(`RedundancyCriteria.eliminate_counterexample`).  So the trace `certify` reports over criteria
-`nonRedundantB` does not decide, the redundancy elimination of the trace it built where that
-changes it, is one of the traces they keep. -/
-theorem Witness.eliminate_of_check_of_bridgeable (hc : check registry φ.neg w = true)
-    (hb : φ.bridgeableB = true) :
-    registry.ValidTrace (R.eliminate (traceOfD registry w)) ∧
-      R.NonRedundant (R.eliminate (traceOfD registry w)) ∧
-      ¬ φ.evalT registry.theory (R.eliminate (traceOfD registry w)) (TraceFormula.dummyTV Sig)
-        TraceFormula.dummyIV :=
-  R.eliminate_counterexample hb ⟨traces_of_check hc, freshUnique_of_check hc⟩ (evalT_of_check hc)
 
 end Statements
 
@@ -342,7 +328,7 @@ witness's, so nothing is searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {D : CriteriaData Sig}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (hT : D.transparent = heads.map fun h => (h.f, h.arity))
     (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
     (hO : D.kdBeforeKu = true)
@@ -488,13 +474,6 @@ theorem View.of_concluded (registry : GRuleRegistry Sig) [RegistryCarrier regist
   rw [Bool.eq_iff_iff]
   simp only [List.contains_iff_mem, List.mem_flatMap, List.any_eq_true]
   exact Iff.rfl
-
-/-- **A view reads a fact without destructors after the definitions as the definitions leave
-it**, over a carrier that normalizes an application of a constructor argument by argument. -/
-theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwiseOnConstructors)
-    {F : GFactPattern Sig} (hF : (v.resFact F).constructorOnly = true) :
-    v.normFact F = v.resFact F :=
-  GFactPattern.normNode_of_constructorOnly hT hF
 
 end Tamalean.Engine.Refutation.SolvedForm
 

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Test.Redundancy.Pairing
 public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Metatheory
@@ -41,7 +42,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +120,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +129,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +138,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +171,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -211,10 +208,8 @@ import all Tamalean.Test.Redundancy.Pairing
 import all Tamalean.Test.Reuse.Lemmas
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -231,11 +226,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Multiset
 import all Tamalean.Metatheory.Theories.Multiset.Attacker
 import all Tamalean.Metatheory.Theories.Multiset.Exposure
@@ -257,7 +250,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -275,10 +267,9 @@ What is checked here, in a model whose one rule sends `h('c')`:
   with the patterns `illegalCoerce` and `kdFresh`, and MinimalPSK's and those of a model with a
   ground equation; a Diffie-Hellman model fails the requirements (models with ground equations:
   `GroundCriteria`);
-* the elimination on a concrete trace, by `decide`: an attacker who receives `h('c')` and
-  coerces it has the reception removed and the `coerce` replaced by `pub 'c'` and `ku_h`; the
-  result replays, has the same labels once `KU` actions and silent steps are dropped, and
-  concludes no `KD` without a fresh name, where the input concludes one;
+* a concrete trace, by `decide`: an attacker who receives `h('c')` and coerces it concludes a
+  `KD` without a fresh name, and the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the branches of solving `KU(h('c'))`, by `rfl`: the `coerce` branch places `KD(h('c'))` in a
   state, which `kdFresh` closes over non-redundant traces and nothing closes over every trace;
 * terms that are not ground: `kdFresh` closes `KD(h(?0))` in a state when `?0` is public-sorted,
@@ -374,7 +365,7 @@ example : (HasRedundancyCriteria.criteria
 /-! ## The elimination on a concrete trace -/
 
 def c : S.GTerm := .const "c"
-def hc : S.GTerm := .func .h [c]
+def hc : S.GTerm := .func Fun.h [c]
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -391,43 +382,22 @@ def dt : GDetailedTrace S := registry.traceOf received
 /-- The run is a run of the model. -/
 example : (registry.replay received).isSome = true := by decide
 
-/-- **The elimination removes the reception and constructs the coerced `h('c')`** from the public
-name `'c'`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) = ["Publish", "pub", "ku_h"] := by
-  decide
-
-/-- …which still replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and the same `KU(h('c'))`, now after a `KU('c')`. -/
-example : (criteria.eliminate dt).map (·.label) =
-    [0, ((([.KU c] : List (GAction S.toGActionSignature))) : ActionLabel S),
-      ((([.KU hc] : List (GAction S.toGActionSignature))) : ActionLabel S)] := by
-  decide
-
 /-- The input concludes `KD(h('c'))`, without a fresh name… -/
 example : (dt.filter fun st => touchesFreshFreeKD st).map (·.lawfulRule.rule.name) =
     ["irecv", "coerce"] := by
   decide
 
-/-- …the result neither reads nor concludes such a `KD`. -/
-example : ((criteria.eliminate dt).filter fun st => touchesFreshFreeKD st) = [] := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The branches of solving `KU(h('c'))` -/
 
-def hcPat : S.GTermPattern := .func .h [c.toPattern]
+def hcPat : S.GTermPattern := .func Fun.h [c.toPattern]
 
 /-- A logged `KU(h('c'))` at `#0`. -/
 def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
@@ -450,7 +420,7 @@ example : checkReductionPruned registry goalCtx (.solveAction ⟨0⟩ (.KU hcPat
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
       pubCase,
-      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => c.toPattern),
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S Fun.h (by decide)) fun _ => c.toPattern),
         .observed (.KU hcPat) ⟨0⟩, .observed (.KU (c.toPattern)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
         goalCtx] :=
   rfl
@@ -481,8 +451,9 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## Terms that are not ground
 
@@ -492,7 +463,7 @@ message (`neverContainsFreshPriv`).  A public-sorted variable stands for a publi
 pattern reads `t` after the context's definitions, with the context's public-sorted
 metavariables. -/
 
-def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
+def hx : S.GTermPattern := .func Fun.h [.metaVar ⟨0⟩]
 
 /-- `KD(h(?0))` in a state, the premise of a `coerce`: `?0` may stand for a fresh name, so nothing
 closes it… -/
@@ -529,7 +500,7 @@ example : checkPlanR registry criteria.checkerData
 
 /-- …and not when they give it one with an unsorted variable, `h(?1)`, or with a fresh name. -/
 example : checkPlanR registry criteria.checkerData
-    (Constraint.eqTerm (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨1⟩]) :: kdOpenCtx)
+    (Constraint.eqTerm (.metaVar ⟨0⟩) (.func Fun.h [.metaVar ⟨1⟩]) :: kdOpenCtx)
     (.close .contra) = false := by
   decide
 
@@ -546,20 +517,22 @@ example : checkPlanR registry criteria.checkerData
 
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0, 1])) kdPublicCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0, 1])) _ kdPublicCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 7) [0, 1])) kdDefCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 7) [0, 1])) _ kdDefCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
 property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
 abbrev kuHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+  .allT ⟨0⟩ (.imp (.action (.KU (.func Fun.h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,
@@ -579,8 +552,7 @@ example : ModuloTheory.HoldsNonRedundant registry kuHc := by
 
 /-- **Over every trace the lemma is false**: on the concrete trace, the attacker logs `KU(h('c'))`
 at `#2`, and `KU('c')` nowhere. -/
-theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
-  rw [ModuloTheory.holds_iff registry kuHc]
+theorem ku_h_c_fails : ¬ TraceFormula.Holds registry kuHc := by
   intro h
   have hφ := h dt dt_valid.1 dt_valid.2
   have hku : ∀ k (hk : k < dt.length),
@@ -594,24 +566,9 @@ theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
 
 /-! ## Which proofs go through non-redundant traces -/
 
-open Lean Meta in
-/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
-private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
-  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
-    let some info := (← getEnv).find? n | return acc
-    let some v := info.value? (allowOpaque := true) | return acc
-    let mut acc := acc
-    for c in v.getUsedConstants do
-      unless acc.contains c do
-        acc := acc.insert c
-        if thm.isPrefixOf c then acc ← go c acc
-    return acc
-  go thm {}
-
 run_meta do
-  let consts ← proofConstants ``ku_h_c
-  unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph do
-    throwError "the proof of ku_h_c does not mention checkLeafPlan_sound"
+  unless ← takesSound ``ku_h_c false do
+    throwError "the proof of ku_h_c does not take the plan checker over non-redundant traces"
 
 -- Lean's axioms only.
 run_meta do
@@ -629,7 +586,7 @@ run_meta do
       ``Tamalean.Metatheory.reachable_constructible,
       ``Tamalean.Metatheory.reachable_wellFormed_of_structural,
       ``Tamalean.Metatheory.trace_wellFormed_of_structural] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

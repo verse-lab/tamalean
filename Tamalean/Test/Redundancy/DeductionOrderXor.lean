@@ -22,9 +22,9 @@ of a term deconstructed before into a `coerce`.  What is checked here, by the ke
 
 * **the requirements**, which the frontend emits (`registryDeductionOrder`), and the checker's
   evidence, which orders a deconstruction before a construction;
-* **the elimination on a trace**, by `decide +kernel`: a sum the attacker builds after it
-  received it, which the criterion keeps and N6 does not, and which the second pass turns into a
-  `coerce`;
+* **a trace**: a sum the attacker builds after it received it, which the criterion keeps and N6
+  does not, and which the second pass turns into a `coerce`, by `decide +kernel`; the criteria
+  keep a trace with its labels (`RedundancyCriteria.eliminate`);
 * **a chain that waits at a message variable, closed** (`Chains`): the secrecy of a name, under a
   protocol that wraps what it receives under a key the attacker has.  The chain from the wrapped
   message ends at the message `x` the protocol received, a message variable, at which the chain
@@ -63,15 +63,18 @@ namespace Order
 
 open XorOrder
 
+/-- Normal deduction's requirements, as the theory gives them to the model. -/
+abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
+
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev transparent := transparentTerm registry [registryPairingHead]
 
-/-- **The requirements**, as the frontend emits them: normal deduction's, the commutative
+/-- **The requirements**, as the theory gives them: normal deduction's, the commutative
 criterion's, and that the carrier's commutative symbols are xor's, which the kernel decides. -/
 example : registryDeductionOrder =
-    registryNormalDeduction.order [registryPairingHead] registryCommutative (by decide +kernel) :=
+    requirements.order [registryPairingHead] ⟨by decide +kernel⟩ (by decide +kernel) :=
   rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
@@ -79,7 +82,7 @@ before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction registryNormalDeduction.tests dt ∧
+        normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
@@ -88,7 +91,7 @@ example (dt : GDetailedTrace S) :
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
 names. -/
-example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu (R := criteria) = true ∧
@@ -97,7 +100,7 @@ example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
 def b : Term := .fresh 1
-def ab : Term := nf (.func .xor [a, b])
+def ab : Term := nf (.func Fun.xor [a, b])
 
 /-- The attacker receives `~a`, `~b` and `~a ⊕ ~b`, and then builds `~a ⊕ ~b` from `~a` and `~b`,
 and sends it. -/
@@ -106,15 +109,15 @@ def rebuilt : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [a]), (AttackerRules.coerce S, vals [a]),
    (AttackerRules.irecv S, vals [b]), (AttackerRules.coerce S, vals [b]),
    (AttackerRules.irecv S, vals [ab]),
-   (AttackerRules.kuApply S .xor (by decide), vals [a, b]), (AttackerRules.isend S, vals [ab])]
+   (AttackerRules.kuApply S Fun.xor (by decide), vals [a, b]), (AttackerRules.isend S, vals [ab])]
 
 /-- It is a trace that meets normal deduction and fresh names, and the criterion, but not N6:
 `KU(~a ⊕ ~b)` is built after `KD(~a ⊕ ~b)`, by `ku_xor`.  `⊕` is outside the carrier's gate, where
 the checker orders the two steps and adds no `coerce`, so the criterion asks for none; N6, the
 criterion at the gate of every symbol, does. -/
 example : (registry.replayFrom initialState rebuilt).isSome = true ∧
-    normalDeduction registryNormalDeduction.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
-    registry.theory.argwise .xor = false ∧
+    normalDeduction requirements.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
+    registry.theory.argwise Fun.xor = false ∧
     DeconstructionFirst transparent registry.theory.argwise rebuilt ∧
     ¬ DeconstructionFirst transparent (fun _ => true) rebuilt := by decide +kernel
 
@@ -123,27 +126,14 @@ example : names (registryDeductionOrder.eliminateAt true rebuilt) =
     ["fr", "fr", "Two", "irecv", "coerce", "irecv", "coerce", "irecv", "coerce", "isend"] := by
   decide +kernel
 
-/-- The model's elimination, which runs those of the criteria before it first, leaves out the
-`coerce`s of the names too, whose `KU` the sum's `coerce` does not need. -/
-example : names (criteria.eliminate rebuilt) =
-    ["fr", "fr", "Two", "irecv", "irecv", "irecv", "coerce", "isend"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate rebuilt)).isSome = true ∧
-    (criteria.eliminate rebuilt).kuFreeLabels = rebuilt.kuFreeLabels ∧
-    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate rebuilt) ∧
-    freshNamesCriterion (criteria.eliminate rebuilt) := by decide +kernel
-
 private theorem rebuilt_valid : registry.ValidTrace rebuilt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_rebuilt : registry.ValidTrace (criteria.eliminate rebuilt) ∧
-    criteria.NonRedundant (criteria.eliminate rebuilt) ∧
-    (criteria.eliminate rebuilt).kuFreeLabels = rebuilt.kuFreeLabels :=
-  criteria.eliminate_spec rebuilt rebuilt_valid
+/-- The criteria keep a valid trace with the labels of `rebuilt`. -/
+theorem eliminate_rebuilt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = rebuilt.kuFreeLabels :=
+  criteria.eliminate rebuilt rebuilt_valid
 
 end Order
 
@@ -169,9 +159,9 @@ local instance (priority := high) :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 25 nodes, 16 leaves, all by a reflected closer: freshTwiceClash ×2, sortedClash ×6, forbidden pattern 2 ×2, forbidden pattern 1 ×2, cyclicOrder ×1, sortConflict ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 25 nodes, 16 leaves, all by a reflected closer: freshTwiceClash ×2, sortedClash ×7, forbidden pattern 2 ×2, forbidden pattern 1 ×2, cyclicOrder ×1, sortConflict ×1, forbidden pattern 0 ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The secrecy of a name, under a protocol that wraps what it receives**, over xor.  The
@@ -211,7 +201,7 @@ run_meta do
       ``XorWrapped.registryDeductionOrder,
       ``Tamalean.Examples.Xor.LAK06.registryDeductionOrder,
       ``Order.eliminate_rebuilt, ``Chains.secret] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

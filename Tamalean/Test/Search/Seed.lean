@@ -41,7 +41,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +119,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +128,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +137,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +170,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -208,20 +204,17 @@ import all Tamalean.Examples.Minimal.Properties
 /-!
 # The seed of a lemma
 
-`certify` and `certify_all_traces` enter a goal by the seed of its lemma, `Seed.seedOf φ`, which
-the kernel evaluates, and the theorem that a trace realizes the seed where it violates the lemma
-(`Seed.holdsNonRedundant_of_seedOf`, `Seed.holds_of_seedOf`).  The tactic still reflects the goal
-into its seed (`reflectSeed`), and keeps the reflected seed where the two differ.  This file
-checks
+Every tactic enters a goal by the seed of its lemma, `Seed.seedOf φ`, which the kernel evaluates,
+and the theorem that a trace realizes the seed where it violates the lemma
+(`Seed.holdsNonRedundant_of_seedOf`).  This file shows
 
-* that the two seeds are one on lemmas of every shape `seedOf` follows: time equations solved by
-  substitution, a time point that only a conjunct other than an observation mentions, quantifiers
-  inside the consequent, a negated consequent, message equations and an equation whose two sides are
-  one, over non-redundant traces and over every trace, and a lemma against the textbook attacker;
+* the seed on lemmas of every shape `seedOf` reads: time equations solved by substitution, a time
+  point that only a conjunct other than an observation mentions, quantifiers inside the
+  consequent, a negated consequent, message equations and an equation whose two sides are one,
+  over non-redundant traces and over every trace, and a lemma against the textbook attacker;
 * that the entry of `certify` is the theorem on the seed of the lemma: its proof names
   `Seed.holdsNonRedundant_of_seedOf`;
-* that where the two differ, on a lemma that is not closed, the tactic keeps the reflected seed,
-  and `tamalean.seedReport` says so.
+* that a lemma that is not closed is refused.
 -/
 
 @[expose] public section
@@ -233,26 +226,15 @@ namespace Tamalean.Test.Search.Seed
 open Lean Meta Elab Tactic Tamalean.Metatheory Tamalean.Engine
   Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
-/-- `seed_of_lemma` reports, as an error, whether the seed of the goal's lemma (`Seed.seedOf`, as
-the kernel evaluates it) is the seed the tactics reflect from the goal (`reflectSeed`), over
-non-redundant traces as `certify` enters it, or over every trace (`seed_of_lemma all`) as
-`certify_all_traces` does. -/
+/-- `seed_of_lemma` reports, as an error, the seed of the goal's lemma (`Seed.seedOf`, as the
+kernel evaluates it), over non-redundant traces as `certify` enters it, or over every trace
+(`seed_of_lemma all`) as `certify_all_traces` does. -/
 elab "seed_of_lemma" all:(&" all")? : tactic => do
-  let overEveryTrace := all.isSome
   -- a lemma of a model, through its bridge, as `certify` takes it
   Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "seed_of_lemma"
-  let gc ← checkerGoal "seed_of_lemma" overEveryTrace (← getMainGoal)
-  let ofLemma? ← seedOfStatement? (← gc.getType)
-  let (fvars, hAnd, g2) ← enterCheckerStatement gc (nonRedundant := !overEveryTrace)
-  let reflected ← g2.withContext do
-    let s ← reflectSeed "seed_of_lemma" g2 fvars hAnd #[]
-    literalCtx s.sig s.seed
-  match ofLemma? with
-  | some (_, _, _, _, seed) =>
-      if ← isDefEq seed reflected then
-        throwError m!"the seed of the lemma is the reflected seed:{indentExpr seed}"
-      else throwError "the seed of the lemma differs from the reflected seed"
-  | none => throwError "the goal has no seed of a lemma"
+  let gc ← checkerGoal "seed_of_lemma" (← getMainGoal) (if all.isSome then .noCriteria else .refuse)
+  let (_, _, seed, _) ← seedOfStatement "seed_of_lemma" (← gc.getType)
+  throwError m!"the seed of the lemma:{indentExpr seed}"
 
 tamarin_theory SeedShapes
 rule R:
@@ -263,7 +245,7 @@ end
 turns into `True`, a quantifier in the consequent, and a concrete pair. -/
 
 /--
-error: the seed of the lemma is the reflected seed:
+error: the seed of the lemma:
   [Constraint.formula
       (NNFFormula.atom true
         (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
@@ -292,7 +274,7 @@ example : ModuloTheory.HoldsNonRedundant SeedShapes.registry
 observations of `A` and `B` share a slot; the negated consequent is at the slot of `#l`. -/
 
 /--
-error: the seed of the lemma is the reflected seed:
+error: the seed of the lemma:
   [Constraint.formula
       (NNFFormula.atom true
         (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
@@ -316,7 +298,7 @@ example : ModuloTheory.HoldsNonRedundant SeedShapes.registry
 /-! A negated consequent, over every trace. -/
 
 /--
-error: the seed of the lemma is the reflected seed:
+error: the seed of the lemma:
   [Constraint.formula
       (NNFFormula.atom true
         (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
@@ -326,7 +308,7 @@ error: the seed of the lemma is the reflected seed:
           (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.B [GTerm.metaVar { val := 0 }]) { val := 1 })))]
 -/
 #guard_msgs in
-example : ModuloTheory.Holds SeedShapes.registry
+example : TraceFormula.Holds SeedShapes.registry
     (tamarinFormula All a #i. A(a) @ #i ==> not (Ex #j. B(a) @ #j)) := by
   seed_of_lemma all
 
@@ -334,7 +316,7 @@ example : ModuloTheory.Holds SeedShapes.registry
 formula the bridge leaves. -/
 
 /--
-error: the seed of the lemma is the reflected seed:
+error: the seed of the lemma:
   [Constraint.formula
       (NNFFormula.atom true
         (FormulaAtom.action
@@ -384,29 +366,16 @@ meta partial def usedConstants (n : Name) : MetaM (Array Name) := do
   return (← usedConstants ``noSecondSlot).contains
     ``Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_of_seedOf
 
-/-! ## Where the two seeds differ
+/-! ## A lemma that is not closed
 
-A lemma whose antecedent mentions a free message variable is not closed: the reflection reads the
-variable's value under the empty valuation, a public name, and the seed of the lemma keeps the
-variable.  `certify` keeps the reflected seed, and its own proof of the entry. -/
+A lemma whose antecedent mentions a free message variable is not closed, and has no seed the
+tactics enter it by: it is refused. -/
 
-set_option tamalean.seedReport true in
 /--
-info: certify: the seed of the lemma differs from the reflected seed, which the tactic keeps.
-The seed of the lemma:
-  [Constraint.formula
-      (NNFFormula.atom true
-        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 5 }]) { val := 0 })),
-    Constraint.formula NNFFormula.ff]
-The reflected seed:
-  [Constraint.formula
-      (NNFFormula.atom true
-        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.const ""]) { val := 0 })),
-    Constraint.formula NNFFormula.ff]
----
-warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
-- its formula is not closed: `?5` occurs free in it.
-So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+error: certify: the lemma's formula is not closed: a variable occurs in it outside the quantifiers that bind it
+  TraceFormula.allT { val := 0 }
+    ((TraceFormula.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 5 }]) { val := 0 }).imp
+      TraceFormula.tt)
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant SeedShapes.registry

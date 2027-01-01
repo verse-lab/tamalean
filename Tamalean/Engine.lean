@@ -20,12 +20,12 @@ public import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.RegistryEvidence
-public import Tamalean.Engine.Normalized.StandardRegistry
 public import Tamalean.Engine.Normalized.TraceEval
 public import Tamalean.Engine.Normalized.Witness
 public import Tamalean.Engine.Proof.Checker.Instantiate
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Engine.Proof.Checker.RegistryAlong
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.LeafView
@@ -37,6 +37,8 @@ public import Tamalean.Engine.Proof.Checker.RedundancyFresh
 public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 public import Tamalean.Engine.Proof.Checker.RedundancyShapes
+public import Tamalean.Engine.Proof.Checker.TrivialDeconstruction
+public import Tamalean.Engine.Proof.Checker.ExtractingShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.SubstituteSlot
@@ -57,6 +59,7 @@ public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Engine.Proof.Invariants.ExposureData
 public import Tamalean.Engine.Proof.Matching.CertCheck
 public import Tamalean.Engine.Proof.Matching.Match
 public import Tamalean.Engine.Proof.Matching.MatchSound
@@ -74,10 +77,11 @@ public import Tamalean.Engine.Proof.Uniqueness.InjectiveMono
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.Step
 public import Tamalean.Engine.Search.LeafIndex
-public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
 public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.LeafHints
+public import Tamalean.Engine.Search.Framing
+public import Tamalean.Engine.Search.FramePieces
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.Reachable
@@ -85,6 +89,8 @@ public import Tamalean.Engine.Search.RefutationGraph
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.CertifyStages
+public import Tamalean.Engine.Search.SettleWith
+public import Tamalean.Engine.Search.LeafHintsFast
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Search.Seed
 public import Tamalean.Engine.Search.Guarded
@@ -102,6 +108,7 @@ public import Tamalean.Engine.Syntax.Destructors
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Names
+public import Tamalean.Engine.Syntax.Numbered
 public import Tamalean.Engine.Syntax.Pattern
 public import Tamalean.Engine.Syntax.Rewrite
 public import Tamalean.Engine.Syntax.Rule
@@ -111,10 +118,13 @@ public import Tamalean.Engine.Syntax.Term
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.FramedCheck
 public import Tamalean.Engine.Tactics.SearchCompiled
+public import Tamalean.Engine.Tactics.SymbolTables
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Theory.ACNormalize
@@ -142,6 +152,12 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.TermOrder
 public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Theory.XorNormalize
+public import Tamalean.Engine.Theory.XorTable
 public import Tamalean.Engine.Theory.XorShapes
+public import Tamalean.Engine.Theory.GroupShapes
+public import Tamalean.Engine.Theory.SymbolNormalizer
+public import Tamalean.Engine.Theory.SymbolNormalizerVariants
+public import Tamalean.Engine.Theory.NormalFormShapes
+public import Tamalean.Engine.Theory.MergedGroupShapes
 
 public section

@@ -988,7 +988,7 @@ theorem goGreedyTreeCases_cons {k : Nat} {t : Steps Sig (Decision Sig × SearchS
         (fun t' ht' => h t' (List.mem_cons_of_mem _ ht'))
       (res.1 :: rest.1, rest.2) := by
   simp only [goGreedyTreeCases, goGreedyTree]
-  rw [goUntilTreeCases]
+  rw [goUntilTreeCases_cons]
   cases goUntilTree X noStop budget (caseFuel budget fuel) k t (h t List.mem_cons_self) with
   | error x => exact x.2.elim
   | ok res =>
@@ -1805,7 +1805,7 @@ theorem goUntilTreeCases_eq {α : Type} {registry : GRuleRegistry Sig} [Registry
   match ts with
   | [] => rw [goUntilTreeCases, goGreedyTreeCases_nil]; rfl
   | t :: ts =>
-      rw [goUntilTreeCases, goGreedyTreeCases_cons,
+      rw [goUntilTreeCases_cons, goGreedyTreeCases_cons,
         goUntilTree_eq X take budget (caseFuel budget fuel) k t _]
       generalize goGreedyTree X budget (caseFuel budget fuel) k t _ = g
       obtain ⟨res, b⟩ := g
@@ -2174,7 +2174,7 @@ theorem goUntilTreeCases_erase (X : StateSpec registry D) (hX : X.KeepsInv) {α 
   | [], _ :: _ => simp at hlen
   | _ :: _, [] => simp at hlen
   | t :: ts, t' :: ts' =>
-      rw [goUntilTreeCases, goUntilTreeCases,
+      rw [goUntilTreeCases_cons, goUntilTreeCases_cons,
         goUntilTree_erase X hX take budget (caseFuel budget fuel) k t t' _
           (h' t' List.mem_cons_self) (hsub 0 t t' rfl rfl)]
       cases goUntilTree (StateSpec.none registry D) take budget (caseFuel budget fuel) k t' _ with

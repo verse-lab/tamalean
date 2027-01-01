@@ -105,8 +105,10 @@ that can log the name (a `coerce`, or a construction of a symbol at which a norm
 name) with a terminal site of the rule's entry before it. -/
 abbrev freshSource : GraphSource protocolSig := registry_exposureGraphSource
 
-/-- It is the source of the open table of the theory and the model's equations. -/
-example : freshSource = theoryGraphSource registry dhR equationRules table := rfl
+/-- It is the source of the open table of the theory and the model's equations, with the data of
+its cases written out (`registry_exposureTable_data`). -/
+example : freshSource = theoryGraphSourceD registry dhR equationRules registry_exposureTable
+    registry_exposureTable_data registry_exposureTable_data_eq := rfl
 
 
 /-! ### Its cases -/
@@ -174,14 +176,15 @@ or Bob's signature, whose message the table opens (`verify` and the projections 
 The frontend leaves out the Diffie–Hellman symbols, at which the carrier is not argument-wise,
 `verify`, the head of an equation, `true`, of no argument, and `pair`. -/
 example : registry_headTable.map (fun e => (e.target.head?, e.sites.map (·.1.rule.name))) =
-    [(some .sign, ["ku_sign", "Alice_recvAndSend", "Bob_recvAndSend"]),
-     (some .pk, ["ku_pk", "Register_key"]),
-     (some .format, ["ku_format", "Alice_recvAndSend", "Bob_recvAndSend"])] := by
+    [(some Fun.sign, ["ku_sign", "Alice_recvAndSend", "Bob_recvAndSend"]),
+     (some Fun.pk, ["ku_pk", "Register_key"]),
+     (some Fun.format, ["ku_format", "Alice_recvAndSend", "Bob_recvAndSend"])] := by
   decide
 
 /-- The sources are the analysis's, one per entry, with the heads of ground equations as the
 symbols that do not collapse. -/
-example : registry_headSources = theoryHeadSources registry dhR equationRules registry_headTable :=
+example : registry_headSources = theoryHeadSourcesD registry dhR equationRules registry_headTable
+    registry_headTable_data registry_headTable_data_eq :=
   rfl
 
 /-- They are the model's graph sources over every trace, after the source of fresh names, which
@@ -200,7 +203,7 @@ private def headCaseRules (t : protocolSig.GTermPattern) : Option (List (List St
 -- At a signature Bob would accept: a step that logs it (a `coerce`, or a construction of `exp`,
 -- `*` or `inv`, whose normal form can be a signature) with Alice's or Bob's signed output before
 -- it; or the attacker's construction of it, at the goal or before it.
-#guard headCaseRules (.func .sign [.func .format [.const "1", mv 1, mv 2, mv 3, mv 4], mv 0]) ==
+#guard headCaseRules (.func Fun.sign [.func Fun.format [.const "1", mv 1, mv 2, mv 3, mv 4], mv 0]) ==
   some [["coerce", "Alice_recvAndSend", "isend"], ["coerce", "Bob_recvAndSend", "fr", "isend"],
     ["ku_exp", "Alice_recvAndSend", "isend"], ["ku_exp", "Bob_recvAndSend", "fr", "isend"],
     ["ku_mult", "Alice_recvAndSend", "isend"], ["ku_mult", "Bob_recvAndSend", "fr", "isend"],
@@ -208,7 +211,7 @@ private def headCaseRules (t : protocolSig.GTermPattern) : Option (List (List St
     ["ku_sign"], ["ku_sign"]]
 
 -- At a public key: `Register_key`'s output, or the attacker's construction.
-#guard headCaseRules (.func .pk [mv 0]) == some [["coerce", "Register_key", "fr"],
+#guard headCaseRules (.func Fun.pk [mv 0]) == some [["coerce", "Register_key", "fr"],
   ["ku_exp", "Register_key", "fr"], ["ku_mult", "Register_key", "fr"],
   ["ku_inv", "Register_key", "fr"], ["ku_pk"], ["ku_pk"]]
 

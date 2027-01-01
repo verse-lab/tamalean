@@ -259,22 +259,6 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## A constraint that does not mention `?x` -/
 
-/-- A substitution that keeps every metavariable of a pattern keeps the pattern. -/
-theorem _root_.Tamalean.Spec.GTermPattern.subst_eq_self_of
-    {σ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m => intro h; simpa using h m (by simp)
-  | fresh _ | const _ => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [GTermPattern.subst_func]
-      congr 1
-      refine (List.map_congr_left fun q hq => ih q hq fun m hm => h m ?_).trans (List.map_id _)
-      simp only [GTermPattern.metas_func, List.mem_flatMap]
-      exact ⟨q, hq, hm⟩
-
 /-- The same, for an action. -/
 theorem _root_.Tamalean.Spec.GActionPattern.subst_eq_self_of
     {σ : TermMetaId → Sig.GTermPattern}

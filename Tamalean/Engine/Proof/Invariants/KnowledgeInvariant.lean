@@ -1,6 +1,5 @@
 module
 
-import Tamalean.Engine.Normalized.StandardRegistry
 import Tamalean.Engine.Proof.Matching.CertCheck
 import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Proof.Matching.MatchSound
@@ -24,7 +23,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Engine Tamalean.Engine.StandardRegistry
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -37,7 +36,7 @@ actions), and constructor-only (`GProtocolRule.constructorOnly`), which rule val
 say: the engine checks it against the destructors it infers.  `thys` is the symbols of an
 equational builtin with cancellation, Diffie-Hellman's or xor's (the frontend's `builtinSymbols`),
 and `[]` — the default — otherwise; `unions` is `[]` — the default — unless the builtin is
-multiset union (the frontend's `unionSymbols`).  Decidable for a concrete registry:
+multiset union (`SplitAttacker.unionSymbols`).  Decidable for a concrete registry:
 `⟨rfl, by decide⟩`. -/
 structure ProtocolSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))

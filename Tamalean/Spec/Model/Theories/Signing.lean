@@ -1,14 +1,13 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Signing
 
-The builtin `signing`: its symbols (`Theories.Signing.Symbols`) and its theory
-(`Theories.Signing.builtinTheory`).  The public key `pk` and the constant `true` are shared: a
-model with asymmetric encryption or revealing signing too has one `pk` and one `true`, as in
-Tamarin.
+The builtin `signing`: `sign`, `verify`, the public key `pk`, the constant `true` and the equation
+`verify(sign(x, y), x, pk(y)) = true`.  Asymmetric encryption and revealing signing declare the
+same `pk` and `true`: a model with several of them has one of each, as in Tamarin.
 -/
 
 @[expose] public section
@@ -17,28 +16,19 @@ namespace Tamalean.Spec.Theories.Signing
 
 open GTermPattern (x y)
 
-/-- The four symbols of signing and their arities (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- signing `sign(message, private key)`, binary -/
-  sign : TSig.FunSym
-  /-- verification `verify(signature, message, public key)`, ternary -/
-  verify : TSig.FunSym
-  /-- the public key of a private key, unary; shared -/
-  pk : TSig.FunSym
-  /-- the result of a successful verification, 0-ary; shared -/
-  true : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [sign, verify, pk, true].map TSig.funArity = [2, 3, 1, 0]
+/-- Signing `sign(message, private key)`. -/
+def sign : Decl := ⟨"sign", 2⟩
+/-- Verification `verify(signature, message, public key)`. -/
+def verify : Decl := ⟨"verify", 3⟩
+/-- The public key of a private key. -/
+def pk : Decl := ⟨"pk", 1⟩
+/-- The result of a successful verification. -/
+def «true» : Decl := ⟨"true", 0⟩
 
-/-- **The builtin `signing`**: its own symbols `sign` and `verify`, the shared `pk` and `true`,
-the equation `verify(sign(x, y), x, pk(y)) = true`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .signing
-  symbols S := [S.sign, S.verify]
-  sharedSymbols S := [S.pk, S.true]
-  equations S :=
-    [ -- verify(sign(x, y), x, pk(y)) = true
-      (.func S.verify [.func S.sign [x, y], x, .func S.pk [y]], .func S.true []) ]
-  attackerRules _ := []
+/-- **The builtin `signing`**: `verify(sign(x, y), x, pk(y)) = true`. -/
+def theory : Theory where
+  decls := [sign, verify, pk, «true»]
+  equations :=
+    [(.func verify.sym [.func sign.sym [x, y], x, .func pk.sym [y]], .func «true».sym [])]
 
 end Tamalean.Spec.Theories.Signing

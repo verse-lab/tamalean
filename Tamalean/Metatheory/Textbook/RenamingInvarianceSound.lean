@@ -38,14 +38,13 @@ at every symbol that is not a destructor, `GTheory.ConstructorStructural`),
 names, commutes with every constructor, and maps every normal form that is not a constructor
 application to a normal form.
 
-**The invariance** is proved as Tamarin's Lemma 19 is (`NNFFormula.evalT_congr_kuFreeLabels`, in
-`GuardedInvarianceSound.lean`), by induction over the negation normal form, with the time points
-at corresponding positions of the two traces.  The new cases are the atoms, which read terms (an
-action and an equality read the renamed normal forms on the other trace), and the message
-quantifiers, which use the bijection.  The values of the free message variables are normal on the
-left and renamed on the right; a closed formula has none.  Lemma 19 is the case of the identity
-renaming (`NormalRenaming.id`) for the formulas that meet both conditions, and it stays as it is,
-since it needs neither of the two new ones.
+**The invariance** is proved as Tamarin's Lemma 19 is, by induction over the negation normal
+form, with the time points at corresponding positions of the two traces (the guard lemmas are in
+`GuardedInvarianceSound.lean`).  The atoms read terms (an action and an equality read the renamed
+normal forms on the other trace), and the message quantifiers use the bijection.  The values of
+the free message variables are normal on the left and renamed on the right; a closed formula has
+none.  Lemma 19 is the case of the identity renaming (`NormalRenaming.id`,
+`TraceFormula.evalT_congr_kuFreeLabels`), which needs neither condition on the formula's terms.
 -/
 
 public section
@@ -361,6 +360,23 @@ theorem evalT_action {tv tv' : Sig.TermValuation} (A : GActionPattern Sig)
   fresh _ _ h := h
   func _ _ _ _ := by simp
 
+/-- `normTerm_eval` for every pattern, when the renaming fixes every term. -/
+theorem normTerm_eval_of_id (hid : ∀ t, β.ren t = t) {tv tv' : Sig.TermValuation}
+    (p : Sig.GTermPattern) (htv : ∀ x ∈ p.metas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x)) :
+    T.normTerm (p.eval tv') = β.ren (T.normTerm (p.eval tv)) := by
+  rw [hid, GTermPattern.eval_congr (tv₁ := tv') (tv₂ := tv) p fun x hx => by
+    rw [(htv x hx).2, hid]]
+
+/-- `evalT_action` for every action pattern, when the renaming fixes every term. -/
+theorem evalT_action_of_id (hid : ∀ t, β.ren t = t) {tv tv' : Sig.TermValuation}
+    (A : GActionPattern Sig) (htv : ∀ x ∈ A.metas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x)) :
+    A.evalT T tv' = (A.evalT T tv).mapTerms β.ren := by
+  have e : β.ren = fun t => t := funext hid
+  have hA : A.eval tv' = A.eval tv :=
+    GActionPattern.eval_congr A fun x hx => by rw [(htv x hx).2, hid]
+  simp only [GActionPattern.evalT, hA, e]
+  cases T.normAction (A.eval tv) <;> simp [GAction.mapTerms]
+
 private theorem fixed_of_map_eq {α : Type _} {f : α → α} :
     ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
   | [], _, a, ha => by simp at ha
@@ -510,17 +526,18 @@ namespace NNFFormula
 variable {T : GTheory Sig} {dt : GDetailedTrace Sig}
 
 /-- **Lemma 19 under a renaming, for formulas in negation normal form.**  A formula without `KU`
-atoms whose time quantifiers are guarded, whose term patterns are constructor-only and which does
-not quantify over public names has the same value on two traces whose `kuFreeLabels` correspond
-under a renaming of normal forms `β`, when `β` fixes the normal forms of the formula's concrete
-terms, the free message variables have normal values on the left and their images on the right,
-and the free time variables are at corresponding positions. -/
+atoms whose time quantifiers are guarded has the same value on two traces whose `kuFreeLabels`
+correspond under a renaming of normal forms `β`, when the formula's term patterns are
+constructor-only and it does not quantify over public names, or `β` fixes every term; when `β`
+fixes the normal forms of the formula's concrete terms, the free message variables have normal
+values on the left and their images on the right, and the free time variables are at
+corresponding positions.  With the identity renaming this is Tamarin's Lemma 19. -/
 theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
     (h : dt'.kuFreeLabels = dt.kuFreeLabels.map (Multiset.map (GAction.mapTerms β.ren))) :
     ∀ (ψ : NNFFormula Sig) {blockA blockE : List TimeMetaId} {tv tv' : Sig.TermValuation}
       {iv iv' : TimeValuation},
-      ψ.kuFree = true → ψ.timeGuardedIn blockA blockE = true → ψ.constructorOnly = true →
-      ψ.quantifiesPub = false →
+      ψ.kuFree = true → ψ.timeGuardedIn blockA blockE = true →
+      (∀ t, β.ren t = t) ∨ (ψ.constructorOnly = true ∧ ψ.quantifiesPub = false) →
       (∀ t ∈ ψ.concretes, β.ren (T.normTerm t) = T.normTerm t) →
       (∀ x ∈ ψ.freeTermMetas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x)) →
       (∀ j ∈ ψ.freeTimeMetas, dt.Corresponding dt' (iv j) (iv' j)) →
@@ -530,20 +547,25 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
   induction ψ with
   | tt | ff => intros; exact Iff.rfl
   | atom b a =>
-      intro _ _ tv tv' iv iv' hK _ hCO _ hfix htv hC
+      intro _ _ tv tv' iv iv' hK _ hR hfix htv hC
       cases a with
       | action A j =>
           have hc := hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
           have hA : (A.evalT T tv).isKU = false := by simpa [kuFree] using hK
+          have htv' : ∀ x ∈ A.metas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x) :=
+            fun x hx => htv x (by
+              simpa [freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas] using hx)
+          have hev : A.evalT T tv' = (A.evalT T tv).mapTerms β.ren := by
+            rcases hR with hid | ⟨hCO, -⟩
+            · exact β.evalT_action_of_id hid A htv'
+            · exact β.evalT_action A
+                (by simpa [constructorOnly, FormulaAtom.toTrace, TraceFormula.constructorOnly]
+                  using hCO) htv'
+                (fun t ht => hfix t (by
+                  simpa [concretes, FormulaAtom.toTrace, TraceFormula.concretes] using ht))
           have e : dt.actionAtIdx (A.evalT T tv) (iv j) ↔
               dt'.actionAtIdx (A.evalT T tv') (iv' j) := by
-            rw [β.evalT_action A
-              (by simpa [constructorOnly, FormulaAtom.toTrace, TraceFormula.constructorOnly]
-                using hCO)
-              (fun x hx => htv x (by
-                simpa [freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas] using hx))
-              (fun t ht => hfix t (by
-                simpa [concretes, FormulaAtom.toTrace, TraceFormula.concretes] using ht))]
+            rw [hev]
             exact hc.actionAtIdx_map β.mapTerms_injective β.isKU_mapTerms h hA
           cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
       | tLt i j =>
@@ -557,40 +579,56 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
             (hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]))
           cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
       | mEq p q =>
+          have hv : ∀ r : Sig.GTermPattern, (∀ x ∈ r.metas, x ∈ p.metas ∨ x ∈ q.metas) →
+              ∀ x ∈ r.metas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x) :=
+            fun r hr x hx => htv x (by
+              simp [freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas, hr x hx])
+          have hev : ∀ r : Sig.GTermPattern, (∀ x ∈ r.metas, x ∈ p.metas ∨ x ∈ q.metas) →
+              (∀ t ∈ r.concretes, t ∈ p.concretes ∨ t ∈ q.concretes) →
+              ((∀ t, β.ren t = t) ∨ r.constructorOnly = true) →
+              T.normTerm (r.eval tv') = β.ren (T.normTerm (r.eval tv)) := by
+            intro r hr hc hR
+            rcases hR with hid | hCO
+            · exact β.normTerm_eval_of_id hid r (hv r hr)
+            · exact β.normTerm_eval r hCO (hv r hr) (fun t ht => hfix t (by
+                simp [concretes, FormulaAtom.toTrace, TraceFormula.concretes, hc t ht]))
           simp only [constructorOnly, FormulaAtom.toTrace, TraceFormula.constructorOnly,
-            Bool.and_eq_true] at hCO
-          have ep := β.normTerm_eval p hCO.1
-            (fun x hx => htv x (by
-              simp [freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas, hx]))
-            (fun t ht => hfix t (by
-              simp [concretes, FormulaAtom.toTrace, TraceFormula.concretes, ht]))
-          have eq := β.normTerm_eval q hCO.2
-            (fun x hx => htv x (by
-              simp [freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas, hx]))
-            (fun t ht => hfix t (by
-              simp [concretes, FormulaAtom.toTrace, TraceFormula.concretes, ht]))
+            Bool.and_eq_true] at hR
+          have ep := hev p (fun _ hx => .inl hx) (fun _ ht => .inl ht) (hR.imp_right (·.1.1))
+          have eq := hev q (fun _ hx => .inr hx) (fun _ ht => .inr ht) (hR.imp_right (·.1.2))
           have e : T.TermEq (p.eval tv) (q.eval tv) ↔ T.TermEq (p.eval tv') (q.eval tv') := by
             simp only [GTheory.TermEq, ep, eq, β.injective.eq_iff]
           cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
   | and a c iha ihc | or a c iha ihc =>
-      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, timeGuardedIn, constructorOnly, Bool.and_eq_true] at hK hG hCO
-      simp only [quantifiesPub, Bool.or_eq_false_iff] at hP
-      have ea := iha (tv := tv) (tv' := tv') (iv := iv) (iv' := iv') hK.1 hG.1 hCO.1 hP.1
+      intro _ _ tv tv' iv iv' hK hG hR hfix htv hC
+      simp only [kuFree, timeGuardedIn, constructorOnly, quantifiesPub, Bool.and_eq_true,
+        Bool.or_eq_false_iff] at hK hG hR
+      have ea := iha (tv := tv) (tv' := tv') (iv := iv) (iv' := iv') hK.1 hG.1
+        (hR.imp_right fun h => ⟨h.1.1, h.2.1⟩)
         (fun t ht => hfix t (by simp [concretes, ht]))
         (fun x hx => htv x (by simp [freeTermMetas, hx]))
         (fun j hj => hC j (by simp [freeTimeMetas, hj]))
-      have ec := ihc (tv := tv) (tv' := tv') (iv := iv) (iv' := iv') hK.2 hG.2 hCO.2 hP.2
+      have ec := ihc (tv := tv) (tv' := tv') (iv := iv) (iv' := iv') hK.2 hG.2
+        (hR.imp_right fun h => ⟨h.1.2, h.2.2⟩)
         (fun t ht => hfix t (by simp [concretes, ht]))
         (fun x hx => htv x (by simp [freeTermMetas, hx]))
         (fun j hj => hC j (by simp [freeTimeMetas, hj]))
       simp only [NNFFormula.evalT, ea, ec]
   | allM s x body ih | exM s x body ih =>
-      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, timeGuardedIn, constructorOnly] at hK hG hCO
-      simp only [quantifiesPub, Bool.or_eq_false_iff] at hP
+      intro _ _ tv tv' iv iv' hK hG hR hfix htv hC
+      simp only [kuFree, timeGuardedIn, constructorOnly, quantifiesPub,
+        Bool.or_eq_false_iff] at hK hG hR
       simp only [concretes] at hfix
       simp only [freeTimeMetas] at hC
+      -- a sort other than the public names holds of a normal form and of its image together
+      have hok : ∀ {t : Sig.GTerm}, T.normTerm t = t → (s.ok (β.ren t) ↔ s.ok t) := by
+        intro t ht
+        rcases hR with hid | ⟨-, hP, -⟩
+        · rw [hid]
+        · exact β.ok_iff hP ht
+      have hR' : (∀ t, β.ren t = t) ∨
+          (body.constructorOnly = true ∧ body.quantifiesPub = false) :=
+        hR.imp_right fun h => ⟨h.1, h.2.2⟩
       -- the values of `x` on the two sides: a normal form and its image
       have hrel : ∀ {n n' : Sig.GTerm}, T.normTerm n = n → n' = β.ren n →
           ∀ y ∈ body.freeTermMetas, T.normTerm ((tv.set x n) y) = (tv.set x n) y ∧
@@ -600,7 +638,7 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
         · subst hyx; simp [TermValuation.set, hn, hn']
         · simpa [TermValuation.set, hyx] using htv y (by simp [freeTermMetas, hy, hyx])
       have ihn := fun {n n' : Sig.GTerm} (hn : T.normTerm n = n) (hn' : n' = β.ren n) =>
-        ih (tv := tv.set x n) (tv' := tv'.set x n') (iv := iv) (iv' := iv') hK hG hCO hP.2 hfix
+        ih (tv := tv.set x n) (tv' := tv'.set x n') (iv := iv) (iv' := iv') hK hG hR' hfix
           (hrel hn hn') hC
       simp only [NNFFormula.evalT]
       first
@@ -608,31 +646,31 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
           · intro hall t' hs'
             have hn' := T.normTerm_idempotent t'
             have hn := β.normal _ hn'
-            have hall' := hall (β.ren (T.normTerm t')) (by rw [hn, β.ok_iff hP.1 hn']; exact hs')
+            have hall' := hall (β.ren (T.normTerm t')) (by rw [hn, hok hn']; exact hs')
             rw [hn] at hall'
             exact (ihn hn (β.ren_ren _).symm).mp hall'
           · intro hall' t hs
             have hn := T.normTerm_idempotent t
             have hn' := β.normal _ hn
-            have h' := hall' (β.ren (T.normTerm t)) (by rw [hn', β.ok_iff hP.1 hn]; exact hs)
+            have h' := hall' (β.ren (T.normTerm t)) (by rw [hn', hok hn]; exact hs)
             rw [hn'] at h'
             exact (ihn hn rfl).mpr h'
         | constructor
           · rintro ⟨t, hs, hb⟩
             have hn := T.normTerm_idempotent t
             have hn' := β.normal _ hn
-            refine ⟨β.ren (T.normTerm t), by rw [hn', β.ok_iff hP.1 hn]; exact hs, ?_⟩
+            refine ⟨β.ren (T.normTerm t), by rw [hn', hok hn]; exact hs, ?_⟩
             rw [hn']
             exact (ihn hn rfl).mp hb
           · rintro ⟨t', hs', hb'⟩
             have hn' := T.normTerm_idempotent t'
             have hn := β.normal _ hn'
-            refine ⟨β.ren (T.normTerm t'), by rw [hn, β.ok_iff hP.1 hn']; exact hs', ?_⟩
+            refine ⟨β.ren (T.normTerm t'), by rw [hn, hok hn']; exact hs', ?_⟩
             rw [hn]
             exact (ihn hn (β.ren_ren _).symm).mpr hb'
   | allT i body ih =>
-      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hCO hP hfix
+      intro _ _ tv tv' iv iv' hK hG hR hfix htv hC
+      simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hR hfix
       simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
       -- the free time points of `∀ #i. body` are visible on both traces
       have hv₁ := fun x hx => (hC x hx).visible
@@ -644,16 +682,16 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
       · intro hall k'
         by_cases hv : dt'.Visible k'
         · obtain ⟨k, hk⟩ := GDetailedTrace.exists_corresponding_left_of_length hlen hv
-          exact (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hk)).mp (hall k)
+          exact (ih hK hG.2 hR hfix htv (corresponding_set hC hk)).mp (hall k)
         · exact evalT_of_allT_guarded hK hG.1 hv₂ hv
       · intro hall k
         by_cases hv : dt.Visible k
         · obtain ⟨k', hk⟩ := GDetailedTrace.exists_corresponding_of_length hlen hv
-          exact (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hk)).mpr (hall k')
+          exact (ih hK hG.2 hR hfix htv (corresponding_set hC hk)).mpr (hall k')
         · exact evalT_of_allT_guarded hK hG.1 hv₁ hv
   | exT i body ih =>
-      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hCO hP hfix
+      intro _ _ tv tv' iv iv' hK hG hR hfix htv hC
+      simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hR hfix
       simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
       have hv₁ := fun x hx => (hC x hx).visible
       have hv₂ := fun x hx => (hC x hx).symm.visible
@@ -664,11 +702,11 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
       · rintro ⟨k, hk⟩
         obtain ⟨k', hc⟩ := GDetailedTrace.exists_corresponding_of_length hlen
           (visible_of_exT_guarded hK hG.1 hv₁ hk)
-        exact ⟨k', (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hc)).mp hk⟩
+        exact ⟨k', (ih hK hG.2 hR hfix htv (corresponding_set hC hc)).mp hk⟩
       · rintro ⟨k', hk'⟩
         obtain ⟨k, hc⟩ := GDetailedTrace.exists_corresponding_left_of_length hlen
           (visible_of_exT_guarded hK hG.1 hv₂ hk')
-        exact ⟨k, (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hc)).mpr hk'⟩
+        exact ⟨k, (ih hK hG.2 hR hfix htv (corresponding_set hC hc)).mpr hk'⟩
 
 end NNFFormula
 
@@ -704,8 +742,33 @@ theorem TraceFormula.evalT_congr_renaming {φ : TraceFormula Sig} (hφ : φ.stuc
   rw [← h₁, ← h₂]
   simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hC
   refine NNFFormula.evalT_congr_renaming β h _ (kuFree_toNNF hK true) hG
-    (by rw [constructorOnly_toNNF]; exact hCO) (by rw [quantifiesPub_toNNF]; exact hP)
+    (.inr ⟨by rw [constructorOnly_toNNF]; exact hCO, by rw [quantifiesPub_toNNF]; exact hP⟩)
     (by rw [concretes_toNNF]; exact hfix) (fun x hx => ?_) (fun j hj => ?_)
+  · simp [hC.1] at hx
+  · simp [hC.2] at hj
+
+/-- **Tamarin's Lemma 19** (CSF'12, extended version, Lemma 19): a bridgeable formula has the
+same value on any two traces with the same labels once `KU` actions and silent steps are
+dropped, whatever the valuations.  It is the invariance under the identity renaming. -/
+theorem TraceFormula.evalT_congr_kuFreeLabels {φ : TraceFormula Sig}
+    (hb : φ.bridgeableB = true) {T : GTheory Sig} {dt dt' : GDetailedTrace Sig}
+    (h : dt.kuFreeLabels = dt'.kuFreeLabels) (tv : Sig.TermValuation) (iv iv' : TimeValuation) :
+    φ.evalT T dt tv iv ↔ φ.evalT T dt' tv iv' := by
+  simp only [bridgeableB, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hb
+  obtain ⟨⟨hK, hG⟩, hC⟩ := hb
+  have h₁ := φ.toNNF_evalT T true dt tv iv
+  have h₂ := φ.toNNF_evalT T true dt' tv iv'
+  simp only [↓reduceIte] at h₁ h₂
+  rw [← h₁, ← h₂]
+  simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hC
+  refine NNFFormula.evalT_congr_renaming (NormalRenaming.id T) ?_ _ (kuFree_toNNF hK true) hG
+    (.inl fun _ => rfl) (fun _ _ => rfl) (fun x hx => ?_) (fun j hj => ?_)
+  · rw [h]
+    conv_lhs => rw [← List.map_id dt'.kuFreeLabels]
+    refine List.map_congr_left fun l _ => ?_
+    conv_lhs => rw [← Multiset.map_id l]
+    refine Multiset.map_congr rfl fun a _ => ?_
+    cases a <;> simp [GAction.mapTerms, NormalRenaming.id]
   · simp [hC.1] at hx
   · simp [hC.2] at hj
 

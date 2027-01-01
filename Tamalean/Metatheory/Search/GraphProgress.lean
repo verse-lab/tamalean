@@ -8,7 +8,7 @@ public import Tamalean.Engine.Search.Driver
 public import Tamalean.Metatheory.Search.Invariant.Unifiers
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
-import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.MoveWalk
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 public import Tamalean.Metatheory.Search.SolvedFormSound
 
@@ -130,15 +130,6 @@ theorem firstOf_cons_eq_some_iff {α : Type} {t : Unit → Option α} {ts : List
     {a : α} : firstOf (t :: ts) = some a ↔ t () = some a ∨ (t () = none ∧ firstOf ts = some a) := by
   simp only [firstOf]
   split <;> simp_all
-
-theorem exists_of_firstOf_eq_some {α : Type} :
-    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
-  | [], _, h => by simp [firstOf] at h
-  | t :: ts, a, h => by
-      rcases firstOf_cons_eq_some_iff.mp h with h | ⟨-, h⟩
-      · exact ⟨t, List.mem_cons_self, h⟩
-      · obtain ⟨t', ht', h'⟩ := exists_of_firstOf_eq_some h
-        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
 
 theorem orElse_eq_some_cases {α : Type} {o : Option α} {g : Unit → Option α} {a : α}
     (h : o.orElse g = some a) : o = some a ∨ (o = none ∧ g () = some a) := by
@@ -296,12 +287,12 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier reg
   rcases firstOf_cons_eq_some_iff.mp h with h | ⟨-, h⟩
   · exact .inl h
   refine .inr ?_
-  obtain ⟨t, ht, htf⟩ := exists_of_firstOf_eq_some h
+  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl
   · exact .inl (explainedFailure_eq_some htf)
   · exact .inr (.inl (formulaFailure_eq_some htf))
-  · obtain ⟨u, hu, huf⟩ := exists_of_firstOf_eq_some htf
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
     rcases hu with rfl | rfl | rfl
     · exact .inr (.inr (.inl (pairingFailure_eq_some huf)))
@@ -323,34 +314,6 @@ theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarr
       rw [hc] at h
       simp only [Except.map, Except.ok.injEq] at h
       exact ⟨cert, rfl, h⟩
-
-/-! ## The expansion -/
-
-/-- No constraint of an expansion is a node. -/
-theorem isNode_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
-    c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-/-- The expansion of an expansion is itself. -/
-theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_of_mem_expand hc
 
 /-! ## Two instances of one rule at one class of slots -/
 
@@ -560,50 +523,6 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} [RegistryCarrier re
   · simp [hp, hprog]
   · simp [hp]
 
-/-- A move a substitution proposes supplies no data. -/
-theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : substitutionMove? registry D ctx next = some m) :
-    m.1.dataChecked = true := by
-  unfold substitutionMove? at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  dsimp only at h
-  split at h
-  · cases h
-  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
-  dsimp only at hx
-  unfold substitutionFor? at hx
-  dsimp only at hx
-  split at hx
-  · cases hx
-  split at hx
-  · cases hx
-    rfl
-  · cases hx
-
-/-- The solution of an equation in a group the search proposes has data that apply no destructor
-and are well formed. -/
-theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : groupSolveMove? registry ctx next = some m) : m.1.dataChecked = true := by
-  unfold groupSolveMove? at h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  split at h
-  · split at h
-    · cases h
-    · rename_i hck
-      split at h
-      · split at h
-        · cases h
-        · cases h
-          simpa using hck
-      · cases h
-  · cases h
-
 theorem exists_of_ite_map_eq_some {α β : Type} {c : Prop} [Decidable c] {o : Option α}
     {g : α → β} {y : β} (h : (if c then o.map g else none) = some y) : ∃ z, g z = y := by
   by_cases hc : c
@@ -611,71 +530,6 @@ theorem exists_of_ite_map_eq_some {α β : Type} {c : Prop} [Decidable c] {o : O
     obtain ⟨z, -, hz⟩ := Option.map_eq_some_iff.mp h
     exact ⟨z, hz⟩
   · simp only [hc, ↓reduceIte, reduceCtorEq] at h
-
-theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
-    ∀ {seen : List α} {l : List (α × β)}, x ∈ dedupFirstAux seen l → x ∈ l
-  | _, [], h => by simp [dedupFirstAux] at h
-  | seen, (a, b) :: rest, h => by
-      simp only [dedupFirstAux] at h
-      split at h
-      · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-
-/-- **The collision moves supply no data**: none is an instance. -/
-theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {next : Supply} {b tam : Bool} {r : Reduction Sig}
-    (h : r ∈ collisionMoves registry ctx next b tam) :
-    r.dataChecked = true := by
-  simp only [collisionMoves, List.mem_append] at h
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · obtain ⟨⟨n, members⟩, -, h⟩ := List.mem_flatMap.mp h
-    dsimp only at h
-    split at h
-    · simp only [List.mem_singleton] at h
-      subst h
-      rfl
-    · split at h
-      · simp only [List.mem_singleton] at h
-        subst h
-        rfl
-      · cases h
-  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
-    rfl
-  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
-    rfl
-  · unfold nodeEqMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · obtain ⟨⟨s, t⟩, -, hst⟩ := List.mem_filterMap.mp h
-      unfold nodeEqMove? at hst
-      split at hst
-      · cases hst
-      · split at hst
-        · cases hst
-          rfl
-        · cases hst
-  · unfold edgeUniqueMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · cases h
-    · obtain ⟨_, -, he⟩ := List.mem_filterMap.mp h
-      split at he
-      · split at he
-        · cases he
-        · cases he
-          rfl
-      · split at he
-        · cases he
-          rfl
-        · cases he
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
-    rfl
-  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- **A collision move the search takes is a move**: `acceptedMoves` takes the first collision
 move it accepts, alone, where no substitution comes first, and none of these supplies data. -/
@@ -708,7 +562,7 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig} [Regist
       split at hs
       · rename_i m' hm'
         cases hs
-        simp [(skippedSolutionMove?_roundMove hm').dataChecked]
+        simp [(Reduction.checked_of_plain (plain_of_roundMove (skippedSolutionMove?_roundMove hm'))).1]
       dsimp only at hs
       split at hs
       · rename_i m' hm'

@@ -1,8 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
-public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -15,7 +14,7 @@ open Tamalean.Spec
 Exponentiation over the exponent ring (`DHRing`: `+`, `neg`, `zero`, `*`, `one`, `exp`,
 `DH-neutral`) with a product of group elements, `gmult`, associative and commutative with unit
 `DH-neutral`.  The group elements form a module over the ring of exponents, with `exp` the scalar
-action.  Its equations (`BuiltinTheory.equations S`, `x y z` are metavariables 0, 1, 2) are those of
+action.  Its equations (`EquationalTheory.equations S`, `x y z` are metavariables 0, 1, 2) are those of
 exponentiation over the ring (`DHRing.eqsWithoutAC`) and three more:
 
     exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
@@ -26,7 +25,7 @@ The last one is derivable from the others (`x = exp(x, one)` and `exp(x, zero) =
 is listed because the steps on `gmult`-combs read it (`ACU.HasACU`).  There is no inverse symbol:
 the inverse of `a` is `exp(a, neg(one))`.
 
-`BuiltinTheory.equations S` is AC for `+`, `*` and `gmult` (`acSpec S`, one specification with three
+`EquationalTheory.equations S` is AC for `+`, `*` and `gmult` (`acSpec S`, one specification with three
 declarations), the rules of exponentiation over the ring, then the three above, in this order.
 
 The eight symbols are bundled with their distinctness (`Symbols`), which a concrete signature
@@ -55,11 +54,13 @@ node:
 
 Structural recursion only (`xflat`, `List.foldr`, `List.map`, `insertAll`, `norm`), so the kernel
 evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Metatheory/Theories/DHModule/`.
+The search runs the module's table (`DHModule.perSymbol`), which normalizes as `top` does
+(`DHModule.norm_eq`); `top` describes the normal forms that proofs about the module read.
 -/
 
 namespace Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHGroup (gmul)
@@ -85,26 +86,13 @@ def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
 theorem eqs_eq (S : Symbols TSig) :
-    BuiltinTheory.equations S = (acSpec S).equations ++ eqsWithoutAC S := rfl
+    EquationalTheory.equations S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
 end Tamalean.Engine.Theories.DHModule
 
-namespace Tamalean.Spec.Theories.DHModule
-
-open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
-open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
-open Tamalean.Engine.Theories.Xor (xflat encode)
-open Tamalean.Engine.Theories.DHGroup (gmul)
-variable {TSig : GTermSignature}
-
-/-- The exponent ring's five symbols. -/
-abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.toRing
-
-end Tamalean.Spec.Theories.DHModule
-
 namespace Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHGroup (gmul)
@@ -165,19 +153,5 @@ def modNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.zero) && !decide (f = S.mult) &&
     !decide (f = S.one) && !decide (f = S.exp) && !decide (f = S.neutral) && !decide (f = S.gmult)
-
-/-- Shape-preserving heads: everything but `add`, `neg`, `mult`, `exp` and `gmult` (`zero`, `one`
-and `DH-neutral` are never rewritten). -/
-@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp) &&
-    !decide (f = S.gmult)
-
-/-- The additive group of exponents: `add`, `neg` and `zero`, whose atoms are the monomials
-(`RTheory.groups`). -/
-def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.zero⟩
-
-/-- The torsion-free groups: the additive group, the theory's only one
-(`RTheory.torsionFree`). -/
-@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Engine.Theories.DHModule

@@ -73,12 +73,12 @@ end
 /--
 info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, substitute 2, instantiate 1, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 5, solveAction 3, substituteSlot 3, freshUnique 1, instantiate 1, kdBeforeKu 1, kuImplicit 1, kuUnique 1, solvePremise 1, variants 1; 3 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open SigAccept in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Accepted(m, true()) @ #i ==> Ex k #j. Signed(m, k) @ #j) := by
   certify
 
@@ -94,7 +94,7 @@ example : registry.theory.variants.map (fun V => (V.sym, V.cases.length, V.equat
 
 /-- `verify(?0, ?1, pk(?2))`. -/
 def verifyP : protocolSig.GTermPattern :=
-  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func .pk [.metaVar ⟨2⟩]]
+  .func Fun.verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func Fun.pk [.metaVar ⟨2⟩]]
 
 /-- A `verify` application sorted fresh: no variant gives a name. -/
 def sortedVerify : Ctx protocolSig := [.termCondition (.isFresh verifyP)]
@@ -111,7 +111,7 @@ example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt sortedVerify
 /-- An irreducible `verify` application equated with `true()`: the head of the constant's normal
 form is another (`irreducibleHead`). -/
 example : irreducibleHead registry
-    [.irreducible verifyP, Constraint.eqTerm verifyP (.func .«true» [])] = true := by decide
+    [.irreducible verifyP, Constraint.eqTerm verifyP (.func Fun.«true» [])] = true := by decide
 
 end ByHand
 
@@ -189,9 +189,9 @@ open SigVerify Search Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refu
 
 /-- `verify(?0, ?1, ?2)`, `sign(?0, ?1)` and `pk(?0)`. -/
 def verifyBare : protocolSig.GTermPattern :=
-  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]
-def signBare : protocolSig.GTermPattern := .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
-def pkBare : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
+  .func Fun.verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]
+def signBare : protocolSig.GTermPattern := .func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def pkBare : protocolSig.GTermPattern := .func Fun.pk [.metaVar ⟨0⟩]
 
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
@@ -271,19 +271,19 @@ over its arguments' normal forms (`occursClash`). -/
 /--
 info: certify: plan of 4 nodes, 2 leaves, all by a reflected closer: openContra ×1, occursClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: kuImplicit 1, solveAction 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open SigAccept in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All z #i. Accepted(z, z) @ #i ==> z = true()) := by
   certify
 
 /-! ## An attack with a junk signature -/
 
 open SigAccept in
-example : ¬ ModuloTheory.Holds registry
+example : ¬ TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 
@@ -314,13 +314,13 @@ attack trace (10 steps; ~n is a fresh name, $c a public name):
 -/
 #guard_msgs in
 open SigInject in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 
 -- Its negation, by the trace that `certify` builds over the model with the equation.
 open SigInject in
-example : ¬ ModuloTheory.Holds registry
+example : ¬ TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 

@@ -11,6 +11,7 @@ public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH
@@ -33,29 +34,29 @@ import all Tamalean.Test.Frontend.GroundEquations
 /-!
 # The tactics on lemmas stated against the textbook attacker
 
-A lemma stated against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`), which
-has one knowledge fact `K` and applies any function symbol modulo the model's equations, is taken
-by the tactics to the split attacker's traces in normal form (`TraceFormula.Holds registry φ`),
-through one bridge (`TextbookAttacker.holds_iff`), and from there as any lemma over them: to its
-non-redundant traces for `certify` and the step tactics, over every trace for
-`certify_all_traces`.  The bridge applies when the model has its requirements, which the
-frontend declares as an instance (`TextbookRequirements`), and the formula is stuck-invariant
-(`TraceFormula.stuckInvariantB`).  An exists-trace lemma and the negation of a lemma need a
-formula that is bridgeable (`TraceFormula.bridgeableB`): their trace of the split attacker is
-taken to the textbook attacker by the simulation.  What is checked here:
+A lemma of a model (`model.Holds φ`) is stated against the textbook attacker, which has one
+knowledge fact `K` and applies any function symbol modulo the model's equations.  The tactics take
+it to the split attacker's traces in normal form (`TraceFormula.Holds registry φ`), through the
+model's bridge (`model_holds_iff`), and from there as any lemma over them: to its non-redundant
+traces for `certify` and the step tactics, over every trace for `certify_all_traces`.  The
+frontend emits the bridge for a model with its requirements, which it declares as an instance
+(`TextbookRequirements`), and the bridge takes a stuck-invariant formula
+(`TraceFormula.stuckInvariantB`).  An exists-trace lemma and the negation of a lemma go through the
+same bridge (`model_sat_iff`).  What is checked here:
 
 * the instances the frontend declares: those of MinimalPSK, of `minimal.spthy`, of models with a
   ground equation, of models over every equational builtin, and of the case studies; the
   requirements of the swap of stuck terms in them, read off the registry's shape; the parts of
   that check a registry without `pub` fails, as the frontend would report them;
 * MinimalPSK's lemmas against the textbook attacker, by bare `certify`: nonce secrecy, injective
-  agreement, `executable` by a trace, over normalized traces too, one by `certify_all_traces`,
-  one by the step tactics; what the proofs go through;
+  agreement, `executable` by a trace, one by `certify_all_traces`, one by the step tactics; what
+  the proofs go through;
 * an attack on a false lemma against the textbook attacker, and its negation proved;
-* a lemma proved against the textbook attacker, reused (`ReusableLemma.ofTextbook`);
+* a lemma proved against the textbook attacker, reused (`ReusableLemma.ofHolds`, through the
+  model's bridge);
 * every refusal, before any search, naming what fails: `KU`, a time point that no action or
   equality with a guarded time point guards, a formula that is not closed, a destructor, a
-  quantifier over public names, a registry without requirements;
+  quantifier over public names;
 * a lemma each of a model with a ground equation, a model over multiset union, LAK06 over xor, a
   model over xor with a ground equation, `dh.spthy` over Diffie-Hellman and `minimal.spthy`.
 -/
@@ -84,15 +85,21 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
   go thm {}
 
 open Lean Meta in
-/-- The proof of `thm` mentions every constant of `must` (or its form with graph sources) and
-none of `mustNot`. -/
-private meta def mentions (thm : Name) (must mustNot : List Name) : MetaM Unit := do
+/-- The proof of `thm` mentions every constant of `must` and none of `mustNot`, and takes the plan
+checker's soundness over every trace (`all := some true`) or over non-redundant traces
+(`some false`) and not the other way. -/
+private meta def mentions (thm : Name) (must mustNot : List Name) (all : Option Bool := none) :
+    MetaM Unit := do
   let consts ← proofConstants thm
-  let has := fun c => consts.contains c || consts.contains (c.appendAfter "_graph")
   for c in must do
-    unless has c do throwError "the proof of {thm} does not mention {c}"
+    unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
   for c in mustNot do
-    if has c then throwError "the proof of {thm} mentions {c}"
+    if consts.contains c then throwError "the proof of {thm} mentions {c}"
+  if let some a := all then
+    unless ← takesSound thm a do
+      throwError "the proof of {thm} does not take the plan checker's soundness (all: {a})"
+    if ← takesSound thm (!a) then
+      throwError "the proof of {thm} takes the plan checker's soundness (all: {!a})"
 
 /-! ## The instances the frontend declares -/
 
@@ -164,14 +171,14 @@ open Tamalean.Examples.Minimal.MinimalPSK
 the split attacker's traces, the bridge to non-redundant traces takes it on, and the search and
 the kernel do what they do for `CertifiedProofs.nonce_secrecy`. -/
 theorem nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All A B s #i. Secret(A, B, s) @ #i
         ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := by
   certify
 
 /-- **Injective agreement for the initiator, against the textbook attacker.** -/
 theorem injective_agreement_A_textbook :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
@@ -180,30 +187,16 @@ theorem injective_agreement_A_textbook :
   certify
 
 /-- **`executable` against the textbook attacker**: `certify` builds the trace of the split
-attacker, and the simulation takes it to the textbook attacker. -/
+attacker, and the model's bridge takes it to the model. -/
 theorem executable_textbook :
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  certify
-
-/-- The same over normalized traces (`TraceFormula.Sat`). -/
-theorem executable_textbook_normalized :
-    (TraceFormula.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩) :
-      TraceFormula protocolSig).Sat registry.textbook := by
-  certify
-
-/-- A lemma over normalized traces (`TraceFormula.Holds`), through
-`TextbookAttacker.holdsNormalized_iff`. -/
-theorem running_implies_fresh_textbook_normalized :
-    (tamarinFormula All I R n #i.
-        Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j :
-      TraceFormula protocolSig).Holds registry.textbook := by
   certify
 
 /-- **By `certify_all_traces`**: the bridge to the split attacker's traces, then the checker over
 every one of them. -/
 theorem running_implies_fresh_all_traces :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All I R n #i.
         Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify_all_traces
@@ -211,7 +204,7 @@ theorem running_implies_fresh_all_traces :
 /-- **By the step tactics**: `refute_enter` enters the lemma through the same bridges, and the
 search closes the leaf it leaves. -/
 theorem register_fresh_unique_steps :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
@@ -223,15 +216,12 @@ open Lean Meta in
 run_meta do
   for thm in [``nonce_secrecy_textbook, ``injective_agreement_A_textbook,
       ``register_fresh_unique_steps] do
-    mentions thm [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound]
-      [``checkLeafPlan_sound_all, ``ModuloTheory.holds_withDestructorConstructions_iff]
-  mentions ``running_implies_fresh_textbook_normalized
-    [``TextbookAttacker.holdsNormalized_iff, ``checkLeafPlan_sound] []
+    mentions thm [``model_holds_iff]
+      [``TraceFormula.holds_withDestructorConstructions_iff] (all := some false)
   mentions ``running_implies_fresh_all_traces
-    [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound_all]
-    [``checkLeafPlan_sound, ``RedundancyCriteria.NonRedundant]
-  mentions ``executable_textbook [``TextbookAttacker.sat_of_moduloSat] []
-  mentions ``executable_textbook_normalized [``TextbookAttacker.satNormalized_of_sat] []
+    [``model_holds_iff, ``RedundancyCriteria.holds_iff_none]
+    [``RedundancyCriteria.holds_iff] (all := some true)
+  mentions ``executable_textbook [``model_sat_iff] []
 
 /-! ### An attack
 
@@ -248,35 +238,36 @@ attack trace (6 steps; ~n is a fresh name, $c a public name):
   5. i1Send: [Setup_I($A', ~4, $B', ~6), Fr(~2)] --[Running($R, $I, pair(pair($A', $B'), ~2)), Fresh(~2)]-> [St_I_1($A', ~4, $B', ~6, ~2), Out(senc(pair($1, ~2), ~6))]
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
       ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   certify
 
-/-- Its negation, by bare `certify`: the attack, taken to the textbook attacker by the
-simulation. -/
+/-- Its negation, by bare `certify`: the attack, taken to the textbook attacker by the model's
+bridge. -/
 theorem running_without_commit_textbook :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ model.Holds
       (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
         ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   certify
 
 open Lean Meta in
-run_meta mentions ``running_without_commit_textbook [``TextbookAttacker.not_holds_of_not_moduloHolds] []
+run_meta mentions ``running_without_commit_textbook [``model_holds_iff] []
 
 /-! ### Reuse
 
-A lemma proved against the textbook attacker holds on every trace of the split attacker
-(`TextbookAttacker.holds_of_holds`), so it is seeded as any lemma over them. -/
+A lemma proved against the textbook attacker holds on every trace of the split attacker, through
+the model's bridge, so it is seeded as any lemma over them. -/
 
 /-- `register_fresh_unique_steps`, ready to be seeded. -/
 @[expose] def registerUnique : ReusableLemma registry :=
-  ReusableLemma.ofTextbook register_fresh_unique_steps
+  ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp register_fresh_unique_steps)
 
-example : registerUnique.Holds := ReusableLemma.ofTextbook_holds _ _
+example : registerUnique.Holds := ReusableLemma.ofHolds_holds _ _
 
 /-- Seeded, it closes its own statement at once. -/
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (tamarinFormula All a b c d n #i #j.
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   certify with [registerUnique]
@@ -286,77 +277,57 @@ example : ModuloTheory.Holds registry.textbook
 Each before any search, naming what fails and where to state the lemma instead. -/
 
 /--
-error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula mentions `KU`.
-State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
+error: certify: the bridge from the model `Tamalean.Examples.Minimal.MinimalPSK.model` to the traces the tactics refute (`Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`) does not take this lemma: its formula mentions `KU`.
+State the lemma over the model's split attacker: over its non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify
 
 /--
-error: certify_all_traces: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify_all_traces` works, does not apply to it: its formula mentions `KU`.
-State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
+error: certify_all_traces: the bridge from the model `Tamalean.Examples.Minimal.MinimalPSK.model` to the traces the tactics refute (`Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`) does not take this lemma: its formula mentions `KU`.
+State the lemma over the model's split attacker: over its non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify_all_traces
 
 /--
-error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula has a time point that no action or equality with a guarded time point guards.
-State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
+error: certify: the bridge from the model `Tamalean.Examples.Minimal.MinimalPSK.model` to the traces the tactics refute (`Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`) does not take this lemma: its formula has a time point that no action or equality with a guarded time point guards.
+State the lemma over the model's split attacker: over its non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook (.allT ⟨0⟩ (.tEq ⟨0⟩ ⟨0⟩)) := by
+example : model.Holds (.allT ⟨0⟩ (.tEq ⟨0⟩ ⟨0⟩)) := by
   certify
 
 /--
-error: check: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `check` works, does not apply to it: its formula is not closed.
-State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
+error: check: the formula of this lemma of `Tamalean.Examples.Minimal.MinimalPSK.model` has a free variable:
+  TraceFormula.action (GAction.ProtoAction Action.Finish []) { val := 0 }
+The tactics prove a lemma of a model through `Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`, which takes a closed formula: a lemma of a model holds under every value of a free variable, and the tactics read the formula at one.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook (.action (.ProtoAction .Finish []) ⟨0⟩) := by
+example : model.Holds (.action (.ProtoAction .Finish []) ⟨0⟩) := by
   check (Refutation.Plan.close .contra : Refutation.Plan protocolSig)
 
 /--
-error: refute_enter: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `refute_enter` works, does not apply to it: a term of its formula applies a destructor, and against the textbook attacker such a term can be stuck.
+error: refute_enter: the bridge from the model `Tamalean.Examples.Minimal.MinimalPSK.model` to the traces the tactics refute (`Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`) does not take this lemma: a term of its formula applies a destructor, and against the textbook attacker such a term can be stuck.
 Tamarin's wellformedness check rejects such a lemma too.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (tamarinFormula All m k #i. K(sdec(m, k)) @ #i ==> Ex #j. K(m) @ #j) := by
   refute_enter
 
 /--
-error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula has a message quantifier over public names (`$x`), which tells a stuck term from the public name the bridge swaps it with.
+error: certify: the bridge from the model `Tamalean.Examples.Minimal.MinimalPSK.model` to the traces the tactics refute (`Tamalean.Examples.Minimal.MinimalPSK.model_holds_iff`) does not take this lemma: its formula has a message quantifier over public names (`$x`), which tells a stuck term from the public name the bridge swaps it with.
 Tamarin's wellformedness check rejects such a lemma too.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : model.Holds
     (.allM .pub ⟨0⟩
       (.allT ⟨0⟩ (.neg (.action (.ProtoAction .Reveal [.metaVar ⟨0⟩]) ⟨0⟩)))) := by
-  certify
-
-/-- A registry without requirements: a definition the instances do not see through. -/
-def handRegistry : GRuleRegistry protocolSig := registry
-
-/-- Its equations are the model's: a textbook registry reads the union symbols of its registry's
-equations. -/
-instance : ModuloTheory handRegistry := inferInstanceAs (ModuloTheory registry)
-
-/-- Its normalizer is the model's, which decides those equations. -/
-instance : RegistryCarrier handRegistry := inferInstanceAs (RegistryCarrier registry)
-
-instance : LawfulCarrier handRegistry := inferInstanceAs (LawfulCarrier registry)
-
-/--
-error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: the model has no requirements for it (its registry has no `TextbookRequirements` instance, which the frontend declares for every model that meets them).
-State the lemma over the split attacker's traces (`TraceFormula.Holds registry φ`), and prove it there with `certify`.
--/
-#guard_msgs in
-example : (tamarinFormula All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-      ==> Ex #j. Fresh(n) @ #j : TraceFormula protocolSig).Holds handRegistry.textbook := by
   certify
 
 end MinimalPSK
@@ -372,27 +343,27 @@ section Models
 open Tamalean.Test.Textbook.DestructorConstructions.Bridge.SigModel in
 /-- **With a ground equation** (`builtins: signing`): each key is generated once. -/
 theorem sig_key_unique_textbook :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify
 
 open Tamalean.Test.Sources.MultisetSecrecy in
 /-- **Over multiset union**: the key is secret. -/
 theorem ms_key_secret_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% Lemmas.key_secret) := by
+    Lemmas.key_secret := by
   certify
 
 open Tamalean.Examples.Xor.LAK06 in
 /-- **Over xor**: LAK06's `helpingSecrecy`, a key `setup` creates stays secret. -/
 theorem lak_helpingSecrecy_textbook :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 
 open Tamalean.Test.Textbook.DestructorConstructions.Xor.XorSig in
 /-- **Over xor with a ground equation**: a message is signed under a key generated before. -/
 theorem xs_signed_after_key_textbook :
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
   certify
 
@@ -400,13 +371,13 @@ open Tamalean.Examples.DH.Dh in
 /-- **Over Diffie-Hellman**: `dh.spthy`'s `ni_agreement_init`, over the model's table refined by
 `types`. -/
 theorem dh_ni_agreement_init_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% Lemmas.ni_agreement_init) := by
+    Lemmas.ni_agreement_init := by
   certify
 
 open Tamalean.Test.Spthy.MinimalExample in
 /-- **`minimal.spthy`**, read by the `.spthy` reader: its `nonce_secrecy`. -/
 theorem spthy_nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% Lemmas.nonce_secrecy) := by
+    Lemmas.nonce_secrecy := by
   certify
 
 open Lean Meta in
@@ -414,7 +385,9 @@ run_meta do
   for thm in [``sig_key_unique_textbook, ``ms_key_secret_textbook, ``lak_helpingSecrecy_textbook,
       ``xs_signed_after_key_textbook, ``dh_ni_agreement_init_textbook,
       ``spthy_nonce_secrecy_textbook] do
-    mentions thm [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] []
+    unless (← proofConstants thm).toList.any (· matches .str _ "model_holds_iff") do
+      throwError "the proof of {thm} does not mention its model's bridge"
+    mentions thm [] [] (all := some false)
 
 end Models
 

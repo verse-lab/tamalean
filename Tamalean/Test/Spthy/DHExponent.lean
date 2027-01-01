@@ -69,7 +69,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean
 
 /-- The carrier keeps the table of variants of `exp`, through the destructor layer of implicit
 pairing: the split on the variants of an exponentiation applies. -/
-example : (variantsOf registry.theory .exp 2).isSome = true := by decide
+example : (variantsOf registry.theory Fun.exp 2).isSome = true := by decide
 
 /-- **The exponent a public-key pattern reads is the registered one.** -/
 theorem used_registered : Lemmas.used_registered := by

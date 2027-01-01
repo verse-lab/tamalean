@@ -53,7 +53,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -132,7 +131,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -142,7 +140,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -152,9 +149,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -185,7 +182,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -243,10 +239,8 @@ import all Tamalean.Test.Spthy.MinimalSpthy
 import all Tamalean.Test.Spthy.SpthyReader
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -263,11 +257,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Xor
 import all Tamalean.Metatheory.Theories.Xor.Atoms
 import all Tamalean.Metatheory.Theories.Xor.Bag
@@ -282,7 +274,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -371,7 +362,7 @@ theorem secret_step_honest :
 
 set_option maxHeartbeats 1000000 in
 /-- An exists-trace lemma: `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & Honest(A) @ #j`. -/
-theorem step_honest_exists : ModuloTheory.Sat registry
+theorem step_honest_exists : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
       (.and (.and (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
         (.tEq ⟨1⟩ ⟨0⟩)) (.action (.ProtoAction .Honest [.metaVar ⟨0⟩]) ⟨1⟩))))))) := by
@@ -382,7 +373,8 @@ example : ModuloTheory.SatNonRedundant registry
     (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
       (.and (.and (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
         (.tEq ⟨1⟩ ⟨0⟩)) (.action (.ProtoAction .Honest [.metaVar ⟨0⟩]) ⟨1⟩))))))) :=
-  (ModuloTheory.sat_iff_satNonRedundant (by decide)).mp step_honest_exists
+  ((HasRedundancyCriteria.criteria (registry := registry)).sat_iff (by decide)).mp
+    step_honest_exists
 
 /-- `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & not (Reveal(A) @ #j)`: a secret step that
 logs no reveal of `A`, where only the equality guards `#j`.  It is bridgeable, so a witness over
@@ -393,19 +385,19 @@ private def stepUnrevealed : TraceFormula S :=
 
 example : stepUnrevealed.bridgeableB = true := by decide
 
-example : ModuloTheory.Sat registry stepUnrevealed ↔
+example : TraceFormula.Sat registry stepUnrevealed ↔
     ModuloTheory.SatNonRedundant registry stepUnrevealed :=
-  ModuloTheory.sat_iff_satNonRedundant (by decide)
+  (HasRedundancyCriteria.criteria (registry := registry)).sat_iff (by decide)
 
 /-- `certify` finds its witness: the evaluator that checks a witness decides `∃ #j` from the
 equality with `#i` (`TraceEval.posTimeGuards`). -/
-theorem step_unrevealed_exists : ModuloTheory.Sat registry
+theorem step_unrevealed_exists : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
       (.and (.and (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
         (.tEq ⟨1⟩ ⟨0⟩)) (.neg (.action (.ProtoAction .Reveal [.metaVar ⟨0⟩]) ⟨1⟩)))))))) := by
   certify
 
-example : ModuloTheory.Sat registry stepUnrevealed := step_unrevealed_exists
+example : TraceFormula.Sat registry stepUnrevealed := step_unrevealed_exists
 
 /-- A time point bound further out counts as guarded: `#j`, guarded here by its action too. -/
 theorem secret_honest_later :
@@ -496,7 +488,7 @@ guards.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry eqUnguarded := by
+example : TraceFormula.Holds registry eqUnguarded := by
   certify
 
 /--
@@ -508,7 +500,7 @@ guards.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry lessOnly := by
+example : TraceFormula.Holds registry lessOnly := by
   certify
 
 -- The DSL rejects them too, by the same rule.
@@ -585,14 +577,14 @@ The property DSL applies Tamarin's rule to a lemma's `All` prefix (`checkGuarded
 the reader's tests state by name, over every trace or exists-trace, is time-guarded in the
 bridges' sense.  (A lemma that mentions `KU` is still not bridgeable.) -/
 
-/-- The formula of a statement `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ`, or
+/-- The formula of a statement `TraceFormula.Holds registry φ` or `TraceFormula.Sat registry φ`, or
 of a lemma of a model (`model.Holds φ`, `model.Sat φ`), or their negations, looking through
 definitions. -/
 private meta partial def statementFormula? (e : Lean.Expr) : Lean.MetaM (Option Lean.Expr) := do
   let e ← Lean.instantiateMVars e
   if e.hasLooseBVars then return none
   if e.isAppOfArity ``Not 1 then return ← statementFormula? e.appArg!
-  if e.isAppOfArity ``ModuloTheory.Holds 5 || e.isAppOfArity ``ModuloTheory.Sat 5 ||
+  if e.isAppOfArity ``TraceFormula.Holds 5 || e.isAppOfArity ``TraceFormula.Sat 5 ||
       e.isAppOfArity ``Model.Holds 3 || e.isAppOfArity ``Model.Sat 3 then
     return some e.appArg!
   match ← Lean.Meta.unfoldDefinition? e with
@@ -655,12 +647,12 @@ info: 'Tamalean.Metatheory.RedundancyCriteria.sat_iff' depends on axioms: [prope
 #print axioms RedundancyCriteria.sat_iff
 
 /--
-info: 'Tamalean.Engine.ModuloTheory.holds_withDestructorConstructions_iff' depends on axioms: [propext,
+info: 'Tamalean.Spec.TraceFormula.holds_withDestructorConstructions_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms ModuloTheory.holds_withDestructorConstructions_iff
+#print axioms TraceFormula.holds_withDestructorConstructions_iff
 
 /--
 info: 'Tamalean.Metatheory.remainingUnguarded_sound' depends on axioms: [propext, Quot.sound]
@@ -880,7 +872,7 @@ constraints: ¬Other(?2) @ #0; (∃?1. ¬Other(?1) @ #0)
 <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
       (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
   certify

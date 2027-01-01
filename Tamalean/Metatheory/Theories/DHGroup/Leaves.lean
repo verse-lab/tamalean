@@ -41,7 +41,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Leaf
 open Tamalean.Engine.Theories.DHMonoid (expTop)
@@ -58,7 +58,7 @@ structure DHCarrier (T : GTheory Sig) (exp mult inv one neutral : Sig.FunSym) : 
   distinct : [exp, mult, inv, one, neutral].Nodup
   arities : [exp, mult, inv, one, neutral].map Sig.toGTermSignature.funArity = [2, 2, 1, 0, 0]
   sound : ∀ s t : Sig.GTerm,
-    EquationalEq (BuiltinTheory.equations (Symbols.mk exp mult inv one neutral distinct arities))
+    EquationalEq (EquationalTheory.equations (Symbols.mk exp mult inv one neutral distinct arities))
       s t →
       T.normTerm s = T.normTerm t
   top : ∀ (f : Sig.FunSym) (args : List Sig.GTerm), (f = exp ∨ f = mult ∨ f = inv) →
@@ -117,7 +117,7 @@ variable {TSig : GTermSignature} [Destructors TSig]
 `one` and `DH-neutral` are symbols of its theory too, and normal forms; and its AC part is the DH
 group's, `mult` (`ac`). -/
 structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
-  equations : BuiltinTheory.equations S ⊆ R.equations
+  equations : EquationalTheory.equations S ⊆ R.equations
   top : ∀ f args, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.top f args = top S f args
   inTheory : ∀ f, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.isOpaque f = false
   consts : ∀ f, (f = S.one ∨ f = S.neutral) → R.top f [] = .func f [] ∧ R.isOpaque f = false
@@ -125,9 +125,10 @@ structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
 
 theorem rtheory_overDH (S : Symbols TSig) : OverDH (rtheory S) S where
   equations := fun _ h => h
-  top _ _ _ := rfl
-  inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [rtheory, opaqueGate]
-  consts f hf := by rcases hf with rfl | rfl <;> exact ⟨rfl, by simp [rtheory, opaqueGate]⟩
+  top _ _ _ := by rw [rtheory_top]
+  inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [opaqueGate]
+  consts f hf := by
+    rcases hf with rfl | rfl <;> exact ⟨by rw [rtheory_top]; rfl, by simp [opaqueGate]⟩
   ac := rfl
 
 /-- The layer of a model's equations keeps the DH group. -/
@@ -352,16 +353,16 @@ def headed (f : Sig.FunSym) : Sig.GTerm → Bool
 
 /-- The degree of `t` in the group of exponents at `m`, `i`, `o`: its atoms, with their signs. -/
 def deg (m i o : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk m (some i) o).degree (fun _ => true) t
+  (SymbolGroup.mk m (some i) o []).degree (fun _ => true) t
 
 /-- The degree of `t` at the head `f`: its atoms with that head, with their signs. -/
 def hdeg (m i o f : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk m (some i) o).degree (headed f) t
+  (SymbolGroup.mk m (some i) o []).degree (headed f) t
 
 /-- **The degree law of the group of exponents**, for every carrier of the DH group
 (`degreeLaw_of_ops`). -/
 theorem DHCarrier.degreeLaw (hdh : DHCarrier T e m i o n) :
-    (SymbolGroup.mk m (some i) o).DegreeLaw T.normTerm :=
+    (SymbolGroup.mk m (some i) o []).DegreeLaw T.normTerm :=
   degreeLaw_of_ops hdh.mul_eq hdh.inv_eq hdh.one
 
 /-- The degree of a product is the sum of its factors'… -/

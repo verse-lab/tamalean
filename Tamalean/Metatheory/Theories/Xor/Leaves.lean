@@ -73,7 +73,8 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
   ac := ACAt.of_sound (E := (RTheory.withDestructors (rtheory xr zr) D hc hd).equations)
     (by
       rw [withDestructors_equations]
-      exact fun _ he => List.mem_append_left _ (List.mem_append_left _ he))
+      exact fun _ he => List.mem_append_left _ (List.mem_append_left _ (by
+        rw [show (rtheory xr zr).ac = AC.acSpec₁ xr from (acSpec_eq xr zr).symm]; exact he)))
     (fun s t hst => (RTheory.rNorm_isNormalizingFor _ s t).mp hst)
   count a b u := Bag.count_xflat_Nm_xor xr zr D hd a b u
   le_one t u := Bag.count_xflat_Nm_le_one xr zr D hd t u
@@ -81,7 +82,8 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
   zero := by
     show norm (destrTop (rtheory xr zr) D) (.func zr []) = _
     rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ _ hd (by simp [rtheory]))]
-    simp [rtheory, xorTop]
+    show (perSymbol xr zr).top zr [] = _
+    rw [← top_eq]; simp [xorTop]
   fresh _ := rfl
   const _ := rfl
 
@@ -204,16 +206,16 @@ count at the head of every symbol the carrier normalizes argument-wise, which th
 
 /-- The degree of `t` in the group of xor at `xr`, `zr`: the number of its summands. -/
 @[expose] def xdeg (xr zr : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk xr none zr).degree (fun _ => true) t
+  (SymbolGroup.mk xr none zr []).degree (fun _ => true) t
 
 /-- The degree of `t` at the head `f`: the number of its summands with that head. -/
 @[expose] def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
-  (SymbolGroup.mk xr none zr).degree (headed f) t
+  (SymbolGroup.mk xr none zr []).degree (headed f) t
 
 /-- **The degree law of the group of xor**, for every carrier with xor
 (`degreeLaw_of_count`). -/
 theorem XorCarrier.degreeLaw (h : XorCarrier T xr zr) :
-    (SymbolGroup.mk xr none zr).DegreeLaw T.normTerm :=
+    (SymbolGroup.mk xr none zr []).DegreeLaw T.normTerm :=
   degreeLaw_of_count h.count h.zero
 
 /-- The degree of a sum is the sum of its parts', modulo 2… -/

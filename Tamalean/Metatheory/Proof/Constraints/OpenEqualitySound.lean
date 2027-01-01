@@ -51,7 +51,8 @@ theorem normEval_congr (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuation} :
 
 /-! ## 1. Equations, split along argument-wise heads -/
 
-private theorem map_eq_zip {α β : Type _} (g : α → β) : ∀ {as bs : List α},
+/-- Equal images of two lists under `g` give equal images of the pairs of their zip. -/
+theorem eq_of_mem_zip_of_map_eq {α β : Type _} (g : α → β) : ∀ {as bs : List α},
     as.map g = bs.map g → ∀ {x y}, (x, y) ∈ as.zip bs → g x = g y
   | [], _, _, _, _, hm => by simp at hm
   | _ :: _, [], h, _, _, _ => by simp at h
@@ -60,7 +61,7 @@ private theorem map_eq_zip {α β : Type _} (g : α → β) : ∀ {as bs : List 
       simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
       rcases hm with ⟨rfl, rfl⟩ | hm
       · exact h.1
-      · exact map_eq_zip g h.2 hm
+      · exact eq_of_mem_zip_of_map_eq g h.2 hm
 
 /-- Every split equation holds whenever the original does. -/
 theorem alignArgwise_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
@@ -89,7 +90,7 @@ theorem alignArgwise_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
             simp only [GTermPattern.eval_func] at h
             rw [T.argwise_sound f hop, T.argwise_sound f hop] at h
             simp only [GTerm.func.injEq, true_and, List.map_map] at h
-            exact map_eq_zip _ h hxy
+            exact eq_of_mem_zip_of_map_eq _ h hxy
           · simp at hp
         · simp at hp
 

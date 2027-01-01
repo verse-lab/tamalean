@@ -328,17 +328,11 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier
     {gs : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoalAt : gs.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
     (hd : Constraint.termCondition d ∈ (leaf ++ gs.goal).map (gs.renameAt next u)) :
-    Constraint.termCondition d ∈ ((leaf.map (gs.renameAt next u)).filter
-      fun c => !(gs.goal.map (gs.renameAt next u)).contains c && !c.isSolved) ++ ctx := by
-  cases hin : (gs.goal.map (gs.renameAt next u)).contains (Constraint.termCondition d)
-  · refine List.mem_append_left _ (List.mem_filter.mpr ⟨?_, by rw [hin]; rfl⟩)
-    rw [List.map_append] at hd
-    rcases List.mem_append.mp hd with hd | hd
-    · exact hd
-    · rw [List.contains_iff_mem.mpr hd] at hin
-      cases hin
-  · refine List.mem_append_right _ ?_
-    obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
+    Constraint.termCondition d ∈ ((gs.kept leaf).map (gs.renameAt next u)) ++ ctx := by
+  -- a sort condition of the goal, renamed, is the using context's
+  have hgoal : ∀ g ∈ gs.goal, gs.renameAt next u g = Constraint.termCondition d →
+      Constraint.termCondition d ∈ ctx := by
+    intro g hg hge
     cases g with
     | termCondition d₀ =>
         -- the goal's metavariables are below its ceiling, where the case renames as the use
@@ -364,6 +358,17 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier
         · exact h
         · simp [Constraint.ltIdx] at h
     | _ => simp [GraphSource.renameAt, Constraint.rename] at hge
+  rw [List.map_append] at hd
+  rcases List.mem_append.mp hd with hd | hd
+  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hd
+    by_cases hin : c ∈ gs.goal
+    · exact List.mem_append_right _ (hgoal c hin hce)
+    · have hs : c.isSolved = false := by
+        cases c <;> first | rfl | simp [GraphSource.renameAt, Constraint.rename] at hce
+      rw [← hce]
+      exact List.mem_append_left _ (GraphSource.mem_kept_map _ hc hin hs)
+  · obtain ⟨g, hg, hge⟩ := List.mem_map.mp hd
+    exact List.mem_append_right _ (hgoal g hg hge)
 
 /-- **A case of a graph source keeps the side conditions of its nodes recorded**, where its leaf
 does with the goal behind it: the case renames a node's instance and the sort conditions alike,
@@ -376,8 +381,7 @@ theorem SelfSided.caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (hgoalAt : g.goalAt registry ctx u = true) (h : SelfSided registry.theory (leaf ++ g.goal))
     {s : TimeMetaId} {n' : Node Sig}
     (hn' : Constraint.node s n' ∈ (leaf ++ g.goal).map (g.renameAt next u)) :
-    NodeSidesIn registry.theory (((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx) n' := by
+    NodeSidesIn registry.theory (((g.kept leaf).map (g.renameAt next u)) ++ ctx) n' := by
   set σ := useSubst u.termOf (goalMetas g.goal) next.term
   intro c hc
   obtain ⟨c₀, hc₀, he⟩ := List.mem_map.mp hn'
@@ -450,7 +454,10 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryCarrier regi
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
     refine (SelfSided.caseAt registry happ.1.1
       (holds_sidesRecordedInv.mp ((ht g hg).2 _ _ cs hcs leaf hleaf))
-      (by rw [List.map_append]; exact List.mem_append_left _ (List.mem_filter.mp hc).1)).mono
+      (by
+        rw [List.map_append]
+        obtain ⟨c, hc', hce⟩ := GraphSource.exists_of_mem_kept_map hc
+        exact List.mem_append_left _ (List.mem_map.mpr ⟨c, hc', hce⟩))).mono
       fun d hd => ?_
     exact (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h
   all_goals exact Piece.keeps_of_framed registry sources rfl

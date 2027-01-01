@@ -145,17 +145,6 @@ section Context
 
 open Tamalean.Engine.Refutation.Checker
 
-/-- `?m`'s `Fr` is consumed by a node at a slot where the context has a node of a rule named in
-`names`. -/
-def ephSlotN (names : List String) (ctx : Ctx Sig) (m : TermMetaId) : Bool :=
-  ctx.any fun c => match c with
-    | .node s k => k.freshTaken.any fun t => match t with
-        | .metaVar m' => decide (m' = m) && ctx.any (fun d => match d with
-            | .node s' n => decide (s' = s) && names.contains n.rule.rule.name
-            | _ => false)
-        | _ => false
-    | _ => false
-
 end Context
 
 /-! ## The open positions, read off the destructor rules -/
@@ -182,12 +171,6 @@ def ruleOpenPositions (r : GRewriteRule TSig) : List (TSig.FunSym × Nat × Nat)
   match r.rhs with
   | .metaVar x => r.args.flatMap (pathTo x)
   | _ => []
-
-/-- A position is open when a destructor rule reaches its result through it: the open-position
-table a domain can use at argument-wise heads.  Untrusted for the domains here: a wrong table
-makes the cover check fail, never unsound. -/
-def destructorOpen (axs : List (GLawfulRewriteRule TSig)) : TSig.FunSym → Nat → Nat → Bool :=
-  fun f i k => (axs.flatMap fun ax => ruleOpenPositions ax.rule).contains (f, i, k)
 
 end DestructorOpen
 

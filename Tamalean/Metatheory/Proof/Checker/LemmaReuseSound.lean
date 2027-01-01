@@ -10,7 +10,7 @@ public import Tamalean.Metatheory.NonRedundant.Redundancy
 # Reusing proved lemmas: the proofs
 
 The certificate of a reusable lemma (`ReusableLemma.Holds`, `CertifiedLemma`), the constructors that
-make a lemma from its proof (`ReusableLemma.ofHolds`, `ofModuloHolds`) with their certificates, and
+make a lemma from its proof (`ReusableLemma.ofHolds`) with its certificate, and
 the soundness of seeding (`ReusableLemma.seed`).  The code they are about is in `LemmaReuse.lean`.
 
 **A lemma over the traces some criteria keep.**  A lemma proved over the traces the criteria `R`
@@ -46,9 +46,8 @@ open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A certificate for a lemma**, registered as an instance: the tactics seed a lemma only with a
-certificate.  A lemma made from its proof (by `ofHolds` or `ofModuloHolds`) needs none: the
-tactics unfold a lemma's definition to that constructor and take its certificate
-(`ofHolds_holds`, `ofModuloHolds_holds`). -/
+certificate.  A lemma made from its proof (by `ofHolds`) needs none: the tactics unfold a lemma's
+definition to that constructor and take its certificate (`ofHolds_holds`). -/
 class CertifiedLemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (L : ReusableLemma registry) : Prop where
   holds : L.Holds
@@ -77,19 +76,6 @@ theorem ofHolds_holds {ψ : TraceFormula Sig} (h : ψ.Holds registry)
   intro dt htr hfu tv iv
   simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hc
   exact NNFFormula.realize_closed_lemma h hc.1 hc.2 htr hfu tv iv
-
-/-- The lemma of a proved closed formula stated modulo the model's equations. -/
-def ofModuloHolds [ModuloTheory registry] [LawfulCarrier registry] {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry ψ)
-    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
-  ofHolds ((ModuloTheory.holds_iff registry ψ).mp h) hc
-
-/-- The lemma of a proof modulo the model's equations holds. -/
-theorem ofModuloHolds_holds [ModuloTheory registry] [LawfulCarrier registry]
-    {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry ψ) (hc : (ψ.toNNF true).closed = true) :
-    (ofModuloHolds h hc).Holds :=
-  ofHolds_holds _ hc
 
 /-- **The certificate of a lemma over the traces `NR` keeps**: it holds on every valid trace that
 meets `NR`. -/

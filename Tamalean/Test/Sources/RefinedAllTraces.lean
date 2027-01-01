@@ -68,24 +68,30 @@ source_table_all_traces with [never_opened]
 /-- The sources over every trace are the refined table, then the frontend's table of premise goals
 over every trace, with their certificate there. -/
 example : DefaultGraphSources.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTableAll registry_refinedTableAll_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTableAll := rfl
+    SourceEntry.graphSourcesD false registry_refinedTableAll registry_refinedTableAll_cases
+        registry_refinedTableAll_data registry_refinedTableAll_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTableAll
+        (List.map SourceEntry.cases registry_premiseTableAll)
+        registry_premiseTableAll_data registry_premiseTableAll_data_eq := rfl
 
 example : CertifiedGraphSources registry
-    (SourceEntry.graphSourcesWith registry_refinedTableAll registry_refinedTableAll_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTableAll) := inferInstance
+    (SourceEntry.graphSourcesD false registry_refinedTableAll registry_refinedTableAll_cases
+        registry_refinedTableAll_data registry_refinedTableAll_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTableAll
+        (List.map SourceEntry.cases registry_premiseTableAll)
+        registry_premiseTableAll_data registry_premiseTableAll_data_eq) := inferInstance
 
 /-- `certify_all_traces` reads them: the attacker who knows `senc(m, k)` knows `m` and `k`, or
 `m` was sent. -/
 theorem senc_known :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All m k #i. KU(senc(m, k)) @ #i
         ==> (Ex #j. Sent(m) @ #j) | ((Ex #j. KU(m) @ #j) & (Ex #j. KU(k) @ #j))) := by
   certify_all_traces
 
 /-- And so do the steps over every trace. -/
 theorem senc_known_by_hand :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All m k #i. KU(senc(m, k)) @ #i
         ==> (Ex #j. Sent(m) @ #j) | ((Ex #j. KU(m) @ #j) & (Ex #j. KU(k) @ #j))) := by
   refute_enter

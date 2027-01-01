@@ -36,8 +36,10 @@ example : rtheory.equations
     = (Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero).equations
         ++ destructors.equations := rfl
 
-/-- The statements' equations: xor (AC, unit, nilpotence) and the two projections. -/
-example : ModuloTheory.equations registry = rtheory.equations := rfl
+/-- The statements' equations, in the order of the model's theories: the two projections (pairing
+comes first), then xor's (AC, unit, nilpotence). -/
+example : ModuloTheory.equations registry = destructors.equations
+    ++ (Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero).equations := rfl
 
 example : axioms.map (·.rule) = [fstAxiom, sndAxiom] := rfl
 
@@ -60,9 +62,9 @@ example : Properties.helpingSecrecy = model.Holds
 example : Properties.noninjectiveagreementREADER =
     model.Holds
     (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
-      .imp (.action (.ProtoAction .Commit [.func .pair [.const "R",
-              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨0⟩)
-           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func .pair [.const "R",
-              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
+      .imp (.action (.ProtoAction .Commit [.func ModelFun.pair [.const "R",
+              .func ModelFun.pair [.const "T", .metaVar ⟨0⟩]]]) ⟨0⟩)
+           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func ModelFun.pair [.const "R",
+              .func ModelFun.pair [.const "T", .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
 
 end Tamalean.Test.Frontend.XorModel

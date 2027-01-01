@@ -11,6 +11,7 @@ public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Checker.Chains
 public import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Metatheory
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Examples.DH
@@ -57,7 +58,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -136,7 +136,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -146,7 +145,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -156,9 +154,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -189,7 +187,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -248,10 +245,8 @@ import all Tamalean.Test.Spthy.MinimalSpthy
 import all Tamalean.Test.Spthy.SpthyReader
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -268,11 +263,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Multiset
 import all Tamalean.Metatheory.Theories.Multiset.Attacker
 import all Tamalean.Metatheory.Theories.Multiset.Exposure
@@ -294,7 +287,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -302,11 +294,11 @@ import all Tamalean.Metatheory.Theories.Xor.Theory
 
 `model.Holds` and the `.spthy` reader state a lemma against the textbook attacker, the
 attacker of the message deduction rules of Tamarin's publications, which applies every function
-symbol, destructors included (`ModuloTheory.Holds registry.textbook φ`, and `ModuloTheory.Sat`
-over the same registry for an exists-trace lemma).  A lemma on `KU` or `KD` is the exception: the
+symbol, destructors included, modulo the model's equations (`model.Holds φ`, `model.Sat φ`).  A
+lemma on `KU` or `KD` is the exception: the
 reader states it on the layer a clause of the command names, and the tactics refuse it
 (`Tamalean.Test.Frontend.Restating`).  The tactics search and check against the registry's
-attacker, and take a lemma there through the bridge (`TextbookAttacker.holds_iff`), or refuse it.
+attacker, and take a lemma there through the model's bridge (`model_holds_iff`), or refuse it.
 `Tactics.lean` checks the tactics on statements written out, their refusals among them; this file
 checks what the frontend states, and what follows for the lemmas of the examples:
 
@@ -320,7 +312,8 @@ checks what the frontend states, and what follows for the lemmas of the examples
   knows a message it is another lemma, and false, by an attack: `certify` finds it for the four
   such lemmas of MinimalPSK and for `chain_origin.spthy`'s `got_origin`, and `witness` checks one
   written by hand for `dh.spthy`'s sources lemma `types`;
-* a lemma proved against the textbook attacker, reused (`ReusableLemma.ofTextbook`);
+* a lemma proved against the textbook attacker, reused through the model's bridge
+  (`ReusableLemma.ofHolds`);
 * the case studies: every lemma of `dh.spthy` and of `LAK06.spthy` but the sources lemma `types`
   is stated against the textbook attacker;
 * the axioms.
@@ -357,13 +350,11 @@ open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The reader states the model's statement, for a lemma over every trace and for an exists-trace
 lemma. -/
-example : Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
-    Tamalean.Test.Spthy.MinimalExample.model.Holds
-      (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy) := rfl
+example : ∃ φ, Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
+    Tamalean.Test.Spthy.MinimalExample.model.Holds φ := ⟨_, rfl⟩
 
-example : Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
-    Tamalean.Test.Spthy.MinimalExample.model.Sat
-      (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.executable) := rfl
+example : ∃ φ, Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
+    Tamalean.Test.Spthy.MinimalExample.model.Sat φ := ⟨_, rfl⟩
 
 end Statements
 
@@ -388,10 +379,10 @@ run_meta do
   for thm in [``register_fresh_unique, ``Tamalean.Test.Spthy.SpthyReader.precedence,
       ``Tamalean.Examples.Minimal.CertifiedProofs.nonce_secrecy] do
     let consts ← proofConstants thm
-    for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
-      -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
-        throwError "the proof of {thm} does not mention {c}"
+    unless consts.toList.any (· matches .str _ "model_holds_iff") do
+      throwError "the proof of {thm} does not mention its model's bridge"
+    unless ← takesSound thm false do
+      throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
 end Bridged
 
@@ -442,18 +433,18 @@ theorem secrecy_K_eq :
 theorem leak_needs_reveal_K_eq :
     model.Holds (tamarinFormula
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
-  certify with [ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp secrecy_K_eq)]
+  certify with [ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp secrecy_K_eq)]
 
 open Lean Meta in
 run_meta do
   for thm in [``secrecy_K_ordered, ``secrecy_K_ordered_honest, ``secrecy_K_eq,
       ``Tamalean.Test.Reuse.Lemmas.secrecy_K] do
     let consts ← proofConstants thm
-    for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
-      -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
-        throwError "the proof of {thm} does not mention {c}"
+    unless consts.toList.any (· matches .str _ "model_holds_iff") do
+      throwError "the proof of {thm} does not mention its model's bridge"
+    unless ← takesSound thm false do
+      throwError "the proof of {thm} does not take the plan checker over non-redundant traces"
 
 /-- **`first_payload_pair` restated over `K` is false**: the attacker pairs `'1'` with a public
 name and sends the pair, and never sends the name alone.  The lemma on `KU` says that he knows
@@ -512,12 +503,12 @@ section Reuse
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-- A lemma proved against the textbook attacker, as a lemma to seed: it holds on every trace of
-the registry's attacker, by the bridge one way. -/
+the registry's attacker, by the model's bridge. -/
 @[expose] def registerUnique : ReusableLemma registry :=
-  ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp register_fresh_unique)
+  ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp register_fresh_unique)
 
-example : registerUnique.Holds := ReusableLemma.ofTextbook_holds _ _
+example : registerUnique.Holds := ReusableLemma.ofHolds_holds _ _
 
 /-- Seeded, it closes its own statement at once. -/
 example :
@@ -558,9 +549,9 @@ private def skB : Term := .fresh 1
 private def ridA : Term := .fresh 2
 private def x : Term := .fresh 3
 private def Y : Term := .const "y"
-private def gx : Term := .func .exp [.const "g", x]
+private def gx : Term := .func Fun.exp [.const "g", x]
 /-- The first-flight payload with a share of the attacker's choice, which he signs himself. -/
-private def forged : Term := .func .format [.const "0", B, A, gx, Y]
+private def forged : Term := .func Fun.format [.const "0", B, A, gx, Y]
 
 /-- **The attack on `types` restated over `K`**: the attacker corrupts the responder's key, signs
 a first-flight payload with a share `'y'` of his own, and sends the signed message.  The initiator
@@ -575,7 +566,7 @@ def typesAttack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("irecv", [skB]), ("coerce", [skB]),
    ("pub", [.const "0"]), ("pub", [B]), ("pub", [A]), ("pub", [Y]),
    ("ku_format", [.const "0", B, A, gx, Y]), ("ku_sign", [forged, skB]),
-   ("isend", [.func .sign [forged, skB]]),
+   ("isend", [.func Fun.sign [forged, skB]]),
    ("Alice_recvAndSend", [ridA, A, B, skA, skB, x, Y])]
 
 /-- **`dh.spthy`'s `types` restated over `K` is false**, against the textbook attacker of the model
@@ -598,7 +589,8 @@ example : [Test.Frontend.DHModel.niAgreementInitFormula,
 
 /-- LAK06's lemmas are the model's statements, against the textbook attacker. -/
 example : Xor.Properties.noninjectiveagreementTAG =
-    Xor.LAK06.model.Holds Xor.Properties.noninjectiveagreementTAGFormula := rfl
+    Xor.LAK06.model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered Xor.LAK06.symbols)
+      Xor.Properties.noninjectiveagreementTAGFormula) := by kernel_rfl
 example : Xor.Properties.executable =
     Xor.LAK06.model.Sat Xor.Properties.executableFormula := rfl
 
@@ -643,7 +635,7 @@ open Lean in
 run_meta do
   for thm in [``first_message_payload_over_K_false, ``reply_payload_pair_over_K_false,
       ``first_message_KU_over_K_false, ``got_origin_over_K_false, ``types_over_K_false] do
-    let axioms ← collectAxioms thm
+    let axioms ← collectAxioms thm (onUnresolved := .interactive)
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "{thm} depends on {axioms}"
 
@@ -652,12 +644,6 @@ info: 'Tamalean.Test.Reuse.Lemmas.secrecy_K' depends on axioms: [propext, Classi
 -/
 #guard_msgs in
 #print axioms Tamalean.Test.Reuse.Lemmas.secrecy_K
-
-/--
-info: 'Tamalean.Engine.ReusableLemma.ofTextbook_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms ReusableLemma.ofTextbook_holds
 
 /--
 info: 'Tamalean.Examples.DH.Proofs.forward_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound]

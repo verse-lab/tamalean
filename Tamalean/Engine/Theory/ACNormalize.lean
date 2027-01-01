@@ -4,7 +4,7 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.SortedInsert
 public import Tamalean.Spec.Model.Theories.AC
-public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Engine.Theory.Builtins
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer
@@ -102,6 +102,14 @@ a declared symbol this is the multiset `f` is associative-commutative over. -/
 def bag (f : TSig.FunSym) (t : GTerm TSig) : List (GTerm TSig) :=
   (Spine.spineOf f t).1 :: (Spine.spineOf f t).2
 
+/-- **`u` is a union for the normalizer `nrm`**, an associative-commutative symbol without a
+further equation, as multiset union is: the elements of the normal form of `u(x, y)`, with their
+multiplicities, are those of the normal forms of `x` and `y`, and a normal form is the multiset of
+its elements. -/
+structure UnionLaw (nrm : GTerm TSig → GTerm TSig) (u : TSig.FunSym) : Prop where
+  bag_perm : ∀ x y, (bag u (nrm (.func u [x, y]))).Perm (bag u (nrm x) ++ bag u (nrm y))
+  eq_of_perm : ∀ t t', nrm t = t → nrm t' = t' → (bag u t).Perm (bag u t') → t = t'
+
 /-- **The normalizing constructor.**  Applied to already-normalized arguments:
 
 * undeclared head, or any arity but two — `GTerm.func`, untouched;
@@ -131,20 +139,6 @@ def ACSpec.empty (TSig : GTermSignature) : ACSpec TSig where
   decls_nodup := List.Pairwise.nil
 
 end Tamalean.Engine.AC
-
-namespace Tamalean.Engine.Theories.Multiset
-
-open Tamalean.Spec.Theories.Multiset
-open Tamalean.Engine
-
-/-- Two records are equal when their symbols are. -/
-instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>
-  if h : a.mun = b.mun then
-    isTrue (by cases a; cases b; cases h; rfl)
-  else
-    isFalse fun e => h (e ▸ rfl)
-
-end Tamalean.Engine.Theories.Multiset
 
 namespace Tamalean.Engine.AC
 

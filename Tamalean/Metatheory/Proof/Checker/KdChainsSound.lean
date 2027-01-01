@@ -86,21 +86,10 @@ theorem stepRecord_holds (registry : GRuleRegistry Sig) [RegistryCarrier registr
 
 /-! ## The equation of two patterns -/
 
-private theorem map_eq_of_zip {α β : Type _} (g : α → β) : ∀ {as bs : List α},
-    as.map g = bs.map g → ∀ {x y}, (x, y) ∈ as.zip bs → g x = g y
-  | [], _, _, _, _, hm => by simp at hm
-  | _ :: _, [], h, _, _, _ => by simp at h
-  | a :: as, b :: bs, h, x, y, hm => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
-      rcases hm with ⟨rfl, rfl⟩ | hm
-      · exact h.1
-      · exact map_eq_of_zip g h.2 hm
-
 /-- Every equation between parts holds whenever the equation of the two patterns does. -/
 theorem unifyPartsN_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
     ∀ n (l r : Sig.GTermPattern), T.normTerm (l.eval tv) = T.normTerm (r.eval tv) →
-      ∀ e ∈ unifyPartsN T.argwise n l r,
+      ∀ e ∈ unifyPartsN T.splitsArgs n l r,
         T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
   intro n
   induction n with
@@ -121,14 +110,15 @@ theorem unifyPartsN_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
         · rename_i f as g bs _
           split at he
           · rename_i hc
-            obtain ⟨rfl, hop, _⟩ := hc
+            obtain ⟨rfl, hop, hl⟩ := hc
             rw [List.mem_flatMap] at he
             obtain ⟨⟨x, y⟩, hxy, he⟩ := he
             apply ih x y _ e he
             simp only [GTermPattern.eval_func] at h
-            rw [T.argwise_sound f hop, T.argwise_sound f hop] at h
+            rw [T.splitsArgs_sound (by rwa [List.length_map]),
+              T.splitsArgs_sound (by rwa [List.length_map, ← hl])] at h
             simp only [GTerm.func.injEq, true_and, List.map_map] at h
-            exact map_eq_of_zip _ h hxy
+            exact eq_of_mem_zip_of_map_eq _ h hxy
           · rw [List.mem_singleton] at he
             subst he
             exact h
@@ -146,7 +136,7 @@ theorem unifyParts_sound (T : GTheory Sig) (tv : Sig.TermValuation) {l r : Sig.G
     by_contra hcl
     simp only [Bool.not_eq_false] at hcl
     exact T.clashTerm_sound hcl tv tv h
-  exact ⟨unifyPartsN T.argwise alignDepth l r, by simp [unifyParts, hno],
+  exact ⟨unifyPartsN T.splitsArgs alignDepth l r, by simp [unifyParts, hno],
     unifyPartsN_sound T tv alignDepth l r h⟩
 
 /-! ## Chains by positions -/

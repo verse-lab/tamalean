@@ -31,7 +31,7 @@ private def k : Term := .fresh 1
 
 -- Terms: well-formedness respects the declared arities
 example : (sencT (pairT A n) k).wellFormed = true := rfl
-example : (GTerm.func (TSig := protocolSig.toGTermSignature) .h [A, B]).wellFormed = false := rfl
+example : (GTerm.func (TSig := protocolSig.toGTermSignature) Fun.h [A, B]).wellFormed = false := rfl
 
 -- Facts: `!Psk` was declared persistent by its `!`, the built-ins are fixed
 example : (GFact.ProtoFact (Sig := protocolSig) .Psk [A, B, k]).isPersistent = true := rfl
@@ -71,9 +71,9 @@ declared constructors, destruction steps derived from the `equations:`) followed
 protocol's own steps, in source order. -/
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_h", "ku_senc", "ku_pair", "kd_fst", "kd_snd", "kd_sdec",
+     "ku_pair", "ku_h", "ku_senc", "kd_fst", "kd_snd", "kd_sdec",
      "registerPsk", "revealPsk", "initA", "initB", "i1Send", "r1Receive",
-     "b2Send", "a2Receive"] := rfl
+     "b2Send", "a2Receive"] := by decide +kernel
 
 example : registry.rules = defaultAttackerRules protocolSig axioms ++ protocolRules := rfl
 
@@ -129,14 +129,14 @@ example : badFreshRule.actionsProtocolOnly = false := rfl
 /-- `Fresh(~n)` is the protocol's own action, declared by the block like `Running`. -/
 example : i1SendRule.actions =
     [.ProtoAction .Running [.const "R", .const "I",
-      .func .pair [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨4⟩]],
+      .func Fun.pair [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨4⟩]],
      .ProtoAction .Fresh [.metaVar ⟨4⟩]] := rfl
 example : i1SendRule.actionsProtocolOnly = true := rfl
 
 -- Negative: a protocol rule's side conditions are sort conditions on variables, as Tamarin's
 -- `~x` and `$x`; one on a term is caught, and asked of protocol rules only
 private def badSideRule : GProtocolRule protocolSig :=
-  { i1SendRule with sideConditions := [.isFresh (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨4⟩])] }
+  { i1SendRule with sideConditions := [.isFresh (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨4⟩])] }
 example : i1SendRule.sidesOnVariables = true := rfl
 example : badSideRule.sidesOnVariables = false := rfl
 example : badSideRule.valid .protocol = false := rfl
@@ -150,15 +150,15 @@ example : badArityRule.wellFormed = false := rfl
 -- Negative: the engine's protocol rules may not contain stuck terms (destructor symbols, the heads
 -- of the model's destructor equations); rule validity admits them, as Tamarin does
 private def badStuckRule : GProtocolRule protocolSig :=
-  { i1SendRule with conclusions := [.Out (.func .fst [.metaVar ⟨0⟩])] }
+  { i1SendRule with conclusions := [.Out (.func Fun.fst [.metaVar ⟨0⟩])] }
 example : badStuckRule.constructorOnly = false := rfl
 example : badStuckRule.valid .protocol = true := rfl
 
 -- Negative: rewrite rules must be subterm convergent over a destructor head
 example : (GRewriteRule.mk (TSig := protocolSig.toGTermSignature)
-    .fst [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]] (.metaVar ⟨2⟩)).valid = false := rfl
+    Fun.fst [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]] (.metaVar ⟨2⟩)).valid = false := rfl
 example : (GRewriteRule.mk (TSig := protocolSig.toGTermSignature)
-    .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] (.metaVar ⟨0⟩)).valid = false := rfl
+    Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] (.metaVar ⟨0⟩)).valid = false := rfl
 
 -- Side conditions evaluate as expected
 example : (GTermCondition.isFresh (TSig := protocolSig.toGTermSignature) (.metaVar ⟨4⟩)).eval

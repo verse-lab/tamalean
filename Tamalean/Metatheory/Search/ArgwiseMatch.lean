@@ -5,6 +5,7 @@ public import Tamalean.Metatheory.Search.MatchModuloComplete
 public import Tamalean.Metatheory.Search.VariableCarry
 public import Tamalean.Metatheory.Search.FormulasHold
 public import Tamalean.Metatheory.Search.OpeningMoves
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 
 /-!
 # Normal forms at argument-wise positions
@@ -79,7 +80,7 @@ theorem normPat_args_of_gate {T : GTheory Sig} {f : Sig.FunSym} (h : argwiseGate
     {ps : List Sig.GTermPattern} (hn : normPat T (.func f ps) = .func f ps) :
     ∀ p ∈ ps, normPat T p = p := by
   rw [normPat_func_of_gate h, GTerm.func.injEq] at hn
-  exact eq_of_map_eq_self hn.2
+  exact List.eq_of_map_eq_self hn.2
 
 /-- **An atom is its own open normal form.** -/
 theorem normPat_of_atom {T : GTheory Sig} {p : Sig.GTermPattern}
@@ -151,6 +152,40 @@ theorem varsArgwise_func (arg : Sig.FunSym → Bool) (vars : List TermMetaId) (f
       exact ⟨fun h' => absurd h' hf, fun _ v hv => by simpa using List.all_eq_true.mp h v hv⟩
     · rintro ⟨-, h⟩
       exact List.all_eq_true.mpr fun v hv => by simpa using h hf' v hv
+
+/-- **A substitution keeps the variables of `vars` at argument-wise positions** where, on the
+pattern's variables, it leaves each of them alone and puts none of them in for another. -/
+theorem varsArgwise_subst_true {arg : Sig.FunSym → Bool} {vars : List TermMetaId}
+    {τ : TermMetaId → Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, varsArgwise arg vars p = true →
+      (∀ m ∈ p.metas, m ∈ vars → τ m = .metaVar m) →
+      (∀ m ∈ p.metas, m ∉ vars → ∀ v ∈ (τ m).metas, v ∉ vars) →
+      varsArgwise arg vars (p.subst τ) = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro _ hin hout
+      by_cases hm : m ∈ vars
+      · rw [GTermPattern.subst_metaVar, hin m (by simp) hm]; rfl
+      · rw [GTermPattern.subst_metaVar]
+        exact varsArgwise_of_metas _ (hout m (by simp) hm)
+  | fresh _ | const _ => intro _ _ _; rfl
+  | func f ps ih =>
+      intro h hin hout
+      rw [varsArgwise_func] at h
+      rw [GTermPattern.subst_func, varsArgwise_func]
+      have hmem : ∀ q ∈ ps, ∀ m ∈ q.metas, m ∈ (GTermPattern.func f ps).metas := fun q hq m hm => by
+        simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hm⟩
+      refine ⟨fun hf q hq => ?_, fun hf v hv => ?_⟩
+      · obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+        exact ih q₀ hq₀ (h.1 hf q₀ hq₀) (fun m hm => hin m (hmem q₀ hq₀ m hm))
+          fun m hm => hout m (hmem q₀ hq₀ m hm)
+      · have hv' : v ∈ ((GTermPattern.func f ps).subst τ).metas := by
+          rw [GTermPattern.subst_func]; exact hv
+        obtain ⟨m, hm, hvm⟩ := GTermPattern.mem_metas_subst_of τ _ hv'
+        by_cases hmv : m ∈ vars
+        · exact absurd hmv (h.2 hf m hm)
+        · exact hout m hm hmv v hvm
 
 
 /-- **A pattern none of whose metavariables is in `vars` has none below an AC symbol.** -/
@@ -304,7 +339,7 @@ theorem normPat_subst_instVars {T : GTheory Sig} {U : List TermMetaId}
       · have hm := h.2 hf
         have hs : ∀ σ : TermMetaId → Sig.GTermPattern, (∀ v, v ∉ U → σ v = .metaVar v) →
             (GTermPattern.func f ps).subst σ = .func f ps := fun σ hσ =>
-          subst_eq_self _ fun m hm' => hσ m (hm m hm')
+          GTermPattern.subst_eq_self_of _ fun m hm' => hσ m (hm m hm')
         rw [hs _ (fun v hv => by simp [instVars, hv]), hs _ (fun v hv => by simp [instVars, hv])]
         exact hP
       · have hargs := normPat_args_of_gate hf hP
@@ -475,21 +510,6 @@ theorem constructorOnly_of_isSubterm {u t : Sig.GTerm} (hsub : u.IsSubterm t)
       rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
       exact ht.2 a ha
 
-/-- **An instance of a pattern without destructors at values without destructors has none.** -/
-theorem constructorOnly_eval {θ : Sig.TermValuation} (hθ : ∀ m, (θ m).constructorOnly = true) :
-    ∀ p : Sig.GTermPattern, p.constructorOnly = true → (p.eval θ).constructorOnly = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m => intro _; exact hθ m
-  | fresh _ | const _ => intro h; exact h
-  | func f args ih =>
-      intro h
-      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [GTermPattern.eval_func, GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true]
-      refine ⟨h.1, fun a ha => ?_⟩
-      obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
-      exact ih a₀ ha₀ (h.2 a₀ ha₀)
-
 /-- **An atom of an instance is a name of the pattern or within the value of one of its
 variables.** -/
 theorem atom_subterm_eval {θ : Sig.TermValuation} {x : Sig.GTerm}
@@ -612,7 +632,7 @@ theorem exists_pattern_of_subterm_normTerm {registry : GRuleRegistry Sig} [Regis
   have hθa : ∀ m, (openNames registry X m).constructorOnly = true ∧
       (openNames registry X m).wellFormed = true := fun m => by
     rcases hθ m with ⟨c, h⟩ | ⟨k, h⟩ <;> rw [h] <;> exact ⟨rfl, rfl⟩
-  have hRco := constructorOnly_eval (fun m => (hθa m).1) R hco
+  have hRco := GTermPattern.eval_constructorOnly (fun m => (hθa m).1) R hco
   have hRwf := GTermPattern.wellFormed_eval R hwf fun m _ => (hθa m).2
   obtain ⟨hnco, hnwf⟩ := hL.constructible _ hRco hRwf
   refine exists_pattern_of_atoms hθ hRw t (constructorOnly_of_isSubterm ht hnco)

@@ -48,7 +48,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -287,18 +286,18 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDe
 /-- **What answers a step of the original trace**, from the new run `acc` built so far: for a
 `coerce` of a product or an inverse, the theory's block for its term and then the step; the step
 itself for any other. -/
-@[expose] def SplitClosure.answer (acc : GDetailedTrace Sig) (st : GStep Sig) :
+@[expose] noncomputable def SplitClosure.answer (acc : GDetailedTrace Sig) (st : GStep Sig) :
     GDetailedTrace Sig :=
   if S.coercesProduct st then S.block acc (coerceTerm st) ++ [st] else [st]
 
 /-- **The first pass**: a fold over the trace that keeps the new run built so far; each step's
 answer is appended without the steps that would derive known knowledge again (`appendNew`). -/
-@[expose] def SplitClosure.simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] noncomputable def SplitClosure.simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.foldl (fun acc st => appendNew acc (S.answer acc st)) []
 
 /-- **The redundancy elimination of the product split**: the first pass, then the second pass of
 deconstruction before construction (`DeconstructionFirst.coerceKnown`). -/
-@[expose] def SplitClosure.eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] noncomputable def SplitClosure.eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   DeconstructionFirst.coerceKnown (transparentTerm registry heads) (S.simulate dt)
 
 theorem SplitClosure.simulate_snoc (dt : GDetailedTrace Sig) (st : GStep Sig) :
@@ -321,8 +320,8 @@ include hF in
 criterion, deconstruction before construction and fresh names, the first pass is a run from the initial state
 to a state that offers what the original's offers; it keeps what the run of deconstruction before
 construction keeps, derives no knowledge twice, meets the product split, has the original's labels
-apart from `KU` actions, and its steps are the trace's or no deconstruction at a symbol of
-`single`; and it concludes `KU` of a term only where the original has it, the run concludes `KD`
+apart from `KU` actions, and its steps are the trace's or none that some step may not follow; and
+it concludes `KU` of a term only where the original has it, the run concludes `KD`
 of it, or the term has no fresh name. -/
 theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
     (h : GSteps registry initialState dt s) (hnd : normalDeduction hr.deduction dt)
@@ -333,7 +332,7 @@ theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
       Kept registry hr.deduction heads true (S.simulate dt) ∧ DerivedOnce (S.simulate dt) ∧
       GroupSplit.criterion S.groups (S.simulate dt) ∧
       (S.simulate dt).kuFreeLabels = dt.kuFreeLabels ∧
-      (∀ a ∈ S.simulate dt, a ∈ dt ∨ ¬ IsSingle hr.deduction a) ∧
+      (∀ a ∈ S.simulate dt, a ∈ dt ∨ ¬ Unfollowed hr.deduction a) ∧
       ∀ x, kuConcludedIn (S.simulate dt) x = true →
         GFact.KU x ∈ s.persistent ∨ kdConcludedIn (S.simulate dt) x = true ∨
           x.freshFree = true := by
@@ -394,11 +393,11 @@ theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
           refine hle'.trans (htr'.le_of_concluded fun f hf => ?_)
           rw [(coerce_mem_conclusion hco).mp hf]
           exact ⟨rfl, hle₁.2 hKU⟩
-        · rw [kuFreeLabels_appendNew, hlab, kuFreeLabels_eq_nil_of_silent hg.silent, hlabdt,
+        · rw [kuFreeLabels_appendNew, hlab, GDetailedTrace.kuFreeLabels_eq_nil_of_ku hg.silent, hlabdt,
             GDetailedTrace.kuFreeLabels_singleton_eq_nil (coerce_label_isKU hco)]
         · rcases List.mem_append.mp ((appendNew_sublist _ _).subset ha) with ha | ha
           · exact (hfrom a ha).imp_left (List.mem_append_left _)
-          · exact .inr (hg.noSingle a ha)
+          · exact .inr (hg.noUnfollowed a ha)
         · -- a `KU` of the new run: the original's, a `KD` of the run, or no fresh name
           have hx' : GFact.KU x ∈ ta₁.persistent :=
             (ku_mem_iff hrun).mpr (kuConcludedIn_iff.mpr (by
@@ -609,8 +608,7 @@ theorem SplitClosure.eliminate_kept :
       CommutativeDeconstruction.criterion registry (S.eliminate dt) ∧
       MergedBy GFact.isKU (S.eliminate dt) ∧ MergedBy GFact.isKD (S.eliminate dt) := by
   obtain ⟨hk, ho, -⟩ := S.simulate_kept hr hF htr hnd hp hc hfirst hfr
-  have hsg : ∀ g ∈ hr.deduction.single, hr.deduction.inT g = true ∧ 0 < Sig.funArity g :=
-    fun g hg => hr.single_spec hg
+  have hsg : NotFollowsOk hr.deduction := hr.notFollows_spec
   have hout : ∀ b, b.lawfulRule = AttackerRules.coerce Sig → OutsideTheory hr.deduction b :=
     fun b hb => outsideTheory_of_coerce hb
   have hsub : List.Sublist ((S.eliminate dt).map fun st => (st.conclusion, st.label))
@@ -628,7 +626,7 @@ theorem SplitClosure.eliminate_kept :
     · split
       · exact .inr fun x hx y => by
           rw [List.mem_singleton.mp hx]
-          exact (outsideTheory_of_coerce rfl).single hsg y
+          exact (outsideTheory_of_coerce rfl).follows hsg y
       · exact .inl rfl
     · exact .inl rfl
   · rcases S.mem_eliminate hr hb with h | ⟨-, hnt⟩
@@ -649,14 +647,12 @@ end Eliminate
 
 /-! ## The criterion among a model's criteria -/
 
-/-- **The product split, as a redundancy criterion** on top of the built-in criteria with
-deconstruction before construction and fresh names (`Builtin.freshOrderCriteria`): its
-elimination's result meets them, and the split of the theory's groups (`Requirements.split`). -/
-@[expose] def splitStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+/-- The elimination of `splitStep`, and its facts. -/
+@[expose] noncomputable def splitPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)}
     (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
-    RedundancyStep registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant where
-  criterion := GroupSplit.criterion R.split.groups
+    RedundancyStep.Pass registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+      (GroupSplit.criterion R.split.groups) where
   eliminate := R.split.eliminate
   valid dt hv h :=
     have h' := Builtin.nonRedundant_iff_freshOrder.mp h
@@ -686,6 +682,16 @@ elimination's result meets them, and the split of the theory's groups (`Requirem
     have h' := Builtin.nonRedundant_iff_freshOrder.mp h
     R.split.kuFreeLabels_eliminate R.deduction F.facts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2.1
       h'.2.2.2.2.2.2.1 h'.2.2.2.2.2.2.2
+
+/-- **The product split, as a redundancy criterion** on top of the built-in criteria with
+deconstruction before construction and fresh names (`Builtin.freshOrderCriteria`): its
+elimination's result meets them, and the split of the theory's groups (`Requirements.split`). -/
+@[expose] def splitStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
+    (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
+    RedundancyStep registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant where
+  criterion := GroupSplit.criterion R.split.groups
+  eliminate := (splitPass R F).exists
 
 end DeductionOrder
 

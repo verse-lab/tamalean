@@ -50,11 +50,12 @@ Plan: `solveAction` on each `Register` (its only emitter, `registerPsk`, consume
 then `contra` (`#i = #j` vs `#i ≠ #j`), which the search judges closed.
 -/
 
-/-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
-def regQ_ab : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 2]
+/-- `Register(a,b,n)` as a pattern.  The seed numbers the lemma's message variables in the order
+they are quantified: for `All a b c d n …`, `a=?0, b=?1, c=?2, d=?3, n=?4`. -/
+def regQ_ab : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
 
-/-- `Register(c,d,n)` as a pattern, sharing `n=?2`, with `c=?3, d=?4`. -/
-def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 3, mv 4, mv 2]
+/-- `Register(c,d,n)` as a pattern, sharing `n=?4`. -/
+def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
 
 /-- The refutation **plan** for the register collision.  Linear: two `solveAction` reductions
 adding the `registerPsk` steps at `i` and `j`, whose premise is `Fr n`, then `freshUnique`
@@ -62,7 +63,7 @@ adding `#i = #j`, whose only branch the search's syntactic closer judges closed.
 def registerPlan : Refutation.Plan protocolSig :=
   .reduce (.solveAction ⟨0⟩ regQ_ab)
     [.reduce (.solveAction ⟨1⟩ regQ_cd)
-      [.reduce (.freshUnique (mv 2)) []]]
+      [.reduce (.freshUnique (mv 4)) []]]
 
 /-- **Replaying `registerPlan` by hand** through the framework's verified
 reduction/closer lemmas — `actionConsumesFactCS_sound` (the bridge `chainUnique` builds on),
@@ -81,7 +82,7 @@ theorem register_fresh_unique_refute :
         i = j := by
   intro a b c d n i j dt htr hfu hAnd
   obtain ⟨hi, hj⟩ := hAnd
-  set qv : protocolSig.TermValuation := fun id => [a, b, n, c, d].getD id.val (.const "")
+  set qv : protocolSig.TermValuation := fun id => [a, b, c, d, n].getD id.val (.const "")
     with hqv
   -- view the two observations as `regQ_*.eval qv`
   have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.Register [a, b, n] := by
@@ -94,13 +95,13 @@ theorem register_fresh_unique_refute :
   have hi' : dt.actionAtIdx (regQ_ab.evalT registry.theory qv) i := hi
   have hj' : dt.actionAtIdx (regQ_cd.evalT registry.theory qv) j := hj
   -- each `Register` emitter consumes `Fr n` (linear)
-  have hci := actionConsumesFactCS_sound registry (A := regQ_ab) (L := .Fr (mv 2)) (off := 3)
+  have hci := actionConsumesFactCS_sound registry (A := regQ_ab) (L := .Fr (mv 4)) (off := 5)
     (by decide) (by decide) (by decide) htr qv hi'
-  have hcj := actionConsumesFactCS_sound registry (A := regQ_cd) (L := .Fr (mv 2)) (off := 5)
+  have hcj := actionConsumesFactCS_sound registry (A := regQ_cd) (L := .Fr (mv 4)) (off := 5)
     (by decide) (by decide) (by decide) htr qv hj'
   rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hci
   rw [GFactPattern.evalT_freshVal registry.theory (by decide)] at hcj
-  have hFr : (GFactPattern.Fr (mv 2)).evalT registry.theory
+  have hFr : (GFactPattern.Fr (mv 4)).evalT registry.theory
       (fun m => registry.theory.normTerm (qv m))
       = GFact.Fr (registry.theory.normTerm n) := by
     simp only [GFactPattern.evalT, GFact.eval, GTerm.eval, mv, qv,
@@ -116,7 +117,7 @@ theorem register_fresh_unique_refute :
 /-- The **same** collision lemma, by `check` on `registerPlan`: it takes the lemma to the
 model's non-redundant traces through the bridge, negates the goal, seeds the constraint context
 with the two observations and the index disequality, has the kernel check the plan with an
-explicit leaf for every case (`checkLeafPlan_sound`), and closes the one leaf in Lean's
+explicit leaf for every case (`checkTree_sound`), and closes the one leaf in Lean's
 context. -/
 theorem register_fresh_unique_check :
     model.Holds (tamarinFormula
@@ -179,7 +180,7 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
 ## 1. `check` — a plan the search's closers judge closed
 
 `check` reflects the negated property into a constraint context, has the kernel check the plan's
-reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkLeafPlan_sound`), and
+reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkTree_sound`), and
 closes each leaf by the reflected closer of the test that judges it closed, which the kernel
 evaluates.  The plan must be *fully closed*: the search's closers must judge every leaf closed.
 Here the leaf holds the negated consequent `¬(#j < #i)` next to the slot equation `#j = #p` of the
@@ -284,8 +285,9 @@ theorem register_fresh_unique_hatch :
 /-!
 ## 3. The same refutation by steps
 
-The refutation of §2 by the step tactics: the plan's reductions one by one, then the step that
-splits the disjunction, whose one open case `rclose` closes by a closer.
+The refutation of §2 by the step tactics: the plan's reductions one by one, each alone
+(`rstep_raw`), then the step that splits the disjunction, whose one open case `rclose` closes by a
+closer.
 
 **Info view:** identical to `check` from the outside — the goal closes with no residual goals.
 -/
@@ -295,11 +297,11 @@ theorem commit_after_running :
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> not (#i < #j) & not (#i = #j)) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ runningQ)
-  rstep (.solveAction ⟨1⟩ commitQA)
-  rstep (.solvePremise ⟨1⟩ 0)
-  rstep (.freshUnique (mv 2))
-  rstep (.decomposeFormula beforeOrAt)
+  rstep_raw (.solveAction ⟨0⟩ runningQ)
+  rstep_raw (.solveAction ⟨1⟩ commitQA)
+  rstep_raw (.solvePremise ⟨1⟩ 0)
+  rstep_raw (.freshUnique (mv 2))
+  rstep_raw (.decomposeFormula beforeOrAt)
   rclose
 
 /-!
@@ -312,24 +314,17 @@ constraint store (`⊢ CtxRealized registry dt ctx → False`) evolve in the inf
 the plan literal read as a tactic script.
 
 We demo it on the simplest refutation, the register-collision `#i = #j`, so every
-step is legible.
-`refute_enter` numbers the universal term variables in binder order, so for
-`All a b c d n …` the observation patterns are `a=0, b=1, c=2, d=3, n=4`: -/
-
-/-- `Register(a,b,n)` in `refute_enter`'s binder-order numbering. -/
-private def iobsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 4]
-/-- `Register(c,d,n)` in `refute_enter`'s binder-order numbering. -/
-private def iobsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
+step is legible.  The observation patterns are `registerPlan`'s, `regQ_ab` and `regQ_cd`. -/
 
 /-- **The showpiece.**  Put your cursor at the start of each line and watch the
 goal in the info view:
 
 * after `refute_enter` — `⊢ CtxRealized … [Register…@0, Register…@1, ¬(#0 = #1)] → False`
   (the two antecedent observations and the negated consequent, reflected as a `Ctx`);
-* after the first `rstep (.solveAction …)` — the step of the first `Register`'s emitter
+* after the first `rstep_raw (.solveAction …)` — the step of the first `Register`'s emitter
   (`registerPsk`), whose premise is `Fr n`, is prepended to the context;
 * after the second — the same for the other `Register`;
-* after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
+* after `rstep_raw (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
   `¬(#0 = #1)`: the search judges the one case closed, and the step closes it by the syntactic
   closer at once; goal solved.
 
@@ -339,9 +334,9 @@ theorem register_collision_interactive :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
-  rstep (.freshUnique (mv 4))
+  rstep_raw (.solveAction ⟨0⟩ regQ_ab)
+  rstep_raw (.solveAction ⟨1⟩ regQ_cd)
+  rstep_raw (.freshUnique (mv 4))
   -- the step closes the proof: its only case is closed in Lean's context at once
 
 /-- **The step by its name.**  After the two `solveAction` steps the leaf holds both
@@ -352,8 +347,8 @@ theorem register_collision_collide :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
+  rstep_raw (.solveAction ⟨0⟩ regQ_ab)
+  rstep_raw (.solveAction ⟨1⟩ regQ_cd)
   collide 4
 
 /-- **The same leaf by hand.**  `realize` states its constraints as hypotheses (put the cursor
@@ -365,8 +360,8 @@ theorem register_collision_realize :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
+  rstep_raw (.solveAction ⟨0⟩ regQ_ab)
+  rstep_raw (.solveAction ⟨1⟩ regQ_cd)
   realize
   exact h30 (Leaf.linPrem_fr_unique hff htr hfu h16 h2)
 

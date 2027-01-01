@@ -44,59 +44,60 @@ end
 
 namespace FsAll
 
-/-- Tamarin's symbols, each once (`pk` and `true` are shared), in declaration order, and
-implicit pairing's after them. -/
+/-- Tamarin's symbols, each once (`pk` and `true` are shared): implicit pairing's, then the
+builtins' in declaration order. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true", "revealSign",
-     "revealVerify", "getMessage", "pair", "fst", "snd"] := rfl
+    ["pair", "fst", "snd", "h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true",
+     "revealSign", "revealVerify", "getMessage"] := by decide +kernel
 example : protocolSig.funSymbols.map protocolSig.funArity =
-    [1, 2, 2, 2, 2, 1, 2, 3, 0, 2, 3, 1, 2, 1, 1] := rfl
+    [2, 1, 1, 1, 2, 2, 2, 2, 1, 2, 3, 0, 2, 3, 1] := by decide +kernel
 
 /-- The destructors are the heads of the destructor equations; `verify` and `revealVerify`
 stay constructors, as in Tamarin. -/
 example : protocolSig.funSymbols.filter protocolSig.isDestructor =
-    [.sdec, .adec, .getMessage, .fst, .snd] := rfl
+    [Fun.fst, Fun.snd, Fun.sdec, Fun.adec, Fun.getMessage] := by decide +kernel
 
-/-- The destructor equations, in order: the builtins', then implicit pairing's. -/
+/-- The destructor equations, in order: implicit pairing's, then the builtins'. -/
 example : axioms.map (·.rule) =
-    [{ head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
+    [{ head := Fun.fst, args := [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]],
        rhs := .metaVar ⟨0⟩ },
-     { head := .adec,
-       args := [.func .aenc [.metaVar ⟨0⟩, .func .pk [.metaVar ⟨1⟩]], .metaVar ⟨1⟩],
+     { head := Fun.snd, args := [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]],
+       rhs := .metaVar ⟨1⟩ },
+     { head := Fun.sdec, args := [.func Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
        rhs := .metaVar ⟨0⟩ },
-     { head := .getMessage, args := [.func .revealSign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]],
+     { head := Fun.adec,
+       args := [.func Fun.aenc [.metaVar ⟨0⟩, .func Fun.pk [.metaVar ⟨1⟩]], .metaVar ⟨1⟩],
        rhs := .metaVar ⟨0⟩ },
-     { head := .fst, args := [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]], rhs := .metaVar ⟨0⟩ },
-     { head := .snd, args := [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]],
-       rhs := .metaVar ⟨1⟩ }] := rfl
+     { head := Fun.getMessage, args := [.func Fun.revealSign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]],
+       rhs := .metaVar ⟨0⟩ }] := rfl
 
 /-- The ground equations, which are equations only (no deconstruction rule). -/
 example : groundRules.rules =
-    [{ head := .verify,
-       args := [.func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
-                .func .pk [.metaVar ⟨1⟩]],
-       rhs := .func .«true» [] },
-     { head := .revealVerify,
-       args := [.func .revealSign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
-                .func .pk [.metaVar ⟨1⟩]],
-       rhs := .func .«true» [] }] := rfl
+    [{ head := Fun.verify,
+       args := [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
+                .func Fun.pk [.metaVar ⟨1⟩]],
+       rhs := .func Fun.«true» [] },
+     { head := Fun.revealVerify,
+       args := [.func Fun.revealSign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
+                .func Fun.pk [.metaVar ⟨1⟩]],
+       rhs := .func Fun.«true» [] }] := rfl
 
 /-- The attacker: construction for every constructor, Tamarin's deconstruction rule for each
 destructor equation, and nothing for the ground ones. -/
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_h", "ku_senc", "ku_aenc", "ku_pk", "ku_sign", "ku_verify", "ku_true",
-     "ku_revealSign", "ku_revealVerify", "ku_pair",
-     "kd_sdec", "kd_adec", "kd_getMessage", "kd_fst", "kd_snd", "Key", "Sign"] := rfl
+     "ku_pair", "ku_h", "ku_senc", "ku_aenc", "ku_pk", "ku_sign", "ku_verify", "ku_true",
+     "ku_revealSign", "ku_revealVerify",
+     "kd_fst", "kd_snd", "kd_sdec", "kd_adec", "kd_getMessage", "Key", "Sign"] := by decide +kernel
 
 /-- `adec`'s deconstruction rule is Tamarin's `[KD(aenc(x, pk(y))), KU(y)] --> [KD(x)]`. -/
 example : (AttackerRules.kdApplyRule protocolSig adecAxiom).premises =
-    [.KD (.func .aenc [.metaVar ⟨0⟩, .func .pk [.metaVar ⟨1⟩]]), .KU (.metaVar ⟨1⟩)] := rfl
+    [.KD (.func Fun.aenc [.metaVar ⟨0⟩, .func Fun.pk [.metaVar ⟨1⟩]]), .KU (.metaVar ⟨1⟩)] := rfl
 
 /-- A declared nullary function is a constant in a rule, never a variable. -/
 example : SignRule.conclusions =
-    [.Out (.func .pair [.func .sign [.metaVar ⟨1⟩, .metaVar ⟨0⟩],
-      .func .pair [.func .revealSign [.metaVar ⟨1⟩, .metaVar ⟨0⟩], .func .«true» []]])] := rfl
+    [.Out (.func Fun.pair [.func Fun.sign [.metaVar ⟨1⟩, .metaVar ⟨0⟩],
+      .func Fun.pair [.func Fun.revealSign [.metaVar ⟨1⟩, .metaVar ⟨0⟩], .func Fun.«true» []]])] := rfl
 
 /-! Each equation holds in the model's normalizer, and a near miss does not. -/
 
@@ -106,19 +107,19 @@ private def k : T := .fresh 1
 private def k' : T := .fresh 2
 abbrev N : T → T := registry.theory.normTerm
 
-example : N (.func .sdec [.func .senc [m, k], k]) = m := by decide
-example : N (.func .sdec [.func .senc [m, k], k']) ≠ m := by decide
-example : N (.func .adec [.func .aenc [m, .func .pk [k]], k]) = m := by decide
-example : N (.func .adec [.func .aenc [m, .func .pk [k]], .func .pk [k]]) ≠ m := by decide
-example : N (.func .verify [.func .sign [m, k], m, .func .pk [k]]) = .func .«true» [] := by
+example : N (.func Fun.sdec [.func Fun.senc [m, k], k]) = m := by decide
+example : N (.func Fun.sdec [.func Fun.senc [m, k], k']) ≠ m := by decide
+example : N (.func Fun.adec [.func Fun.aenc [m, .func Fun.pk [k]], k]) = m := by decide
+example : N (.func Fun.adec [.func Fun.aenc [m, .func Fun.pk [k]], .func Fun.pk [k]]) ≠ m := by decide
+example : N (.func Fun.verify [.func Fun.sign [m, k], m, .func Fun.pk [k]]) = .func Fun.«true» [] := by
   decide
-example : N (.func .verify [.func .sign [m, k], k, .func .pk [k]]) ≠ .func .«true» [] := by
+example : N (.func Fun.verify [.func Fun.sign [m, k], k, .func Fun.pk [k]]) ≠ .func Fun.«true» [] := by
   decide
-example : N (.func .revealVerify [.func .revealSign [m, k], m, .func .pk [k]]) =
-    .func .«true» [] := by decide
-example : N (.func .getMessage [.func .revealSign [m, k]]) = m := by decide
-example : N (.func .fst [.func .pair [m, k]]) = m := by decide
-example : N (.func .snd [.func .pair [m, k]]) = k := by decide
+example : N (.func Fun.revealVerify [.func Fun.revealSign [m, k], m, .func Fun.pk [k]]) =
+    .func Fun.«true» [] := by decide
+example : N (.func Fun.getMessage [.func Fun.revealSign [m, k]]) = m := by decide
+example : N (.func Fun.fst [.func Fun.pair [m, k]]) = m := by decide
+example : N (.func Fun.snd [.func Fun.pair [m, k]]) = k := by decide
 
 end FsAll
 
@@ -133,19 +134,19 @@ end
 
 namespace FsDH
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["exp", "mult", "inv", "one", "DH_neutral", "sign", "verify", "pk", "true", "pair", "fst",
-     "snd"] := rfl
-example : registry.theory.normTerm (.func .verify [
-    .func .sign [.const "m", .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],
+    ["pair", "fst", "snd", "exp", "mult", "inv", "one", "DH_neutral", "sign", "verify", "pk",
+     "true"] := by decide +kernel
+example : registry.theory.normTerm (.func Fun.verify [
+    .func Fun.sign [.const "m", .func Fun.exp [.func Fun.exp [.const "g", .fresh 1], .fresh 2]],
     .const "m",
-    .func .pk [.func .exp [.func .exp [.const "g", .fresh 2], .fresh 1]]]) =
-      .func .«true» [] := by decide
+    .func Fun.pk [.func Fun.exp [.func Fun.exp [.const "g", .fresh 2], .fresh 1]]]) =
+      .func Fun.«true» [] := by decide
 end FsDH
 
 /-! ## Implicit pairing
 
 A model need not declare pairing.  Declaring it anyway, as Tamarin allows, is a restatement:
-the registry is the same, up to where the declared symbols and equations stand. -/
+the registry is the same. -/
 
 tamarin_theory FsPairImplicit
 builtins: hashing
@@ -159,12 +160,12 @@ equations: fst(<a, b>) = a, snd(<a, b>) = b
 rule R: [ Fr(~x), Fr(~y) ] --> [ Out(<~x, h(~y)>) ]
 end
 
-example : FsPairImplicit.registry.names = FsPairDeclared.registry.names := rfl
+example : FsPairImplicit.registry.names = FsPairDeclared.registry.names := by decide +kernel
 example : FsPairImplicit.registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_h", "ku_pair", "kd_fst", "kd_snd", "R"] := rfl
+     "ku_pair", "ku_h", "kd_fst", "kd_snd", "R"] := by decide +kernel
 example : FsPairImplicit.axioms.map (·.rule.toString) =
-    FsPairDeclared.axioms.map (·.rule.toString) := rfl
+    FsPairDeclared.axioms.map (·.rule.toString) := by decide +kernel
 
 /-! A builtin's equation stated again (with other variable names) is not repeated. -/
 
@@ -175,7 +176,8 @@ rule R: [ Fr(~k), Fr(~m) ] --> [ Out(senc(~m, ~k)) ]
 end
 
 example : FsRestated.axioms.map (·.rule.toString) =
-    ["sdec(senc(?0, ?1), ?1) → ?0", "fst(pair(?0, ?1)) → ?0", "snd(pair(?0, ?1)) → ?1"] := rfl
+    ["fst(pair(?0, ?1)) → ?0", "snd(pair(?0, ?1)) → ?1", "sdec(senc(?0, ?1), ?1) → ?0"] := by
+  decide +kernel
 
 /-! ## Rejections -/
 
@@ -217,7 +219,7 @@ rule R: [ Fr(~k) ] --> [ Out(~k) ]
 end
 
 /--
-error: tamarin_theory: `fst/2` conflicts with Tamarin's implicit pairing, which declares `fst/1`
+error: tamarin_theory: conflicting arities for `fst`: `fst/1` and `fst/2`
 -/
 #guard_msgs in
 tamarin_theory FsErrPairArity
@@ -226,12 +228,41 @@ rule R: [ Fr(~k) ] --> [ Out(~k) ]
 end
 
 /--
-error: tamarin_theory: a second, different equation for the destructor `fst` — the destructor layer takes one equation per destructor
+error: tamarin_theory: `fst` heads an equation of pairing and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
 -/
 #guard_msgs in
 tamarin_theory FsErrPairEq
 equations: fst(<x, y>) = y
 rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+/--
+error: tamarin_theory: `sdec` heads an equation of builtin `symmetric-encryption` and occurs in an equation of the model's own theory; theories may share constructors, but not a symbol that one of them defines
+-/
+#guard_msgs in
+tamarin_theory FsErrHeadInArg
+builtins: symmetric-encryption
+functions: f/1
+equations: f(sdec(x, y)) = x
+rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+/--
+error: tamarin_theory: `g` heads an equation of the model's own theory and occurs below the root of one of its equations
+-/
+#guard_msgs in
+tamarin_theory FsErrOwnNested
+functions: f/1, g/1
+equations: f(g(x)) = x, g(y) = y
+rule R: [ Fr(~k) ] --> [ Out(~k) ]
+end
+
+-- a constructor of a builtin (`pk`) in the model's own equation
+tamarin_theory FsSharePk
+builtins: asymmetric-encryption
+functions: sg/2, ver/2
+equations: ver(sg(m, sk), pk(sk)) = m
+rule R: [ Fr(~k) ] --> [ Out(pk(~k)) ]
 end
 
 /--

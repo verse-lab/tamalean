@@ -15,9 +15,9 @@ meta import Tamalean.Metatheory.Theories
 # Solving an equation in the group of xor for a metavariable
 
 `Reduction.solveFor l r x t` (`Tamalean/Engine/Proof/Checker/SolveFor.lean`) is generic over the
-groups a carrier records, and xor's terms are one: `⊕`, with the unit `zero`, every element its
-own inverse (`Tamalean.Metatheory.Theories.Xor.xorGroup`).  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t`
-and `l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
+groups a carrier records, and xor's terms are one, which xor's table records: `⊕`, with the unit
+`zero`, every element its own inverse.  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t` and
+`l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
 nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.lean` has the same
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
@@ -88,9 +88,9 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def xorP (a b : Pat) : Pat := .func .xor [a, b]
-private def zeroP : Pat := .func .zero []
-private def hP (a : Pat) : Pat := .func .h [a]
+private def xorP (a b : Pat) : Pat := .func Fun.xor [a, b]
+private def zeroP : Pat := .func Fun.zero []
+private def hP (a : Pat) : Pat := .func Fun.h [a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
@@ -100,11 +100,11 @@ private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 /-- The carrier records the group of xor, `⊕` with `zero` and no inverse symbol, through the
 destructor layer of implicit pairing. -/
 example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.xor, none, .zero)] := by decide +kernel
+    [(Fun.xor, none, Fun.zero)] := by decide +kernel
 
 /-- …and through the layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
-    [(.xor, none, .zero)] := by decide +kernel
+    [(Signed.Fun.xor, none, Signed.Fun.zero)] := by decide +kernel
 
 /-! The model with the ground equation has, over its own carrier, what the model without it has:
 the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
@@ -117,8 +117,8 @@ example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
     Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
       Signed.registryDeductionFresh := rfl
 
-example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry .xor .zero :=
-  Signed.registryNormalDeduction
+example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Signed.Fun.zero :=
+  (Tamalean.Metatheory.Theories.Xor.requirements Signed.registryTheoryCriteriaOk)
 
 /-- Print a table: per entry its goal and one line per case. -/
 private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
@@ -153,7 +153,10 @@ KU(~?0): 1 case
 premise goals. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := Signed.registry) =
     SourceEntry.graphSources Signed.registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises Signed.registry_premiseTable := rfl
+      SourceEntry.graphSourcesWithPremises Signed.registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesD_map_eq Signed.registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq Signed.registry_premiseTable_data_eq]
+  rfl
 
 /-- A carrier over multiset union records no group: a union has neither inverses nor a unit. -/
 example : Bags.registry.theory.groups.length = 0 := by decide +kernel
@@ -246,8 +249,8 @@ example : checkReduction registry [eq (xorP (mv 0) (hP (mv 0))) (mv 1)]
 
 /-- **Rejected: a carrier without groups.**  `Bags`' carrier over multiset union records none. -/
 example : checkReduction Bags.registry
-    [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
-    (.solveFor (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
+    [Constraint.eqTerm (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
+    (.solveFor (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
 
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
@@ -332,7 +335,7 @@ private def asSolution :
   [isFresh (mv 1), eq (xorP (mv 0) (hP (mv 0))) (mv 1)]).isNone
 -- nor under a carrier without groups
 #guard (Search.groupSolveMove? Bags.registry
-  [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
+  [Constraint.eqTerm (.func Bags.Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
 -- `~3 = ~1 ⊕ ~2` has no solution.  The equation defines the sorted `~3`, so the search does not
 -- solve it, and its only moves split the names of the sum sorted fresh; but the leaf test closes
@@ -373,9 +376,10 @@ private def cancelledPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan cancelledPlan) cancelledPlan _ cancelled
     [[eq (mv 0) (mv 3), neq (mv 0) (mv 3), isFresh (mv 1)]]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
@@ -419,7 +423,7 @@ example (dt : GDetailedTrace Signed.protocolSig) :
     CtxRealized Signed.registry dt
       [.termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩)),
         .termCondition (.isFresh (.metaVar ⟨2⟩)),
-        Constraint.eqTerm (.metaVar ⟨0⟩) (.func .xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
+        Constraint.eqTerm (.metaVar ⟨0⟩) (.func Signed.Fun.xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
       False := by
   rclose
 
@@ -428,9 +432,9 @@ end Proofs
 /-! ## 5. Axioms -/
 
 /--
-info: 'Tamalean.Metatheory.Theories.Xor.xorGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.groups_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.Xor.xorGroup_law
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.groups_sound
 
 end Tamalean.Test.Checker.SolveForXor

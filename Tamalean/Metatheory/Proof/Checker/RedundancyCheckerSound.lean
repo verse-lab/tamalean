@@ -26,8 +26,8 @@ import Tamalean.Metatheory.Proof.Constraints.GroupSplitSound
 The evidence of the reductions that need non-redundant traces (`ReductionEvidence`, its certificate
 `ReductionEvidenceSound`), the data the checker reads off the criteria
 (`RedundancyCriteria.checkerData`), and the soundness of a reduction over non-redundant traces
-(`checkReductionR_sound`), which the plan checker's soundness takes (`checkLeafPlan_sound`,
-`LeafPlanCheckerSound.lean`).  The code they are about is in `RedundancyChecker.lean`.
+(`checkReductionFromG_caseExtendsOn`), which the plan checker's soundness takes
+(`checkTree_sound`, `LeafPlanCheckerSound.lean`).  The code they are about is in `RedundancyChecker.lean`.
 
 The reductions that need non-redundant traces are proved in the form that extends the valuation
 (`Extending.lean`), as every reduction is: eager splitting (`kuImplicit`, of a transparent
@@ -37,13 +37,9 @@ context's valuations; the chain step takes, at a union, one element out of the c
 step of the trace concludes an element (one element out), which is one of its parts, and the
 union cancels, so the step's second part is the rest of the start (`takeOutUnifiers_holds`,
 `checkChainStepR_extends`).  So one reduction over non-redundant traces has a case in that form
-(`checkReductionFromR_caseExtends`), under the hypothesis of
-`checkReductionFrom_caseExtendsOn` for the sources; that a realized context has a realized case
-(`checkReductionFromR_sound`, `checkReductionR_sound`) does not need it.
+(`checkReductionFromR_caseExtends`).
 
-A reduction is checked from a supply, which a plan carries (`checkReductionFromR`), or on a
-context by itself, from the context's ceilings (`checkReductionR`): the theorems about the second
-are those about the first at that supply (`checkReductionR_eq_some`).
+A reduction is checked from a supply, which a plan carries (`checkReductionFromR`).
 
 The plan checker's reduction reads the data's graph sources first at `solveAction` and
 `solvePremise` (`checkReductionFromG`), a model's source table among them: its theorems are
@@ -52,7 +48,7 @@ that each source is certified (`GraphSource.ExtendsOn`), which covers the cases 
 (`graphActionCases?_extends`, `graphPremiseCases?_extends`); where no source applies, the
 reduction is `checkReductionFromR`'s, which reads no graph source
 (`checkReductionFromR_withGraphSources`), and its theorems apply
-(`checkReductionFromG_caseExtends`, `checkReductionFromG_sound`).
+(`checkReductionFromG_caseExtendsOn`).
 -/
 
 @[expose] public section
@@ -69,6 +65,17 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The evidence of the reductions that need non-redundant traces -/
 
+/-- `Q` holds on every valid trace meeting `NR`: the form of what each reduction below needs. -/
+def OnKept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR Q : GDetailedTrace Sig → Prop) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → Q dt
+
+/-- What holds on the traces meeting `NR` holds on those meeting anything stronger. -/
+theorem OnKept.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR NR' Q : GDetailedTrace Sig → Prop} (h : OnKept registry NR Q)
+    (hw : ∀ dt, NR' dt → NR dt) : OnKept registry NR' Q :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
 /-- **What eager splitting of `f`-applications needs**: on every valid trace meeting `NR`, a
 logged `KU (f(a₁, …, aₙ))` with `n` arguments has each `KU aₖ` logged strictly earlier.  It
 holds when the criteria rule out that such a term was coerced from deconstruction knowledge
@@ -76,17 +83,9 @@ holds when the criteria rule out that such a term was coerced from deconstructio
 def TransparentSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (f : Sig.FunSym) (n : Nat) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (j : Nat) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (j : Nat) (hj : j < dt.length)
     (args : List Sig.GTerm), args.length = n → GAction.KU (.func f args) ∈ (dt[j]'hj).label →
       ∀ a ∈ args, ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU a ∈ (dt[k]'hk).label
-
-/-- Splitting that is sound on the traces meeting `NR` is sound on those meeting anything
-stronger. -/
-theorem TransparentSplit.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {f : Sig.FunSym} {n : Nat}
-    (h : TransparentSplit registry NR f n) (hw : ∀ dt, NR' dt → NR dt) :
-    TransparentSplit registry NR' f n :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **Elements first**: every step that logs `KU t` for a union `t` at `u` comes after steps that
 log the `KU` of each element of `t` (`unionElements`: the arguments of the flattened union).  It
@@ -107,8 +106,8 @@ structure UnionSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (u : Sig.FunSym) : Prop where
   carrier : registry.theory.UnionCarrier u
-  elementsFirst : ∀ dt, registry.ValidTrace dt → NR dt → ElementsFirst u dt
-  oneOut : ∀ dt, registry.ValidTrace dt → NR dt → ∀ st ∈ dt,
+  elementsFirst : OnKept registry NR (ElementsFirst u)
+  oneOut : OnKept registry NR fun dt => ∀ st ∈ dt,
     st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u →
       ¬ Spine.IsApp u (st.theory.normTerm (st.valuation ⟨0⟩))
 
@@ -116,8 +115,7 @@ theorem UnionSplit.weaken {registry : GRuleRegistry Sig} [RegistryCarrier regist
     {NR NR' : GDetailedTrace Sig → Prop}
     {u : Sig.FunSym} (h : UnionSplit registry NR u) (hw : ∀ dt, NR' dt → NR dt) :
     UnionSplit registry NR' u :=
-  ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn),
-    fun dt hv hn => h.oneOut dt hv (hw dt hn)⟩
+  ⟨h.carrier, h.elementsFirst.weaken hw, h.oneOut.weaken hw⟩
 
 /-- **What eager splitting of a product or an inverse in the group `G` needs**: the carrier's
 coefficient law for `G`, an inverse, and, on every valid trace meeting `NR`, the atoms of a product
@@ -127,39 +125,29 @@ structure ProductSplitSound (registry : GRuleRegistry Sig) [RegistryCarrier regi
     (G : SymbolGroup Sig.toGTermSignature) : Prop where
   law : G.CoeffLaw registry.theory.normTerm
   inv : ∃ i, G.inv = some i
-  atomsFirst : ∀ dt, registry.ValidTrace dt → NR dt → KUBefore (GroupSplit.need G) dt
+  atomsFirst : OnKept registry NR (KUBefore (GroupSplit.need G))
 
 theorem ProductSplitSound.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {NR NR' : GDetailedTrace Sig → Prop} {G : SymbolGroup Sig.toGTermSignature}
     (h : ProductSplitSound registry NR G) (hw : ∀ dt, NR' dt → NR dt) :
     ProductSplitSound registry NR' G :=
-  ⟨h.law, h.inv, fun dt hv hn => h.atomsFirst dt hv (hw dt hn)⟩
+  ⟨h.law, h.inv, h.atomsFirst.weaken hw⟩
 
 /-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
 the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
 once (Tamarin's normal-form condition N5↑). -/
 def KUUnique (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GAction.KU u ∈ (dt[i]'hi).label → GAction.KU u ∈ (dt[j]'hj).label → i = j
 
 /-- **What merging two conclusions `KD` needs**: on every valid trace meeting `NR`, two steps that
 conclude the same `KD u` are one step (Tamarin's normal-form condition N5↓). -/
 def KDUnique (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GFact.KD u ∈ (dt[j]'hj).conclusion →
       i = j
-
-theorem KUUnique.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    (h : KUUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KUUnique registry NR' :=
-  fun dt hv hn => h dt hv (hw dt hn)
-
-theorem KDUnique.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    (h : KDUnique registry NR) (hw : ∀ dt, NR' dt → NR dt) : KDUnique registry NR' :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What ordering a deconstruction before a construction needs**: on every valid trace meeting
 `NR`, a step concluding `KD u` comes before a step logging `KU u`, and that step is a `coerce`
@@ -172,17 +160,11 @@ exception. -/
 def KDBeforeKU (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (heads : List (Sig.FunSym × Nat)) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
+  OnKept registry NR fun dt => ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GAction.KU u ∈ (dt[j]'hj).label →
       i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨
         (∃ p ∈ heads, ∃ args : List Sig.GTerm, args.length = p.2 ∧ u = .func p.1 args) ∨
         ∃ f args, u = .func f args ∧ registry.theory.argwise f = false)
-
-theorem KDBeforeKU.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop}
-    {heads : List (Sig.FunSym × Nat)} (h : KDBeforeKU registry NR heads)
-    (hw : ∀ dt, NR' dt → NR dt) : KDBeforeKU registry NR' heads :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What marking a construction node of `g` irreducible needs**: on every valid trace meeting
 `NR`, a step of `g`'s construction rule applies `g` to normal forms whose application is its own
@@ -193,17 +175,12 @@ products only up to the arrangement of their factors (`ConstructionIrreducibleAC
 def ConstructionIrreducible (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (g : Sig.FunSym) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+  OnKept registry NR fun dt => ∀ (i : Nat) (hi : i < dt.length),
     (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
       registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
         .func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))
-
-theorem ConstructionIrreducible.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {g : Sig.FunSym} (h : ConstructionIrreducible registry NR g)
-    (hw : ∀ dt, NR' dt → NR dt) : ConstructionIrreducible registry NR' g :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **What marking a construction node of `g` irreducible up to the arrangement of AC factors
 needs**: on every valid trace meeting `NR`, a step of `g`'s construction rule applies `g` to
@@ -215,18 +192,12 @@ the factors. -/
 def ConstructionIrreducibleAC (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop)
     (g : Sig.FunSym) : Prop :=
-  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+  OnKept registry NR fun dt => ∀ (i : Nat) (hi : i < dt.length),
     (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
       registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
         registry.theory.acCanon (.func g ((List.range (Sig.funArity g)).map fun k =>
           registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩)))
-
-theorem ConstructionIrreducibleAC.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {g : Sig.FunSym}
-    (h : ConstructionIrreducibleAC registry NR g) (hw : ∀ dt, NR' dt → NR dt) :
-    ConstructionIrreducibleAC registry NR' g :=
-  fun dt hv hn => h dt hv (hw dt hn)
 
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
 `R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
@@ -308,33 +279,48 @@ instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistr
     fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg),
     fun _ hg => (nomatch hg)⟩
 
-/-- The evidence of criteria is evidence of the criteria that extend them. -/
-instance ReductionEvidence.extend {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {R : RedundancyCriteria registry}
-    [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
-    ReductionEvidence (R.extend S) where
+/-- **Evidence for other criteria**: the reductions `e` enables for `R`, for criteria `R'` that
+keep no trace `R` drops (`ReductionEvidenceSound.transfer`), with `freshNames` for `R'`. -/
+@[instance_reducible]
+def ReductionEvidence.transfer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} (e : ReductionEvidence R) (R' : RedundancyCriteria registry)
+    (freshNames : Bool := e.freshNames) : ReductionEvidence R' where
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
   kdBeforeKu := e.kdBeforeKu
-  freshNames := e.freshNames
+  freshNames := freshNames
   unions := e.unions
   splitGroups := e.splitGroups
   constructionNormal := e.constructionNormal
   constructionNormalAC := e.constructionNormalAC
 
+/-- **Sound evidence stays sound on criteria that keep fewer traces.** -/
+theorem ReductionEvidenceSound.transfer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R R' : RedundancyCriteria registry} {e : ReductionEvidence R}
+    (h : @ReductionEvidenceSound Sig _ registry _ R e)
+    (hw : ∀ dt, R'.NonRedundant dt → R.NonRedundant dt) (freshNames : Bool := e.freshNames) :
+    @ReductionEvidenceSound Sig _ registry _ R' (e.transfer R' freshNames) :=
+  @ReductionEvidenceSound.mk Sig _ registry _ R' (e.transfer R' freshNames)
+    (fun p hp => (h.transparent_sound p hp).weaken hw)
+    (fun hk => (h.kuUnique_sound hk).weaken hw) (fun hk => (h.kdUnique_sound hk).weaken hw)
+    (fun hk => (h.kdBeforeKu_sound hk).weaken hw) (fun u hu => (h.unions_sound u hu).weaken hw)
+    (fun G hG => (h.splitGroups_sound G hG).weaken hw)
+    (fun g hg => (h.constructionNormal_sound g hg).weaken hw)
+    (fun g hg => (h.constructionNormalAC_sound g hg).weaken hw)
+
+/-- The evidence of criteria is evidence of the criteria that extend them. -/
+instance ReductionEvidence.extend {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry}
+    [e : ReductionEvidence R] {S : RedundancyStep registry R.NonRedundant} :
+    ReductionEvidence (R.extend S) :=
+  e.transfer _
+
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
+    {R : RedundancyCriteria registry} [ReductionEvidence R] [h : ReductionEvidenceSound R]
     {S : RedundancyStep registry R.NonRedundant} :
     @ReductionEvidenceSound Sig _ registry _ (R.extend S) ReductionEvidence.extend :=
-  ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
-    fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
-    fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1,
-    fun u hu => (h.unions_sound u hu).weaken fun _ h => h.1,
-    fun G hG => (h.splitGroups_sound G hG).weaken fun _ h => h.1,
-    fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1,
-    fun g hg => (h.constructionNormalAC_sound g hg).weaken fun _ h => h.1⟩
+  h.transfer (R' := R.extend S) fun _ h => h.1
 
 /-! ## What the checker reads from the criteria -/
 
@@ -1916,17 +1902,6 @@ theorem checkReductionFromR_withGraphSources {next : Supply} {ctx : Ctx Sig} {r 
 
 end Plain
 
-/-- **A reduction checked on a context by itself is the reduction checked from the context's
-ceilings**, the cases without their supplies (`checkReduction_eq_some`, over non-redundant
-traces). -/
-theorem checkReductionR_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {r : Reduction Sig} {ctxs : List (Ctx Sig)}
-    (h : checkReductionR registry D ctx r = some ctxs) :
-    ∃ cases, checkReductionFromR registry D (Supply.ofCtx ctx) ctx r = some cases ∧
-      caseCtxs cases = ctxs :=
-  Option.map_eq_some_iff.mp h
-
 /-! ## Soundness over non-redundant traces -/
 
 section Sound
@@ -2014,35 +1989,6 @@ theorem checkReductionFromR_caseExtends
     exact checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hred
       henv
 
-/-- **A reduction over non-redundant traces, from a supply, keeps a context realized** on a valid
-trace the criteria keep: a realized context that its supply bounds has a realized case that its
-supply bounds.  A reduction that needs non-redundant traces has a case in the extending form, by
-`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`). -/
-theorem checkReductionFromR_sound {dt : GDetailedTrace Sig}
-    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromR registry R.checkerData next ctx r = some cases)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
-  by_cases hk : r.needsNonRedundant = true
-  · obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-    obtain ⟨c, hmem, h⟩ :=
-      checkReductionFromR_caseExtends_of_needs registry R hv hn hπ hnext hk hred henv
-    exact ⟨c, hmem, h.bounds_realized hπ⟩
-  · rw [checkReductionFromR_eq registry R.checkerData (by simpa using hk)] at hred
-    exact checkReductionFrom_soundOn registry hv.1 hv.2 hn hnext hred hreal
-
-/-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
-realized: some case is (`checkReductionFromR_sound`, from the context's ceilings). -/
-theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig)
-    (ctxs : List (Ctx Sig)) (hred : checkReductionR registry R.checkerData ctx r = some ctxs)
-    (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReductionR_eq_some hred
-  realized_caseCtxs hctxs
-    ((checkReductionFromR_sound registry R hv hn
-      (Supply.ofCtx_bounds ctx) hred hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
-
 /-! ## The plan checker's reduction, with graph sources first -/
 
 /-- **A plan's reduction over non-redundant traces has a case in the extending form**, with the
@@ -2095,55 +2041,6 @@ theorem checkReductionFromG_caseExtendsOn
   rw [checkReductionFromG_of_ne (fun s A h => hs ⟨s, A, h⟩) (fun t l h => hp ⟨t, l, h⟩)] at hred
   exact hrest r hred
 
-/-- **A plan's reduction over non-redundant traces, from a supply, keeps a context realized**,
-with the criteria's data and the graph sources `S`: a realized context that
-its supply bounds has a realized case that its supply bounds.  The cases a graph source gives, by
-its certificate (`graphActionCases?_extends`, `graphPremiseCases?_extends`); the others, as
-`checkReductionFromR_sound` has them.  The graph sources are certified over the traces `NR`
-keeps, which keeps the trace (`hnr`). -/
-theorem checkReductionFromG_soundOn (S : List (GraphSource Sig)) {NR : GDetailedTrace Sig → Prop}
-    (hsources : ∀ g ∈ S, g.ExtendsOn registry NR) {dt : GDetailedTrace Sig}
-    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) (hnr : NR dt) {next : Supply}
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromG registry (R.checkerData.withGraphSources S)
-      next ctx r = some cases)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
-  have hrest : ∀ r', checkReductionFromR registry
-      (R.checkerData.withGraphSources S) next ctx r' = some cases →
-      ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := fun r' h => by
-    rw [checkReductionFromR_withGraphSources] at h
-    exact checkReductionFromR_sound registry R hv hn hnext h hreal
-  by_cases hs : ∃ s A, r = .solveAction s A
-  · obtain ⟨s, A, rfl⟩ := hs
-    cases hg : graphActionCases? registry S next ctx s A with
-    | some cs =>
-        have hcs : cs = cases := by
-          simpa [checkReductionFromG, CriteriaData.withGraphSources, hg] using hred
-        subst hcs
-        obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-        obtain ⟨c, hmem, h⟩ := graphActionCases?_extends hsources hv hnr hπ hnext hg henv
-        exact ⟨c, hmem, h.bounds_realized hπ⟩
-    | none =>
-        exact hrest (.solveAction s A)
-          (by simpa [checkReductionFromG, CriteriaData.withGraphSources, hg] using hred)
-  by_cases hp : ∃ t l, r = .solvePremise t l
-  · obtain ⟨t, l, rfl⟩ := hp
-    cases hg : graphPremiseCases? registry S next ctx t l with
-    | some cs =>
-        have hcs : cs = cases := by
-          simpa [checkReductionFromG, CriteriaData.withGraphSources, hg] using hred
-        subst hcs
-        obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-        obtain ⟨c, hmem, h⟩ := graphPremiseCases?_extends hsources hv hnr hπ hnext hg henv
-        exact ⟨c, hmem, h.bounds_realized hπ⟩
-    | none =>
-        exact hrest (.solvePremise t l)
-          (by simpa [checkReductionFromG, CriteriaData.withGraphSources, hg] using hred)
-  rw [checkReductionFromG_of_ne (fun s A h => hs ⟨s, A, h⟩) (fun t l h => hp ⟨t, l, h⟩)] at hred
-  exact hrest r hred
-
 /-- **A plan's reduction over non-redundant traces has a case in the extending form**, with the
 criteria's data and the graph sources `S` certified over the traces the criteria keep:
 `checkReductionFromG_caseExtendsOn` at those traces. -/
@@ -2158,19 +2055,6 @@ theorem checkReductionFromG_caseExtends
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c :=
   checkReductionFromG_caseExtendsOn registry R S hsources hv hn hn hπ hnext hred henv
-
-/-- **A plan's reduction over non-redundant traces, from a supply, keeps a context realized**, with
-the criteria's data and the graph sources `S` certified over the traces the criteria keep:
-`checkReductionFromG_soundOn` at those traces. -/
-theorem checkReductionFromG_sound (S : List (GraphSource Sig))
-    (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant) {dt : GDetailedTrace Sig}
-    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromG registry (R.checkerData.withGraphSources S)
-      next ctx r = some cases)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 :=
-  checkReductionFromG_soundOn registry R S hsources hv hn hn hnext hred hreal
 
 end Sound
 

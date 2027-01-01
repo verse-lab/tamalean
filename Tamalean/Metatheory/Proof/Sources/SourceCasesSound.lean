@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
 public import Tamalean.Engine.Proof.Sources.SourceCases
 import Tamalean.Metatheory.Proof.Checker.RenameSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
@@ -18,7 +19,7 @@ goal with its seeds in front (`SourceEntry.start`) and its plan, returns the ent
 valuation realizes a closed leaf on a valid trace of the set the certificate is over; and every
 seed holds on each such trace, under every valuation.  The first is one evaluation by the kernel
 (`SourceEntry.checks`); the second is one obligation per closed leaf, of the kind every plan
-leaves to Lean's context (`checkLeafPlan_sound`); the third cites the theorem of each seeded
+leaves to Lean's context (`checkTree_sound`); the third cites the theorem of each seeded
 lemma (`ReusableLemma.seeded_holds`, or `seeded_holdsOn` for a lemma that holds on the set's
 traces only), and an entry without seeds has it at once.
 
@@ -31,7 +32,7 @@ has (`checkReductionFromR_caseExtends`), so the cases of an entry compose with t
 a plan as theirs do.  The goal holds at the use under the use's patterns and slots
 (`Constraint.rename_holds`), and so do the seeds, which hold under every valuation, so the
 plan's start does; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+(`checkTreeFrom_extends`); a closed leaf would be realized; an open one gives a case that holds
 under an extension, which gives each existential the case opens the value of its witness
 (`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
 (`leaf_rename_holds`).  A normal-form
@@ -645,7 +646,7 @@ use's pattern for each metavariable under the goal's normal-form conditions has 
 instance, the use is below the supply and the renaming is safe for every case, one of the entry's
 cases at the use is in the extending form.  The seeds hold under every valuation, so the plan's
 start holds; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+(`checkTreeFrom_extends`); a closed leaf would be realized; an open one gives a case that holds
 under an extension that agrees below the names of the goal and the leaf
 (`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
 (`leaf_rename_holds`).  The covering
@@ -673,7 +674,8 @@ theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCar
       CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) := by
   -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
   obtain ⟨raw, hraw, tv', iv', htv₀, hiv₀, hraw'⟩ :=
-    checkLeafPlan_extends registry R hv (hNR _ hn) hπ he.checks
+    checkTreeFrom_extends registry R [] (extendsOn_nil registry NR) hv (hNR _ hn) hn hπ _ _ _ _ _
+      he.checks (Supply.ofCtx_bounds _)
       (SourceEntry.start_holds (fun φ hφ => he.seedsHold φ hφ hv hn _ _) hgoal)
   rcases SourceEntry.mem_cases_or_closed hraw with hcase | hclosed
   swap
@@ -689,13 +691,13 @@ theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCar
     fun m hm => (htv₁ m (by
       rw [ctxTermCeil_append]
       exact Nat.lt_of_lt_of_le hm (Nat.le_max_left _ _))).trans (htv₀ m (by
-      rw [SourceEntry.start, ctxTermCeil_append]
+      rw [Supply.ofCtx, SourceEntry.start, ctxTermCeil_append]
       exact Nat.lt_of_lt_of_le hm (Nat.le_max_right _ _)))
   have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → iv'' x = iv (u.slotOf x) :=
     fun x hx => (hiv₁ x (by
       rw [ctxSlotCeil_append]
       exact Nat.lt_of_lt_of_le hx (Nat.le_max_left _ _))).trans (hiv₀ x (by
-      rw [SourceEntry.start, ctxSlotCeil_append]
+      rw [Supply.ofCtx, SourceEntry.start, ctxSlotCeil_append]
       exact Nat.lt_of_lt_of_le hx (Nat.le_max_right _ _)))
   -- the use is below the supply
   simp only [SourceEntry.useBelow, Bool.and_eq_true, List.all_eq_true, List.mem_range,
@@ -704,29 +706,24 @@ theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCar
       ∀ y ∈ (u.termOf m).metas, y.val < next.term := fun m hm y hy => hbelow.1 m.val hm y hy
   have hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → (u.slotOf x).val < next.slot :=
     fun x hx => hbelow.2 x.val hx
-  -- the case leaves out the goal's constraints, renamed; the others are safe to rename
-  have hsafe' : ∀ c ∈ leaf.filter (fun c => !e.goal.contains c), c.renameSafe registry.theory
+  -- what the case adds is a part of the leaf, safe to rename
+  have hsafe' : ∀ c ∈ e.kept leaf, c.renameSafe registry.theory
       (useSubst u.termOf (goalMetas e.goal) next.term)
       (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
-      (knownMetasAt e.goal ctx u.termOf) = true := fun c hc => by
-    obtain ⟨hc, hng⟩ := List.mem_filter.mp hc
-    have h := List.all_eq_true.mp (List.all_eq_true.mp hsafe leaf hcase) c hc
-    have hng' : c ∉ e.goal := by simpa using hng
-    simpa [hng'] using h
+      (knownMetasAt e.goal ctx u.termOf) = true := fun c hc =>
+    SourceEntry.renameSafe_of_casesSafe hsafe hcase hc
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
     leaf_rename_holds henv hnext.1 hnext.2 (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
       hς (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv
       (fun c hc => hholds c (List.mem_filter.mp hc).1)
       (fun m hm _ => (hknown m hm).2) hsafe'
-  refine ⟨leaf, hcase, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
-  rcases List.mem_append.mp hx with hx | hx
-  · -- a record of an opened existential stays behind: the case is a part of the renamed leaf
-    obtain ⟨hx₁, hx₂⟩ := List.mem_filter.mp hx
-    simp only [Bool.and_eq_true] at hx₂
-    exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
-      (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
-  · exact List.mem_append_right _ hx
+  -- the entry's supply for the case is above the names of the renamed constraints
+  have hle := Supply.over_rename_le (leaf := e.kept leaf)
+    (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
+    (fun m hm => lt_ctxTermCeil_of_mem_goalMetas hm) hς
+  exact ⟨leaf, hcase, (CaseExtends.of_agree hnext
+    ⟨tvU, ivU, htvU, hivU, fun x hx => hall x hx⟩).raise hle.1 hle.2⟩
 
 /-- **The covering argument over the traces the criteria keep**: `SourceEntry.covers_of_goalOn`
 at those traces. -/
@@ -975,16 +972,14 @@ theorem SourceEntry.graphSourcesWithExtendOn (registry : GRuleRegistry Sig)
   exact SourceEntry.graphSourcesExtendOn registry R h
 
 /-- **A table of entries certified over every trace is certified as graph sources over every
-trace** (`SourceEntry.graphExtendsOn_all`). -/
+trace**: `SourceEntry.graphSourcesExtendOn` at the data of no criteria. -/
 theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
-    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True := by
-  intro g hg
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn_all registry (h e he)
+    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True :=
+  SourceEntry.graphSourcesExtendOn registry RedundancyCriteria.none h
 
 /-- **A table of certified entries is certified as graph sources of their goals' kinds**
 (`SourceEntry.graphSourcesWithPremises`), over the traces the criteria keep: each entry, a premise
@@ -1001,16 +996,15 @@ theorem SourceEntry.graphSourcesWithPremisesExtendOn (registry : GRuleRegistry S
   exact SourceEntry.graphExtendsOn registry R (h e he) e.premise?
 
 /-- **A table of entries certified over every trace is certified as graph sources of their goals'
-kinds over every trace** (`SourceEntry.graphExtendsOn_all`). -/
+kinds over every trace**: `SourceEntry.graphSourcesWithPremisesExtendOn` at the data of no
+criteria. -/
 theorem SourceEntry.graphSourcesWithPremisesExtendOn_all (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
-    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry fun _ => True := by
-  intro g hg
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn_all registry (h e he) e.premise?
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry fun _ => True :=
+  SourceEntry.graphSourcesWithPremisesExtendOn registry RedundancyCriteria.none h
 
 /-- **Where no entry of a table is of a premise goal, its graph sources of their goals' kinds are
 its graph sources** (`SourceEntry.graphSourcesWithPremises`, `SourceEntry.graphSources`): every
@@ -1070,7 +1064,8 @@ theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig} [Regis
   have happ' : e.toGraphSource.appliesAt registry next ctx u e.cases = true := by
     simp only [GraphSource.appliesAt, hgoalAt', Bool.true_and, Bool.and_eq_true]
     exact ⟨hbelow, hsafe⟩
-  simp only [GraphSource.casesAt?, hcs, happ', ite_true]
+  rw [GraphSource.casesAt?_eq]
+  simp only [hcs, happ', ite_true]
   rfl
 
 /-- **An entry and its graph source give the same cases at every use**, where its goal has no
@@ -1098,7 +1093,8 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
     rfl
   have hcs : e.toGraphSource.cases u ctx = if e.guard u.termOf ctx then some e.cases else none :=
     rfl
-  unfold GraphSource.casesAt? SourceEntry.casesAt?
+  rw [GraphSource.casesAt?_eq]
+  unfold SourceEntry.casesAt?
   rw [hcs]
   by_cases hg : e.guard u.termOf ctx = true
   · simp only [hg, ↓reduceIte]

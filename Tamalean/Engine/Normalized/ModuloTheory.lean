@@ -10,7 +10,7 @@ public import Tamalean.Engine.Theory.ACNormalize
 # The equations a registry's statements are about
 
 The class `ModuloTheory registry`: the equations a registry's statements are about, and the
-union symbols among their symbols.  It names no normalizer.  The proof that the prover's
+theories' attacker rules.  It names no normalizer.  The proof that the prover's
 normalizer decides exactly these equations is a separate class (`LawfulCarrier`,
 `LawfulCarrier.lean`).  The statements over these definitions are in `ModuloTheorySound.lean`.
 -/
@@ -29,10 +29,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 class ModuloTheory (registry : GRuleRegistry Sig) where
   /-- The equations — for a frontend model, the builtin's together with the model's own. -/
   equations : Equations Sig.toGTermSignature
-  /-- **The union symbols of the equations**: the symbol of the multiset theory
-  (`Tamalean.Spec.Theories.Multiset.Symbols`), for a model over multiset union, and none
-  otherwise.  The textbook attacker takes their applications apart
-  (`Theories.Multiset.takeApart`). -/
-  unions : List (Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature) := []
+  /-- **The theories' attacker rules** (`Theory.attackerRules`): the textbook attacker's rules
+  besides its own; none by default. -/
+  attackerRules : List (GLawfulProtocolRule Sig) := []
 
 end Tamalean.Engine

@@ -216,14 +216,14 @@ theorem used_once_of_one_start : model.Holds (tamarinFormula All x n #i #j #k.
   certify
 
 /-! By hand: after the origins of the two `Used`, the context has `St(?0)` in the state at two
-steps, each the premise of a `Use` node.  `chase St 1` solves the frontmost by an edge
-(`solvePremise`), and `chase St 2` the other, at its own position. -/
+steps, `#0` and `#1`, each the premise of a `Use` node.  `chase St #1` solves the frontmost by an
+edge (`solvePremise`), and `chase St #0` the other, at its own position. -/
 example : model.Holds (tamarinFormula All x #i #j. Used(x) @ #i & Used(x) @ #j
     ==> Ex n #k. Started(n) @ #k) := by
   refute_enter
-  origin Used 1
+  origin Used #0
   rstep (.solveAction ⟨1⟩ (.ProtoAction .Used [.metaVar ⟨0⟩]))
-  chase St 2
+  chase St #0
 
 /-! On a small context: two `Use` steps consume `St(?0)`, at `#0` and at `#1`, and one `Start`,
 ordered before `#1`, concludes it.  No edge ends at a premise of the two `Use` steps, so the check
@@ -532,17 +532,21 @@ end Tamalean.Test.Search.LeafMoves.Minimal
 
 namespace Tamalean.Test.Search.LeafMoves.Echo
 
+/--
+trace: [tamalean.step] refute_enter: substitute h(?0) for ?1, which the context defines so, then:
+    closed by the contradiction test
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 /-- `y = h(x)` defines `y`, so `y = h(h(x))` is no definition; on its substituted sides it is
 `h(x) = h(h(x))`, whose decomposition `x = h(x)` fails the occurs check.  The search substitutes
 the definition, so that the equation is `h(x) = h(h(x))` in the context, which the occurs check
-closes; without the substitution, for measurements, it decomposes the equation on its substituted
-sides. -/
+closes (`refute_enter` takes the search's first simplification); without the substitution, for
+measurements, it decomposes the equation on its substituted sides. -/
 theorem no_fixed_point :
     model.Holds
       (tamarinFormula All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x))) := by
   refute_enter
-  guard_plan_steps "substitute"
-  certify_leaf
 
 set_option tamalean.certifySubstitution false in
 example :

@@ -85,14 +85,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-- The builtin's one symbol reaches the attacker as a union symbol, and as no theory symbol:
 the registry has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`). -/
-example : unionSymbols = [Fun.mun] := rfl
+example : SplitAttacker.unionSymbols images = [Fun.mun] := rfl
 
-/-- The multiset theory names the same symbol (`theorySymbols`), and the model's equations list it
-as their union symbol, from which the textbook attacker takes the rule that takes a union apart. -/
-example : ModuloTheory.unions registry = [theorySymbols] ∧ theorySymbols.mun = Fun.mun :=
-  ⟨rfl, rfl⟩
+/-- The multiset theory names the same symbol (`theorySymbols`), and its rule takes it apart: the
+textbook attacker's union symbol. -/
+example : ModuloTheory.unionSymbols registry = [Fun.mun] ∧ theorySymbols.mun = Fun.mun :=
+  ⟨by decide +kernel, rfl⟩
 example : registry.rules =
-    defaultAttackerRules protocolSig axioms [] unionSymbols ++ [R] := rfl
+    defaultAttackerRules protocolSig axioms [] [Fun.mun] ++ [R] := rfl
 
 /-- The attacker's rules, against the message theory Tamarin shows for the file.  Its
 construction rules `c_pair`, `coerce`, `pub`, `fresh` and `c_union` are `ku_pair`, `coerce`,
@@ -102,7 +102,7 @@ destructor (Tamarin's `c_fst`, `c_snd`).  The other three are not in Tamarin's m
 its fresh rule and its two network rules. -/
 example : (registry.rules.filter (·.role == .attacker)).map (·.name) =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_mun", "ku_pair", "kd_fst", "kd_snd", "d_mun"] := by decide
+     "ku_pair", "ku_mun", "kd_fst", "kd_snd", "d_mun"] := by decide
 
 /-- **The attacker's rules, rule for rule.**  Tamarin's message theory for the file
 (`tamarin-prover` 1.10.0, interactive mode) lists, modulo AC,
@@ -125,8 +125,8 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
      "gen_fresh: [Fr(?0)] --[KU(?0)]-> [KU(?0)]",
      "isend: [KU(?0)] --[K(?0)]-> [In(?0)]",
      "irecv: [Out(?0)] --[]-> [KD(?0)]",
-     "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
      "ku_pair: [KU(?0), KU(?1)] --[KU(pair(?0, ?1))]-> [KU(pair(?0, ?1))]",
+     "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
      "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]",
      "d_mun: [KD(mun(?0, ?1))] --[]-> [KD(?0)]"] := by decide +kernel
@@ -134,12 +134,12 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
 example : (registry.rules.filter (·.role == .attacker)).map
       (fun r => (r.name, r.rule.sideConditions.map toString)) =
     [("fr", ["isFresh(?0)"]), ("coerce", []), ("pub", ["isConst(?0)"]), ("gen_fresh", []),
-     ("isend", []), ("irecv", []), ("ku_mun", []), ("ku_pair", []),
+     ("isend", []), ("irecv", []), ("ku_pair", []), ("ku_mun", []),
      ("kd_fst", []), ("kd_snd", []), ("d_mun", [])] := by decide +kernel
 
 /-- Does the pattern apply the union symbol? -/
 def mentionsUnion : protocolSig.GTermPattern → Bool
-  | .func .mun _ => true
+  | .func f _ => f == Fun.mun
   | _ => false
 
 /-- The term of an attacker fact pattern. -/
@@ -206,7 +206,7 @@ abbrev N : Term → Term := registry.theory.normTerm
 private def a : Term := .fresh 1
 private def b : Term := .fresh 2
 private def c : Term := .fresh 3
-private def un (x y : Term) : Term := .func .mun [x, y]
+private def un (x y : Term) : Term := .func Fun.mun [x, y]
 
 /-- What `d_mun` reads at the valuation `x`, `y`… -/
 private def reads (x y : Term) : List (GFact protocolSig) :=
@@ -274,7 +274,7 @@ def sT : Term := .fresh 0
 def aT : Term := .const "a"
 
 /-- The output, `~s ++ 'a'`, as the registry normalizes it. -/
-def C : Term := registry.theory.normTerm (.func .mun [sT, aT])
+def C : Term := registry.theory.normTerm (.func Fun.mun [sT, aT])
 
 /-- **The attack**, the six steps of the module doc. -/
 def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
@@ -297,7 +297,6 @@ theorem secret_s_attack : ¬ Lemmas.secret_s := by
 
 /--
 error: witness: the trace is no attack: step 3 (coerce) cannot fire: its premise KD(~0) is not in the state
-Read as a trace of the textbook attacker instead of one of the registry's split attacker, it is none either: step 1 names rule 11, and the registry has 11 rules
 -/
 #guard_msgs in
 example : ¬ Lemmas.secret_s := by
@@ -359,10 +358,10 @@ example (dt : GDetailedTrace protocolSig) :
 deconstruction concludes `KD` and logs nothing, so the steps that log `KU` are the ones they
 were, `registry_splitFacts`), and a logged union into its elements. -/
 example : Refutation.Checker.ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(Fun.pair, 2)] := by decide
 
 example : Refutation.Checker.ReductionEvidence.unions
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [Fun.mun] := by decide
 
 /-- The merges' requirement holds of the new rule: it concludes one `KD` and logs nothing. -/
 example : registry.kdDerivesB = true := by decide
@@ -373,9 +372,8 @@ stated for. -/
 example : registry.Grounded :=
   GRuleRegistry.grounded_of_default (protoRules := [R]) rfl (by decide) (by decide)
 example : registry.frFromFreshB = true := by decide
-example : registry.StandardWith [] unionSymbols :=
-  ⟨by decide, axioms, [R], rfl, by decide, by decide⟩
-example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :=
+example : registry.freshPayloadCheck = true := by decide
+example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] [Fun.mun] :=
   ⟨rfl, by decide⟩
 
 /-! ## The exposure analysis
@@ -394,7 +392,7 @@ output's, and the analysis rejects the model, as it must: it has no law to follo
 /-- The open positions of the model's carrier: both arguments of the union, and those the pair
 projections reach. -/
 def unionOpen : Exposure.OpenTable protocolSig :=
-  Exposure.theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors
+  Exposure.theoryOpen (Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun) destructors
 
 example : (unionOpen Fun.mun 0 2, unionOpen Fun.mun 1 2, unionOpen Fun.pair 0 2,
     unionOpen Fun.pair 1 2) = (true, true, true, true) := by decide
@@ -405,7 +403,7 @@ example : Exposure.ExposureLaw registry.theory unionOpen :=
   Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
     destructors _ _
 
-example : Exposure.UnionExposure registry.theory unionOpen unionSymbols :=
+example : Exposure.UnionExposure registry.theory unionOpen [Fun.mun] :=
   Tamalean.Metatheory.Theories.Multiset.unionExposure registryUnionElements.carrier destructors
 
 /-- `x ++ y`, the pattern of the premise of `d_mun`. -/
@@ -413,7 +411,7 @@ private def unionPattern : protocolSig.GTermPattern :=
   .func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- With the union symbol, both parts of `x ++ y` pass their exposure up to it… -/
-example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols unionPattern =
+example : Exposure.strictSites registry.theory.argwise unionOpen [Fun.mun] unionPattern =
     [⟨0⟩, ⟨1⟩] := by decide
 
 /-- …without it, neither does, as far as the analysis knows… -/
@@ -421,12 +419,12 @@ example : Exposure.strictSites registry.theory.argwise unionOpen [] unionPattern
   decide
 
 /-- …and an application of the union symbol to another number of arguments is no union. -/
-example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols
+example : Exposure.strictSites registry.theory.argwise unionOpen [Fun.mun]
     (.func Fun.mun [.metaVar ⟨0⟩]) = [] := by decide
 
 /-- **With the union symbol the check passes on every rule**, and the analysis names `R`'s
 output as the place where `~s` reaches the attacker… -/
-example : (Exposure.exposureTable registry.theory.argwise unionOpen unionSymbols
+example : (Exposure.exposureTable registry.theory.argwise unionOpen [Fun.mun]
       registry.rules).map (fun e => (e.target.isName R, e.sites.map (·.1.name))) =
     [(true, ["R"])] := by
   decide
@@ -519,14 +517,14 @@ namespace UnionGround
 open Tamalean.Metatheory Tamalean.Engine
 
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_mun", "ku_sign",
-     "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun", "S"] := rfl
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_pair", "ku_mun", "ku_sign",
+     "ku_verify", "ku_pk", "ku_true", "kd_fst", "kd_snd", "d_mun", "S"] := by decide +kernel
 
 example : Refutation.Checker.ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [(Fun.pair, 2)] := by decide
 
 example : Refutation.Checker.ReductionEvidence.unions
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = [Fun.mun] := by decide
 
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance

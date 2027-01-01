@@ -303,28 +303,10 @@ theorem reach_of_layoutOrder {E : List (Nat × Nat)} {reps : List Nat}
 
 /-! ## The orderings of a context -/
 
-/-- The classes of the two slots of an ordering are among those the layout lays out. -/
-theorem mem_classReps_of_classOrderings {ctx : Ctx Sig} {x y : Nat}
-    (h : (x, y) ∈ classOrderings ctx) :
-    x ∈ classReps ctx (slotClasses ctx) ∧ y ∈ classReps ctx (slotClasses ctx) := by
-  unfold classOrderings at h
-  obtain ⟨c, hc, hcxy⟩ := List.mem_filterMap.mp h
-  split at hcxy
-  · rename_i s t
-    simp only [Option.some.injEq, Prod.mk.injEq] at hcxy
-    obtain ⟨rfl, rfl⟩ := hcxy
-    have hs : ∀ u ∈ [s, t],
-        classRep (slotClasses ctx) u.val ∈ classReps ctx (slotClasses ctx) :=
-      fun u hu => mem_sortLE.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
-        ⟨u, List.mem_flatMap.mpr ⟨_, hc, by simpa [Constraint.timeMetas, NNFFormula.timeMetas,
-          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas, Constraint.freeSlots, NNFFormula.freeTimeMetas] using hu⟩, rfl⟩))
-    exact ⟨hs _ (by simp), hs _ (by simp)⟩
-  · cases hcxy
-
 /-- **The layout follows every ordering of a context the cycle closer leaves open**: the
 depth-first order of classes `reps` that has the classes of the context's orderings
 (`layoutOrder`, as the construction takes it, over `classEdges`; the classes of the leaf's slots,
-`mem_classReps_of_classOrderings`) lays the class of an ordering's earlier slot out before its
+`mem_classReps_of_classOrderings_readCtx`) lays the class of an ordering's earlier slot out before its
 later one's.  An
 ordering it does not follow lies on a cycle (`reach_of_layoutOrder`), which the closer finds
 (`cyclicCore_of_reach`). -/

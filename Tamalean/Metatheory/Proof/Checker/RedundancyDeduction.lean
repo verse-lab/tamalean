@@ -26,9 +26,11 @@ Here the restriction is one redundancy criterion per theory, **normal deduction*
 * **a deconstruction at a theory symbol is one Tamarin has a variant for**
   (`AdmittedDeconstruction`): the term it reads as `KD` and its keys pass the theory's test
   `admits`;
-* **no deconstruction at a symbol of `single` reads what another at that symbol concluded**
-  (`SingleDeconstruction`), stated on facts: no earlier such step concludes the `KD` a later one
-  reads.
+* **a deconstruction at the first argument of `h` reads what one at the first argument of `g`
+  concluded only where `h` follows `g`** (`FollowsDeconstruction`, the pairs `notFollows` of the
+  theory's tests), stated on facts: no earlier such step concludes the `KD` a later one reads.
+  Tamarin's case is `exp` after `exp` (`TheoryDeduction.notItself`); a theory proves its pairs
+  safe in its closure (`TheoryClosure`), whose blocks meet the criterion.
 
 The criterion is decidable.  This file has it and the vocabulary its elimination is proved
 with, for every theory:
@@ -61,7 +63,6 @@ namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff readsKD coverRule? walkFuel)
 open Tamalean.Engine.DeconstructionFirst (destruction?)
 
@@ -88,19 +89,20 @@ def AdmittedDeconstruction (st : GStep Sig) : Prop :=
       (((List.range (Sig.funArity g)).erase i).map fun k => st.theory.normTerm (st.valuation ⟨k⟩))
       = true
 
-/-- **The later step `b` is no deconstruction, at a symbol of `single`, of a `KD` that the
-earlier deconstruction `a` at that symbol concluded.** -/
-def SingleDeconstruction (a b : GStep Sig) : Prop :=
-  ∀ g ∈ D.single, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
-    b.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
+/-- **The later step `b` follows the earlier step `a`**: where `a` deconstructs at the first
+argument of `g`, `b` at the first argument of `h`, and `h` does not follow `g`, `b` reads no `KD`
+that `a` concluded. -/
+def FollowsDeconstruction (a b : GStep Sig) : Prop :=
+  ∀ p ∈ D.notFollows, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+    b.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.2 0 →
     GFact.KD (b.theory.normTerm (b.valuation ⟨0⟩)) ∉ a.conclusion
 
 /-- **Normal deduction at the theory's symbols**: every construction at a theory symbol is a
-normal application, every deconstruction at one is admitted, and no deconstruction at a symbol
-of `single` reads what an earlier one at that symbol concluded. -/
+normal application, every deconstruction at one is admitted, and every step follows the earlier
+ones. -/
 def normalDeduction : GDetailedTrace Sig → Prop := fun dt =>
   StepLocal (fun st => NormalApplication D st ∧ AdmittedDeconstruction D st) dt ∧
-    PairwiseOrdered (SingleDeconstruction D) dt
+    PairwiseOrdered (FollowsDeconstruction D) dt
 
 variable {D}
 
@@ -115,7 +117,7 @@ theorem normalDeduction.sublist {dt dt' : GDetailedTrace Sig} (h : normalDeducti
 /-- The criterion on a run and a block after it. -/
 theorem normalDeduction_append {acc blk : GDetailedTrace Sig} :
     normalDeduction D (acc ++ blk) ↔ normalDeduction D acc ∧ normalDeduction D blk ∧
-      ∀ a ∈ acc, ∀ b ∈ blk, SingleDeconstruction D a b := by
+      ∀ a ∈ acc, ∀ b ∈ blk, FollowsDeconstruction D a b := by
   simp only [normalDeduction, StepLocal, PairwiseOrdered, List.mem_append, List.pairwise_append]
   constructor
   · rintro ⟨h₁, h₂, h₃, h₄⟩
@@ -323,8 +325,8 @@ instance (st : GStep Sig) : Decidable (NormalApplication D st) :=
 instance (st : GStep Sig) : Decidable (AdmittedDeconstruction D st) :=
   decidable_of_iff _ (admittedDeconstruction_iff D st).symm
 
-instance (a b : GStep Sig) : Decidable (SingleDeconstruction D a b) := by
-  unfold SingleDeconstruction
+instance (a b : GStep Sig) : Decidable (FollowsDeconstruction D a b) := by
+  unfold FollowsDeconstruction
   infer_instance
 
 instance (dt : GDetailedTrace Sig) : Decidable (normalDeduction D dt) := by
@@ -357,41 +359,44 @@ theorem outsideTheory_of_coerce {st : GStep Sig} (hc : st.lawfulRule = AttackerR
   · rw [hc] at hr; exact coerce_not_construction hr
   · rw [hc] at hr; exact coerce_ne_kdTheoryRule hr
 
-/-- **The criterion with one more step**: the step is good, and reads no `KD` that an earlier
-deconstruction at its symbol concluded. -/
+/-- **The criterion with one more step**: the step is good, and follows every earlier one. -/
 theorem normalDeduction_snoc {acc : GDetailedTrace Sig} {st : GStep Sig}
     (hacc : normalDeduction D acc)
     (hst : NormalApplication D st ∧ AdmittedDeconstruction D st)
-    (hsingle : ∀ a ∈ acc, SingleDeconstruction D a st) : normalDeduction D (acc ++ [st]) :=
+    (hnf : ∀ a ∈ acc, FollowsDeconstruction D a st) : normalDeduction D (acc ++ [st]) :=
   normalDeduction_append.mpr ⟨hacc, normalDeduction_singleton.mpr hst, fun a ha b hb => by
-    rw [List.mem_singleton.mp hb]; exact hsingle a ha⟩
+    rw [List.mem_singleton.mp hb]; exact hnf a ha⟩
 
-/-- A step that is no deconstruction at a symbol of `single` is in the relation with every
-earlier step. -/
-theorem singleDeconstruction_of_not {a b : GStep Sig}
-    (h : ∀ g ∈ D.single, b.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0) :
-    SingleDeconstruction D a b :=
-  fun g hg _ hb => absurd hb (h g hg)
+/-- A step that is no deconstruction at the first argument of a symbol that does not follow
+another follows every earlier step. -/
+theorem followsDeconstruction_of_not {a b : GStep Sig}
+    (h : ∀ p ∈ D.notFollows, b.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.2 0) :
+    FollowsDeconstruction D a b :=
+  fun p hp _ hb => absurd hb (h p hp)
 
-/-- The criterion with one more step outside the theory, in a run in which every
-deconstruction rule of a symbol of `single` is the theory's (the symbol has an argument). -/
+/-- **The pairs of `notFollows` are of theory symbols with an argument**, whose deconstruction
+rules at the first argument are the theory's. -/
+def NotFollowsOk (D : TheoryDeduction Sig) : Prop :=
+  ∀ p ∈ D.notFollows, (D.inT p.1 = true ∧ 0 < Sig.funArity p.1) ∧
+    (D.inT p.2 = true ∧ 0 < Sig.funArity p.2)
+
+/-- The criterion with one more step outside the theory. -/
 theorem normalDeduction_snoc_outside {acc : GDetailedTrace Sig} {st : GStep Sig}
-    (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hnf : NotFollowsOk D)
     (hacc : normalDeduction D acc) (hst : OutsideTheory D st) :
     normalDeduction D (acc ++ [st]) :=
   normalDeduction_snoc hacc hst.normal fun _ _ =>
-    singleDeconstruction_of_not fun g hg => hst.2 g 0 (hsingle g hg).1 (hsingle g hg).2
+    followsDeconstruction_of_not fun p hp => hst.2 p.2 0 (hnf p hp).2.1 (hnf p hp).2.2
 
-/-- A step outside the theory is in the relation with every step, on either side, in a run in
-which every deconstruction rule of a symbol of `single` is the theory's. -/
-theorem OutsideTheory.single (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+/-- A step outside the theory follows every step and is followed by every step. -/
+theorem OutsideTheory.follows (hnf : NotFollowsOk D)
     {x : GStep Sig} (hx : OutsideTheory D x) (y : GStep Sig) :
-    SingleDeconstruction D x y ∧ SingleDeconstruction D y x :=
-  ⟨fun g hg ha _ => absurd ha (hx.2 g 0 (hsingle g hg).1 (hsingle g hg).2),
-    fun g hg _ hb => absurd hb (hx.2 g 0 (hsingle g hg).1 (hsingle g hg).2)⟩
+    FollowsDeconstruction D x y ∧ FollowsDeconstruction D y x :=
+  ⟨fun p hp ha _ => absurd ha (hx.2 p.1 0 (hnf p hp).1.1 (hnf p hp).1.2),
+    fun p hp _ hb => absurd hb (hx.2 p.2 0 (hnf p hp).2.1 (hnf p hp).2.2)⟩
 
 /-- **A map that changes a step only into a step outside the theory keeps the criterion.** -/
-theorem normalDeduction_map (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+theorem normalDeduction_map (hnf : NotFollowsOk D)
     {m : GStep Sig → GStep Sig} {dt : GDetailedTrace Sig}
     (hm : ∀ st ∈ dt, m st = st ∨ OutsideTheory D (m st)) (h : normalDeduction D dt) :
     normalDeduction D (dt.map m) := by
@@ -408,8 +413,8 @@ theorem normalDeduction_map (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 
     · rcases hm b hb with heqb | houtb
       · rw [heqa, heqb]
         exact hab
-      · exact (houtb.single hsingle _).2
-    · exact (houta.single hsingle _).1
+      · exact (houtb.follows hnf _).2
+    · exact (houta.follows hnf _).1
 
 end Outside
 
@@ -569,9 +574,9 @@ theorem Extends.steps {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
 theorem Extends.single {acc : GDetailedTrace Sig} {t t' : GState Sig} {st : GStep Sig}
     (hacc : normalDeduction D acc) (htr : GTransition registry t st t') (hle : t.Le t')
     (hst : NormalApplication D st ∧ AdmittedDeconstruction D st)
-    (hsingle : ∀ a ∈ acc, SingleDeconstruction D a st)
+    (hnf : ∀ a ∈ acc, FollowsDeconstruction D a st)
     (hsilent : ∀ a ∈ st.label, a.isKU = true) : Extends registry D acc t [st] t' :=
-  ⟨GSteps.single htr, hle, normalDeduction_snoc hacc hst hsingle, fun st' hst' => by
+  ⟨GSteps.single htr, hle, normalDeduction_snoc hacc hst hnf, fun st' hst' => by
     rw [List.mem_singleton.mp hst']; exact hsilent⟩
 
 /-- **A `coerce` extends a run** that has `KD` of its normal term, to one with `KU` of it. -/
@@ -631,9 +636,9 @@ theorem Extends.construction {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
   · exact absurd (hrule.symm.trans hr).symm kdTheoryRule_ne_kuApplyRule
   · exact absurd (hrule.symm.trans hb).symm kdTheoryRule_ne_kuApplyRule
 
-/-- **A deconstruction extends a run** that has its premises, when the theory admits it and no
-earlier deconstruction at its symbol concluded the `KD` it reads (for a symbol of `single`, at
-the first position), to one with `KD` of the application's normal form. -/
+/-- **A deconstruction extends a run** that has its premises, when the theory admits it and it
+follows every earlier step: at the first position, no deconstruction at a symbol it does not
+follow concluded the `KD` it reads.  The run then has `KD` of the application's normal form. -/
 theorem Extends.deconstruction {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor g = false}
     (hmem : AttackerRules.kdTheory Sig g i hg ∈ registry.rules) {acc : GDetailedTrace Sig}
     (hacc : normalDeduction D acc) {args : List Sig.GTerm} (hlen : args.length = Sig.funArity g)
@@ -644,8 +649,8 @@ theorem Extends.deconstruction {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor
     (hadmits : D.admits g i (registry.theory.normTerm (argVal args ⟨i⟩))
       (((List.range (Sig.funArity g)).erase i).map fun k =>
         registry.theory.normTerm (argVal args ⟨k⟩)) = true)
-    (hsingle : g ∈ D.single → i = 0 → ∀ a ∈ acc,
-      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
+    (hnf : i = 0 → ∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
         GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion) :
     ∃ t', Extends registry D acc t [deconstructionStep registry g i hg args] t' ∧
       GFact.KD (registry.theory.normTerm (.func g args)) ∈ t'.persistent := by
@@ -653,12 +658,12 @@ theorem Extends.deconstruction {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor
   have hrule : (deconstructionStep registry g i hg args).lawfulRule.rule =
       AttackerRules.kdTheoryRule Sig g i := rfl
   refine ⟨t', Extends.single hacc htr hle ⟨fun g' _ hr => ?_, fun g' i' _ _ hr => ?_⟩
-    (fun a ha g' hg' hra hb => ?_) (by simp [deconstructionStep, kdTheoryStep_label]), hKD⟩
+    (fun a ha p hp hra hb => ?_) (by simp [deconstructionStep, kdTheoryStep_label]), hKD⟩
   · exact absurd (hrule.symm.trans hr) kdTheoryRule_ne_kuApplyRule
   · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi (hrule.symm.trans hr)
     exact hadmits
   · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi (hrule.symm.trans hb)
-    exact hsingle hg' rfl a ha hra
+    exact hnf rfl p hp rfl a ha hra
 
 end Extend
 
@@ -790,16 +795,6 @@ theorem kuFreeLabels_appendNew (acc blk : GDetailedTrace Sig) :
         rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab, List.append_nil]
       · rw [ite_eq_right hr, GDetailedTrace.kuFreeLabels_append]
 
-/-- A list of steps that log only `KU` actions adds nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_eq_nil_of_silent {dt : GDetailedTrace Sig}
-    (h : ∀ st ∈ dt, ∀ a ∈ st.label, a.isKU = true) : dt.kuFreeLabels = [] := by
-  induction dt with
-  | nil => rfl
-  | cons st dt ih =>
-      rw [show st :: dt = [st] ++ dt from rfl, GDetailedTrace.kuFreeLabels_append,
-        GDetailedTrace.kuFreeLabels_singleton_eq_nil (h st (List.mem_cons_self ..)),
-        ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
-
 end Once
 
 /-- A persistent fact of the state a prefix of a run reaches is in the state the run reaches. -/
@@ -814,16 +809,17 @@ theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} [RegistryCarrie
 
 /-! ## How a term known only by construction was built -/
 
-section KuOnly
+section KuOnlyOf
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hn : NormalConstruction.Requirements registry)
-include hn
 
-/-- **A term known only by construction** (`KU` of it is in the state, `KD` of it is not) is a
-public name, a fresh name, or the conclusion of a construction step of the run, whose arguments
-are therefore known by construction.  A `coerce` would have read `KD` of it. -/
-theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
+/-- **A term known only by construction** (`KU` of it is in the state, `KD` of it is not), in a
+registry of the default shape, is a public name, a fresh name, or the conclusion of a construction
+step of the run, whose arguments are therefore known by construction.  A `coerce` would have read
+`KD` of it. -/
+theorem ku_only_cases_of
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hpay : registry.freshPayloadCheck = true) {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
     (hku : GFact.KU u ∈ t.persistent) (hkd : GFact.KD u ∉ t.persistent) :
     (∃ c, u = .const c) ∨ (∃ n, u = .fresh n) ∨
@@ -832,7 +828,7 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
         u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
         ∀ k < Sig.funArity g,
           GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
   induction acc using List.reverseRecOn generalizing t with
   | nil => rw [hacc.nil_inv] at hku; simp at hku
   | append_singleton dt ra ih =>
@@ -863,7 +859,7 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
           refine .inr (.inl ?_)
           have hFr := AttackerRules.genFresh_consumes_fresh (dt := [ra]) (p := 0) (by simp) hgf hc
           have hFrs : GFact.Fr u ∈ s₁ := hra.premise_avail _ (Multiset.mem_of_mem_filter hFr)
-          have := reachable_Fr_isFresh registry hn.payload (dt := dt) (i := dt.length)
+          have := reachable_Fr_isFresh registry hpay (dt := dt) (i := dt.length)
             (by rwa [List.take_length]) hFrs
           rcases u with e | n | _ | ⟨_, _⟩
           · exact e.elim
@@ -877,6 +873,26 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
           · have := construction_mem_premise hr hk
             rw [hth] at this
             exact hra.persistent_subset (hra.persistent_premise this rfl)
+
+end KuOnlyOf
+
+section KuOnly
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry)
+include hn
+
+/-- **A term known only by construction**: `ku_only_cases_of`. -/
+theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
+    (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
+    (hku : GFact.KU u ∈ t.persistent) (hkd : GFact.KD u ∉ t.persistent) :
+    (∃ c, u = .const c) ∨ (∃ n, u = .fresh n) ∨
+      ∃ st ∈ acc, ∃ g, Sig.isDestructor g = false ∧
+        st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g ∧ st.theory = registry.theory ∧
+        u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
+        ∀ k < Sig.funArity g,
+          GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent :=
+  ku_only_cases_of hn.split hn.payload hacc hku hkd
 
 /-- **A term on the theory's layer known only by construction** was concluded by a construction
 at a theory symbol, whose arguments are known by construction: the other constructors keep
@@ -930,21 +946,41 @@ end KuOnly
 
 /-! ## What a theory proves, and what a registry must satisfy -/
 
-/-- **The closure of the known terms under a theory's symbols**: what a theory proves for its
-criterion's elimination.  From a run that meets the criterion and derives nothing twice, in
-which the normal arguments of an application of a theory symbol are known and the application's
-normal form is not, `block` extends the run to one in which it is. -/
-structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : TheoryDeduction Sig) where
-  /-- The block, from the run so far, the symbol and its normal arguments. -/
-  block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
-  spec : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
+/-- What `TheoryClosure.spec` states of the block `block`. -/
+abbrev TheoryClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
+    (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
     GSteps registry initialState acc t → normalDeduction D acc → DerivedOnce acc →
     D.inT g = true → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
     ¬ Known t (registry.theory.normTerm (.func g args)) →
     ∃ t', Extends registry D acc t (block acc g args) t' ∧
       Known t' (registry.theory.normTerm (.func g args))
+
+/-- **The closure of the known terms under a theory's symbols**: what a theory proves for its
+criterion's elimination.  From a run that meets the criterion and derives nothing twice, in
+which the normal arguments of an application of a theory symbol are known and the application's
+normal form is not, `block` extends the run to one in which it is. -/
+structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) : Type where
+  /-- A block exists, with `Spec`. -/
+  exists_block : ∃ block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
+    TheoryClosure.Spec registry D block
+
+/-- The block, from the run so far, the symbol and its normal arguments, chosen (`exists_block`). -/
+noncomputable def TheoryClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    (c : TheoryClosure registry D) :
+    GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `TheoryClosure.block` does. -/
+theorem TheoryClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    (c : TheoryClosure registry D) :
+    TheoryClosure.Spec registry D c.block :=
+  Classical.choose_spec c.exists_block
 
 namespace NormalDeduction
 open Tamalean.Engine.NormalDeduction
@@ -1061,6 +1097,10 @@ structure PatternTests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
       (∀ a ∈ args, registry.theory.normTerm a = a) → D.normalApp g args = true →
       registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
+  /-- The theory's own forbidden patterns of the criterion.  They read only that every step is
+  normal at the theory's symbols, which a union of theories keeps. -/
+  more : List (ForbiddenPattern registry
+    (StepLocal fun st => NormalApplication D st ∧ AdmittedDeconstruction D st)) := []
 
 /-- The tests that accept nothing. -/
 def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -1075,6 +1115,44 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
+/-- **At `g`, an admitted deconstruction rewrites its application**: where the tests admit the
+deconstruction at position `i` that reads `t` with the keys `keys`, the application of `g` to its
+normal arguments (`t` at position `i`, the keys around it) is not its own normal form.  Tamarin
+keeps no deconstruction variant whose conclusion is the application as it stands
+(`variantsIntruder`, `ruvariant /= ru`). -/
+def AdmitsRewritesAt (T : GTheory Sig) (D : TheoryDeduction Sig) (g : Sig.FunSym) : Prop :=
+  D.inT g = true → ∀ (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm),
+    (∀ a ∈ keys.take i ++ t :: keys.drop i, T.normTerm a = a) → D.admits g i t keys = true →
+      T.normTerm (.func g (keys.take i ++ t :: keys.drop i)) ≠
+        .func g (keys.take i ++ t :: keys.drop i)
+
+/-- `(List.range n).erase i`, for `i < n`: the numbers below `i`, then those above. -/
+theorem range_erase_split : ∀ (n i : Nat), i < n →
+    (List.range n).erase i = List.range i ++ (List.range (n - i - 1)).map (· + (i + 1))
+  | 0, _, h => absurd h (Nat.not_lt_zero _)
+  | n + 1, i, h => by
+      rw [List.range_succ]
+      rcases Nat.lt_succ_iff_lt_or_eq.mp h with h | rfl
+      · rw [List.erase_append_left _ (List.mem_range.mpr h), range_erase_split n i h]
+        have : n + 1 - i - 1 = (n - i - 1) + 1 := by omega
+        rw [this, List.range_succ, List.map_append, List.append_assoc]
+        simp only [List.map_cons, List.map_nil]
+        congr 3
+        omega
+      · rw [List.erase_append_right _ (by simp), List.erase_cons_head, List.append_nil]
+        simp
+
+/-- **A deconstruction's arguments**: its keys at the positions but `i` (`AdmittedDeconstruction`),
+with the term it reads put back at `i`, are the arguments at every position. -/
+theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
+    (((List.range n).erase i).map f).take i ++ f i :: (((List.range n).erase i).map f).drop i =
+      (List.range n).map f := by
+  rw [range_erase_split n i hi, List.map_append]
+  have hl : ((List.range i).map f).length = i := by simp
+  rw [List.take_left' hl, List.drop_left' hl]
+  conv => rhs; rw [show n = i + 1 + (n - i - 1) by omega, List.range_add, List.range_succ]
+  simp [List.map_map, Function.comp_def, Nat.add_comm]
+
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
 * the theory's tests (`deduction`), whose symbols are normal construction's;
@@ -1082,8 +1160,8 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   `NormalConstruction.Requirements`, as `normal`);
 * every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
   symbol or a destruction whose walk is closed (`readers`, `walkOk`, decided by the kernel);
-* a symbol whose deconstruction does not follow itself is a theory symbol with an argument
-  (`single`, decided by the kernel);
+* the pairs at which a symbol does not follow another are of theory symbols with an argument
+  (`notFollows`, decided by the kernel);
 * a normal application at a theory symbol concludes a term on the theory's layer (`onLayer`),
   proved once per theory;
 * the theory's closure (`closure`);
@@ -1098,7 +1176,10 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 * the theory symbols at which a normal application is its own normal form up to the arrangement
   of AC factors (`irreducibleACAt`): its normal form is its canonical arrangement
   (`GTheory.acCanon`), whose construction nodes the checker marks irreducible up to that
-  arrangement (`Constraint.irreducibleAC`); none by default. -/
+  arrangement (`Constraint.irreducibleAC`); none by default;
+* the theory symbols at which an admitted deconstruction rewrites its application (`rewrites`,
+  `AdmitsRewritesAt`), at which the criterion's pattern `kdTrivial` closes a deconstruction whose
+  application is its own normal form; none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1106,7 +1187,8 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   layer : registry.theory.LayerAtomsLaw deduction.inT
   roots : registry.theory.OffLayerRoots deduction.inT
   readers : registry.rules.all (readerOkB registry deduction.inT) = true
-  single : deduction.single.all (fun g => deduction.inT g && decide (0 < Sig.funArity g)) = true
+  notFollows : deduction.notFollows.all (fun p => (deduction.inT p.1 && decide (0 < Sig.funArity p.1))
+    && (deduction.inT p.2 && decide (0 < Sig.funArity p.2))) = true
   onLayer : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), deduction.inT g = true →
     args.length = Sig.funArity g → (∀ a ∈ args, registry.theory.normTerm a = a) →
     deduction.normalApp g args = true →
@@ -1129,6 +1211,10 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args) := by
     intro g hg
     cases hg
+  rewrites : Sig.FunSym → Bool := constFalse
+  rewrites_sound : ∀ g, rewrites g = true → AdmitsRewritesAt registry.theory deduction g := by
+    intro _ h
+    cases h
 
 namespace Requirements
 
@@ -1138,9 +1224,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Require
 def normal : NormalConstruction.Requirements registry :=
   ⟨hr.deduction.inT, hr.split, hr.ok, hr.layer, hr.roots⟩
 
-theorem single_spec {g : Sig.FunSym} (hg : g ∈ hr.deduction.single) :
-    hr.deduction.inT g = true ∧ 0 < Sig.funArity g := by
-  simpa using List.all_eq_true.mp hr.single g hg
+theorem notFollows_spec : NotFollowsOk hr.deduction := fun p hp => by
+  simpa using List.all_eq_true.mp hr.notFollows p hp
 
 /-- **A rule that reads `KD`** is `coerce`, a destruction that concludes its
 own `KD` premise, a deconstruction rule of a theory symbol, or a destruction whose walk is

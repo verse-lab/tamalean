@@ -11,6 +11,7 @@ public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
 public import Tamalean.Engine.Proof.Constraints.Last
+public import Tamalean.Engine.Theory.XorShapes
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -71,7 +72,7 @@ The solver contributes only *choice*:
   once: a failure is reported, never retried with another configuration.  The tactics run it
   compiled, in the elaborator, emitting a minimal plan (`synthPlanE`) that the kernel checks, and
   `certify` stops it at the first leaf with no move whose trace is accepted (`synthPlanUntil`);
-  the step tactics ask it for one step (`nodeStep`) or for a refutation with open leaves
+  the step tactics ask it for one step (`tacticStep`) or for a refutation with open leaves
   (`outline`).
 
 The search runs over the traces a model's redundancy criteria keep: every tactic but
@@ -81,8 +82,8 @@ trace), and uses of it the heads to split eagerly, the merges the evidence enabl
 forbidden patterns' checks: `synthPlanE` closes a leaf one of them matches (`patternCloses`), as
 Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
 its plans as `checkPlanR` does (`planChecksR`).  With the empty data a plan neither splits nor
-merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
-`outline`) closes leaves by the checker's closer only.
+merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The search's outline
+(`outline`) closes leaves by the checker's closer only.
 
 **Nodes.**  The search reads a step's rule, premises and conclusions off its node, and the rest of
 a context through its expansion (`readCtx`, `Ctx.expand`), where a node's actions and side
@@ -91,7 +92,7 @@ cases (`prunedCases`), and the plan checks of the minimization (`planChecks`, `p
 The contexts it moves between, and the cases the checker computes, are the contexts as they are.
 
 Being untrusted, nothing here carries a soundness obligation: a plan emitted here becomes one with
-an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkLeafPlan_sound`),
+an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkTree_sound`),
 and each of whose leaves is closed by the reflected closer of the test that judged it closed.
 -/
 
@@ -181,8 +182,8 @@ fresh name with every constraint; here a node is paired with the context's nodes
 the nodes at a slot are looked up among them, and a fresh name is paired with the context's
 equations.  On WireGuard's forward secrecy the closer runs on every case of every move the search
 considers, on contexts of 450 constraints of which 77 are nodes and some hundred are equations:
-those three tests were three quarters of its time. -/
-def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
+those three tests were most of its time. -/
+@[nospecialize] def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
   let nodes := slotNodes ctx
   let at_ := fun (s : TimeMetaId) => nodes.filterMap fun x => if x.1 = s then some x.2 else none
   let eqs := ctx.filter isMsgEq
@@ -663,9 +664,11 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
     caseEqs := substituteCaseEqs T x t memo.caseEqs
     -- an equation split on its variants is replaced as the context's is: the defining equation
-    -- stays
-    variantSplit := memo.variantSplit.map fun (l, r) =>
-      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
+    -- stays; a side whose normal form has another head is no longer split, as its table is
+    -- another (`hadd(henc(?1, ?3), henc(?2, ~3))` at `?3 := ~3` is `henc(padd(?1, ?2), ~3)`)
+    variantSplit := memo.variantSplit.filterMap fun (l, r) =>
+      if definesAt x t (.atom true (.mEq l r)) then some (l, r)
+      else if patHead (pat l) = patHead l then some (pat l, pat r) else none }
 
 /-- **The memo under the substitution of a slot**: what the path's bookkeeping says, said of the
 context with the slot `t` renamed to `s` (`Reduction.substituteSlot`): a formula it has opened, an
@@ -810,7 +813,7 @@ theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier re
         | none => rfl
         | some u =>
             simp only [Option.bind_some]
-            unfold GraphSource.casesAt?
+            rw [GraphSource.casesAt?_eq]
             cases g.cases u ctx with
             | none => rfl
             | some cs =>
@@ -859,7 +862,7 @@ theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier r
           | none => rfl
           | some u =>
               simp only [Option.bind_some]
-              unfold GraphSource.casesAt?
+              rw [GraphSource.casesAt?_eq]
               cases g.cases u ctx with
               | none => rfl
               | some cs =>
@@ -1245,7 +1248,7 @@ The terms are compared after the context's definitions, read in normal form (`Re
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
 `KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
 slot `#i` with `#i = #s` (`kuUnique`). -/
-def kuMergedAway (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def kuMergedAway (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   let ctx := readCtx ctx
@@ -1576,6 +1579,19 @@ theorem formulaMoves_eq (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     formulaMoves T ctx memo =
       (formulaList (readCtx ctx)).filterMap fun phi => (formulaMove? T (readCtx ctx) memo phi).join :=
   rfl
+
+/-- **A formula move Tamarin takes where it inserts the formula** (`insertFormula`,
+`Theory/Constraint/Solver/Reduction.hs`): the split of a conjunction and the opening of an
+existential.  A disjunction stays a goal. -/
+def _root_.Tamalean.Engine.Refutation.Reduction.insertsFormula : Reduction Sig → Bool
+  | .decomposeFormula (.and _ _) | .openExistsAction _ | .openExistsFormula _
+  | .openExistsMsg _ => true
+  | _ => false
+
+/-- **The formula moves the simplification takes** (`Reduction.insertsFormula`), in context
+order. -/
+def formulaInsertMoves (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
+  (formulaMoves T ctx memo).filter (·.insertsFormula)
 
 /-- **A `⊥` of the context, closed**: its instance with no binding (`instantiate ⊥ [] []`), whose
 one disjunct the context refutes, so that the checker gives it no case.  Tamarin's solver closes
@@ -2377,7 +2393,7 @@ which returns `findChainCollision`'s chain), and the chain below the action's co
 from `first` (the lineage table, `LineageTable.first`, or its computation, `lineageFirst`).  The
 chain's metavariables are named from the supply `next` of the context up.  None with `tamarin`
 (`Heuristic.tamarinLineage`): Tamarin has no such move. -/
-def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat)))
     (ctx : Ctx Sig) (next : Supply) (tamarin : Bool := false) :
     List (Reduction Sig) :=
@@ -2816,6 +2832,39 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           || sourceApplies registry D next ctx p t)
     | _ => false
 
+/-- **A part a sum's split may take off**: a name, a metavariable among `atoms` (sorted as a
+name), an application at a symbol the carrier normalizes argument-wise, or one at a head a group
+merges (`SymbolGroup.keyed`: `henc(?2, ~3)` at `hadd`). -/
+def boundedPart (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
+  | .fresh _ | .const _ => true
+  | .metaVar m => atoms.contains m
+  | .func g _ => T.argwise g || T.groups.any (·.keyed.contains g)
+
+/-- **The search may split the application `t` on its table** (`t` after the definitions, `atoms`
+the metavariables sorted as names): at a table with a case that may keep the application
+(`Variant.mayKeep`, a sum's, which takes off one part at a time), only where the part it takes off,
+the last argument, is a `boundedPart`; at any other table, always.  A sum on either side moves a
+part out to a new metavariable, which bounds no further split until the context says what it is;
+so the split follows what the context knows and does not unfold a sum of any length.  The bound
+only leaves moves out: a split the search makes has all its cases. -/
+def splitBounded (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
+  | .func f args =>
+      match variantsOf T f args.length with
+      | some V => !V.cases.any (·.mayKeep) || args.getLast?.all (boundedPart T atoms)
+      | none => true
+  | _ => true
+
+/-- **`t` is the normal form of an irreducible pattern of `irrs` written out of order**, at a table
+with a case that may keep the application (a sum's).  Such a case, evaluating a definition or a
+sort condition on `t`, writes it back as `t`, in normal form, next to that pattern, so the search
+does not evaluate it again (`evaluationMoves`). -/
+def outOfOrder (T : GTheory Sig) (irrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
+  | .func f args =>
+      match variantsOf T f args.length with
+      | some V => V.cases.any (·.mayKeep) && irrs.any fun p => normPat T p == .func f args
+      | none => false
+  | _ => false
+
 /-- **A graph source of the data is for applications of `f` in normal form**: a source whose
 goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
 source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
@@ -2827,14 +2876,15 @@ def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
 
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
-(`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), and that the path
-has not split yet (`Memo.variantSplit`).  The split is made where the table splits more than
-equations (`splitVariantsOf`) and does not leave one case by the sorts of its arguments
-(`oneCase`), or where a graph source is for the symbol's applications in normal form
-(`sourceNeedsNormal`).  So with such a source it is made also at a table that leaves one case,
-and at a table the search splits otherwise on equations only (`SymbolVariants.equationsOnly`, the
-head of a ground equation): its case that keeps the application adds the condition
-`irreducible t`, which the source asks of the using context (`GraphSource.goalAt`).
+(`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), that the path
+has not split yet (`Memo.variantSplit`), and whose split is bounded (`splitBounded`).  The split
+is made where the table splits more than equations (`splitVariantsOf`) and does not leave one
+case by the sorts of its arguments (`oneCase`), or where a graph source is for the symbol's
+applications in normal form (`sourceNeedsNormal`).  So with such a source it is made also at a
+table that leaves one case, and at a table the search splits otherwise on equations only
+(`SymbolVariants.equationsOnly`, the head of a ground equation): its case that keeps the
+application adds the condition `irreducible t`, which the source asks of the using context
+(`GraphSource.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2866,6 +2916,7 @@ def kuSplit? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
             && !sourceNeedsNormal D f)
+          || !splitBounded T (closeUnderDefs defs n (atomMetas rc)) (res t)
           -- a term that applies a destructor, or a symbol at another arity than its own, is not
           -- split (`Reduction.dataChecked`)
           || !(Reduction.variants t t).dataChecked
@@ -3064,6 +3115,7 @@ def kuSplitWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
             && !sourceNeedsNormal D f)
+          || !splitBounded T (closeUnderDefs defs n (atomMetas rc)) (res t)
           || !(Reduction.variants t t).dataChecked
       then none
       else some (.variants t t)
@@ -3304,20 +3356,24 @@ cannot settle, not yet known equal or distinct: a binary counterpart of Tamarin'
 the unifiers of an equation between terms over nonces (used when `splitAtoms` has too
 many nonces).  Only an equation whose sides are fully resolved to fresh names qualifies,
 so a split happens once both sides are known.  So does a sort condition on a term of a group
-the carrier records whose metavariables are all fresh names, `~a·~b·~c⁻¹` or
-`~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh: it is a name only where some of them are one, and where
-they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped for
+the carrier records, on its fresh metavariables and on its public ones, `~a·~b·~c⁻¹`,
+`~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh, `~a ⊕ ~b ⊕ $c` sorted public or `~a ⊕ $b ⊕ $c` sorted
+fresh: where they are pairwise distinct the closers refute it (`atomDistinctClash`,
+`atomConflict`).  Skipped for
 constructor-structural carriers (free, or destructor equations only), where equations decompose
 instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
 counted with opposite signs: the product split reads an atom only where those that may cancel
-it are known apart (`splitPatternAtoms`). -/
+it are known apart (`splitPatternAtoms`).  So do the fresh names among the summands of the sum
+and the key of a node of the deconstruction of xor, which `kdUnadmittedKey` reads. -/
 def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let raw := ctx
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
+  let pubs := pubMetasR defs n ctx
   let neqs := negEqs ctx
   let decided := fun (a b : TermMetaId) =>
     decide (resolveN defs n (.metaVar a) = resolveN defs n (.metaVar b))
@@ -3333,10 +3389,9 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     else pairsOf ms
   let sorted := (sortConds ctx).flatMap fun c =>
     let p := resolveN defs n (condPattern c)
-    let ms := p.metas.eraseDups
-    if !registry.theory.groups.any (groupShaped · p) || !(ms.all (fresh.contains ·))
-        || p.freshCeil != 0 then []
-    else pairsOf ms
+    if !registry.theory.groups.any (groupShaped · p) || p.freshCeil != 0 then []
+    else pairsOf (p.metas.eraseDups.filter (fresh.contains ·))
+      ++ pairsOf (p.metas.eraseDups.filter (pubs.contains ·))
   -- a logged `KU` of a product or an inverse of fresh names, in a group with an inverse: two of
   -- its atoms counted with opposite signs, which may cancel, so that the product split can not
   -- read either (`splitPatternAtoms`); Tamarin's unification identifies them or keeps them apart
@@ -3353,15 +3408,35 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           else ms.flatMap fun a => (ms.filter fun b => a.val < b.val && !decided a b &&
             decide (patCoeff G (.metaVar a) p * patCoeff G (.metaVar b) p < 0)).map fun b => (a, b)
     | _ => []
-  (pairs ++ sorted ++ products).eraseDups.map fun (a, b) => .splitEq a b
+  -- the fresh names among the summands of the sum and of the key of a `d_xor_0` node, in a group
+  -- of elements their own inverses: whether two are equal decides whether the key is admitted
+  -- (`Xor.unadmittedKey`), as Tamarin's unification of the key with the sum's summands does
+  let xorKeys := registry.theory.groups.flatMap fun G =>
+    if G.inv.isSome then [] else
+    raw.flatMap fun c => match c with
+      | .node _ nd =>
+          if decide (nd.rule.rule = AttackerRules.kdTheoryRule Sig G.op 0) then
+            pairsOf ((Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨0⟩)) ++
+                Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨1⟩))).filterMap
+              fun q => match q with
+                | .metaVar x => if fresh.contains x then some x else none
+                | _ => none).eraseDups
+          else []
+      | _ => []
+  (pairs ++ sorted ++ products ++ xorKeys).eraseDups.map fun (a, b) => .splitEq a b
 
 /-- The most nonces `splitAtoms` splits an equation on (its cases grow as the Bell numbers;
 beyond this the binary `splitEq` takes over). -/
 def maxSplitAtoms : Nat := 6
 
 /-- `splitAtoms l r` for each equation of the context whose sides, after substituting the
-definitions, are over fresh-sorted metavariables only (at most `maxSplitAtoms`) and still
-differ under the open comparison. -/
+definitions, still differ under the open comparison and are over metavariables sorted fresh, or
+fresh and public where the carrier is generic and the sides apply no destructor, with at most
+`maxSplitAtoms` of them and of the names that may join them (`nameTable`); or are split at a union
+with at most `maxSplitAtoms` elements on the side that is distributed (`unionSide?`).  Where a
+group heads a side, the equation is split here only over fresh-sorted metavariables and no name:
+the split of two of its atoms (`groupAtomMoves`) separates the rest.  The splits that join a
+public metavariable or a name are offered only where no other is. -/
 def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -3369,13 +3444,29 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
-  let eqs := (ctxEqPairs registry.theory ctx).filter fun (l, r) =>
+  let pub := pubMetasR defs n ctx
+  -- `some true` for a split over fresh-sorted metavariables and no name, or at a union;
+  -- `some false` for one that joins public metavariables or names; `none` for no split
+  let rank : Sig.GTermPattern × Sig.GTermPattern → Option Bool := fun (l, r) =>
     let l' := resolveN defs n l
     let r' := resolveN defs n r
     let ms := (l'.metas ++ r'.metas).eraseDups
-    !(openEq registry.theory l' r' || !(ms.all (fresh.contains ·))
-        || decide (maxSplitAtoms < ms.length) || l'.freshCeil != 0 || r'.freshCeil != 0)
-  eqs.eraseDups.map fun (l, r) => .splitAtoms l r
+    let sp := splitsPublic fresh l' r'
+    let tbl := nameTable sp l' r'
+    let grouped := registry.theory.groups.any fun G => G.headed l' || G.headed r'
+    if openEq registry.theory l' r' then none
+    else if ms.all (fun m => fresh.contains m || pub.contains m)
+        && (!sp || (l'.constructorOnly && r'.constructorOnly && registry.theory.generic))
+        && (!grouped || (!sp && tbl.isEmpty))
+        && decide (ms.length + tbl.length ≤ maxSplitAtoms) then some (!sp && tbl.isEmpty)
+    else match unionSide? registry.theory fresh pub l' r' with
+      | some (u, _, r) => if decide ((unionParts u r).length ≤ maxSplitAtoms) then some true
+          else none
+      | none => none
+  let eqs := (ctxEqPairs registry.theory ctx).eraseDups
+  let plain := eqs.filter (rank · == some true)
+  (if plain.isEmpty then eqs.filter (rank · == some false) else plain).map fun (l, r) =>
+    .splitAtoms l r
 
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
@@ -3518,7 +3609,7 @@ solves only an equation the context has as it stands, here `?2·?3 = ?0`, for `?
 is then substituted (`skippedSolutionMove?`).  Every other such equation is left as it is: the definitions read through it already, and
 a decomposition adds the equations of the arguments next to it (`decomposeTermEq`), where
 Tamarin's unification replaces it.  Decomposing every one, level by level, made the contexts of
-WireGuard's searches grow, and their searches slower by 15 to 20%. -/
+WireGuard's searches grow, and their searches slower. -/
 def argwiseEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   (eqTermList ctx).filterMap fun (l, r) =>
@@ -3585,6 +3676,16 @@ def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
     | .func _ _ => sameValue T (res t) (res p)
     | _ => false
 
+/-- **The context has the equation of `a` and `b` already**, after the definitions `res`: the
+two are one pattern there or the open comparison equates them, or they are the sides, in either
+order, of an equation of `ctx`. -/
+def heldEq (T : GTheory Sig) (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
+    (a b : Sig.GTermPattern) : Bool :=
+  res a == res b || openEq T (res a) (res b) || ctx.any fun c => match c with
+    | .formula (.atom true (.mEq p q)) =>
+        (res p == res a && res q == res b) || (res p == res b && res q == res a)
+    | _ => false
+
 mutual
 
 /-- **The applications at which the occurs check stops on its way to `?x`** in a pattern: the
@@ -3634,16 +3735,18 @@ def groupTargets (T : GTheory Sig) (ps : List Sig.GTermPattern) : List Sig.GTerm
 
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
-`irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
-`variants` on each side that resolves to an
+`irreducibleEq` when both sides denote irreducible applications of one symbol and the context
+lacks an equation of their arguments (`heldEq`), and otherwise `variants` on each side that
+resolves to an
 application with a table of variants that no irreducible pattern covers yet, once per path and
-side (`Memo.variantSplit`).  None under a carrier without tables.
+side (`Memo.variantSplit`), where the split is bounded (`splitBounded`).  None under a carrier
+without tables.
 
 **An application inside a constraint at which a closer stops** is split where it stands
-(`variants t t`), where it has a table of variants, no irreducible pattern covers it and the path
-has not split it.  The closers read an application with a table as a term of its own only where
-the context marks it irreducible; otherwise its value may be any of its variants' results.  Two
-closers stop there:
+(`variants t t`), where it has a table of variants, its split is bounded, no irreducible pattern
+covers it and the path has not split it.  The closers read an application with a table as a term
+of its own only where the context marks it irreducible; otherwise its value may be any of its
+variants' results.  Two closers stop there:
 
 * **the occurs check** (`occursClash`), at an equation that fails where one side resolves to a
   metavariable `?x` and the other to a term `R` that has `?x` inside: it follows `?x` below
@@ -3682,15 +3785,20 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
     let n := defs.length + 1
     let res := resolveN defs n
     let irrs := irreducibles ctx
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
     let hasTable : Sig.GTermPattern → Bool := fun t => match res t with
-      | .func g as => (variantsOf T g as.length).isSome
+      | .func g as => (variantsOf T g as.length).isSome && splitBounded T atoms (.func g as)
       | _ => false
     let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
       !(res l == res r || openEq T (res l) (res r))
     let decompositions := pending.filterMap fun (l, r) =>
       match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
       | some (.func f as), some (.func g bs) =>
-          if f == g && as.length == bs.length then
+          -- a decomposition whose argument equations the context has already, after its
+          -- definitions, is left out: its case has the context's solutions, and a failing
+          -- argument equation is the context's own, which the moves on it cover
+          if f == g && as.length == bs.length
+              && (as.zip bs).any (fun e => !heldEq T res ctx e.1 e.2) then
             some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
           else none
       | _, _ => none
@@ -3712,7 +3820,8 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
         else [])).filterMap
         fun t => match t with
           | .func g as =>
-              if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
+              if (variantsOf T g as.length).isSome && splitBounded T atoms t
+                  && (irreducibleCover T irrs res t).isNone
                   && !memo.variantSplit.any (·.1 == t) && (Reduction.variants t t).dataChecked
               then some (Reduction.variants t t) else none
           | _ => none
@@ -3745,7 +3854,8 @@ rejects a chain whose end cannot be what it is unified with (`hasImpossibleChain
 It is proposed where the search has no move on an equation (`acceptedMoves`), so a search that
 finds a proof without it takes the steps it took before, and a carrier without tables gets
 none.  It ends: a case has the constraint no more, and what it names instead are arguments of
-the application. -/
+the application, or, for a case that may keep it, the application next to an irreducible pattern
+out of order, which is not evaluated again. -/
 
 /-- `ms`, with the metavariables the definitions `defs` rename them to, link by link. -/
 def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
@@ -3759,13 +3869,18 @@ def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
 
 /-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
 of variants that splits more than equations (`splitVariantsOf`; not a ground equation's head),
-and to no irreducible pattern of the context as that resolves, where
+whose split is bounded (`splitBounded`), and to no irreducible pattern of the context as that
+resolves, nor, at a table with a case that may keep the application, to the normal form of one
+(`outOfOrder`), where
 
 * the context records the equation of a metavariable `?x` with `t`, which is its definition
   (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
   conditions, `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either
   kind is renamed to it (`renamedTo`): `defVariants x t`;
-* or the context records a sort condition `c` on `t`: `sortVariants c`.
+* or the context records a sort condition `c` on `t`: `sortVariants c`.  Where the symbol has a
+  table for sort conditions (`SymbolVariants.forSorts`, a sum that never cancels), the split is
+  made without the bound, and also on a metavariable the definitions resolve to such a sum: no
+  case of that table moves a part out, and every case drops the condition.
 
 A definition by an irreducible application is evaluated, and so is a sorted one.  An irreducible
 pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
@@ -3779,18 +3894,24 @@ def evaluationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     let res := resolveN defs (defs.length + 1)
     let irrs := irreducibles ctx
     let rirrs := irrs.map res
+    let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas ctx)
     let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
       | .func _ _, .func g as =>
           (splitVariantsOf T g as.length).isSome && !rirrs.contains (.func g as)
+            && !outOfOrder T rirrs (.func g as) && splitBounded T atoms (.func g as)
       | _, _ => false
+    let sortTabled : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g as => (sortTableOf T g as.length).any (·.forSorts) && !rirrs.contains (.func g as)
+          && !outOfOrder T rirrs (.func g as)
+      | _ => false
     let asked := renamedTo defs defs.length
       (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
     let definitions := defs.reverse.filterMap fun (x, t) =>
       if tabled t && asked.contains x && ctx.any (isEquationOf t (.metaVar x)) then
         some (Reduction.defVariants x t)
       else none
-    let sorts := ((sortConds ctx).eraseDups.filter fun c => tabled (condPattern c)).map
-      Reduction.sortVariants
+    let sorts := ((sortConds ctx).eraseDups.filter fun c =>
+      tabled (condPattern c) || sortTabled (condPattern c)).map Reduction.sortVariants
     definitions ++ sorts
 
 /-- **The term the search evaluates**, with its cases: among the moves of `evaluationMoves` the
@@ -4290,7 +4411,7 @@ def equated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 of the context (one class of its slot equations, `slotClasses`, read off the view of the leaf
 `v`), the older first; and a slot at which it records two nodes, with itself.  It reads the
 context's nodes. -/
-def identifiedInstances (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
+@[nospecialize] def identifiedInstances (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
     List (TimeMetaId × TimeMetaId) :=
   let ruled := ctx.filterMap fun c => match c with
     | .node s _ => some s
@@ -4596,14 +4717,14 @@ mutual
 /-- **`p` with `?x` replaced by `t`, or `none` where `?x` does not occur in `p`**: the arguments
 without `?x` are `p`'s own (`substShared?_spec`: read back, it is `p.subst (substAt x t)`). -/
 def substShared? (x : TermMetaId) (t : Sig.GTermPattern) :
-    Sig.GTermPattern → Option Sig.GTermPattern
+    (p : @& Sig.GTermPattern) → Option Sig.GTermPattern
   | .metaVar m => if m = x then some t else none
   | .fresh _ | .const _ => none
   | .func f args => (substSharedList? x t args).map (.func f)
 /-- `substShared?` on each pattern of a list: `none` where none changes, and else the list with the
 patterns that do not change kept, the tail after the last that changes among them. -/
 def substSharedList? (x : TermMetaId) (t : Sig.GTermPattern) :
-    List Sig.GTermPattern → Option (List Sig.GTermPattern)
+    (ps : @& List Sig.GTermPattern) → Option (List Sig.GTermPattern)
   | [] => none
   | p :: ps =>
       match substShared? x t p, substSharedList? x t ps with
@@ -4618,8 +4739,9 @@ node's instance and a normal-form condition change exactly where `?x` occurs in 
 not occur in `t`, and keep their patterns without `?x` (`substShared?`) where the checker needs no
 normal form of them; a formula is replaced as the checker replaces it (`substFormula?`), and
 compared with itself where it changes, since a formula may bind `?x`. -/
+@[nospecialize]
 def _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteShared? (T : GTheory Sig)
-    (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Option (Constraint Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : (c : @& Constraint Sig) → Option (Constraint Sig)
   | .formula φ =>
       -- `?x` among the formula's metavariables, bound ones included (`φ.termMetas`), read without
       -- building them
@@ -4665,8 +4787,8 @@ def _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteShared? (T : 
 (`Constraint.substituteShared?`): the constraints that do not change, and the part of the context
 after the last that does, are the context's own (`substCtxShared?_getD`: read back, it is
 `ctx.map (Constraint.substituteNormal T x t)`). -/
-def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
-    Ctx Sig → Option (Ctx Sig)
+@[nospecialize] def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    (ctx : @& Ctx Sig) → Option (Ctx Sig)
   | [] => none
   | c :: cs =>
       match c.substituteShared? T x t, substCtxShared? T x t cs with

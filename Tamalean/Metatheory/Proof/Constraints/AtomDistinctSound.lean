@@ -191,6 +191,37 @@ theorem freshMetasR_sound (registry : GRuleRegistry Sig) [RegistryCarrier regist
     (fun t => ∃ k, registry.theory.normTerm t = .fresh k)
     (fun _ _ h hk => h ▸ hk) (freshMetas_sound registry henv)
 
+theorem pubMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ m ∈ pubMetas ctx, ∃ c, registry.theory.normTerm (tv m) = .const c := by
+  intro m hm
+  simp only [pubMetas, List.mem_filterMap] at hm
+  obtain ⟨c, hc, hcm⟩ := hm
+  split at hcm
+  · cases hcm
+    have h := henv _ hc
+    simp only [Constraint.holds, GTermCondition.evalT, GTermPattern.eval_metaVar] at h
+    revert h
+    cases registry.theory.normTerm (tv m) with
+    | metaVar e => exact e.elim
+    | const s => intro _; exact ⟨s, rfl⟩
+    | fresh _ => intro h; exact absurd h (by simp [GTerm.IsConst])
+    | func _ _ => intro h; exact absurd h (by simp [GTerm.IsConst])
+  · simp at hcm
+
+theorem pubMetasR_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
+    (n : Nat) :
+    ∀ m ∈ pubMetasR defs n ctx, ∃ c, registry.theory.normTerm (tv m) = .const c :=
+  closeUnderDefs_sound registry.theory tv hdefs n
+    (fun t => ∃ c, registry.theory.normTerm t = .const c)
+    (fun _ _ h hk => h ▸ hk) (pubMetas_sound registry henv)
+
 theorem knownDistinct_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) (n : Nat)

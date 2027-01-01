@@ -56,7 +56,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
   1. Start: [Fr(~2)] --[Start(~2)]-> [Loop(~2)]
   2. Stop: [Loop(~2)] --[Stop(~2)]-> [Out(~2)]
 ---
-error: certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
+error: certify: no trace satisfies the formula: the search found a proof of its negation
 -/
 #guard_msgs in
 run_cmd do
@@ -98,7 +98,7 @@ run_cmd do
   let some c := (← Lean.getEnv).find? thm | throwError "`never_stops_twice` has no theorem"
   if (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) then
     throwError "`never_stops_twice` is not proved"
-  unless (← Lean.collectAxioms thm).contains ``sorryAx do
+  unless (← Lean.collectAxioms thm (onUnresolved := .interactive)).contains ``sorryAx do
     throwError "`never_stops_twice` does not use `never_stops`"
   Lean.setEnv env
 

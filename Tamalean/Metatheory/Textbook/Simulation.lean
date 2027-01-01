@@ -47,7 +47,6 @@ namespace TextbookAttacker
 /-! ## Runs related by a map of facts -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
 
 /-- **The run `sB` against the run `sA`, under the map of facts `g`**: the same linear facts, and
 at least the mapped persistent facts. -/
@@ -200,7 +199,7 @@ theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [RegistryCarrier 
     [ModuloTheory registry] [LawfulCarrier registry]
     {s s' : GState Sig} {blk : GDetailedTrace Sig} (h : Reaches registry s blk s') :
     blk.kuFreeLabels = [] :=
-  kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
+  GDetailedTrace.kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
     rw [h.2.2.2 st hst] at ha
     simp at ha
 
@@ -371,24 +370,25 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
       (st := ⟨lr, v, registry.theory⟩) hr
     exact one _ (hfull _ hmem) rfl hside hP.symm hQ.symm rfl
 
-/-- **A step of the textbook registry of a registry without unions is simulated by steps of the
-registry with destructor constructions.** -/
-theorem simulate_textbook_step (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
+/-- **A step of the textbook registry of a registry whose theories bring no attacker rule is
+simulated by steps of the registry with destructor constructions.** -/
+theorem simulate_textbook_step (hok : Ok registry E)
+    (hnu : ModuloTheory.attackerRules registry = [])
     {sT sT' sF : GState Sig} {st : GStep Sig}
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
       Rel (toSplit Sig) sT' sF' ∧ blk.kuFreeLabels = GDetailedTrace.kuFreeLabels [st] := by
   refine simulate_textbook_step_of hok ?_ ht hrel
-  rcases registry.mem_textbook.mp ht.rule_mem with h | ⟨S, hS, -⟩ | h
+  rcases registry.mem_textbook.mp ht.rule_mem with h | h | h
   · exact .inl h
-  · rw [hnu] at hS
-    cases hS
+  · rw [hnu] at h
+    cases h
   · exact .inr h
 
 /-- **The simulation of a run of the textbook registry by a run of the registry with destructor
-constructions**, for a registry without unions, with the same labels once `KU` actions and silent
-steps are dropped. -/
-theorem simulate_textbook_run (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
+constructions**, for a registry whose theories bring no attacker rule, with the same labels once
+`KU` actions and silent steps are dropped. -/
+theorem simulate_textbook_run (hok : Ok registry E) (hnu : ModuloTheory.attackerRules registry = [])
     {dt : GDetailedTrace Sig} {sT : GState Sig}
     (h : GSteps registry.textbook initialState dt sT) :
     ∃ dt' sF, GSteps registry.withDestructorConstructions initialState dt' sF ∧
@@ -401,10 +401,10 @@ theorem simulate_textbook_run (hok : Ok registry E) (hnu : ModuloTheory.unions r
       refine ⟨dt' ++ blk, sF', h'.append hblk, hrel', ?_⟩
       rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab, hlab']
 
-/-- **Every trace of the textbook registry of a registry without unions is simulated by a trace of
-the registry with destructor constructions**, with the same labels once `KU` actions and silent
-steps are dropped. -/
-theorem simulate_textbook (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
+/-- **Every trace of the textbook registry of a registry whose theories bring no attacker rule is
+simulated by a trace of the registry with destructor constructions**, with the same labels once
+`KU` actions and silent steps are dropped. -/
+theorem simulate_textbook (hok : Ok registry E) (hnu : ModuloTheory.attackerRules registry = [])
     {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :
     ∃ dt', registry.withDestructorConstructions.DetailedTraces dt' ∧
       dt'.kuFreeLabels = dt.kuFreeLabels := by
@@ -555,15 +555,18 @@ theorem simulate_full_step (hok : Ok registry E) (hE : IsNormalizingFor E regist
         ((kuFreeLabels_of_silent rfl).trans
           (kuFreeLabels_of_logsKU (by simp [AttackerRules.genFresh, logsKU])).symm)
     · exact simulate_derived hE ht (derived_of_derivedB hder) hrel
-    · -- the union deconstruction: the rule that takes the union apart
-      obtain ⟨S, hS, hr⟩ := unionRuleB_spec hun
-      replace hr : lr.rule = AttackerRules.kdUnionRule Sig S.mun := hr
-      exact one ⟨takeApart Sig S, v, registry.theory⟩ (registry.takeApart_mem_textbook hS)
-        rfl
-        (by intro c hc; simp [takeApart] at hc)
-        (by simp [GStep.premise, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
-        (by simp [GStep.conclusion, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
-        ((kuFreeLabels_of_silent rfl).trans
+    · -- the union deconstruction: the theory's rule that takes the union apart
+      obtain ⟨u, hu, hr⟩ := unionRuleB_spec hun
+      replace hr : lr.rule = AttackerRules.kdUnionRule Sig u := hr
+      obtain ⟨r, hmem', hru⟩ := ModuloTheory.mem_unionSymbols.mp hu
+      obtain ⟨x, y, hxy, hp, ha, hc, hs⟩ := takeApart_shape hru
+      have hyx : y ≠ x := Ne.symm hxy
+      exact one ⟨r, fun m => if m = x then v ⟨0⟩ else v ⟨1⟩, registry.theory⟩
+        (registry.attackerRule_mem_textbook hmem') rfl
+        (by intro c hc'; simp [hs] at hc')
+        (by simp [GStep.premise, hp, hr, hyx, AttackerRules.kdUnionRule, evalT_KD'])
+        (by simp [GStep.conclusion, hc, hr, AttackerRules.kdUnionRule, evalT_KD'])
+        ((kuFreeLabels_of_silent ha).trans
           (kuFreeLabels_of_silent (by simp [hr, AttackerRules.kdUnionRule])).symm)
   · -- the construction rule of a destructor: the rule that applies the destructor
     obtain ⟨d, -, rfl⟩ := (AttackerRules.mem_destructorConstructions Sig).mp hdc

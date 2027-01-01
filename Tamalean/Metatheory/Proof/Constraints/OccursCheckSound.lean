@@ -62,14 +62,6 @@ theorem occursInside_of_occursBelow {TSig : GTermSignature} (argwise : TSig.FunS
 
 end GTermPattern
 
-/-- An argument is smaller than the application. -/
-theorem GTerm.sizeOf_lt_of_mem_args {TSig : GTermSignature} {f : TSig.FunSym}
-    {args : List (GTerm TSig)} {a : GTerm TSig} (h : a ∈ args) :
-    sizeOf a < sizeOf (GTerm.func f args) := by
-  have := List.sizeOf_lt_of_mem h
-  rw [GTerm.func.sizeOf_spec]
-  omega
-
 end Tamalean.Spec
 
 namespace Tamalean.Metatheory

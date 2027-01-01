@@ -577,12 +577,15 @@ open Tamalean.Engine.Refutation.TamarinRanking in
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
 it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
 moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
-any goal (class `0`); by default there is none, and the keys are the smart ones. -/
+any goal (class `0`); by default there is none, and the keys are the smart ones.  With
+`delayBreakers := false`, Tamarin's `S` (`--heuristic=S`): no premise counts as a loop breaker, as
+Tamarin marks every premise goal useful there (`unmarkPremiseG`, `ProofMethod.hs:181`). -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
-  let breakers := loopBreakers registry
+    (oracle : Option (GoalOracle Sig) := none) (delayBreakers : Bool := true) : Heuristic Sig :=
+  let breakers := if delayBreakers then loopBreakers registry else []
   let unique := uniqueActions registry
-  { name := "Tamarin's smart ranking"
+  { name := if delayBreakers then "Tamarin's smart ranking"
+      else "Tamarin's smart ranking, loop breakers not delayed"
     acrossTiers := true
     readsSources := true
     readsSourceCases := true
@@ -698,6 +701,11 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) [RegistryCarrier regis
               if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
             [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
 
+/-- **Tamarin's `S`**: its smart ranking with no premise delayed as a loop breaker. -/
+def Heuristic.tamarinS (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
+    Heuristic Sig :=
+  .tamarinSmart registry (delayBreakers := false)
+
 /-- **Tamarin's smart ranking on the model's registry**, for a registry with no heuristic of its
 own: Tamarin's default (`defaultHeuristic`, `lib/theory/src/Theory/Constraint/System.hs:518-524`),
 which it ranks every lemma by unless a heuristic is given (`selectHeuristic`,
@@ -715,7 +723,13 @@ that is the `KU` of an application `f(…)` (`tableGoals`, Tamarin's `KU` goals 
 sources), the cases of the graph source of the criteria's data `D` whose goal it is, the model's
 table; where `D` has none and the carrier is a destructor layer over free constructors, the
 cases of the entry the unfolding computes for it (`unfoldEntry`), as the frontend computes a
-model's table (`source_table`); else none. -/
+model's table (`source_table`); else none.
+
+The tactics apply it in the term they compile for `evalExpr` for every goal: `@[nospecialize]`
+and `@[noinline]` keep the code generator from copying it there, specialized to the model's
+`RegistryEvidence` instance, where it would be compiled again for every goal and interpreted, over
+every goal of the model's table. -/
+@[nospecialize, noinline]
 def Heuristic.withSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (h : Heuristic Sig) : Heuristic Sig :=

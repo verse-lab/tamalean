@@ -534,24 +534,10 @@ leaf. -/
 theorem caseAt_keep (hgoal : g.goal.formulasSortsAndNormalB = true) {c : Constraint Sig}
     (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaSortOrNormal = false)
     (hs : c.isSolved = false := by rfl) :
-    g.renameAt next u c ∈ (leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved := by
-  refine List.mem_filter.mpr
-    ⟨List.mem_map_of_mem (mem_leaf_of_mem_append_goal hgoal hc hf), ?_⟩
-  have hs' : (g.renameAt next u c).isSolved = false := by
-    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
-  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
-  · simp [hs']
-  · exfalso
-    obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    have h1 := List.all_eq_true.mp hgoal d hd
-    have h2 : (g.renameAt next u d).isFormulaSortOrNormal =
-        (g.renameAt next u c).isFormulaSortOrNormal := by
-      rw [hdc]
-    have hren : ∀ c, g.renameAt next u c = c.rename (useSubst u.termOf (goalMetas g.goal)
-        next.term) (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
-    rw [hren, hren, rename_isFormulaSortOrNormal, rename_isFormulaSortOrNormal, h1, hf] at h2
-    cases h2
+    g.renameAt next u c ∈ (g.kept leaf).map (g.renameAt next u) := by
+  refine GraphSource.mem_kept_map _ (mem_leaf_of_mem_append_goal hgoal hc hf) (fun hd => ?_) hs
+  rw [List.all_eq_true.mp hgoal c hd] at hf
+  cases hf
 
 /-- **A positive atom of a leaf or of its goal, renamed, is the case's or the using context's**,
 where the source applies there: an atom the case leaves out is the goal's, renamed, and the using
@@ -559,15 +545,15 @@ context's in its expansion (`renamed_goal_mem_expand`). -/
 theorem caseAt_atom_expand (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig}
     (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
     (hca : g.renameAt next u c = .formula (.atom true a')) :
-    Constraint.formula (.atom true a') ∈ (leaf.map (g.renameAt next u)).filter
-        (fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ∨
+    Constraint.formula (.atom true a') ∈ (g.kept leaf).map (g.renameAt next u) ∨
       Constraint.formula (.atom true a') ∈ ctx.expand := by
   rcases List.mem_append.mp hc with hc | hc
-  · cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
-    · rw [← hca]
-      exact .inl (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin, hca]; rfl⟩)
-    · obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-      exact .inr (renamed_goal_mem_expand registry hgoalAt hd (hdc.trans hca))
+  · by_cases hin : c ∈ g.goal
+    · exact .inr (renamed_goal_mem_expand registry hgoalAt hin hca)
+    · have hs : c.isSolved = false := by
+        cases c <;> first | rfl | simp [GraphSource.renameAt, Constraint.rename] at hca
+      rw [← hca]
+      exact .inl (GraphSource.mem_kept_map _ hc hin hs)
   · exact .inr (renamed_goal_mem_expand registry hgoalAt hc hca)
 
 /-- **A positive atom of a leaf or of its goal that is no ordering, renamed, is the case's or the
@@ -575,16 +561,14 @@ using context's.** -/
 theorem caseAt_atom (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig}
     (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
     (hca : g.renameAt next u c = .formula (.atom true a')) (hlt : ∀ i j, a' ≠ .tLt i j) :
-    Constraint.formula (.atom true a') ∈ ((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx := by
+    Constraint.formula (.atom true a') ∈ ((g.kept leaf).map (g.renameAt next u)) ++ ctx := by
   rcases caseAt_atom_expand registry hgoalAt hc hca with h | h
   · exact List.mem_append_left _ h
   · exact List.mem_append_right _ (mem_of_mem_expand_atom hlt h)
 
 /-- **A solution of a case solves its leaf with its goal behind it, through the renaming.** -/
 theorem caseAt_unifies (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.TermValuation}
-    (hθ : Unifies T θ (((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)) :
+    (hθ : Unifies T θ (((g.kept leaf).map (g.renameAt next u)) ++ ctx)) :
     Unifies T (fun m => (useSubst u.termOf (goalMetas g.goal) next.term m).eval θ)
       (leaf ++ g.goal) :=
   fun a b hm => by
@@ -604,15 +588,13 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registr
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : UnifiedIn T (leaf ++ g.goal) (leaf ++ g.goal)) :
-    UnifiedIn T (((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)
-      ((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) := by
+    UnifiedIn T (((g.kept leaf).map (g.renameAt next u)) ++ ctx)
+      ((g.kept leaf).map (g.renameAt next u)) := by
   set σ := useSubst u.termOf (goalMetas g.goal) next.term
   have hren : ∀ c, g.renameAt next u c = c.rename σ
       (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
   refine ⟨fun s k t l he => ?_, fun s n₁ hn₁ => ?_⟩
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp he).1
+  · obtain ⟨c, hc, hce⟩ := GraphSource.exists_of_mem_kept_map he
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := rename_eq_edge (hren c ▸ hce)
     obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := hleaf.1 s₀ k t₀ l (List.mem_append_left _ hc)
     refine ⟨_, _, F.subst σ, G.subst σ, List.mem_append_left _ (caseAt_keep hgoal hn rfl),
@@ -621,7 +603,7 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registr
     · rw [Node.premise?_rename, hG]; rfl
     · rw [GFactPattern.evalT_subst, GFactPattern.evalT_subst]
       exact hu _ (caseAt_unifies registry hgoalAt hθ)
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hn₁).1
+  · obtain ⟨c, hc, hce⟩ := GraphSource.exists_of_mem_kept_map hn₁
     obtain ⟨s₀, n, rfl, rfl, rfl⟩ := Constraint.rename_eq_node (hren c ▸ hce)
     intro A₁ hA₁
     rw [Node.actions_rename] at hA₁

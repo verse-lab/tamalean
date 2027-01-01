@@ -43,9 +43,8 @@ are its pairs of applications unless the leaf fails a smaller equation, no unsor
 has coefficient `±1`, and the search has no linear move.  Among these: an equation with two atoms
 the path split already (`?0·?0·?2 = ~1` with `?2` sorted fresh and the pair `?2`, `~1` in
 `Memo.atomSplit`), whose case the leaf would still have unless a substitution dropped a
-metavariable that a later move brought back, which a path invariant would have to exclude, as the
-one for the splits at ground heads does (`SearchReachable.splitsHeld_of_fresh`); and one in a
-group whose operation is not binary or whose inverse is not unary (no carrier the frontend
+metavariable that a later move brought back, which a path invariant would have to exclude; and one
+in a group whose operation is not binary or whose inverse is not unary (no carrier the frontend
 builds).  Tamarin unifies such equations
 modulo AC after its variants (`unifyLTerm`, `lib/term/src/Term/Unification.hs:142`, through Maude,
 `unifyViaMaude`, `lib/term/src/Term/Maude/Process.hs:205`), and finds their unifiers there.
@@ -96,7 +95,7 @@ divide.  `?0·?0 = ~1`, where `2` does not divide `1`, and `?0·?1 = <?0, ?1>`. 
   let d := fun v => patCoeff G v l - patCoeff G v r
   us.any fun u => countAtom T G sorted rirrs u &&
     let free := us.filter fun q => !(decide (q = u) || (countAtom T G sorted rirrs q
-      && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs u q)
+      && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs (nameAtom T G sorted rirrs) u q)
     d u % (Int.gcd G.modulus (gcdList (free.map d)) : Int) != 0
 
 /-- **The counting closers refute the equation `l = r` of the context `ctx`** (`groupConflict`,
@@ -797,7 +796,7 @@ theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} [RegistryCarrier r
   simp only [resolvedIn] at h ⊢
   rw [resolveN_func_map _] at h
   simp only [GTerm.func.injEq, true_and] at h
-  exact eq_of_map_eq_self h a ha
+  exact List.eq_of_map_eq_self h a ha
 
 /-- **What an atom of the sides of an equation of the leaf has**, the sides passing the shape
 tests, being open normal forms, and the definitions leaving them alone: it passes the tests, is

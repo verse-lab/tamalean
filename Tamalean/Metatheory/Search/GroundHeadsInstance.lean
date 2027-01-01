@@ -11,8 +11,8 @@ import Tamalean.Metatheory.Theory.NormalizationSpecSound
 /-!
 # The layer with ground equations has what the progress cases read
 
-The progress cases at the heads of ground equations (`GroundProgress.lean`,
-`GroundNormalForms.lean`) read a carrier through `GroundHeads`.  The frontend's carrier for a
+The progress cases at the heads of ground equations (`GroundProgress.lean`) read a carrier
+through `GroundHeads`.  The frontend's carrier for a
 model with ground equations is the layer of its destructor equations `D` and its ground
 equations `G` over a theory `R` (`RTheory.withDestructors R (D.addGround G _)`): free
 constructors for `builtins: signing`, the Diffie–Hellman group for WireGuard.  This file proves
@@ -432,7 +432,7 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
         obtain ⟨j, a, ha, hja, hbare⟩ := hhid r hr
         refine ⟨j, a, ha, hja, hbare, fun θ m hθ => ?_⟩
         have hpc := patConstructorList_iff.mp (hdR.args_constructor r (hmemE r hr)) a ha
-        have hin : m ∈ (a.subst θ).metas := mem_metas_subst_of_mem θ a hja (by simp [hθ])
+        have hin : m ∈ (a.subst θ).metas := Spec.GTermPattern.mem_metas_subst_of_mem θ a hja (by simp [hθ])
         -- the engine reads the instance as it is, or below a head its open normal form, which
         -- keeps `?m`
         unfold normNodeTerm

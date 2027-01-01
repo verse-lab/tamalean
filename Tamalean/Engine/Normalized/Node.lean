@@ -100,4 +100,19 @@ def paramEquations (n₁ n₂ : Node Sig) : List (Sig.GTermPattern × Sig.GTermP
 
 end Node
 
+/-- Two nodes compared, borrowing them. -/
+def Node.beqB (a b : @& Node Sig) : Bool :=
+  GLawfulProtocolRule.beqB a.rule b.rule && termsBeqB a.inst b.inst
+
+theorem Node.beqB_iff (a b : Node Sig) : Node.beqB a b = true ↔ a = b := by
+  cases a; cases b
+  simp only [Node.beqB, Bool.and_eq_true, GLawfulProtocolRule.beqB_iff, termsBeqB_iff,
+    Node.mk.injEq]
+
+def Node.decEqB (a b : @& Node Sig) : Decidable (a = b) :=
+  decidable_of_iff _ (Node.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqNode_eq_decEqB : @instDecidableEqNode = @Node.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
+
 end Tamalean.Engine.Refutation.Checker

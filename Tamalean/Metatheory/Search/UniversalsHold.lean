@@ -62,34 +62,6 @@ open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-! ## The expansion of an expansion -/
-
-/-- No constraint of an expansion is a node. -/
-theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
-    c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-/-- The expansion of an expansion is itself: it has no node. -/
-theorem readCtx_readCtx (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx hc
-
 /-! ## A run of the guards' matcher -/
 
 /-- **A run of the guards' matcher through observations the predicate `S` lists**
@@ -108,61 +80,6 @@ inductive RealRun (S : GActionPattern Sig → TimeMetaId → Prop) :
       matchActionPat G A σ = some σ' →
       RealRun S gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ) σf ρf →
       RealRun S ((G, i) :: gs) σ ρ σf ρf
-
-/-- **A matcher that finds nothing finds nothing at the end of any run**: where `findGuardMatch`
-returns `none`, its continuation returns `none` at the bindings every run through observations of
-the list ends with. -/
-theorem findGuardMatch_eq_none_of_run {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
-    {S : GActionPattern Sig → TimeMetaId → Prop}
-    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf)
-    (h : findGuardMatch obs modE same p gs σ ρ = none) : p σf ρf = none := by
-  induction hr with
-  | nil => simpa [findGuardMatch] using h
-  | @cons G i gs σ σ' σf ρ ρf A s hA hhead hρ hm _ ih =>
-      apply ih
-      obtain ⟨An, hmem⟩ := hS A s hA
-      unfold findGuardMatch at h
-      have h1 := List.findSome?_eq_none_iff.mp h _ hmem
-      simp only [hhead, hρ, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
-        hm, Option.bind_some] at h1
-      split at h1
-      · cases h1
-      · assumption
-
-/-- A run through the observations of one predicate is a run through those of a larger one. -/
-theorem RealRun.mono {S S' : GActionPattern Sig → TimeMetaId → Prop}
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf)
-    (hS : ∀ G ∈ gs.map Prod.fst, ∀ A s, S A s → G.sameHead A = true → S' A s) :
-    RealRun S' gs σ ρ σf ρf := by
-  induction hr with
-  | nil => exact .nil
-  | cons hA hhead hρ hm _ ih =>
-      refine .cons (hS _ List.mem_cons_self _ _ hA hhead) hhead hρ hm
-        (ih fun G hG => hS G (List.mem_cons_of_mem _ hG))
-
-/-- **A run through the context's observations, each matched syntactically, is a run of the
-matcher** (`ModRun`), whatever it matches modulo the theory: the matcher tries the syntactic match
-first. -/
-theorem RealRun.modRun {S : GActionPattern Sig → TimeMetaId → Prop}
-    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same : Bindings Sig → Bindings Sig → Bool}
-    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
-    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
-    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf) :
-    ModRun obs modE same gs σ ρ σf ρf := by
-  induction hr with
-  | nil => exact .nil
-  | cons hA hhead hρ hm _ ih =>
-      obtain ⟨An, hmem⟩ := hS _ _ hA
-      exact .syn hmem hhead hρ hm ih
 
 /-! ## What the saturation reads -/
 
@@ -768,18 +685,6 @@ theorem ctxDefs_sound_of_eqs {registry : GRuleRegistry Sig} [RegistryCarrier reg
 
 /-! ## The residual as the checker writes it -/
 
-/-- The normal form of a formula keeps its nesting. -/
-theorem NNFFormula.nesting_toNormal (T : GTheory Sig) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).nesting = φ.nesting
-  | .tt, _ | .ff, _ | .atom _ _, _ => rfl
-  | .and a b, bound | .or a b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T a,
-        nesting_toNormal T b]
-  | .allM _ x b, bound | .exM _ x b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T b]
-  | .allT _ b, bound | .exT _ b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T b]
-
 /-- The normal form of a formula that is no disjunction is none. -/
 theorem NNFFormula.toNormal_ne_or (T : GTheory Sig) {φ : NNFFormula Sig}
     (h : ∀ a b, φ ≠ .or a b) (bound : List TermMetaId) :
@@ -1300,7 +1205,7 @@ theorem guardedOf_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
     {ψ : NNFFormula Sig} (hψ : Constraint.formula ψ ∈ readCtx X) (hu : isUniversal ψ = true)
     (ha : isAdjacency ψ = false) : ∃ g, guardedOf ψ = some g := by
   have hX : Constraint.formula ψ ∈ X := by
-    rcases formula_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
+    rcases Search.formula_mem_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
     · exact hX
     · simp [isUniversal] at hu
   have hd := (guardedIn_iff.mpr hg) _ hX

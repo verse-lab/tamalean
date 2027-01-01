@@ -166,10 +166,10 @@ theorem mem_edgeUniqueMoves_of_leafFailure {registry : GRuleRegistry Sig} [Regis
   rw [supplyFailure_eq] at h'
   obtain ⟨f, hf', hfe⟩ := Option.map_eq_some_iff.mp h'
   cases hfe
-  rcases orElse_eq_some' hf' with h1 | h2
+  rcases orElse_eq_some hf' with h1 | h2
   · obtain ⟨⟨F', s', pos'⟩, -, he⟩ := Option.map_eq_some_iff.mp h1
     cases he
-  · rcases orElse_eq_some' h2 with h2 | h2
+  · rcases orElse_eq_some h2 with h2 | h2
     · obtain ⟨r, hr, hre⟩ := List.exists_of_findSome?_eq_some h2
       cases r <;> cases hre
       exact hr

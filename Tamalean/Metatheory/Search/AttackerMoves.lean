@@ -26,8 +26,9 @@ no tier offers one (`rankedMoves_eq_nil`), and a goal move that the search accep
 (`searchAccept`: the checker's cases, pruned, with progress, or none left) is a move
 (`acceptedMoves_ne_nil_of_goal`, and lemmas for the chases, the moves for a leaf that is not yet a
 trace, and the moves of the last tier, which takes the moves that the loop backstops deferred:
-`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  `FormulaMoves.lean` proves that the tiers before the chases propose
-such data, and proves the acceptance.
+`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  The walk over the generators
+(`dataChecked_of_mem_rankedMoves`, `MoveWalk.lean`) proves the data, `FormulaMoves.lean` the
+acceptance.
 
 **A case progresses** when it adds a constraint at a slot from the supply on, which a supply that
 bounds the context is above (`progresses_of_fresh`): the solution of an open position adds its
@@ -75,290 +76,45 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace AttackerMoves
 
-open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (progresses_case progresses_filter)
 
-/-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
-`none = some r` is absurd, and `some r' = some r` names a reduction other than an instance, which
-supplies no data. -/
-macro "dco_cases " h:ident : tactic =>
-  `(tactic| (repeat' (first
-    | (cases $h:ident; done)
-    | (cases $h:ident; ((repeat' split) <;> rfl))
-    | (obtain ⟨-, $h:ident⟩ := $h:ident)
-    | (simp only [Option.ite_none_right_eq_some, Option.ite_none_left_eq_some] at $h:ident)
-    | ((try dsimp only at $h:ident); split at $h:ident))))
+/-- **The bound on a split is no bound at a table with no case that may keep the application**
+(`splitBounded`, `Variant.mayKeep`). -/
+theorem splitBounded_of_table {T : GTheory Sig} {f : Sig.FunSym} {as : List Sig.GTermPattern}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f as.length = some V)
+    (hk : ∀ c ∈ V.cases, c.mayKeep = false) (atoms : List TermMetaId) :
+    splitBounded T atoms (.func f as) = true := by
+  have hany : V.cases.any (·.mayKeep) = false := List.any_eq_false.mpr fun c hc => by
+    simp [hk c hc]
+  simp [splitBounded, hV, hany]
 
-/-! ## The data of the moves the generators propose
+/-- **Over a carrier whose tables have no case that may keep the application, every split is
+within the bound** (`splitBounded`). -/
+theorem splitBounded_of_noKeep {T : GTheory Sig}
+    (hk : ∀ V ∈ T.variants, ∀ c ∈ V.cases, c.mayKeep = false) (atoms : List TermMetaId)
+    (t : Sig.GTermPattern) : splitBounded T atoms t = true := by
+  match t with
+  | .func f as =>
+      cases hV : variantsOf T f as.length with
+      | none => simp [splitBounded, hV]
+      | some V =>
+          exact splitBounded_of_table hV (hk V (List.mem_of_find?_eq_some hV)) atoms
+  | .metaVar _ | .fresh _ | .const _ => rfl
 
-Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
-
-theorem dck_of_nameTermMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : nameTermMove? registry ctx next = some m) :
-    m.1.dataChecked = true := by
-  unfold nameTermMove? at h
-  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
-  have hd := (List.mem_filter.mp hr).2
-  cases r <;> simp only at h <;> try cases h
-  all_goals
-    split at h
-    · split at h
-      · cases h
-      · cases h
-        exact hd
-    · cases h
-
-theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry ctx next = some m) : m.1.dataChecked = true := by
-  unfold evaluationMove? at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
-      ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → b.1.dataChecked = true) →
-      ∀ b, rs.foldl (fun best r =>
-        match prunedCases registry next ctx r with
-        | some cases =>
-            match best with
-            | some (_, least) => if cases.length < least.length then some (r, cases) else best
-            | none => some (r, cases)
-        | none => best) best = some b → b.1.dataChecked = true := by
-    intro rs
-    induction rs with
-    | nil => exact fun _ best hb => hb
-    | cons r rs ih =>
-        intro hrs best hb
-        refine ih (fun r' hr' => hrs r' (List.mem_cons_of_mem _ hr')) _ fun b hb' => ?_
-        have hr := hrs r List.mem_cons_self
-        dsimp only at hb'
-        split at hb'
-        · split at hb'
-          · split at hb'
-            · cases hb'; exact hr
-            · exact hb b hb'
-          · cases hb'; exact hr
-        · exact hb b hb'
-  refine key _ (fun r hr => ?_) none (fun _ h => by cases h) m h
-  unfold evaluationMoves at hr
-  dsimp only at hr
-  split at hr
-  · cases hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        simp only [Option.ite_none_right_eq_some] at h
-        obtain ⟨-, h⟩ := h
-        cases h
-        rfl) hr
-    · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
-
-theorem dck_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ variantEquationMoves registry ctx memo) :
-    r.dataChecked = true := by
-  unfold variantEquationMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  rcases List.mem_append.mp h with h | h
-  · rcases List.mem_append.mp h with h | h
-    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-    · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-      rcases List.mem_append.mp h with h | h <;>
-        (obtain ⟨hc, h⟩ := List.mem_ite_nil_right.mp h
-         rw [List.mem_singleton.mp h]
-         simp only [Bool.and_eq_true] at hc
-         exact hc.2)
-  · -- the splits where a closer stops inside a constraint
-    obtain ⟨t, -, h⟩ := List.mem_filterMap.mp h
-    split at h
-    · split at h
-      · rename_i hc
-        cases h
-        simp only [Bool.and_eq_true] at hc
-        exact hc.2
-      · cases h
-    · cases h
-
-theorem dck_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
-    r.dataChecked = true := by
-  unfold splitAtomsMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-
-theorem dck_of_mem_splitEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataChecked = true := by
-  unfold splitEqMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-
-theorem dck_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ falsumMoves ctx) : r.dataChecked = true := by
-  unfold falsumMoves at h
-  split at h
-  · rw [List.mem_singleton.mp h]; rfl
-  · cases h
-
-theorem dck_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {backstops : Bool}
-    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
-    r.dataChecked = true := by
-  unfold chainMoves at h
-  exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
-  rw [formulaMoves_eq] at h
-  refine dck_of_mem_filterMap (fun φ r h => ?_) h
-  have ho := Option.join_eq_some_iff.mp h
-  unfold formulaMove? at ho
-  dsimp only at ho
-  dco_cases ho
-
-theorem dck_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
-    {ctx : Ctx Sig} {kdF : Sig.GTermPattern → Bool}
-    {tab : Sig.GTermPattern → TimeMetaId → Bool} {r : Reduction Sig}
-    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataChecked = true := by
-  unfold actionOriginMoves at h
-  dsimp only at h
-  have ho : ∀ A s r, originMove? settled ctx A s (.solveAction s A) kdF tab =
-      some r → r.dataChecked = true := by
-    intro A s r h
-    unfold originMove? at h
-    dco_cases h
-  rcases List.mem_append.mp h with h | h
-  · exact dck_of_mem_filterMap (fun _ _ h => ho _ _ _ h) h
-  · exact dck_of_mem_filterMap (fun _ _ h => by
-      split at h
-      · cases h
-      · exact ho _ _ _ h) h
-
-/-- What `kuDiscipline` places in its three classes is among the moves it is given. -/
-theorem mem_of_mem_kuDiscipline {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {moves : List (Reduction Sig)} {r : Reduction Sig}
-    (h : r ∈ (kuDiscipline registry ctx moves).1 ∨
-      r ∈ (kuDiscipline registry ctx moves).2.1 ∨
-      r ∈ (kuDiscipline registry ctx moves).2.2) : r ∈ moves := by
-  unfold kuDiscipline at h
-  dsimp only at h
-  split at h
-  · simpa using h
-  · simp only [List.partition_eq_filter_filter, List.mem_filter] at h
-    rcases h with h | h | h <;> first | exact h.1.1 | exact h.1.1.1
-
-theorem dck_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : r.dataChecked = true := by
-  unfold premiseMove at h
-  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
-  rfl
-
-theorem dck_of_mem_producerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
-    r.dataChecked = true := by
-  rw [producerMoves_eq] at h
-  dsimp only at h
-  obtain ⟨_, -, hr⟩ := List.mem_filterMap.mp h
-  exact dck_premiseMove hr
-
-/-- What a partition puts in either part is in the list. -/
-theorem mem_of_partition {α : Type} {p : α → Bool} {l a b : List α} {x : α}
-    (h : l.partition p = (a, b)) (hx : x ∈ a ∨ x ∈ b) : x ∈ l := by
-  rw [List.partition_eq_filter_filter, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  rcases hx with hx | hx <;> exact (List.mem_filter.mp hx).1
-
-theorem dck_of_mem_chaseMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry D ctx memo next) : r.dataChecked = true := by
-  unfold chaseMoves at h
-  generalize hkd : kuDiscipline registry ctx _ = kd at h
-  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize hfe : List.partition _ (formulaMoves registry.theory ctx memo) = fe at h
-  obtain ⟨late, early⟩ := fe
-  dsimp only at h
-  generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
-  obtain ⟨derivedMoves, goalMoves⟩ := dg
-  dsimp only at h
-  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataChecked = true :=
-    fun _ hx => dck_of_mem_formulaMoves (mem_of_partition hfe hx)
-  have hk : ∀ x, x ∈ origins ∨ x ∈ freshKU ∨ x ∈ kuOrigins →
-      x.dataChecked = true :=
-    fun _ hx => dck_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
-  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataChecked = true := by
-    intro x hx
-    have hx := mem_of_partition hdg hx
-    simp only [List.mem_append] at hx
-    rcases hx with (hx | hx) | hx
-    · exact hk x (.inl hx)
-    · exact hk x (.inr (.inl hx))
-    · exact dck_of_mem_producerMoves hx
-  simp only [List.mem_append] at h
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · exact dck_of_mem_falsumMoves h
-  · exact dck_of_mem_chainMoves h
-  · exact hf r (.inr h)
-  · exact hm r (.inr h)
-  · exact hk r (.inr (.inr h))
-  · exact hm r (.inl h)
-  · exact hf r (.inl h)
-
-theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
-    r.dataChecked = true := by
-  unfold completionMoves at h
-  simp only [List.mem_append] at h
-  rcases h with (((h | h) | h) | h) | h
-  · unfold resolvedEquationMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold notBeforeMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold stepActionMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold producerAtMoves at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals cases h
-        rfl) h
-  · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
-    rfl
-
-/-- The split before a `KU` is chased splits a term on its variants where it stands
-(`variants t t`), a term it tests (`Reduction.dataChecked`). -/
-theorem dck_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
-    (h : kuSplit? registry D ctx memo t = some r) :
-    r.dataChecked = true := by
-  unfold kuSplit? at h
-  dsimp only at h
-  repeat' split at h
-  all_goals cases h
-  rename_i hc
-  simp only [Bool.or_eq_true, not_or, Bool.not_eq_true'] at hc
-  simpa using hc.2
+/-- **Over a carrier whose tables have no case that may keep the application, no pattern is out of
+order** (`outOfOrder`). -/
+theorem outOfOrder_of_noKeep {T : GTheory Sig}
+    (hk : ∀ V ∈ T.variants, ∀ c ∈ V.cases, c.mayKeep = false) (irrs : List Sig.GTermPattern)
+    (t : Sig.GTermPattern) : outOfOrder T irrs t = false := by
+  match t with
+  | .func f as =>
+      cases hV : variantsOf T f as.length with
+      | none => simp [outOfOrder, hV]
+      | some V =>
+          have hany : V.cases.any (·.mayKeep) = false := List.any_eq_false.mpr fun c hc => by
+            simp [hk V (List.mem_of_find?_eq_some hV) c hc]
+          simp [outOfOrder, hV, hany]
+  | .metaVar _ | .fresh _ | .const _ => rfl
 
 /-- **No `KU` is split before its chase over a carrier without a table of variants**
 (`kuSplit?`): the split reads the table. -/
@@ -369,216 +125,11 @@ theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registr
   unfold kuSplit?
   simp [hv]
 
-/-- **The move for a logged `KU` that no source solves is its origin** (`rawLoggedKUMove?`). -/
-theorem eq_of_rawLoggedKUMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
-    (h : rawLoggedKUMove? registry D ctx t s = some r) : r = .solveAction s (.KU t) := by
-  unfold rawLoggedKUMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  · split at h
-    · cases h
-    · cases h; rfl
-
-/-- **A move of `rawAttackerMoves` for a logged `KU`** has a property that every origin and every
-split on variants of a logged `KU` has. -/
-theorem of_mem_rawLogged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {P : Reduction Sig → Prop} (hsa : ∀ s A, P (.solveAction s A))
-    (hks : ∀ t s r, (t, s) ∈ loggedKUGoals ctx (readCtx ctx) →
-      kuSplit? registry D ctx memo t = some r → P r) {c : Prop} [Decidable c]
-    {r : Reduction Sig}
-    (h : r ∈ (if c then [] else (loggedKUGoals ctx (readCtx ctx)).filterMap fun (t, s) =>
-      (rawLoggedKUMove? registry D ctx t s).map fun r =>
-        (kuSplit? registry D ctx memo t).getD r)) : P r := by
-  split at h
-  · cases h
-  · obtain ⟨⟨t, s⟩, hts, h⟩ := List.mem_filterMap.mp h
-    obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
-    cases hk : kuSplit? registry D ctx memo t with
-    | some r₀ => rw [Option.getD_some]; exact hks _ _ _ hts hk
-    | none => rw [Option.getD_none, eq_of_rawLoggedKUMove? hr']; exact hsa _ _
-
-theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {bounded backstops : Bool}
-    {r : Reduction Sig} (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
-    r.dataChecked = true := by
-  unfold rawAttackerMoves at h
-  rcases List.mem_append.mp h with h | h
-  swap
-  · exact of_mem_rawLogged (fun _ _ => rfl) (fun _ _ _ _ hk => dck_of_kuSplit? hk) h
-  refine dck_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
-  have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
-      r.dataChecked = true := by
-    intro F s r h
-    unfold rawAttackerMove? at h
-    dsimp only at h
-    split at h
-    · split at h
-      · cases h
-      · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
-    · split at h
-      · cases h
-      · split at h
-        · cases h
-        · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
-    · cases h
-  dsimp only at h
-  simp only [Option.ite_none_left_eq_some] at h
-  obtain ⟨-, -, h⟩ := h
-  cases hr : rawAttackerMove? registry D ctx F s with
-  | none => rw [hr] at h; cases F <;> cases h
-  | some r' =>
-      rw [hr] at h
-      cases F with
-      | KU t =>
-          dsimp only at h
-          cases hk : kuSplit? registry D ctx memo t with
-          | some r₀ => rw [hk] at h; cases h; exact dck_of_kuSplit? hk
-          | none =>
-              rw [hk] at h
-              dsimp only at h
-              split at h
-              · cases h
-              · cases h; exact hraw _ _ _ hr
-      | _ => cases h; exact hraw _ _ _ hr
-
-/-- **A move for a premise position that no edge ends at** (`supplyMoves`) is the solution of a
-premise position. -/
-theorem mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves ctx) : ∃ s l, r = .solvePremise s l := by
-  unfold supplyMoves at h
-  obtain ⟨g, -, hg⟩ := List.mem_filterMap.mp h
-  cases g with
-  | unsupplied F s l =>
-      simp only [Option.some.injEq] at hg
-      exact ⟨s, l, hg.symm⟩
-  | _ => simp at hg
-
-/-- **A move for an observed action that the steps do not account for** (`actionMoves`) is its
-origin at its slot. -/
-theorem mem_actionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ actionMoves registry D ctx) : ∃ s A, r = .solveAction s A := by
-  unfold actionMoves at h
-  obtain ⟨g, -, hg⟩ := List.mem_filterMap.mp h
-  cases g with
-  | foreignAction A s =>
-      dsimp only at hg
-      split at hg
-      · cases hg; exact ⟨s, A, rfl⟩
-      · cases hg
-  | _ => cases hg
-
-/-- **A move of `positionMoves`** is the solution of a premise position of a node at its slot with
-the fact. -/
-theorem mem_positionMoves {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    {r : Reduction Sig} (h : r ∈ positionMoves ctx F s) :
-    ∃ l, (s, l, F) ∈ nodePremisePositions ctx ∧ r = .solvePremise s l := by
-  unfold positionMoves at h
-  obtain ⟨⟨t, l, P⟩, hm, hr⟩ := List.mem_filterMap.mp h
-  dsimp only at hr
-  by_cases hc : (t == s && P == F) = true
-  · simp only [hc, ↓reduceIte, Option.some.injEq] at hr
-    simp only [Bool.and_eq_true, beq_iff_eq] at hc
-    obtain ⟨rfl, rfl⟩ := hc
-    exact ⟨l, hm, hr.symm⟩
-  · simp only [Bool.not_eq_true] at hc
-    simp [hc] at hr
-
 /-- **The solution of a premise position of a node is a move of `positionMoves`.** -/
 theorem mem_positionMoves_of_mem {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} {l : Nat}
     (h : (s, l, F) ∈ nodePremisePositions ctx) : .solvePremise s l ∈ positionMoves ctx F s := by
   unfold positionMoves
   exact List.mem_filterMap.mpr ⟨_, h, by simp⟩
-
-/-- **A move for a `KU` that nothing explains** (`explainKUMoves`) is the origin of an action: of
-the logging of the `KU`, or of a logged `KU` or `K`; or the solution of a premise position at its
-slot. -/
-theorem mem_explainKUMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx rc : Ctx Sig}
-    {t : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
-    (h : r ∈ explainKUMoves registry ctx rc t s) :
-    (∃ s' A, r = .solveAction s' A) ∨ ∃ l, r = .solvePremise s l := by
-  unfold explainKUMoves at h
-  simp only [List.mem_append] at h
-  rcases h with (h | h) | h
-  · split at h
-    · rcases List.mem_append.mp h with h | h
-      · split at h
-        · exact .inl ⟨_, _, List.mem_singleton.mp h⟩
-        · cases h
-      · obtain ⟨l, -, rfl⟩ := mem_positionMoves h
-        exact .inr ⟨l, rfl⟩
-    · cases h
-  · split at h
-    · obtain ⟨l, -, rfl⟩ := mem_positionMoves h
-      exact .inr ⟨l, rfl⟩
-    · cases h
-  · split at h
-    · cases h
-    · rcases List.mem_append.mp h with h | h
-      · split at h
-        · exact .inl ⟨_, _, List.mem_singleton.mp h⟩
-        · cases h
-      · split at h
-        · exact .inl ⟨_, _, List.mem_singleton.mp h⟩
-        · cases h
-
-/-- **A move for a `KD` that nothing explains** (`explainKDMoves`) is the solution of a premise
-position of the step at its slot. -/
-theorem mem_explainKDMoves {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
-    {need : SolvedForm.Need} {r : Reduction Sig} (h : r ∈ explainKDMoves ctx t s need) :
-    ∃ l, r = .solvePremise s l := by
-  have hkp : ∀ x ∈ kdPositionMoves ctx t s ++ positionMoves ctx (.KD t) s,
-      ∃ l, x = .solvePremise s l := by
-    intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · unfold kdPositionMoves at hx
-      split at hx
-      · exact ⟨_, List.mem_singleton.mp hx⟩
-      · cases hx
-    · obtain ⟨l, -, rfl⟩ := mem_positionMoves hx
-      exact ⟨l, rfl⟩
-  have hc : r ∈ (if ctx.hasPremise (.KD t) s then
-      kdPositionMoves ctx t s ++ positionMoves ctx (.KD t) s else []) →
-      ∃ l, r = .solvePremise s l := fun h => by
-    split at h
-    · exact hkp r h
-    · cases h
-  unfold explainKDMoves at h
-  dsimp only at h
-  split at h
-  · rcases List.mem_cons.mp h with h | h
-    · exact ⟨_, h⟩
-    · exact hc h
-  · exact hc h
-
-/-- **A move for an attacker fact that nothing explains** (`explainMoves`) is the solution of a
-premise position, or the origin of an action. -/
-theorem mem_explainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ explainMoves registry D ctx) :
-    (∃ s l, r = .solvePremise s l) ∨ ∃ s A, r = .solveAction s A := by
-  unfold explainMoves at h
-  dsimp only at h
-  obtain ⟨g, -, hg⟩ := List.mem_flatMap.mp h
-  split at hg
-  · rcases mem_explainKUMoves hg with ⟨_, _, rfl⟩ | ⟨_, rfl⟩
-    · exact .inr ⟨_, _, rfl⟩
-    · exact .inl ⟨_, _, rfl⟩
-  · obtain ⟨l, rfl⟩ := mem_explainKDMoves hg
-    exact .inl ⟨_, _, rfl⟩
-  · cases hg
-
-theorem dck_of_mem_explainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ explainMoves registry D ctx) : r.dataChecked = true := by
-  rcases mem_explainMoves h with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl
 
 /-- **A move that records where a message variable comes from** (`provenanceMoves`) is the
 solution of a premise position of a node. -/
@@ -595,74 +146,13 @@ theorem mem_provenanceMoves {registry : GRuleRegistry Sig} [RegistryCarrier regi
   cases hrr
   exact ⟨s, l, P, hp, rfl⟩
 
-theorem dck_of_mem_provenanceMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ provenanceMoves registry D ctx) :
-    r.dataChecked = true := by
-  obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves h
-  rfl
-
-theorem dck_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves ctx) : r.dataChecked = true := by
-  obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
-  rfl
-
-/-- A move of a list the acceptance keeps is of the list. -/
-theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rs.filterMap (searchAccept registry D next ctx)) : m.1 ∈ rs := by
-  obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
-  rw [searchAccept_fst hm]
-  exact hr
-
-/-- **Every move of the later tiers supplies data that pass the search's tests**
-(`laterTierMoves`): each generator proposes only such moves. -/
-theorem dck_of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ laterTierMoves registry D ctx memo next) : r.dataChecked = true :=
-  of_mem_laterTierMoves (fun _ hr => dck_of_mem_variantEquationMoves hr)
-    (fun _ hr => dck_of_mem_completionMoves hr) (fun _ _ _ hr => dck_of_mem_rawAttackerMoves hr)
-    (fun _ _ _ hr => dck_of_mem_producerMoves hr) (fun _ hr => dck_of_mem_chainMoves hr)
-    (fun _ hr => dck_of_mem_supplyMoves hr)
-    (fun _ hr => by obtain ⟨_, _, rfl⟩ := mem_actionMoves hr; rfl)
-    (fun _ hr => dck_of_mem_explainMoves hr) (fun _ hr => dck_of_mem_provenanceMoves hr) h
-
-/-- **Every move `rankedMoves` offers supplies data that pass the search's tests**
-(`Reduction.dataChecked`: no destructor, every application at its arity): each generator proposes
-only such moves. -/
-theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataChecked = true := by
-  unfold rankedMoves at h
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
-    exact of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
-      (fun _ hm => dck_of_substitutionMove? hm) (fun _ hm => dck_of_groupSolveMove? hm)
-      (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
-      (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
-      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr) hm'
-  · refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_
-      (fun _ hm => dck_of_nameTermMove? hm) (fun _ hm => dck_of_evaluationMove? hm)
-      (fun _ _ hr _ => dck_of_saturationStep? hr) h
-    intro r m hm hr
-    rw [searchAccept_fst hm]
-    rcases hr with hr | hr | hr | hr
-    · exact dck_of_mem_splitAtomsMoves hr
-    · exact dck_of_mem_splitEqMoves hr
-    · exact dck_of_mem_chaseMoves hr
-    · exact dck_of_mem_laterTierMoves hr
-
-/-- **The search's moves are `rankedMoves`'**: `acceptedMoves` keeps every one of them. -/
+/-- **The search's moves are `rankedMoves`'**: `acceptedMoves` keeps every one of them
+(`dataChecked_of_mem_rankedMoves`). -/
 theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} :
     acceptedMoves registry D ctx memo next = rankedMoves registry D ctx memo next :=
-  List.filter_eq_self.mpr fun _ h => dck_of_mem_rankedMoves h
+  List.filter_eq_self.mpr fun _ h => dataChecked_of_mem_rankedMoves h
 
 /-! ## The tiers of `rankedMoves` -/
 
@@ -876,26 +366,6 @@ theorem accept_of_progress {registry : GRuleRegistry Sig} [RegistryCarrier regis
 /-! ## The failure of the condition on attacker facts -/
 
 open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
-theorem firstOf_eq_some' {α : Type} :
-    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a →
-      ∃ t ∈ ts, t () = some a
-  | [], _, h => by simp [firstOf] at h
-  | t :: ts, a, h => by
-      simp only [firstOf] at h
-      split at h
-      · rename_i b hb
-        cases h
-        exact ⟨t, List.mem_cons_self, hb⟩
-      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some' h
-        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
-
-theorem orElse_eq_some' {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
-    (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
-  cases o with
-  | none => exact .inr h
-  | some b => exact .inl h
-
-open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A failure of the condition on attacker facts is the condition's own**: every other
 condition of the check fails with a failure of another kind. -/
 theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -906,7 +376,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [Registr
     explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
       ctx (cert.withNodes ctx) = some (.goal (.attacker f)) := by
   unfold firstFailure at h
-  obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
@@ -932,7 +402,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [Registr
   · exact htv
   · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some' htv
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
     · rw [pairingFailure_eq] at htv'
@@ -979,7 +449,7 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} [RegistryCarrie
   dsimp only at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
-  rcases orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | chain s' k' t' l' =>
@@ -1181,28 +651,11 @@ theorem graphPremiseCases?_progress {registry : GRuleRegistry Sig} [RegistryCarr
     simp only [useSlots, Nat.not_lt.mpr hle, ↓reduceIte]
     omega
   refine progresses_of_fresh hb (k := g.renameAt next u (.node s m))
-    (List.mem_filter.mpr ⟨List.mem_map_of_mem hm, ?_⟩)
+    (GraphSource.mem_kept_map _ hm (fun hd => ?_) rfl)
     (d := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
     (by simp [GraphSource.renameAt, Constraint.rename, Constraint.timeMetas]) hslot
-  -- no constraint of the goal is renamed to it: the goal's slots go below the supply
-  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s m))
-  · rfl
-  · exfalso
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    have hde' : d.rename (useSubst u.termOf (goalMetas g.goal) next.term)
-        (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) =
-        .node (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
-          (Node.ofSubst m.rule fun x => (m.σ x).subst
-            (useSubst u.termOf (goalMetas g.goal) next.term)) := hde
-    obtain ⟨s₁, n₁, rfl, hs₁, -⟩ := Constraint.rename_eq_node hde'
-    have hlt : s₁.val < ctxSlotCeil g.goal :=
-      slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])
-    have hu' := hbelow.2 s₁.val hlt
-    have hs₂ : useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s₁ = u.slotOf s₁ := by
-      simp [useSlots, hlt]
-    rw [hs₂] at hs₁
-    rw [hs₁] at hu'
-    exact absurd hu' (Nat.not_lt.mpr hslot)
+  -- the node is none of the goal's: its slot is not below the goal's ceiling
+  exact absurd (slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])) (Nat.not_lt.mpr hle)
 
 /-- **The search accepts a solution of a premise the plain checker gives cases of**, from a supply
 that bounds the context: those of a premise source, where one applies, which progress
@@ -1353,33 +806,6 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
       · exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_chainMoves
           (chainStep_mem_chainMoves hopen hout (by simp [hwait]) (fun _ => hdepth))) hm
 
-/-! ## The expansion of an expansion -/
-
-theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
-    (hc : c ∈ readCtx ctx) : c.isNode = false := by
-  simp only [readCtx, Ctx.expand] at hc
-  split at hc
-  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
-    cases d with
-    | node s n => simp [Constraint.expandOne] at hd
-    | edge s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | chain s k t l =>
-        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
-        rcases hd with rfl | rfl <;> rfl
-    | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
-        rw [List.mem_singleton.mp hd]; rfl
-  · rename_i hn
-    cases hcn : c.isNode
-    · rfl
-    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
-
-/-- The expansion of an expansion is itself. -/
-theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
-  Ctx.expand_eq_self fun _ hc => isNode_eq_false_of_mem_readCtx hc
-
 /-! ## The chase of a fact is accepted -/
 
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
@@ -1423,7 +849,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig} [RegistryCarrier regi
           (by simp [Constraint.timeMetas]) (Nat.le_refl _)
 
 /-- **At a leaf the leaf test leaves open, the nodes at one slot are of one rule**: two rules at
-one slot close the leaf (`checkCloser`). -/
+one slot close the leaf (`checkCloserF`). -/
 theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
     (h : leafCloses registry ctx = false) {n n' : Node Sig} {s : TimeMetaId}
@@ -1493,7 +919,7 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCa
     supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx =
       some (.goal (.premise f)) := by
   unfold firstFailure at h
-  obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
@@ -1519,7 +945,7 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCa
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some' htv
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
     · rw [pairingFailure_eq] at htv'
@@ -1554,11 +980,11 @@ theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig} [RegistryC
       rw [supplyFailure_eq] at h'
       obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h'
       cases hfe
-      rcases orElse_eq_some' hf with h1 | h2
+      rcases orElse_eq_some hf with h1 | h2
       · obtain ⟨⟨F', s', pos'⟩, hx, he⟩ := Option.map_eq_some_iff.mp h1
         cases he
         exact hx
-      · rcases orElse_eq_some' h2 with h2 | h2
+      · rcases orElse_eq_some h2 with h2 | h2
         · obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h2
           cases r <;> cases hr
         · dsimp only at h2
@@ -1677,7 +1103,7 @@ theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig} [RegistryCarrier reg
   dsimp only at he
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
   cases hfe
-  rcases orElse_eq_some' hf with h1 | h2
+  rcases orElse_eq_some hf with h1 | h2
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
     | node s' n =>

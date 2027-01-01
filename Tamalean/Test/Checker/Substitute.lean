@@ -75,9 +75,9 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
-private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private def multP (a b : Pat) : Pat := .func .mult [a, b]
-private def pairP (a b : Pat) : Pat := .func .pair [a, b]
+private def expP (b e : Pat) : Pat := .func Fun.exp [b, e]
+private def multP (a b : Pat) : Pat := .func Fun.mult [a, b]
+private def pairP (a b : Pat) : Pat := .func Fun.pair [a, b]
 private def msg (t : Pat) : GFactPattern S := .ProtoFact .Msg [t]
 private def got (t : Pat) : GActionPattern S := .ProtoAction .Got [t]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
@@ -381,9 +381,10 @@ private def deniedPlan : LeafPlan S :=
 closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
-  checkLeafPlan_sound_all registry hv deniedPlan denied
+  checkTree_sound registry RedundancyCriteria.none [] (extendsOn_nil registry fun _ => True) hv
+    trivial trivial (.ofPlan deniedPlan) deniedPlan _ denied
     [.formula (.atom false (.action (got (expP g (mv 1))) ⟨0⟩)) :: substituted]
-    (by decide +kernel) (by
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ (by
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
@@ -395,35 +396,25 @@ abbrev gotKey : TraceFormula S :=
   tamarinFormula All X #i. Got(X) @ #i ==> Ex x #j. Sent(x) @ #j & X = exp("g", x)
 
 /-! **Step by step.**  After the premise `Msg(?0)` is solved the context has the definition
-`'g'^?3 = ?0`, and the applicable step is its substitution, which bare `chase` takes; the kernel
-re-derives it (`checkReductionR_step`).  It replaces `?0` under the binders of the negated goal
-too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`, whose instance at the `Send` step then closes the
-goal. -/
+`'g'^?3 = ?0`, which the step's simplification substitutes; the kernel checks it with the step.  It
+replaces `?0` under the binders of the negated goal too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`,
+whose instance at the `Send` step then closes the goal.  The trace names both. -/
 
 /--
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — substitute exp($g, ?3) for ?0, which the context defines so
+trace: [tamalean.step] origin Got: the step that emitted Got(?0)
 ---
-info: Applicable steps:
-  [apply] chase -- substitute exp($g, ?3) for ?0, which the context defines so
----
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
----
-info: Applicable steps:
-  [apply] chase -- instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
+trace: [tamalean.step] chase Msg: case-split the sources of Msg(?0), then:
+    substitute exp($g, ?3) for ?0, which the context defines so
+    instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry gotKey := by
+set_option trace.tamalean.step true in
+example : TraceFormula.Holds registry gotKey := by
   refute_enter
   origin Got
   chase Msg
-  steps?
-  chase
-  steps?
-  chase
 
-example : ModuloTheory.Holds registry gotKey := by
+example : TraceFormula.Holds registry gotKey := by
   certify
 
 end Proofs
@@ -437,7 +428,8 @@ from the plan it hands the kernel where the steps below them check on the contex
 `exp(exp($g, ~x), ~y)`, which the substitution writes in normal form, `exp($g, mult(~x, ~y))`
 (`Constraint.substituteNormal`), as the checker reads the nodes' facts.  The search reads the
 model's graph sources, its table refined by `types`, whose cases are stored in normal form: with
-substitution `certify` proves the lemma by a plan of 142 nodes, with no `rewriteObserved` step
+substitution `certify` proves the lemma by a plan of 142 nodes as the search settles it (156 as
+the read trace slices it, `tamalean.settle "slice"`, the default), with no `rewriteObserved` step
 (the census); without it, the search runs out of fuel at the default fuel 26, restating the key's
 definition along the `Secret` action of its step, in the spelling the rule wrote, again and
 again. -/
@@ -449,20 +441,20 @@ open Tamalean.Test.Reuse.Lemmas Tamalean.Test.Frontend
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 142 nodes, 53 leaves, all by a reflected closer: clashEquation ×3, groupConflict ×10, freshTwiceClash ×27, forbidden pattern 9 ×8, cyclicOrder ×2, timeGuardClash ×3, 2 eager splits, 1 merges, checked over non-redundant traces
+info: certify: plan of 156 nodes, 53 leaves, all by a reflected closer: clashEquation ×3, groupConflict ×10, freshTwiceClash ×27, forbidden pattern 9 ×8, cyclicOrder ×2, timeGuardClash ×3, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 26, solveAction 18, splitEq 16, solveFor 8, freshUnique 4, nodeEq 3, consumerCollide 2, decomposeFormula 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2, variants 2, kuUnique 1, openExistsAction 1; 10 substitute steps right after a source case or table entry; 28 nodes below a fresh name's source, 9 of them below a freshUnique at its case
+info: certify: census: substituteSlot 120, substitute 118, freshUnique 50, solveAction 18, nodeEq 16, splitEq 16, edgeUnique 13, kuUnique 9, solveFor 8, consumerCollide 4, kdBeforeKu 4, variants 4, splitAtoms 3, decomposeFormula 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 42 substitute steps right after a source case or table entry; 31 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
 set_option tamalean.certifySubstitution false in
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#54, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #63` — case-split the sources of Out(?57)
 -/
 #guard_msgs (substring := true) in
-example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
 end EndToEnd

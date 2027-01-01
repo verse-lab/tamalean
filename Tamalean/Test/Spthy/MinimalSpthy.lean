@@ -33,17 +33,17 @@ open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## The model -/
 
-/-- The signature: the builtins' symbols, then implicit pairing's. -/
+/-- The signature: implicit pairing's symbols, then the builtins'. -/
 example : protocolSig.funSymbols.map protocolSig.funName =
-    ["senc", "sdec", "h", "pair", "fst", "snd"] := rfl
+    ["pair", "fst", "snd", "senc", "sdec", "h"] := by decide +kernel
 
-/-- The registry: the attacker (construction for `senc`, `h`, `pair`; deconstruction for
-`sdec`, `fst`, `snd`), then the file's eight rules in file order. -/
+/-- The registry: the attacker (construction for `pair`, `senc`, `h`; deconstruction for
+`fst`, `snd`, `sdec`), then the file's eight rules in file order. -/
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
-     "ku_senc", "ku_h", "ku_pair", "kd_sdec", "kd_fst", "kd_snd",
+     "ku_pair", "ku_senc", "ku_h", "kd_fst", "kd_snd", "kd_sdec",
      "Register_psk", "Reveal_psk", "Init_A", "Init_B", "I_1_send", "R_1_receive", "B_2_send",
-     "A_2_receive"] := rfl
+     "A_2_receive"] := by decide +kernel
 
 /-- The facts, with their arities and persistence. -/
 example : [Fact.Psk, .Setup_I, .Setup_R, .St_I_1, .St_R_1, .St_R_2, .St_I_2].map
@@ -73,17 +73,17 @@ example : I_1_sendRule =
       premises := [.ProtoFact .Setup_I [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩],
         .Fr (.metaVar ⟨4⟩)]
       actions := [.ProtoAction .Running [.const "R", .const "I",
-          .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
+          .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
         .ProtoAction .Fresh [.metaVar ⟨4⟩]]
       conclusions := [.ProtoFact .St_I_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩,
           .metaVar ⟨3⟩, .metaVar ⟨4⟩],
-        .Out (.func .senc [.func .pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])]
+        .Out (.func Fun.senc [.func Fun.pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])]
       sideConditions := [.isFresh (.metaVar ⟨1⟩), .isFresh (.metaVar ⟨4⟩)] } := rfl
 
 /-- `R_1_receive`: the responder learns `n` by decrypting; `n` has no sort condition. -/
 example : R_1_receiveRule.premises =
     [.ProtoFact .Setup_R [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩],
-     .In (.func .senc [.func .pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])] :=
+     .In (.func Fun.senc [.func Fun.pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])] :=
   rfl
 example : R_1_receiveRule.sideConditions = [.isFresh (.metaVar ⟨1⟩)] := rfl
 
@@ -92,7 +92,7 @@ example : A_2_receiveRule.actions =
     [.ProtoAction .Finish [],
      .ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨2⟩, .metaVar ⟨4⟩],
      .ProtoAction .Commit [.const "I", .const "R",
-       .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
+       .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
      .ProtoAction .Honest [.metaVar ⟨0⟩], .ProtoAction .Honest [.metaVar ⟨2⟩]] := rfl
 
 /-! ## The lemma statements
@@ -162,7 +162,10 @@ open Tamalean.Metatheory Tamalean.Engine
 the criteria and over every trace. -/
 example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry := registry)) =
     Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← Refutation.Checker.SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← Refutation.Checker.SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  rfl
 
 /-- Over every trace the two tables are followed by the exposure analysis, the source of a fresh
 name that a protocol rule drew, and the sources of the protocol symbols at which the carrier is
@@ -171,7 +174,10 @@ the empty one among them. -/
 example : (Refutation.Checker.DefaultGraphSources.sources (registry := registry)) =
     (Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll ++
       Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTableAll) ++
-      (registry_exposureGraphSource :: registry_headSources) := rfl
+      (registry_exposureGraphSource :: registry_headSources) := by
+  rw [← Refutation.Checker.SourceEntry.graphSourcesD_map_eq registry_sourceTableAll_data_eq,
+    ← Refutation.Checker.SourceEntry.graphSourcesD_true_eq registry_premiseTableAll_data_eq]
+  rfl
 
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify
@@ -210,9 +216,9 @@ section Plan
 -- solved, and `Init_B`'s `!Psk`: one `solvePremise` where the rules took three
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 16 nodes, 6 leaves, all by a reflected closer: syntactic ×2, openContra ×1, clashEquation ×1, freshTwiceClash ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 15 nodes, 6 leaves, all by a reflected closer: syntactic ×2, openContra ×1, clashEquation ×1, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, substitute 2, decomposeFormula 1, freshUnique 1, kuImplicit 1, nodeEq 1, solvePremise 1; 1 substitute steps right after a source case or table entry; 7 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 4, solveAction 3, decomposeFormula 1, freshUnique 1, kuImplicit 1, nodeEq 1, solvePremise 1; 1 substitute steps right after a source case or table entry; 7 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by

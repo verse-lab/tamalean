@@ -744,6 +744,11 @@ The collisions read the view of the leaf `v` and the lineage chains `first`. -/
       | none => none with
   | some m => some m
   | none =>
+  -- then a conjunction split or an existential opened, and alone: Tamarin does both when it
+  -- inserts a formula (`insertFormula`); a disjunction stays a goal
+  match (formulaInsertMoves registry.theory ctx memo).findSome? (searchAccept registry D next ctx) with
+  | some m => some m
+  | none =>
   -- a matching universal, and alone: instantiation does not branch (Tamarin's simplifier)
   (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
@@ -756,7 +761,9 @@ group's solution the definitions skip (`skippedSolutionMove?`); then a collision
 a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
 the goal's equations, and past it the decomposition of an equation between pairs that hides a
-definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
+definition (`equationMoves`); then the split of a conjunction or the opening of an existential
+the search accepts (`formulaInsertMoves`); then an instance of a guarded universal
+(`saturationStep?`).  Each
 tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
@@ -1020,8 +1027,7 @@ where
 /-- **The moves the search may take, in the heuristic's order**: the move of the simplification
 tiers, else the goal moves the search takes (`GoalMove.taken`), group by group, each group in the
 heuristic's order (`goalGroups`), each move once: the moves of `acceptedMoves`, with the cases of
-each, the listing of `steps?` and `visualize`.  The search computes the first only
-(`pickedMove?`). -/
+each.  The search computes the first only (`pickedMove?`). -/
 def pickedMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -1332,6 +1338,10 @@ such steps in a row (`Memo.freeRun`). -/
   -- and the root of an equation in a group (`nameTermMove?`): it replaces an equation of the
   -- context by its root, and adds no metavariable.  A change of variables adds one, and costs fuel
   | .root _ _ _ _ _ => true
+  -- and the split of a conjunction and the opening of an existential (`formulaInsertMoves`):
+  -- each adds the parts of a formula the context has, and opens it once
+  | .decomposeFormula (.and _ _) | .openExistsAction _ | .openExistsFormula _
+  | .openExistsMsg _ => true
   | _ => false
 
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
@@ -1481,7 +1491,7 @@ the two places that *create* the slack decide it as they build:
   (`synthPlanE`).  It does so when the plan is asked for (`stepResult`), so that a
   search that fails, whose plans nobody asks for, spends nothing on them: on WireGuard's
   forward secrecy at fuel 64, which runs out of fuel, the test of the steps of subtrees
-  that closed took three quarters of the search's time before.  A chain of one-case steps
+  that closed took most of the search's time before.  A chain of one-case steps
   is settled at once, by the step above it or at the root (`settleChain`).
 
 Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
@@ -1557,7 +1567,8 @@ slot `s` with a node of the construction rule of a symbol the criteria's data na
 to the arrangement of AC factors), whose normal-form condition the context does not have yet
 (`Checker.constructionNormalAt?`).  None over a carrier without a table of variants and without
 a group, where the checker refuses the reduction. -/
-@[expose] def constructionNormalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[expose, nospecialize]
+def constructionNormalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   if (D.constructionNormal.isEmpty && D.constructionNormalAC.isEmpty)
@@ -1594,7 +1605,7 @@ the criteria keep, with their data `D`, accepts it, the test by which the search
 `dropStep`, and its steps' data apply no destructor); where it proposes none, a plan that marks a
 construction node irreducible (`constructionNormalCandidates`).  So the minimisation needs no
 proof, and stays untrusted: a minimised chain the test refuses gives way to the chain as built,
-and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
+and the plan is one the test accepts by construction (`closingSuffix_kept`).  `D` also says
 whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`), and its
 heuristic which lineages the collisions take (`Heuristic.tamarinLineage`). -/
 @[expose] def tryCloseSuffixMin (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -1604,19 +1615,6 @@ heuristic which lineages the collisions take (`Heuristic.tamarinLineage`). -/
   | some p => some p
   | none => (constructionNormalCandidates registry D next ctx).find?
       (planKept registry D next ctx)
-
-/-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
-criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
-theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry D next ctx = some p) :
-    planKept registry D next ctx p = true := by
-  unfold tryCloseSuffixMin at h
-  split at h
-  · rename_i q hq
-    cases h
-    exact List.find?_some hq
-  · exact List.find?_some h
 
 /-- **The plans of the contradiction to injective fact instances** at `ctx`, whose supply is
 `next`: each reduction `injectiveEdges` and `injectiveMonos` propose, with each case the checker
@@ -1775,8 +1773,7 @@ leaf closed as the search closes one.  `none` when a step is taken neither way, 
 not close: the plan needs the substitution.  A plan that checks at `ctx` as it is, is returned
 as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spelled with `?y`
 replaced too.  Each step is taken at its context with the cases the search's judgement reads
-(`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx` (`respell_checks`,
-in `Metatheory/Search/CertifyData.lean`). -/
+(`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx`. -/
 @[expose] def respell (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId)
@@ -1818,10 +1815,9 @@ traces the criteria keep, with the data `D` it is given: `synthPlanE`, which clo
 pattern, passes the criteria's data, and `outline`, which does not, passes it without the
 patterns (`CriteriaData.withoutPatterns`).  A substitution is tested with the steps below it
 spelled as before it where the context without it refuses them (`respell`), which takes each
-step with the cases that test reads, so that a plan it returns is one the test accepts at `ctx`
-(`respell_checks`); the respelled plan is kept where its steps' data apply no destructor too
-(`dataKept`): so every plan `dropStep` returns in place of its argument is one the search keeps
-(`planKept`, `dropStep_kept`), and the minimisation, `respell` too, stays untrusted. -/
+step with the cases that test reads, so that a plan it returns is one the test accepts at `ctx`;
+the respelled plan is kept where its steps' data apply no destructor too (`dataKept`).  The
+minimisation, `respell` too, is untrusted. -/
 @[expose] def dropStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
@@ -1841,8 +1837,8 @@ of `k` one-case steps that go walks the plan below them `k` times; a test that k
 within a few nodes, at the first step below that needs it.  The search takes one-case steps in
 chains: it substitutes the definitions a step adds one at a time, right after it, and merges,
 collides, splits and instantiates before it chases further.  On WireGuard's `auth_init` ten
-steps dropped one after another above one subtree of about 300 nodes cost half a second each,
-where only the runs of substitutions were settled with one walk.
+steps dropped one after another above one subtree of about 300 nodes each walked that subtree
+again, where only the runs of substitutions were settled with one walk.
 
 So the search hands up, from each step, the chain of one-case steps at the top of its plan, each
 with the case the search went on with, and the plan below them, minimised (`FoundPlan`); the step
@@ -2314,17 +2310,6 @@ theorem caseFuel_le (budget : Option Nat) (fuel : Nat) : caseFuel budget fuel �
   unfold caseFuel
   split <;> omega
 
-/-- **A case is smaller than its step's list of cases** in the measure that makes the search a
-total function: its fuel is smaller, or its fuel is equal and the last two components are
-smaller. -/
-theorem caseFuel_lex (budget : Option Nat) (fuel x n : Nat) :
-    Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
-      (caseFuel budget fuel, x, 0, 0) (fuel, x, 1, n) := by
-  rcases Nat.lt_or_ge (caseFuel budget fuel) fuel with h | h
-  · exact Prod.Lex.left _ _ h
-  · rw [show caseFuel budget fuel = fuel from Nat.le_antisymm (caseFuel_le budget fuel) h]
-    exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
-
 /-- **What the search does at a leaf**, the context `ctx` with its supply `next` and its path's
 bookkeeping `memo`: it closes it at once, by a plan; it has no move there; or it takes a move,
 and goes to each of its cases. -/
@@ -2398,11 +2383,11 @@ its root (`settleChain`). -/
 
 The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
-proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
-`checkReductionR_step`, or a plan, which it checks, with an explicit leaf for every case,
-with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
+proof, rebuilt as a literal term: a reduction, which the kernel checks as the plan of that
+reduction, or a plan, which it checks, with an explicit leaf for every case,
+with `checkTree_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
 `Search.LeafPlanData`) in `LeafHints` (`closingPlanData`) and, with the reports of their dead ends,
-in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
+in `SearchGoals` (`tacticStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx`, whose supply is `next`, at once, if there is one: the
 checker's leaf closer, or else the closing suffix, chosen with the criteria's data `D`. -/

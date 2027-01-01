@@ -41,7 +41,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +119,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +128,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +137,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +170,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -304,7 +300,7 @@ example : ModuloTheory.HoldsNonRedundant registry
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
 theorem attacker_name_not_sent :
-    ¬ (ModuloTheory.Holds registry
+    ¬ (TraceFormula.Holds registry
       (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify
 
@@ -314,7 +310,7 @@ theorem initiator_alone :
   certify
 
 /-- Some initiator generates a nonce: `exists-trace "Ex n #i. Fresh(n) @ i"`. -/
-theorem initiator_starts : ModuloTheory.Sat registry
+theorem initiator_starts : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
 
@@ -326,9 +322,8 @@ example : TraceFormula.Sat registry
 /-! ### A formula named by a definition
 
 A lemma's formula may be a definition (`def`, which `simp` and `whnfR` do not unfold) rather
-than a literal or an `abbrev`, and its patterns may be definitions too.  `certify` unfolds them
-before it reads the goal (`unfoldFormulaDefinitions`), for an exists-trace lemma and for a lemma
-over every trace alike. -/
+than a literal or an `abbrev`, and its patterns may be definitions too.  `certify` reads the lemma
+through them, for an exists-trace lemma and for a lemma over every trace alike. -/
 
 /-- The nonce of `startedFormula`, a named pattern. -/
 def startedNonce : protocolSig.GTermPattern := .metaVar ⟨0⟩
@@ -337,14 +332,14 @@ def startedNonce : protocolSig.GTermPattern := .metaVar ⟨0⟩
 def startedFormula : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [startedNonce]) ⟨0⟩))
 
-theorem initiator_starts_named : ModuloTheory.Sat registry startedFormula := by
+theorem initiator_starts_named : TraceFormula.Sat registry startedFormula := by
   certify
 
 /-- `running_implies_fresh`'s formula, named. -/
 def runningFreshFormula : TraceFormula protocolSig :=
   tamarinFormula All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j
 
-theorem running_implies_fresh_named : ModuloTheory.Holds registry runningFreshFormula := by
+theorem running_implies_fresh_named : TraceFormula.Holds registry runningFreshFormula := by
   certify
 
 /--
@@ -480,7 +475,7 @@ can be supplied with `witness w`.
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
-example : ¬ (ModuloTheory.Holds registry
+example : ¬ (TraceFormula.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   certify
 
@@ -512,14 +507,12 @@ example : ModuloTheory.SatNonRedundant registry
 -- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
 -- it against the textbook attacker.
 theorem ku_logged_twice :
-    ¬ (ModuloTheory.Holds registry
+    ¬ (TraceFormula.Holds registry
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
 /--
-error: certify: the lemma holds against the textbook attacker: the search found a proof of it
-against the registry's attacker, which the bridge from the textbook attacker carries over, so no
-trace violates it
+error: certify: the lemma holds: the search found a proof of it, so no trace violates it
 -/
 #guard_msgs in
 example : ¬ model.Holds (tamarinFormula All A B k #i. Register(A, B, k) @ #i
@@ -530,14 +523,14 @@ example : ¬ model.Holds (tamarinFormula All A B k #i. Register(A, B, k) @ #i
 error: certify: no trace satisfies the formula: the search found a proof of its negation
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry
+example : TraceFormula.Sat registry
     (.exT ⟨0⟩ (.and (.action (.ProtoAction .Finish []) ⟨0⟩)
       (.neg (.action (.ProtoAction .Finish []) ⟨0⟩)))) := by
   certify
 
 /-! ## A witness the search does not reach
 
-When the search gives no trace, its report says why.  Here the fuel bound of 3 stops the search
+When the search gives no trace, its report says why.  Here the fuel bound of 2 stops the search
 for `minimal.spthy`'s `executable` before the attacker's knowledge of the reply the initiator
 receives is explained (the initiator's state, its setup and its key are one case of the table of
 premise goals): every leaf ran out of fuel, so no trace is built from any, and the report says
@@ -545,8 +538,8 @@ that the search ran out of fuel. -/
 
 /--
 error: certify: no witness trace: the search for a proof of the formula's negation failed and gave no trace.  Its report:
-out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `origin KU` — the step that emitted KU(senc(pair($2, h(~?4)), ~?3))
-  raise it (`certify 6`) or continue by hand
+out of fuel: this path used up the fuel bound of 2 proof steps; the search's next move there: `origin KU` — the step that emitted KU(senc(pair($2, h(~?4)), ~?3))
+  raise it (`certify 4`) or continue by hand
   the leaf is not solved: attacker facts: nothing explains KU(senc(pair($2, h(~?4)), ~?3)), needed at #4: no step of the leaf concludes it, and no source case solved it
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
@@ -587,8 +580,8 @@ constraints: (∃#0. Finish() @ #0); ⊤
 (supply the trace by hand with `witness w`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  certify 3
+example : TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+  certify 2
 
 /-! ## Two steps that take one fresh name
 
@@ -637,7 +630,7 @@ theorem nonce_not_secret_without_escape :
 the responder's input leads back to the initiator's send: the two `registerPsk` steps, and then
 the two `i1Send` steps, are identified, and the leaf gives the happy path. -/
 theorem executable :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+    TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
 /--

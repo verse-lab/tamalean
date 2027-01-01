@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Test.Redundancy.Merges
 public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Redundancy.Merges
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Metatheory
@@ -41,7 +42,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +120,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +129,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +138,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +171,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -212,10 +209,8 @@ import all Tamalean.Test.Redundancy.Pairing
 import all Tamalean.Test.Reuse.Lemmas
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -232,11 +227,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Multiset
 import all Tamalean.Metatheory.Theories.Multiset.Attacker
 import all Tamalean.Metatheory.Theories.Multiset.Exposure
@@ -258,7 +251,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -277,14 +269,13 @@ What is checked here:
 
 * the model's criteria and evidence, MinimalPSK's and a model's with a ground equation, and that
   a Diffie-Hellman model does not pass the requirements;
-* the elimination on a concrete trace in which the attacker builds a ciphertext under a leaked
-  key, has it echoed, receives it and decrypts it: the reception and the decryption are dropped,
-  since the attacker built what they deconstruct; the result replays, has the same labels, and
-  meets the criterion, where the input does not;
-* the elimination on a concrete trace of a model with an equation whose right-hand side sits two
-  levels below its carrier, `dec(enc(g(x), k), k) = x`: the attacker builds `enc(g(~s), 'k')`,
-  has it echoed and decrypts the copy he receives; the decryption is *rebased* onto Tamarin's
-  rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
+* a concrete trace in which the attacker builds a ciphertext under a leaked key, has it echoed,
+  receives it and decrypts it, which the criterion does not keep, and that the criteria keep a
+  trace with its labels (`RedundancyCriteria.eliminate`);
+* a model with an equation whose right-hand side sits two levels below its carrier,
+  `dec(enc(g(x), k), k) = x`, whose walk down the equation reaches Tamarin's rule one level down,
+  `kd_0_0_dec_enc`, and a run in which the attacker builds `enc(g(~s), 'k')`, has it echoed and
+  decrypts the copy he receives;
 * the branches of `kdBeforeKu`, by `decide`, a context closed by it over non-redundant traces
   only, and the search's move, at a slot whose step is known too;
 * one message under two patterns: a logged `KU(?2)` is ordered after `KD(senc(?0, ?1))` once the
@@ -360,7 +351,7 @@ example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
 
 def k : Term := .fresh 0
 def a : Term := .fresh 1
-def c : Term := .func .senc [a, k]
+def c : Term := .func Fun.senc [a, k]
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
@@ -374,7 +365,7 @@ def built : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [k]),
    (TextbookAttacker.fr S, vals [a]),
    (AttackerRules.genFresh S, vals [a]),
-   (AttackerRules.kuApply S .senc (by decide), vals [a, k]),
+   (AttackerRules.kuApply S Fun.senc (by decide), vals [a, k]),
    (AttackerRules.isend S, vals [c]),
    (Echo, vals [c]),
    (AttackerRules.irecv S, vals [c]),
@@ -391,34 +382,17 @@ example : MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt := by decide
 example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead])
     registry.theory.argwise dt := by decide
 
-/-- **The model's criteria, the built-in ones, drop the reception and the decryption** of the ciphertext
-the attacker built with their elimination… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Leak", "irecv", "fr", "gen_fresh", "coerce", "ku_senc", "isend", "Echo"] := by
-  decide
-
-/-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and meet the criterion. -/
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    registry.theory.argwise (criteria.eliminate dt) := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The ordering in the checker -/
 
-def cPat : S.GTermPattern := .func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+def cPat : S.GTermPattern := .func Fun.senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 /-- `KD(t)` in the state at `#s`: the premise of a `coerce` there. -/
 def kdIn (t : S.GTermPattern) (s : Nat) : Constraint S :=
@@ -426,7 +400,7 @@ def kdIn (t : S.GTermPattern) (s : Nat) : Constraint S :=
 
 /-- The attacker's construction of `senc(?0, ?1)`, a node. -/
 def builtStep : Constraint S :=
-  .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .senc (by decide)) fun m => .metaVar m)
+  .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S Fun.senc (by decide)) fun m => .metaVar m)
 
 /-- A context in which the attacker logs `KU(senc(?0, ?1))` at `#0` by constructing it, while
 `KD(senc(?0, ?1))` is in the state at `#1`. -/
@@ -452,7 +426,7 @@ theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
   -- the one case names two rules at `#0`, and is closed in Lean's context at once
-  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
+  rstep_raw (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-- **The search's ordering move**: with `KU(senc(?0, ?1))` logged at `#0` by no known step and
 `KD(senc(?0, ?1))` in the state at `#1`, the search orders the two (and takes it first and alone,
@@ -534,7 +508,7 @@ theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
       (builtStep :: orderDefCtx) := by
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
-  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
+  rstep_raw (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-! ## A `KD` in a state: the `coerce`
 
@@ -562,7 +536,7 @@ example : checkReductionR registry criteria.checkerData
   decide
 
 /-- …or for a pair, a transparent application. -/
-private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU pairPat) ⟨0⟩, kdIn pairPat 1]
@@ -633,8 +607,7 @@ private theorem dtAgain_valid : registry.ValidTrace dtAgain :=
 
 /-- **Over every trace the lemma is false**: the second `KU(senc(~a, ~k))`, at `#10`, comes after
 the echo, at `#8`. -/
-theorem ku_before_echo_fails : ¬ ModuloTheory.Holds registry kuBeforeEcho := by
-  rw [ModuloTheory.holds_iff registry kuBeforeEcho]
+theorem ku_before_echo_fails : ¬ TraceFormula.Holds registry kuBeforeEcho := by
   intro h
   have hφ := h dtAgain dtAgain_valid.1 dtAgain_valid.2
   simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx, TimeValuation.set] at hφ
@@ -659,15 +632,15 @@ example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst
 
 def s : Term := .fresh 0
 def kk : Term := .const "k"
-def gs : Term := .func .g [s]
-def e : Term := .func .enc [gs, kk]
+def gs : Term := .func Fun.g [s]
+def e : Term := .func Fun.enc [gs, kk]
 
 def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 private def kdDecEnc : GLawfulProtocolRule S :=
   ⟨AttackerRules.kdRule S decAxiom.rhs
-      { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
+      { name := "kd_0_0_dec_enc", carrier := .func Fun.g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
 
@@ -680,7 +653,7 @@ def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [gs]),
    (AttackerRules.coerce S, vals [gs]),
    (AttackerRules.pub S, vals [kk]),
-   (AttackerRules.kuApply S .enc (by decide), vals [gs, kk]),
+   (AttackerRules.kuApply S Fun.enc (by decide), vals [gs, kk]),
    (AttackerRules.isend S, vals [e]),
    (Echo, vals [e]),
    (AttackerRules.irecv S, vals [e]),
@@ -691,22 +664,6 @@ def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
 def dt : GDetailedTrace S := registry.traceOf deep
 
 example : (registry.replay deep).isSome = true := by decide
-
-/-- **The model's criteria, the built-in ones, rebase the decryption of the copy onto
-`kd_0_0_dec_enc`** with their elimination, from the `KD(g(~s))` the attacker received before he
-built the ciphertext; the reception of the copy is dropped.  The result replays, keeps the labels,
-and meets the criterion. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Setup", "irecv", "pub", "coerce", "ku_enc", "isend", "Echo", "kd_0_0_dec_enc",
-      "coerce", "isend"] := by
-  decide
-
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    registry.theory.argwise (criteria.eliminate dt) := by decide
 
 end Deep
 
@@ -726,25 +683,9 @@ example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.
 
 /-! ## Axioms -/
 
-open Lean Meta in
-/-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
-private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
-  let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
-    let some info := (← getEnv).find? n | return acc
-    let some v := info.value? (allowOpaque := true) | return acc
-    let mut acc := acc
-    for c in v.getUsedConstants do
-      unless acc.contains c do
-        acc := acc.insert c
-        if thm.isPrefixOf c then acc ← go c acc
-    return acc
-  go thm {}
-
 run_meta do
-  let consts ← proofConstants ``Build.ku_before_echo
   -- the frontend registers the model's source table as its graph sources
-  unless consts.contains ``checkLeafPlan_sound_graph do
-    throwError "the proof of ku_before_echo does not mention checkLeafPlan_sound_graph"
+  expectSoundForm ``Build.ku_before_echo false true
 
 -- Lean's axioms only.
 run_meta do
@@ -763,10 +704,8 @@ run_meta do
       ``Tamalean.Metatheory.DeconstructionFirst.kdBeforeKu_of_criterion,
       ``Tamalean.Metatheory.Builtin.evidence_sound,
       ``Tamalean.Metatheory.Builtin.nonRedundant_iff_empty,
-      ``Tamalean.Metatheory.Refutation.Checker.checkKdBeforeKuReduction_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_step] do
-    for ax in ← Lean.collectAxioms thm do
+      ``Tamalean.Metatheory.Refutation.Checker.checkKdBeforeKuReduction_sound] do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

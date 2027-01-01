@@ -304,19 +304,6 @@ theorem gList_sorted {P : List (GTerm TSig)} (hP : Sorted P) (Q : List (GTerm TS
   | [] => exact hP
   | q :: qs => exact sortedInsert_sorted TermOrder.le_total TermOrder.le_trans' _ hP
 
-/-- A Lankford normal form that is a fresh name has that name as a numerator atom. -/
-theorem genc_eq_fresh {P Q : List (GTerm TSig)} {n : Nat}
-    (h : genc mult inv one P Q = .fresh n) : GTerm.fresh n ∈ P := by
-  have hl := ACU.encode_eq_fresh h
-  match Q, hl with
-  | [], hl => rw [gList_nil] at hl; rw [hl]; simp
-  | q :: qs, hl =>
-      have hmem : GTerm.fresh n ∈ sortedInsert (.func inv [encode mult one (q :: qs)]) P := by
-        rw [← gList_cons, hl]; simp
-      rcases sortedInsert_mem hmem with h' | h'
-      · cases h'
-      · exact h'
-
 end Encode
 
 /-! ## §3  Cancellation and the canonical pair -/
@@ -538,15 +525,6 @@ theorem gmul_one_right (a : GTerm TSig) :
     gmul mult inv one a (.func one []) = gNF mult inv one (gflat mult inv one a) := by
   rw [gmul, gflat_one, gadd_nil_right]
 
-/-- A product that is a fresh name exposes a fresh numerator atom of a factor. -/
-theorem gNF_eq_fresh {X : SBag TSig} {n : Nat} (h : gNF mult inv one X = .fresh n) :
-    GTerm.fresh n ∈ X.1 := by
-  rw [gNF_def] at h
-  have h1 := genc_eq_fresh h
-  obtain ⟨c1, _⟩ := count_nfPair (GTerm.fresh n) X
-  have := List.count_pos_iff.mpr h1
-  exact List.count_pos_iff.mp (by omega)
-
 /-! ### Degrees
 
 The degree of a group expression (`SymbolGroup.degree`), of the atoms of a kind `q`, is the number
@@ -555,7 +533,7 @@ Cancellation removes one atom from each, so the degree of a product is the sum o
 (`degree_gmul`): the degree law of the group of exponents. -/
 
 /-- The degree of a signed bag, of the atoms of the kind `q`. -/
-def gdeg (q : GTerm TSig → Bool) (X : SBag TSig) : Int := (X.1.countP q : Int) - X.2.countP q
+@[expose] def gdeg (q : GTerm TSig → Bool) (X : SBag TSig) : Int := (X.1.countP q : Int) - X.2.countP q
 
 theorem gdeg_cancelCommon (q : GTerm TSig → Bool) : ∀ P Q : List (GTerm TSig),
     gdeg q (cancelCommon P Q) = (P.countP q : Int) - Q.countP q
@@ -578,7 +556,7 @@ theorem gdeg_nfPair (q : GTerm TSig → Bool) (X : SBag TSig) : gdeg q (nfPair X
 
 /-- The degree of a group expression is that of its signed bag. -/
 theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q t = gdeg q (gflat mult inv one t) := by
+    (SymbolGroup.mk mult (some inv) one []).degree q t = gdeg q (gflat mult inv one t) := by
   induction t using gInduction (mult := mult) (inv := inv) (one := one) with
   | mul a b iha ihb =>
       rw [gflat_mult, SymbolGroup.degree, ite_eq_left rfl, iha, ihb]
@@ -595,8 +573,8 @@ theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
         cases hq : q t <;> simp [gdeg, hq]
       rw [hg]
       match t, ht with
-      | .fresh _, _ => rfl
-      | .const _, _ => rfl
+      | .fresh _, _ => simp [SymbolGroup.degree]
+      | .const _, _ => simp [SymbolGroup.degree]
       | .func f [], ht =>
           have hf : f ≠ one := fun hf => ht.2.2 (by rw [hf])
           simp [SymbolGroup.degree, hf]
@@ -606,33 +584,33 @@ theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
       | .func f [a, b], ht =>
           have hf : f ≠ mult := fun hf => ht.1 ⟨a, b, by rw [hf]⟩
           simp [SymbolGroup.degree, hf]
-      | .func _ (_ :: _ :: _ :: _), _ => rfl
+      | .func _ (_ :: _ :: _ :: _), _ => simp [SymbolGroup.degree]
 
 theorem degree_gNF (q : GTerm TSig → Bool) {X : SBag TSig}
     (hX : ∀ v, InBag v X → IsGAtom mult inv one v) :
-    (SymbolGroup.mk mult (some inv) one).degree q (gNF mult inv one X) = gdeg q X := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (gNF mult inv one X) = gdeg q X := by
   rw [degree_eq_gdeg, gflat_gNF hX, gdeg_nfPair]
 
 /-- **The coefficient of a term in a group expression is its count in the signed bag.** -/
 theorem coeff_eq_gcoef (u t : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).coeff u t = gcoef u (gflat mult inv one t) := by
+    (SymbolGroup.mk mult (some inv) one []).coeff u t = gcoef u (gflat mult inv one t) := by
   rw [SymbolGroup.coeff, degree_eq_gdeg]
   simp only [gdeg, gcoef, List.count]
   congr 2
 
 /-- **The degree of a product** is the sum of its factors' degrees. -/
 theorem degree_gmul (q : GTerm TSig → Bool) (a b : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q (gmul mult inv one a b) =
-      (SymbolGroup.mk mult (some inv) one).degree q a +
-        (SymbolGroup.mk mult (some inv) one).degree q b := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (gmul mult inv one a b) =
+      (SymbolGroup.mk mult (some inv) one []).degree q a +
+        (SymbolGroup.mk mult (some inv) one []).degree q b := by
   rw [gmul, degree_gNF q (atoms_gadd_gflat a b), degree_eq_gdeg, degree_eq_gdeg]
   simp only [gdeg, gadd_fst, gadd_snd, List.countP_append]
   omega
 
 /-- …and that of an inverse its negation. -/
 theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
-    (SymbolGroup.mk mult (some inv) one).degree q (ginv mult inv one a) =
-      - (SymbolGroup.mk mult (some inv) one).degree q a := by
+    (SymbolGroup.mk mult (some inv) one []).degree q (ginv mult inv one a) =
+      - (SymbolGroup.mk mult (some inv) one []).degree q a := by
   rw [ginv, degree_gNF q (atoms_swap_gflat a), degree_eq_gdeg]
   simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
   omega
@@ -640,20 +618,20 @@ theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
 /-- **The degree law of the group of exponents**, for a normalizer that normalizes a product and
 an inverse as the group's normal form of its normalized arguments (`gmul`, `ginv`) and fixes the
 unit: the degrees add up exactly (`degree_gmul`, `degree_ginv`).  Every carrier of the DH group
-is one (`DHCarrier.degreeLaw`), the DH group's own normalizer first (`expGroup_degreeLaw`). -/
+is one (`DHCarrier.degreeLaw`), a table's group first (`SymbolNormalizer.group_degreeLaw`). -/
 theorem degreeLaw_of_ops {nrm : GTerm TSig → GTerm TSig}
     (hmul : ∀ a b, nrm (.func mult [a, b]) = gmul mult inv one (nrm a) (nrm b))
     (hinv : ∀ a, nrm (.func inv [a]) = ginv mult inv one (nrm a))
     (hone : nrm (.func one []) = .func one []) :
-    (SymbolGroup.mk mult (some inv) one).DegreeLaw nrm where
+    (SymbolGroup.mk mult (some inv) one []).DegreeLaw nrm where
   mul q a b := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func mult [a, b])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func mult [a, b])) % _ = _
     rw [hmul, degree_gmul]
   inv q a := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func inv [a])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func inv [a])) % _ = _
     rw [hinv, degree_ginv]
   unit q := by
-    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func one [])) % _ = _
+    show (SymbolGroup.mk mult (some inv) one []).degree q (nrm (.func one [])) % _ = _
     rw [hone]
     simp [SymbolGroup.degree]
 
@@ -681,6 +659,32 @@ theorem congr1 (f : TSig.FunSym) {a a' : GTerm TSig} (ha : EquationalEq E a a') 
     EquationalEq E (.func f [a]) (.func f [a']) :=
   .congr (.cons ha .nil)
 
+/-- **The group laws from the axioms**: AC with a unit and `x·x⁻¹ = 1`. -/
+theorem HasGroup.ofAxioms (hA : ACU.HasACU E mult one)
+    (hinv : ∀ x, EquationalEq E (.func mult [x, .func inv [x]]) (.func one [])) :
+    HasGroup E mult inv one where
+  acu := hA
+  inv_right := hinv
+  inv_inv x := by
+    -- `x⁻¹⁻¹ = x⁻¹⁻¹·(x·x⁻¹) = x·(x⁻¹·x⁻¹⁻¹) = x`
+    refine (ACU.eq_unit hA _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv x).symm).trans ?_
+    refine (ACU.eq_comm hA _ _).trans ?_
+    refine (ACU.eq_assoc hA _ _ _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv _)).trans ?_
+    exact ACU.eq_unit hA x
+  inv_mult x y := by
+    -- `x⁻¹·y⁻¹ = ((x⁻¹·y⁻¹)·(x·y))·(x·y)⁻¹ = ((x·x⁻¹)·(y·y⁻¹))·(x·y)⁻¹ = (x·y)⁻¹`
+    refine (ACU.eq_unit hA _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv (.func mult [x, y])).symm).trans ?_
+    refine (ACU.eq_assoc hA _ _ _).trans ?_
+    refine (ACU.congr2 mult ((ACU.eq_middle_four hA _ _ _ _).trans
+      (ACU.congr2 mult ((ACU.eq_comm hA _ _).trans (hinv x))
+        ((ACU.eq_comm hA _ _).trans (hinv y)))) (.refl _)).trans ?_
+    refine (ACU.congr2 mult (ACU.eq_unit hA _) (.refl _)).trans ?_
+    exact ACU.eq_unit_left hA _
+  inv_one := (ACU.eq_unit_left hA _).symm.trans (hinv _)
+
 variable (mult inv one) in
 /-- The unnormalized **signed encoding** of a bag: `mult(comb P, inv(comb Q))`. -/
 @[expose] def senc (X : SBag TSig) : GTerm TSig :=
@@ -690,22 +694,11 @@ section
 variable (h : HasGroup E mult inv one)
 include h
 
-/-- Rearranging four factors: `(a·b)·(c·d) = (a·c)·(b·d)`. -/
-theorem eq_middle_four (a b c d : GTerm TSig) :
-    EquationalEq E (.func mult [.func mult [a, b], .func mult [c, d]])
-      (.func mult [.func mult [a, c], .func mult [b, d]]) := by
-  have hA := h.acu
-  refine (ACU.eq_assoc hA a b _).symm.trans ?_
-  refine (ACU.congr2 mult (.refl a) ?_).trans (ACU.eq_assoc hA a c _)
-  refine (ACU.eq_assoc hA b c d).trans ?_
-  refine (ACU.congr2 mult (ACU.eq_comm hA b c) (.refl d)).trans ?_
-  exact (ACU.eq_assoc hA c b d).symm
-
 /-- Products of signed encodings add their bags. -/
 theorem eq_senc_gadd (X Y : SBag TSig) :
     EquationalEq E (.func mult [senc mult inv one X, senc mult inv one Y])
       (senc mult inv one (gadd X Y)) := by
-  refine (eq_middle_four h _ _ _ _).trans ?_
+  refine (ACU.eq_middle_four h.acu _ _ _ _).trans ?_
   refine ACU.congr2 mult (ACU.eq_encode_append h.acu X.1 Y.1) ?_
   refine (h.inv_mult _ _).trans ?_
   exact congr1 inv (ACU.eq_encode_append h.acu X.2 Y.2)
@@ -760,7 +753,7 @@ theorem eq_senc_cancel : ∀ P Q : List (GTerm TSig),
           (.func mult [encode mult one ps, .func inv [encode mult one (Q.erase p)]])
         refine (ACU.congr2 mult (ACU.eq_encode_cons h.acu p ps) (congr1 inv hQ)).trans ?_
         refine (ACU.congr2 mult (.refl _) (h.inv_mult _ _).symm).trans ?_
-        refine (eq_middle_four h _ _ _ _).trans ?_
+        refine (ACU.eq_middle_four h.acu _ _ _ _).trans ?_
         refine (ACU.congr2 mult (h.inv_right p) (.refl _)).trans ?_
         exact ACU.eq_unit_left h.acu _
       · simp only [cancelCommon, ite_eq_right hp]

@@ -26,6 +26,18 @@ by the types.
 
 open Tamalean.Spec
 
+namespace Tamalean.Engine
+
+/-- Two symbols compared by the signature's `deqFun`, borrowing the signature and the symbols:
+the compiled code of the specification's instance (`@[csimp]`), which takes them over. -/
+def symDecEq (TSig : @& GTermSignature) (a b : @& TSig.FunSym) : Decidable (a = b) :=
+  TSig.deqFun a b
+
+@[csimp] theorem instDecidableEqFunSym_eq_symDecEq :
+    @instDecidableEqFunSym = @symDecEq := rfl
+
+end Tamalean.Engine
+
 namespace Tamalean.Spec
 
 open Tamalean.Engine
@@ -36,10 +48,11 @@ variable {TSig : GTermSignature}
 
 -- `deriving DecidableEq` does not support nested inductives; write it manually
 -- as mutual recursion with list equality (kernel-reduces, so `decide` works).  The
--- specification does not use it, so it is here.  It decides ground terms and patterns alike.
+-- specification does not use it, so it is here.  It decides ground terms and patterns alike,
+-- borrowing them (`@&`), so that the compiled comparison updates no reference count.
 mutual
 
-def decEq {V : Type} [DecidableEq V] : (a b : GTerm TSig V) → Decidable (a = b)
+def decEq {V : Type} [DecidableEq V] : (a b : @& GTerm TSig V) → Decidable (a = b)
   | .metaVar i, .metaVar j =>
     if h : i = j then isTrue (h ▸ rfl)
     else isFalse (fun heq => by injection heq; contradiction)
@@ -68,7 +81,7 @@ def decEq {V : Type} [DecidableEq V] : (a b : GTerm TSig V) → Decidable (a = b
   | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
   | .func _ _, .const _ => isFalse (fun h => nomatch h)
 
-def decEqList {V : Type} [DecidableEq V] : (as bs : List (GTerm TSig V)) → Decidable (as = bs)
+def decEqList {V : Type} [DecidableEq V] : (as bs : @& List (GTerm TSig V)) → Decidable (as = bs)
   | [], [] => isTrue rfl
   | a :: as, b :: bs =>
     match decEq a b, decEqList as bs with
@@ -181,3 +194,42 @@ theorem IsSubterm.of_mem {a : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm 
 end GTerm
 
 end Tamalean.Spec
+
+namespace Tamalean.Engine
+
+/-! The engine's structural comparisons, borrowing their arguments: `beqB` decides equality, and
+a `@[csimp]` lemma makes it the compiled code of the derived `DecidableEq` instance, whose
+arguments are owned. -/
+
+/-- Two lists compared element by element by `f`, borrowing them. -/
+@[specialize] def listBeqB {α : Type} (f : α → α → Bool) : (as bs : @& List α) → Bool
+  | [], [] => true
+  | a :: as, b :: bs => f a b && listBeqB f as bs
+  | _, _ => false
+
+theorem listBeqB_iff {α : Type} {f : α → α → Bool} (hf : ∀ a b, f a b = true ↔ a = b) :
+    ∀ as bs : List α, listBeqB f as bs = true ↔ as = bs
+  | [], [] => by simp [listBeqB]
+  | a :: as, b :: bs => by simp [listBeqB, hf, listBeqB_iff hf as bs]
+  | [], _ :: _ => by simp [listBeqB]
+  | _ :: _, [] => by simp [listBeqB]
+
+/-- Two terms compared, borrowing them. -/
+@[inline] def termBeqB {TSig : GTermSignature} {V : Type} [DecidableEq V]
+    (a b : @& GTerm TSig V) : Bool :=
+  @decide (a = b) (GTerm.decEq a b)
+
+theorem termBeqB_iff {TSig : GTermSignature} {V : Type} [DecidableEq V] (a b : GTerm TSig V) :
+    termBeqB a b = true ↔ a = b :=
+  @decide_eq_true_iff (a = b) (GTerm.decEq a b)
+
+/-- Two lists of terms compared, borrowing them. -/
+@[inline] def termsBeqB {TSig : GTermSignature} {V : Type} [DecidableEq V]
+    (as bs : @& List (GTerm TSig V)) : Bool :=
+  @decide (as = bs) (GTerm.decEqList as bs)
+
+theorem termsBeqB_iff {TSig : GTermSignature} {V : Type} [DecidableEq V]
+    (as bs : List (GTerm TSig V)) : termsBeqB as bs = true ↔ as = bs :=
+  @decide_eq_true_iff (as = bs) (GTerm.decEqList as bs)
+
+end Tamalean.Engine

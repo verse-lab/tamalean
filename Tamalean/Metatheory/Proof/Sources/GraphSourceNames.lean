@@ -109,24 +109,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Free metavariables of a renamed constraint -/
 
-/-- The substitute of a metavariable of a pattern is in the substituted pattern. -/
-private theorem mem_metas_subst_of_mem' (σ : TermMetaId → Sig.GTermPattern) {m x : TermMetaId} :
-    ∀ p : Sig.GTermPattern, m ∈ p.metas → x ∈ (σ m).metas → x ∈ (p.subst σ).metas := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro hm hx
-      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-      subst hm
-      exact hx
-  | fresh _ | const _ => intro hm; simp at hm
-  | func f args ih =>
-      intro hm hx
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨a, ha, hma⟩ := hm
-      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
-      exact ⟨_, ⟨a, ha, rfl⟩, ih a ha hma hx⟩
-
 private theorem mem_actionMetas_subst_of_mem (σ : TermMetaId → Sig.GTermPattern)
     {m x : TermMetaId} (A : GActionPattern Sig) (hm : m ∈ A.metas) (hx : x ∈ (σ m).metas) :
     x ∈ (A.subst σ).metas := by
@@ -134,13 +116,13 @@ private theorem mem_actionMetas_subst_of_mem (σ : TermMetaId → Sig.GTermPatte
   | Fresh t | K t | KU t =>
       simp only [GAction.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
         GActionPattern.metas_KU] at hm ⊢
-      exact mem_metas_subst_of_mem' σ t hm hx
+      exact Spec.GTermPattern.mem_metas_subst_of_mem σ t hm hx
   | ProtoAction s args =>
       simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap] at hm
       obtain ⟨a, ha, hma⟩ := hm
       simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
         List.mem_map]
-      exact ⟨_, ⟨a, ha, rfl⟩, mem_metas_subst_of_mem' σ a hma hx⟩
+      exact ⟨_, ⟨a, ha, rfl⟩, Spec.GTermPattern.mem_metas_subst_of_mem σ a hma hx⟩
 
 /-- **A free metavariable of a substituted formula is one of what the substitution puts for a free
 metavariable of the formula**: a binder is substituted by itself under its scope (`shadowT`), and
@@ -209,8 +191,8 @@ theorem _root_.Tamalean.Engine.NNFFormula.mem_freeTermMetas_subst_of_captureFree
             List.mem_append] at hm
           simp only [FormulaAtom.subst, FormulaAtom.toTrace, TraceFormula.termMetas,
             List.mem_append]
-          exact hm.imp (fun h => mem_metas_subst_of_mem' σ l h hy)
-            (fun h => mem_metas_subst_of_mem' σ r h hy)
+          exact hm.imp (fun h => Spec.GTermPattern.mem_metas_subst_of_mem σ l h hy)
+            (fun h => Spec.GTermPattern.mem_metas_subst_of_mem σ r h hy)
       | tLt _ _ | tEq _ _ =>
           simp [NNFFormula.freeTermMetas, FormulaAtom.toTrace, TraceFormula.termMetas] at hm
   | .and l r, σ, ρ, m, y, hc, hm, hy | .or l r, σ, ρ, m, y, hc, hm, hy => by
@@ -278,15 +260,15 @@ theorem Constraint.mem_freeMetas_rename_of_safe {T : GTheory Sig} {c : Constrain
       | isFresh p | isConst p =>
           simp only [Constraint.rename, Constraint.freeMetas, Constraint.termMetas,
             GTermCondition.subst, GTermCondition.metas] at hm ⊢
-          exact mem_metas_subst_of_mem' σ p hm hy
+          exact Spec.GTermPattern.mem_metas_subst_of_mem σ p hm hy
   | node s n =>
       simp only [Constraint.freeMetas, Constraint.termMetas, Node.metas, List.mem_flatMap] at hm
       obtain ⟨x, hx, hmx⟩ := hm
       simp only [Constraint.rename, Constraint.freeMetas, Constraint.termMetas, Node.metas,
         List.mem_flatMap]
-      exact ⟨x, hx, by rw [Node.ofSubst_σ hx]; exact mem_metas_subst_of_mem' σ _ hmx hy⟩
+      exact ⟨x, hx, by rw [Node.ofSubst_σ hx]; exact Spec.GTermPattern.mem_metas_subst_of_mem σ _ hmx hy⟩
   | edge | chain | last => simp [Constraint.freeMetas, Constraint.termMetas] at hm
-  | irreducible p | irreducibleAC p => exact mem_metas_subst_of_mem' σ p hm hy
+  | irreducible p | irreducibleAC p => exact Spec.GTermPattern.mem_metas_subst_of_mem σ p hm hy
 
 /-! ## A case at a use -/
 
@@ -305,7 +287,7 @@ theorem caseAt_freeMetas (T : GTheory Sig) (g : GraphSource Sig) (next : Supply)
   simp only [caseAt, Supply.case, List.mem_append, List.mem_map] at hd
   rcases hd with ⟨d₀, hd₀, rfl⟩ | hd
   · have hy₀ := Constraint.mem_freeMetas_toNormal T hy
-    obtain ⟨c, -, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd₀).1
+    obtain ⟨c, -, rfl⟩ := hd₀
     unfold GraphSource.renameAt at hy₀
     obtain ⟨m, -, hym⟩ := Constraint.mem_freeMetas_rename hy₀
     by_cases hg : m ∈ goalMetas g.goal

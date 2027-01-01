@@ -54,7 +54,7 @@ transitive analysis as a graph source (`GraphSource`), whose cases the checker r
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
 There is exactly **one** `Closer` constructor: `contra`. The syntactic checker
-(`checkCloser`) recognizes complementary signed NNF atoms, an observed action against
+(`checkCloserF`) recognizes complementary signed NNF atoms, an observed action against
 a universal negative action, incompatible rule identities at equal slots, and a fresh
 term equated with a function application.  The closer the plan checker runs,
 `checkCloserT`, adds tests that need the registry's equational theory: an equation
@@ -177,10 +177,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   `Fr nPat` coincide (`chainConsumersCollide`), read off two premises of nodes taken from the
   state that are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
   | consumerCollide (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
-  /-- Split the equation `l = r` of the context, whose metavariables all denote fresh names,
-  on the ways to identify them: one case per identification under which the two sides are
-  equal modulo the theory (none: the equation is contradictory).  Each case adds the
-  identifying equations and the distinctness of the classes (`fittingAssignments_sound`). -/
+  /-- Split the equation `l = r` of the context on its solutions modulo the theory.  Where its
+  metavariables all denote fresh names, on the ways to identify them: one case per identification
+  under which the two sides are equal modulo the theory (none: the equation is contradictory),
+  each adding the identifying equations and the distinctness of the classes
+  (`fittingAssignments_sound`).  Otherwise, where one side is an application of a union the carrier
+  records (`GTheory.unions`) and the other's parts at it are one element each, on the ways to
+  distribute those over the parts of the first, each adding the equations of the parts with their
+  shares (`unionSplit_complete`). -/
   | splitAtoms (l r : Sig.GTermPattern)
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
@@ -380,6 +384,7 @@ inductive Reduction (Sig : GProtocolSignature) where
   resolves to an application `f(args)` of a symbol with a table of variants in the carrier.  One
   case per variant, as `variants` splits an equation, with the condition on the variant's result;
   and **without the condition**, which the case replaces (`Checker.checkSortVariantsReduction`).
+  The table is the symbol's table for sort conditions where it has one (`Checker.sortTableOf`).
   For a sort condition on an application, which a source case leaves where it instantiates a
   rule's fresh or public parameter with one.  The cases cover every solution by the table's law
   (`SymbolVariants.Cover`).  Sound on every trace, for every carrier and every table it records

@@ -55,7 +55,7 @@ example : TraceFormula protocolSig :=
 error: `h` is a function symbol of arity 1, applied here to 2 argument(s) (Tamarin's parser rejects this)
 -/
 #guard_msgs in
-example : Prop := ModuloTheory.Holds registry
+example : Prop := TraceFormula.Holds registry
   (tamarinFormula All a b s #i. Secret(a, b, s) @ #i ==> not (Ex #j. K(h(s, s)) @ #j))
 
 -- With the arities right, the statement elaborates; a tuple is `pair` with its two arguments.
@@ -65,7 +65,7 @@ example :
     model.Holds
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
-        (.exT ⟨1⟩ (.action (.K (.func .pair [.metaVar ⟨0⟩,
-          .func .senc [.metaVar ⟨2⟩, .func .h [.metaVar ⟨1⟩]]])) ⟨1⟩))))))) := rfl
+        (.exT ⟨1⟩ (.action (.K (.func ModelFun.pair [.metaVar ⟨0⟩,
+          .func ModelFun.senc [.metaVar ⟨2⟩, .func ModelFun.h [.metaVar ⟨1⟩]]])) ⟨1⟩))))))) := rfl
 
 end Tamalean.Test.Frontend.DSLArities

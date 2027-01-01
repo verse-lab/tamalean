@@ -48,32 +48,28 @@ def msRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_withDestructors_theory _ _ _ _ (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-      (RTheory.ofAC_unionAt_of_not_opaque _))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel))
+      (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)))
 
 /-- The key is secret against the split attacker with destructor constructions, through the bridge,
 applied by hand to these requirements and to the lemma against the registry's attacker (which the
-reader's lemma, stated against the textbook attacker and proved by `certify`, gives by the bridge
-from it one way). -/
+reader's lemma, stated against the textbook attacker and proved by `certify`, gives by the
+model's bridge). -/
 theorem ms_key_secret_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp key_secret)))
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds msRequirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp key_secret)
 
 /-- A name sent only inside a hashed multiset is secret against the split attacker with destructor
 constructions. -/
 theorem ms_hashed_secret_full :
-    ModuloTheory.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
-    ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide)
-        ((model_holds_iff (by decide +kernel)).mp hashed_secret)))
+    TraceFormula.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
+  TraceFormula.holds_withDestructorConstructions_of_holds msRequirements (by decide)
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp hashed_secret)
 
 /-- A model over multiset union with a ground equation meets the requirements too: the ground
 layer over the union's, with the ground equations in it (`GTheory.destructorNormal_addGround_theory`). -/
@@ -81,12 +77,12 @@ example : DestructorConstructions.Requirements Tamalean.Test.Sources.GroundUnion
   destructors := Tamalean.Test.Sources.GroundUnion.destructors
   ok := by decide +kernel
   normal := GTheory.destructorNormal_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-    (RTheory.ofAC_unionAt_of_not_opaque _)
+    (GTermSignature.forall_of_funSymbols (by decide +kernel))
+    (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
     (GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
-      (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
-      (RTheory.ofAC_unionAt_of_not_opaque _))
+      (GTermSignature.forall_of_funSymbols (by decide +kernel))
+      (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)))
 
 end Multiset
 

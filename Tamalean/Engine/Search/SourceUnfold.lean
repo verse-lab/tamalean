@@ -525,14 +525,6 @@ def dropPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     | _ => true
   (if atoms.length < ctx.length then on atoms else none).orElse fun _ => on ctx
 
-/-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
-plan the bounded search finds for it with `fuel`, given its explicit leaves (`dropPlan?`); or a
-case. -/
-def dropOrKeep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (fuel : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
-
 /-- **The normal form of a case** at `ctx`, whose supply is `next`, on a path whose bookkeeping is
 `memo`: the first move on an equation the variants of a symbol solve (`variantEquationMoves`)
 that the checker accepts and that adds a constraint (`progresses`), or closes every case, with its
@@ -942,6 +934,16 @@ kernel would otherwise compute in every declaration that reads them (`graphSourc
     Option (List (List (List Checker.ConstraintD))) :=
   if table.all (·.seeds.isEmpty) then none
   else table.mapM fun e => e.cases.mapM (Checker.encodeCtx registry)
+
+/-- **Data of cases, encoded** (`Checker.CaseData`: what each case adds, what the check at a use
+asks, the two ceilings), for each list of them, or `none` if one does not encode.  What
+`source_case_data` writes out as literals. -/
+@[expose] def encodeCaseData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (datas : List (List (Checker.CaseData Sig))) :
+    Option (List (List (List Checker.ConstraintD × List Checker.ConstraintD × Nat × Nat))) :=
+  datas.mapM fun ds => ds.mapM fun d => do
+    pure (← Checker.encodeCtx registry d.kept, ← Checker.encodeCtx registry d.asked,
+      d.termCeil, d.slotCeil)
 
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]

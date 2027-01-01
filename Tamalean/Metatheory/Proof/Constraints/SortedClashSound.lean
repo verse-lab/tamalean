@@ -60,6 +60,35 @@ theorem mayContain_func (T : GTheory Sig) (atoms : List TermMetaId) (g f : Sig.F
       (if T.argwise f then decide (f = g) || mayContainList T atoms g args else true) from rfl,
     mayContainList_eq]
 
+/-- The table `variantsOf` gives is one of the carrier's, for the symbol at the number. -/
+theorem variantsOf_mem {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f n = some V) :
+    V ∈ T.variants ∧ V.sym = f ∧ V.arity = n := by
+  have hf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hf
+  exact ⟨List.mem_of_find?_eq_some hV, hf⟩
+
+/-- So is the table `sortTableOf` gives. -/
+theorem sortTableOf_mem {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : sortTableOf T f n = some V) :
+    V ∈ T.variants ∧ V.sym = f ∧ V.arity = n := by
+  unfold sortTableOf at hV
+  split at hV
+  · next W hW =>
+      cases hV
+      have hf := List.find?_some hW
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hf
+      exact ⟨List.mem_of_find?_eq_some hW, hf.1.2, hf.2⟩
+  · exact variantsOf_mem hV
+
+/-- A symbol with a table has one for sort conditions. -/
+theorem sortTableOf_isSome {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    (h : (variantsOf T f n).isSome = true) : (sortTableOf T f n).isSome = true := by
+  unfold sortTableOf
+  split
+  · rfl
+  · exact h
+
 /-- A head `variantArgHead` reads off a variant's argument pattern is the head of its normal
 form, under values that satisfy the variant's normal-form conditions. -/
 theorem variantArgHead_sound (T : GTheory Sig) {c : Variant Sig.toGTermSignature}
@@ -157,9 +186,91 @@ theorem caseExcluded_false (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.
           obtain ⟨bs, hbs⟩ := variantArgHead_sound T hn hp
           simp [shapeHead?_sound T hat hs (heq.trans hbs)]
 
+/-- **What `rootKept` says is so**: the normal form of an instance of `f(as)` is `f` over the
+arguments' normal forms, where `f` keeps its arguments, or by the table's law, whose covering case
+is not excluded (`caseExcluded_false`) and so keeps the application. -/
+theorem rootKept_sound {f : Sig.FunSym} {as : List Sig.GTermPattern}
+    (h : rootKept T atoms f as = true) :
+    T.normTerm ((GTermPattern.func f as).eval tv) =
+      .func f (as.map fun a => T.normTerm (a.eval tv)) := by
+  have hcongr : T.normTerm ((GTermPattern.func f as).eval tv) =
+      T.normTerm (.func f (as.map fun a => T.normTerm (a.eval tv))) := by
+    rw [GTermPattern.eval_func]
+    apply T.normFunc_congr
+    simp only [List.map_map]
+    exact List.map_congr_left fun b _ => (T.normTerm_idempotent _).symm
+  unfold rootKept at h
+  rcases Bool.or_eq_true_iff.mp h with hs | h
+  · rw [hcongr, GTheory.splitsArgs_sound T (by simpa using hs)]
+    simp [List.map_map, Function.comp_def, T.normTerm_idempotent]
+  · split at h
+    · rename_i V hV
+      have hVf := List.find?_some hV
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+      obtain ⟨hsym, hlen⟩ := hVf
+      obtain ⟨c, hc, σ, -, hmatch, -, hn, hresult⟩ :=
+        (T.variants_sound V (List.mem_of_find?_eq_some hV)).1
+          (as.map fun a => T.normTerm (a.eval tv)) (by rw [List.length_map, hlen]) (fun t ht => by
+            obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+            exact T.normTerm_idempotent _)
+      rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp h c hc) with hk | hx
+      · simp only [Variant.keepsApplication, Bool.and_eq_true, decide_eq_true_eq,
+          List.contains_iff_mem] at hk
+        obtain ⟨hres, hnr⟩ := hk
+        have hnormres := hn _ hnr
+        rw [hres, GTermPattern.eval_func] at hnormres
+        have hargs : c.args.map (·.eval σ) = as.map fun a => T.normTerm (a.eval tv) := by
+          rw [← hmatch]
+          refine List.map_congr_left fun q hq => ?_
+          exact (T.subtermNormal _ _ hnormres (.func (List.mem_map_of_mem hq) (.refl _))).symm
+        rw [hcongr, ← hsym, hresult, hres, GTermPattern.eval_func, hnormres, hargs, hsym]
+      · rw [caseExcluded_false T hat hn hmatch] at hx
+        cases hx
+    · cases h
+
+/-- **What `boundArg` finds is so**: where the case's pattern `p` and the argument `a` have one
+normal form, the metavariable `x` and the argument found have one too.  Below an application, both
+sides normalize to the symbol over their arguments' normal forms: the case's pattern by its
+normal-form condition or because the symbol keeps its arguments, the argument by `rootKept`. -/
+theorem boundArg_sound (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ) {x : TermMetaId} :
+    ∀ (n : Nat) (p a b : Sig.GTermPattern), boundArg T atoms c x n p a = some b →
+      T.normTerm (p.eval σ) = T.normTerm (a.eval tv) → T.normTerm (σ x) = T.normTerm (b.eval tv)
+  | _, .metaVar y, a, b, hb, heq => by
+      simp only [boundArg] at hb
+      split_ifs at hb with hy
+      · cases hb
+        subst hy
+        simpa [GTermPattern.eval_metaVar] using heq
+  | n + 1, .func g ps, .func g' as, b, hb, heq => by
+      simp only [boundArg] at hb
+      split_ifs at hb with hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Bool.or_eq_true,
+        List.contains_iff_mem] at hc
+      obtain ⟨⟨⟨rfl, -⟩, hnorm⟩, hkept⟩ := hc
+      have hcase : T.normTerm ((GTermPattern.func g ps).eval σ) =
+          .func g (ps.map fun p => T.normTerm (p.eval σ)) := by
+        rcases hnorm with hnp | hs
+        · have hnf := hn _ hnp
+          rw [GTermPattern.eval_func] at hnf ⊢
+          rw [hnf]
+          congr 1
+          refine List.map_congr_left fun q hq => ?_
+          exact (T.subtermNormal _ _ hnf (.func (List.mem_map_of_mem hq) (.refl _))).symm
+        · rw [GTermPattern.eval_func, GTheory.splitsArgs_sound T (by simpa using hs)]
+          simp [List.map_map, Function.comp_def]
+      rw [hcase, rootKept_sound T hat hkept] at heq
+      injection heq with _ hl
+      obtain ⟨pa, hpa, hb'⟩ := List.exists_of_findSome?_eq_some hb
+      exact boundArg_sound hn n pa.1 pa.2 b hb' (eq_of_mem_zip_of_map_eq₂ _ _ hl hpa)
+  | _, .fresh _, _, _, hb, _ | _, .const _, _, _, hb, _ => by simp [boundArg] at hb
+  | 0, .func _ _, _, _, hb, _ => by simp [boundArg] at hb
+  | _ + 1, .func _ _, .metaVar _, _, hb, _ | _ + 1, .func _ _, .fresh _, _, hb, _
+  | _ + 1, .func _ _, .const _, _, hb, _ => by simp [boundArg] at hb
+
 /-- **The result of the case the table's law gives has no root the case does not allow**
-(`caseMayHead`): where the result is one of the case's argument patterns, its normal form is the
-argument's; and a head `variantArgHead` reads off the result is its normal form's. -/
+(`caseMayHead`): where the result is one of the case's argument patterns, or a metavariable nested
+in one (`boundArg_sound`), its normal form is the argument's; and a head `variantArgHead` reads off
+the result is its normal form's. -/
 theorem caseMayHead_sound (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ)
     (hmatch : c.args.map (fun p => T.normTerm (p.eval σ)) =
       args.map (fun a => T.normTerm (a.eval tv)))
@@ -178,7 +289,21 @@ theorem caseMayHead_sound (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.e
       · rename_i k hk
         simp [shapeHead?_sound T hat hk hval.symm] at h
       · cases h
-    · cases h
+    · split at h
+      · rename_i x hx
+        split at h
+        · rename_i a ha
+          obtain ⟨pa, hpa, hb⟩ := List.exists_of_findSome?_eq_some ha
+          have hval := boundArg_sound T hat hn boundDepth pa.1 pa.2 a hb
+            (eq_of_mem_zip_of_map_eq₂ _ _ hmatch hpa)
+          rw [hx, GTermPattern.eval_metaVar] at heq
+          rw [heq] at hval
+          split at h
+          · rename_i k hk
+            simp [shapeHead?_sound T hat hk hval.symm] at h
+          · cases h
+        · cases h
+      · cases h
   · split at h
     · rename_i h' hh
       obtain ⟨bs', hbs'⟩ := variantArgHead_sound T hn hh
@@ -334,11 +459,17 @@ theorem mayBeHeaded_sound (g : Sig.FunSym) :
   | const c => rw [GTermPattern.eval_const, T.atomsFixed.2] at heq; cases heq
   | func f args =>
       rw [GTermPattern.eval_func] at heq
-      by_cases hf : T.argwise f = true
+      by_cases hf : (T.argwise f || (T.keepsHead f && args.length == Sig.funArity f)) = true
       · simp only [mayBeHeaded, hf, ↓reduceIte, decide_eq_false_iff_not] at h
-        rw [T.argwise_sound f hf] at heq
-        injection heq with hfg
-        exact h hfg
+        rcases Bool.or_eq_true_iff.mp hf with ha | hk
+        · rw [T.argwise_sound f ha] at heq
+          injection heq with hfg
+          exact h hfg
+        · simp only [Bool.and_eq_true, beq_iff_eq] at hk
+          obtain ⟨bs', hbs'⟩ := T.keepsHead_sound f hk.1 (args.map (·.eval tv)) (by simp [hk.2])
+          rw [hbs'] at heq
+          injection heq with hfg
+          exact h hfg
       · simp only [mayBeHeaded, hf, Bool.false_eq_true, ↓reduceIte] at h
         rcases Bool.and_eq_false_iff.mp h with h | ht
         · split at h
@@ -375,14 +506,30 @@ theorem atomMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry
     exact .inr this
   · simp at hcm
 
+/-- An application whose head the carrier keeps normalizes to an application of that head. -/
+theorem headKept_sound (T : GTheory Sig) (tv : Sig.TermValuation) {f : Sig.FunSym}
+    {args : List Sig.GTermPattern} (h : headKept T f args = true) :
+    ∃ bs, T.normTerm ((GTermPattern.func f args).eval tv) = .func f bs := by
+  rw [GTermPattern.eval_func]
+  simp only [headKept, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  rcases h with h | ⟨hk, hl⟩
+  · exact ⟨_, T.argwise_sound f h _⟩
+  · exact T.keepsHead_sound f hk _ (by simpa using hl)
+
+/-- A head the carrier does not keep is not argument-wise. -/
+theorem argwise_of_headKept {T : GTheory Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : headKept T f args = false) : T.argwise f = false := by
+  simp only [headKept, Bool.or_eq_false_iff] at h
+  exact h.1
+
 theorem neverAtom_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
     (h : neverAtom T p = true) : ¬ IsAtomNorm T (p.eval tv) := by
   cases p with
   | metaVar _ | fresh _ | const _ => simp [neverAtom] at h
   | func f args =>
-      simp only [neverAtom] at h
       intro hat
-      exact hat.not_func (by rw [GTermPattern.eval_func, T.argwise_sound f h])
+      obtain ⟨_, hbs⟩ := headKept_sound T tv h
+      exact hat.not_func hbs
 
 theorem rigidHead_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
     {g : Sig.FunSym} (h : rigidHead T p = some g) :
@@ -394,7 +541,7 @@ theorem rigidHead_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTer
       split_ifs at h with hf
       injection h with h
       subst h
-      exact ⟨_, by rw [GTermPattern.eval_func, T.argwise_sound _ hf]⟩
+      exact headKept_sound T tv hf
 
 theorem headClash_sound (T : GTheory Sig) {atoms : List TermMetaId} {tv : Sig.TermValuation}
     (hat : ∀ m ∈ atoms, IsAtomNorm T (tv m)) {a b : Sig.GTermPattern}

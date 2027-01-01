@@ -108,6 +108,32 @@ inductive Constraint (Sig : GProtocolSignature) where
   | solved (phi : NNFFormula Sig)
   deriving DecidableEq
 
+omit [Destructors Sig.toGTermSignature] in
+/-- Two constraints compared, borrowing them. -/
+def Constraint.beqB : (a b : @& Constraint Sig) → Bool
+  | .formula φ, .formula ψ | .solved φ, .solved ψ => NNFFormula.beqB φ ψ
+  | .termCondition c, .termCondition d => GTermCondition.beqB c d
+  | .node s n, .node s' n' => decide (s = s') && Node.beqB n n'
+  | .edge a k b l, .edge a' k' b' l' | .chain a k b l, .chain a' k' b' l' =>
+      decide (a = a') && k == k' && decide (b = b') && l == l'
+  | .irreducible p, .irreducible q | .irreducibleAC p, .irreducibleAC q => termBeqB p q
+  | .last s, .last s' => decide (s = s')
+  | _, _ => false
+
+omit [Destructors Sig.toGTermSignature] in
+theorem Constraint.beqB_iff (a b : Constraint Sig) : Constraint.beqB a b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [Constraint.beqB, NNFFormula.beqB_iff, GTermCondition.beqB_iff,
+    Node.beqB_iff, termBeqB_iff, and_assoc]
+
+omit [Destructors Sig.toGTermSignature] in
+def Constraint.decEqB (a b : @& Constraint Sig) : Decidable (a = b) :=
+  decidable_of_iff _ (Constraint.beqB_iff a b)
+
+omit [Destructors Sig.toGTermSignature] in
+@[csimp] theorem instDecidableEqConstraint_eq_decEqB :
+    @instDecidableEqConstraint = @Constraint.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
+
 namespace Constraint
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]

@@ -73,6 +73,27 @@ def Constraint.renameSafe (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPatter
       p.metas.all fun m => known.contains m || evalNormal T (σ m)
   | _ => true
 
+/-- **The renaming of the constraint can fail to mean what it says** (`Constraint.renameSafe`): a
+formula that is no atom, the record of an opened existential, and a normal-form condition.  For
+every other constraint the test holds whatever the renaming
+(`Constraint.renameSafe_of_asksSafe_eq_false`), so a check of a source's case reads these only
+(`GraphSource.asked`). -/
+def Constraint.asksSafe : Constraint Sig → Bool
+  | .formula (.atom _ _) => false
+  | .formula _ | .solved _ | .irreducible _ | .irreducibleAC _ => true
+  | _ => false
+
+/-- **A renaming is safe for a constraint that does not ask** (`Constraint.asksSafe`): an atom has
+no binder, and a constraint that is no formula, no record and no normal-form condition is safe to
+rename by definition. -/
+theorem Constraint.renameSafe_of_asksSafe_eq_false {T : GTheory Sig}
+    {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId} {known : List TermMetaId}
+    {c : Constraint Sig} (h : c.asksSafe = false) : c.renameSafe T σ ρ known = true := by
+  cases c with
+  | formula φ => cases φ <;> first | rfl | cases h
+  | solved φ | irreducible p | irreducibleAC p => cases h
+  | _ => rfl
+
 /-- **The metavariables a constraint has free**: those of a formula that no binder of it binds
 (`NNFFormula.freeTermMetas`), and every metavariable of any other constraint
 (`Constraint.termMetas`). -/

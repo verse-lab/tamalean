@@ -15,8 +15,8 @@ meta import Tamalean.Metatheory.Theories.DHGroup.LeafAttr
 What the frontend generates for `dh.spthy` (`Tamalean/Examples/DH/Model.lean`): the registry, the
 layers of its carrier, the attacker's axioms and the rules' validity; the equations the
 model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`); and the formulas of the file's
-lemmas, written out for the tests that state them over another set of traces, each the formula
-the reader states.
+lemmas, written out over the numbered twin for the tests that state them over another set of
+traces, each the formula the reader states, renamed to positions.
 -/
 
 public section
@@ -80,15 +80,17 @@ example : (inferInstance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory regist
 
 open Tamalean.Examples.DH.Modulo
 
-/-- The builtin half of `dhE` is Tamarin's own DH theory. -/
+/-- The builtin half of the carrier's rewrite theory is Tamarin's own DH theory, with its
+thirteen rules; `dhE` states the builtin by the specification's axioms, which prove the same
+(`Modulo.dhE_iff`). -/
 example : (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations
-    = BuiltinTheory.equations dhSyms := rfl
+    = EquationalTheory.equations dhSyms := rfl
 
 /-- `dhE` is exactly the equations the registry's statements are about (its theory is
 `GTheory.ofRTheory rtheory`, above). -/
 example : ModuloTheory.equations registry = dhE := rfl
 
-/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.
+/-- A sample of the builtin part: the axiom `exp(x, one) = x`.
 Commutation of exponents alone does not give it. -/
 example : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
     protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
@@ -129,7 +131,8 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_init =
-    model.Holds niAgreementInitFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      niAgreementInitFormula) := by kernel_rfl
 
 /-- The formula of `lemma i_agreement_init`. -/
 abbrev iAgreementInitFormula : TraceFormula protocolSig :=
@@ -142,7 +145,8 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_init =
-    model.Holds iAgreementInitFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      iAgreementInitFormula) := by kernel_rfl
 
 /-- The formula of `lemma ni_agreement_resp`. -/
 abbrev niAgreementRespFormula : TraceFormula protocolSig :=
@@ -154,7 +158,8 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_resp =
-    model.Holds niAgreementRespFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      niAgreementRespFormula) := by kernel_rfl
 
 /-- The formula of `lemma i_agreement_resp`. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -167,7 +172,8 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_resp =
-    model.Holds iAgreementRespFormula := rfl
+    model.Holds (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      iAgreementRespFormula) := by kernel_rfl
 
 /-- The formula of `lemma forward_secrecy`, with the message variables bound first. -/
 abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
@@ -183,13 +189,15 @@ abbrev execFormula : TraceFormula protocolSig :=
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <|
     .and
       (.action (.ProtoAction .Commit
-        [.const "R", .const "I", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
+        [.const "R", .const "I", .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨0⟩)
       (.action (.ProtoAction .Commit
-        [.const "I", .const "R", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
+        [.const "I", .const "R", .func Fun.pair [.metaVar ⟨0⟩, .func Fun.pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨1⟩)
 
-example : Lemmas.exec = model.Sat execFormula := rfl
+example : Lemmas.exec =
+    model.Sat (SymbolRenaming.formula (SymbolRenaming.ofNumbered symbols)
+      execFormula) := by kernel_rfl
 
 end Formulas
 

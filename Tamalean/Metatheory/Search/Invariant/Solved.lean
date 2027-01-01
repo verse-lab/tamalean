@@ -88,8 +88,9 @@ theorem solved_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     exact ⟨hn, hs⟩
   case imported g n u leaf =>
     rintro _ _ _ _ _ _ _ d hd ψ rfl
-    have := (List.mem_filter.mp hd).2
-    simp [Constraint.isSolved] at this
+    obtain ⟨c, hc, hce⟩ := List.mem_map.mp hd
+    have := (GraphSource.mem_kept.mp hc).2.2
+    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-! ## The substitution of a definition -/
@@ -348,15 +349,17 @@ theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [Registry
   refine (solvedInv registry).holds_append hI fun d hd φ hφ => ?_
   subst hφ
   obtain ⟨d₀, hd₀, he⟩ := List.mem_map.mp hd
-  have hs := (List.mem_filter.mp hd₀).2
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
+  have hs : d₀.isSolved = false := by
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hd₀
+    have := (GraphSource.mem_kept.mp hc).2.2
+    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
   rcases Constraint.toNormal_cases registry.theory d₀ with
     he' | ⟨_, rfl, he'⟩ | ⟨_, rfl, he'⟩ | ⟨_, _, rfl, he'⟩ | ⟨_, rfl, he'⟩
-  · rw [he'] at he; subst he; cases hs.2
+  · rw [he'] at he; subst he; cases hs
   · rw [he'] at he; cases he
   · rw [he'] at he; cases he
   · rw [he'] at he; cases he
-  · cases hs.2
+  · cases hs
 
 end Tamalean.Metatheory.Refutation.Search
 

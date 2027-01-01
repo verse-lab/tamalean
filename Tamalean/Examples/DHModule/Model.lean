@@ -44,17 +44,21 @@ cannot load it.
 * the sources over every trace: the exposure analysis with a fresh name as its target
   (`registry_exposureGraphSource`), and with each protocol symbol, `sign`, `pk` and `format`
   (`registry_headSources`), certified from the module's layer-atom law;
-* no redundancy criteria, which the frontend says in an info;
+* the built-in criteria, which the module states it enables, from its closures, with its check,
+  which the kernel decides at the model (`registryTheoryCriteriaOk`, `DHModule.criteria`), under
+  which `certify` proves `ni_agreement_init` too (`Agreement.lean`); forward secrecy still needs
+  `certify_all_traces` with its helper;
 * the bridge from the textbook attacker (`registryTextbook`), whose swap of stuck terms reads the
-  module's law (`DHModule.Swap.destructorNormal_addGround`) and the model's normal-construction
-  evidence (`registryNormalConstruction`), which the frontend declares for the bridge alone.
+  law of a composable theory (`GTheory.destructorNormal_addGround_of_swapAtEach`) and the model's
+  normal-construction evidence (`registryNormalConstruction`).
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas as the reader states them: against the
 textbook attacker, over every trace, modulo every equation of the model (the model's statements
-`model.Holds φ` and `model.Sat φ`, which the tactics take through the model's bridge to
-`ModuloTheory.Holds registry.textbook φ` and `ModuloTheory.Sat registry.textbook φ`), with the
-formulas written in Tamarin's syntax (`tamarinFormula`) and the grouping of `|` made explicit;
-`types`, which mentions `KU`, against the registry's attacker (`ModuloTheory.Holds registry φ`).
+`model.Holds φ` and `model.Sat φ`, which the tactics take through the model's bridge to the
+normalized traces of the registry's attacker, `TraceFormula.Holds registry φ` and
+`TraceFormula.Sat registry φ`), with the formulas written in Tamarin's syntax (`tamarinFormula`)
+and the grouping of `|` made explicit; `types`, which mentions `KU`, against the registry's
+attacker, over its normalized traces (`TraceFormula.Holds registry φ`).
 All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), the others by
 `certify_all_traces` and `witness`, which cross the bridge themselves.
 -/
@@ -153,8 +157,9 @@ exponentiation's and the module's), the destructor equations and the ground equa
 abbrev dhmE : Equations protocolSig.toGTermSignature := rtheory.equations
 
 /-- They are the module's, then the model's own. -/
-example : dhmE = (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++
-    equationRules.equations := rfl
+example : dhmE =
+    (Tamalean.Metatheory.Theories.NormalizedEquationalTheory.rtheory theorySymbols).equations ++
+      equationRules.equations := rfl
 
 /-- **The registry's carrier is faithful to them**: two terms have the same normal form exactly
 when they are equal modulo `dhmE`. -/
@@ -183,7 +188,7 @@ example : registry_exposureTable =
      ⟨.name Bob_recvAndSend, [(Bob_recvAndSend, .mvar ⟨5⟩)]⟩] := rfl
 
 /-- The protocol symbols with a source: `sign`, `pk` and `format`. -/
-example : registry_headTable.map (·.target) = [.head .sign, .head .pk, .head .format] := rfl
+example : registry_headTable.map (·.target) = [.head Fun.sign, .head Fun.pk, .head Fun.format] := rfl
 
 /-! ## The lemmas
 
@@ -201,25 +206,24 @@ abbrev typesFormula : TraceFormula protocolSig :=
 
 /-- `types` stated over every trace, against the registry's attacker.  This is not Tamarin's
 reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
-model's non-redundant traces (`Examples/DH/Types.lean`), and no redundancy criteria are proved for
-the module.  Over every trace it is the stronger lemma, and it holds (`Types.lean`); the other
-lemmas are proved without it. -/
-abbrev types : Prop := ModuloTheory.Holds registry typesFormula
+model's non-redundant traces (`Examples/DH/Types.lean`).  Over every trace it is the stronger
+lemma, and it holds (`Types.lean`); the other lemmas are proved without it. -/
+abbrev types : Prop := typesFormula.Holds registry
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i &
 Commit('I', 'R', <A, B, k>)@j"` -/
-abbrev execFormula : TraceFormula protocolSig :=
+abbrev execFormula : TraceFormula modelSig :=
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <| .and
     (.action (.ProtoAction .Commit [.const "R", .const "I",
-      .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨0⟩)
+      .func ModelFun.pair [.metaVar ⟨0⟩, .func ModelFun.pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨0⟩)
     (.action (.ProtoAction .Commit [.const "I", .const "R",
-      .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨1⟩)
+      .func ModelFun.pair [.metaVar ⟨0⟩, .func ModelFun.pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨1⟩)
 
 abbrev exec : Prop := model.Sat execFormula
 
 /-- `lemma ni_agreement_init: "All A B x #i. Commit('I', 'R', <A, B, x>)@i ==>
 ((Ex #j. Running('I', 'R', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l))"` -/
-abbrev niAgreementInitFormula : TraceFormula protocolSig :=
+abbrev niAgreementInitFormula : TraceFormula modelSig :=
   tamarinFormula All A B x #i. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
     ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j) | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
@@ -229,7 +233,7 @@ abbrev ni_agreement_init : Prop := model.Holds niAgreementInitFormula
 /-- `lemma i_agreement_init: "All A B x #i. Commit('I', 'R', <A, B, x>)@i ==>
 (((Ex #j. Running('I', 'R', <A, B, x>)@j) & (All #ii. Commit('I', 'R', <A, B, x>)@ii ==> #i = #ii))
 | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l))"` -/
-abbrev iAgreementInitFormula : TraceFormula protocolSig :=
+abbrev iAgreementInitFormula : TraceFormula modelSig :=
   tamarinFormula All A B x #i. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #i
     ==> (((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j)
           & (All #ii. Commit("I", "R", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
@@ -240,7 +244,7 @@ abbrev i_agreement_init : Prop := model.Holds iAgreementInitFormula
 
 /-- `lemma ni_agreement_resp: "All A B x #i. Commit('R', 'I', <A, B, x>)@i ==>
 ((Ex #j. Running('R', 'I', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l))"` -/
-abbrev niAgreementRespFormula : TraceFormula protocolSig :=
+abbrev niAgreementRespFormula : TraceFormula modelSig :=
   tamarinFormula All A B x #i. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
     ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j) | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
@@ -248,7 +252,7 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
 abbrev ni_agreement_resp : Prop := model.Holds niAgreementRespFormula
 
 /-- `lemma i_agreement_resp`, as `i_agreement_init` with the roles swapped. -/
-abbrev iAgreementRespFormula : TraceFormula protocolSig :=
+abbrev iAgreementRespFormula : TraceFormula modelSig :=
   tamarinFormula All A B x #i. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #i
     ==> (((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j)
           & (All #ii. Commit("R", "I", ⟨A, ⟨B, x⟩⟩) @ #ii ==> #i = #ii))
@@ -259,7 +263,7 @@ abbrev i_agreement_resp : Prop := model.Holds iAgreementRespFormula
 
 /-- `lemma forward_secrecy: "All #i A B m. Secret(A, B, m)@i ==> ((not (Ex #j. K(m)@j)) |
 (Ex #j. Corrupt(A)@j & j < i) | (Ex #j. Corrupt(B)@j & j < i))"` -/
-abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
+abbrev forwardSecrecyFormula : TraceFormula modelSig :=
   tamarinFormula All A B m #i. Secret(A, B, m) @ #i
     ==> ((not (Ex #j. K(m) @ #j)) | (Ex #j. Corrupt(A) @ #j & #j < #i))
       | (Ex #j. Corrupt(B) @ #j & #j < #i)

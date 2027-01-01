@@ -1,0 +1,19 @@
+/*
+  The model of edited_v1.spthy after an edit: the same two rules, in the other order
+  (Tamalean/Test/Tactics/EditedModel.lean).
+*/
+theory Edited
+begin
+
+builtins: hashing
+
+rule Reply:
+  [ St(a, b), In(b) ] --[ Done(a) ]-> [ Out(h(b)) ]
+
+rule Start:
+  [ Fr(~a), Fr(~b) ] --[ Secret(~a) ]-> [ Out(~b), St(~a, ~b) ]
+
+lemma secret:
+  "All a #i. Secret(a) @ i ==> not (Ex #j. K(a) @ j)"
+
+end

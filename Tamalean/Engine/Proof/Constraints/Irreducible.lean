@@ -149,7 +149,7 @@ application of `g` (one of the irreducible applications `irrs`, or an applicatio
 at which the normalizer is argument-wise); the head of its normal form, for a constant (a
 nullary application, as a ground equation's right-hand side `true()`); `none` where it does not
 know.  It normalizes constants only. -/
-def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
+@[nospecialize] def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
     (sorted : List Sig.GTermPattern) (q : Sig.GTermPattern) : Option (Option Sig.FunSym) :=
   if sorted.contains q then some none else
   match irrs.find? (fun fp => decide (fp.2 = q)) with
@@ -305,20 +305,20 @@ def rootNormal (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTe
 
 /-- **The arguments are those of a variant that rewrites the application**: the argument
 patterns of a variant of `f` that does not keep the application (`Variant.keepsApplication`)
-match `args`, as they stand or normalized by the carrier (`normPat`), and where such a pattern is
-a normal-form pattern of the variant, the argument is normal at its root in every instance
-(`rootNormal`).  By the table's rewriting law (`SymbolVariants.Rewrites`), no instance of the
-application is a normal form.  Tamarin drops a case of a split whose substitution makes a node's
-term not a normal form (`substCreatesNonNormalTerms`); this is that test at a normal-form
-condition: `exp(?y, ?z)` irreducible with `?y` defined as `exp('g'^~a, ~b)`, whose normal form
-`'g'^(~a·~b)` is an exponentiation, so the tower rewrites. -/
+and is not marked as one that may (`Variant.mayKeep`) match `args`, as they stand or normalized
+by the carrier (`normPat`), and where such a pattern is a normal-form pattern of the variant, the
+argument is normal at its root in every instance (`rootNormal`).  By the table's rewriting law
+(`SymbolVariants.Rewrites`), no instance of the application is a normal form.  Tamarin drops a case
+of a split whose substitution makes a node's term not a normal form (`substCreatesNonNormalTerms`);
+this is that test at a normal-form condition: `exp(?y, ?z)` irreducible with `?y` defined as
+`exp('g'^~a, ~b)`, whose normal form `'g'^(~a·~b)` is an exponentiation, so the tower rewrites. -/
 def rewritingVariant (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTermPattern)
     (f : Sig.FunSym) (args : List Sig.GTermPattern) : Bool :=
   match variantsOf T f args.length with
   | none => false
   | some V =>
       let rewrites := fun (as : List Sig.GTermPattern) => V.cases.any fun c =>
-        !c.keepsApplication f && (matchTermPatList c.args as []).isSome
+        !c.keepsApplication f && !c.mayKeep && (matchTermPatList c.args as []).isSome
           && (c.args.zip as).all fun pa => !c.normal.contains pa.1 || rootNormal T atoms rirrs pa.2
       rewrites args || rewrites (args.map (Search.normPat T))
 
@@ -340,7 +340,7 @@ With the context's definitions substituted (`ctxDefs`), and patterns compared as
 The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
 closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
 carrier's tables (`irreducibleClash_sound`). -/
-def irreducibleClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def irreducibleClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : Bool :=
   (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
   let irrs := irreducibleApps ctx

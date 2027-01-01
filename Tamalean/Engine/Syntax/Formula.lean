@@ -130,6 +130,57 @@ def NNFFormula.timeMetas (phi : NNFFormula Sig) : List TimeMetaId :=
 
 end Tamalean.Engine
 
+namespace Tamalean.Engine
+
+/-- Two atoms compared, borrowing them. -/
+def FormulaAtom.beqB {Sig : GProtocolSignature} : (a b : @& FormulaAtom Sig) → Bool
+  | .action A i, .action B j => GAction.beqB A B && decide (i = j)
+  | .tLt i j, .tLt i' j' | .tEq i j, .tEq i' j' => decide (i = i') && decide (j = j')
+  | .mEq p q, .mEq p' q' => termBeqB p p' && termBeqB q q'
+  | _, _ => false
+
+theorem FormulaAtom.beqB_iff {Sig : GProtocolSignature} (a b : FormulaAtom Sig) :
+    FormulaAtom.beqB a b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [FormulaAtom.beqB, termBeqB_iff, GAction.beqB_iff]
+
+def FormulaAtom.decEqB {Sig : GProtocolSignature} (a b : @& FormulaAtom Sig) :
+    Decidable (a = b) :=
+  decidable_of_iff _ (FormulaAtom.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqFormulaAtom_eq_decEqB :
+    @instDecidableEqFormulaAtom = @FormulaAtom.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
+
+/-- Two formulas compared, borrowing them. -/
+def NNFFormula.beqB {Sig : GProtocolSignature} : (a b : @& NNFFormula Sig) → Bool
+  | .tt, .tt | .ff, .ff => true
+  | .atom s a, .atom s' a' => s == s' && FormulaAtom.beqB a a'
+  | .and φ ψ, .and φ' ψ' | .or φ ψ, .or φ' ψ' => NNFFormula.beqB φ φ' && NNFFormula.beqB ψ ψ'
+  | .allM s x φ, .allM s' x' φ' | .exM s x φ, .exM s' x' φ' =>
+      decide (s = s') && decide (x = x') && NNFFormula.beqB φ φ'
+  | .allT i φ, .allT i' φ' | .exT i φ, .exT i' φ' => decide (i = i') && NNFFormula.beqB φ φ'
+  | _, _ => false
+
+theorem NNFFormula.beqB_iff {Sig : GProtocolSignature} :
+    ∀ a b : NNFFormula Sig, NNFFormula.beqB a b = true ↔ a = b := by
+  intro a
+  induction a with
+  | tt | ff => intro b; cases b <;> simp [NNFFormula.beqB]
+  | atom s a => intro b; cases b <;> simp [NNFFormula.beqB, FormulaAtom.beqB_iff]
+  | and φ ψ ihφ ihψ | or φ ψ ihφ ihψ => intro b; cases b <;> simp [NNFFormula.beqB, ihφ, ihψ]
+  | allM s x φ ih | exM s x φ ih | allT i φ ih | exT i φ ih =>
+      intro b; cases b <;> simp [NNFFormula.beqB, ih, and_assoc]
+
+def NNFFormula.decEqB {Sig : GProtocolSignature} (a b : @& NNFFormula Sig) :
+    Decidable (a = b) :=
+  decidable_of_iff _ (NNFFormula.beqB_iff a b)
+
+@[csimp] theorem instDecidableEqNNFFormula_eq_decEqB :
+    @instDecidableEqNNFFormula = @NNFFormula.decEqB := by
+  funext Sig a b; exact Subsingleton.elim _ _
+
+end Tamalean.Engine
+
 namespace Tamalean.Spec
 
 open Tamalean.Engine
@@ -187,23 +238,6 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
 
 end Tamalean.Engine
-
-namespace Tamalean.Spec
-
-open Tamalean.Engine
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- **Every application of the formula is at its symbol's arity**: every action at its action's
-arity, with arguments well formed (`GAction.wellFormed`), and both sides of every equation
-well formed (`GTerm.wellFormed`). -/
-def TraceFormula.wellFormed : TraceFormula Sig → Bool
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
-  | .action A _ => A.wellFormed
-  | .mEq a b => a.wellFormed && b.wellFormed
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
-
-end Tamalean.Spec
 
 namespace Tamalean.Engine
 

@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Search.SourceUnfold
+public import Tamalean.Engine.Proof.Sources.CaseDataKernelForm
 public meta import Tamalean.Engine.Tactics.RefutationInteractive
 public meta import Tamalean.Engine.Search.SourceUnfold
+public meta import Tamalean.Engine.Tactics.KernelFormMore
 
 /-!
 # A model's source table, with its certificate
@@ -50,7 +52,8 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
   start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
   reflexivity: the kernel evaluates the checker, and with it the reflected closer of every leaf
-  a test of the search closes, on the constraints the search names;
+  a test of the search closes, on the constraints the search names; under `tamalean.check
+  "native"` compiled code evaluates it instead, and under `"none"` it is `sorry`;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf in Lean's context, one only a test of a
   theory with a table of variants or a group closes, which has no reflected closer: no valuation
   realizes it on a valid trace (one the criteria keep), proved in Lean's context as `certify`
@@ -108,8 +111,9 @@ premise goals is made over any registry: its entries follow protocol facts, and 
 **Seeds.**  A model's raw table is computed from bare goals: it seeds no lemma.  The entries of a
 refined table, of goals asked for or of every goal, are computed with the theorems of `with` seeded
 in front of each goal, in the order listed (`Search.goalSeeds`), each as the lemma its statement
-asks for (`theoremLemmas`: `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook` for a lemma over
-every trace, `ofHoldsNonRedundant` for one over the traces the criteria keep, a sources lemma about
+asks for (`theoremLemmas`: `ReusableLemma.ofHolds` for a lemma over every trace, a lemma of a
+model through its bridge, `ofHoldsNonRedundant` for one over the traces the criteria keep, a
+sources lemma about
 `KU`, say), so that the unfolding refines a partial deconstruction by their instances, as Tamarin
 refines its raw sources with its sources lemmas. The kernel checks such an entry's plan from the
 seeds and the goal, and its certificate cites each theorem.  The entries are certified over the
@@ -132,17 +136,17 @@ open Tamalean.Spec
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
-emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
+emitted open, the time of the plan check and the time of the closed leaves' proofs, and
 the command's total.  The kernel then checks every declaration before the next is made
 (`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
 register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
-    kernel's plan check and of the closed leaves' proofs (measurements only)"
+    plan check and of the closed leaves' proofs (measurements only)"
 }
 
 /-- **The fuel of the search that drops a branch** when a table is computed
-(`Search.dropOrKeep`): with `0`, the default, the search takes only the steps that cost none
+(`Search.dropPlan?`): with `0`, the default, the search takes only the steps that cost none
 (`Memo.freeStep`).  On the models tried more fuel dropped nothing more, and only cost time. -/
 register_option tamalean.sourceTableFuel : Nat := {
   defValue := 0
@@ -170,8 +174,19 @@ namespace Tamalean.Engine.Refutation.Interactive
 open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
 
-private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α :=
-  evalExpr α ty e
+/-- **The plan nodes the kernel checks in one declaration** when a table is emitted: the plan checks
+of consecutive entries are one theorem, the conjunction of their equations, up to this many plan
+nodes (an entry larger than that alone), and each entry's `_checks` is a projection of it.  The
+kernel evaluates in each declaration what every entry's check reads of the model (its registry's
+rules, its normalizer, its criteria), so a declaration per entry pays it once per entry: on
+WireGuard, more than a short entry's own plan costs.  The kernel also keeps what it evaluates
+until the end of the declaration, so a batch's memory grows with its plans: WireGuard's whole `KU`
+table in one declaration took less time than a declaration per entry, but far more memory.
+Hence a bound on a batch's plan nodes, not one declaration per table. -/
+def sourceTableBatchNodes : Nat := 600
+
+private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α := do
+  evalExpr α ty (← SearchCompiled.boxSymbols e)
 
 /-- **The commands' bridge to the compiled search**: the value of `e`, of type `ty` (the expression
 of `α`), computed by the compiled code (`evalExpr`).  Untrusted: the commands only read the data
@@ -270,20 +285,41 @@ private structure EntryStats where
   /-- The leaves emitted open, each with its position among the entry's leaves and the test that
   judged it closed. -/
   opened : List (Nat × String)
-  kernelMs : Nat
+  checkMs : Nat
   leavesMs : Nat
   /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`). -/
   inScope : Bool := true
 
+/-- **An entry emitted but for its plan check and its certificate** (`emitEntry`): the statement of
+its plan check `name_checks` with its proof, and what adds the check,
+given a proof of it, and the certificate after it. -/
+private structure PendingEntry where
+  /-- The theorem of the plan check, `T.entry<k>_checks`. -/
+  checks : Name
+  /-- What the unfolding says of the entry (its goal), for an error. -/
+  text : String
+  nodes : Nat
+  /-- `checkLeafPlan … = some leaves`. -/
+  type : Expr
+  /-- Its proof: by the kernel's evaluation (`evalEqProof`) under `tamalean.check "kernel"`, else
+  by compiled code or `sorry`. -/
+  proof : Expr
+  /-- Adds `checks` with the proof given (`none`: it is added), then the certificate, and says
+  what the command says of the entry, with the milliseconds of the plan check given. -/
+  finish : Option Expr → Nat → TermElabM EntryStats
+
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
 automation does not close it, emitted open; then the entry, the plan checker's verdict on it from
-its seeds and its goal (`name_checks`, which the kernel evaluates), and the certificate from
+its seeds and its goal (`name_checks`, checked as `tamalean.check` says), and the certificate from
 these.  `seedsHold` has, for each seed of the entry in its order, a proof that it holds on every
 valid trace of the certificate's set, under every valuation (`SourceEntry.CheckedOn.seedsHold`):
-the theorem of the lemma seeded (`ReusableLemma.seeded_holds`). -/
+the theorem of the lemma seeded (`ReusableLemma.seeded_holds`).
+
+The plan check and the certificate are left to the caller (`PendingEntry.finish`), which has the
+kernel check the plans of several entries in one declaration (`checkPending`). -/
 private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name : Name)
-    (d : Search.EntryData) (seedsHold : Array Expr := #[]) : TermElabM EntryStats := do
+    (d : Search.EntryData) (seedsHold : Array Expr := #[]) : TermElabM PendingEntry := do
   let sig := T.sig
   let cTy := mkApp (mkConst ``Constraint) sig
   let ctxTy := mkApp (mkConst ``Ctx) sig
@@ -291,10 +327,10 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   unless seedsHold.size == d.seeds.length do
     throwError "source_table: the entry of {d.text} has {d.seeds.length} seeds, and \
       {seedsHold.size} proofs that they hold"
-  let goalCs ← d.goal.mapM fun c => constraintE sc T.registry c
+  let goalCs ← d.goal.mapM fun c => constraintE sc c
   let goalE := listE cTy goalCs
   -- the seeds, as formula constraints in front of the goal, where the plan starts
-  let seedCs ← d.seeds.mapM fun c => constraintE sc T.registry c
+  let seedCs ← d.seeds.mapM fun c => constraintE sc c
   let fmlTy := mkApp (mkConst ``NNFFormula) sig
   let seedsE := listE fmlTy (seedCs.map (·.appArg!))
   let startE := listE cTy (seedCs ++ goalCs)
@@ -305,7 +341,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let mut closedThms : Array (Expr × Name) := #[]
   let mut opened : Array (Nat × String) := #[]
   for cs in d.leaves, reason in d.reasons, keep in d.keep, k in [0:d.leaves.length] do
-    let cs ← cs.mapM fun c => constraintE sc T.registry c
+    let cs ← cs.mapM fun c => constraintE sc c
     let leaf := listE cTy cs
     match reason with
     | none => leaves := leaves.push (leaf, false)
@@ -331,61 +367,131 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   addAndCompileCut name entryTy
     (mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE])
   let entry := mkConst name
-  -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
-  let lhs := mkAppN (mkConst ``checkLeafPlan)
-    #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]
+  -- the plan checker's verdict, on the literal start, plan and leaves: under `tamalean.check
+  -- "kernel"` the kernel evaluates it, or its kernel form (`evalEqProof`,
+  -- `tamalean.kernelPrecompute`); never `checkTreeFrom`, which omits the `marksConstruction`
+  -- guard an entry's certificate needs (`checkLeafPlan_reachedUnmarked`).  Under `"native"`
+  -- compiled code evaluates it, and under `"none"` it is `sorry`
+  let args := #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]
+  let lhs := mkAppN (mkConst ``checkLeafPlan) args
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
+  let mode ← checkMode
   let t₂ ← IO.monoMsNow
+  let (type, proof) ← match mode with
+    | .kernel => pure (← mkEq lhs rhs, ← evalEqProof ``checkLeafPlan args rhs)
+    | _ =>
+        let chk := mkAppN (mkConst ``SourceEntry.checks)
+          #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, entry]
+        let h ← if mode == .native then
+            try nativeTrue s!"the plan of the entry of {d.text}" chk
+            catch e =>
+              throwError "source_table: compiled code does not confirm the plan of the entry of \
+                {d.text} (`checkLeafPlan` does not return the leaves the unfolding gives); this is \
+                a bug of the unfolding\n{e.toMessageData}"
+          else mkLabeledSorry (← mkEq chk (mkConst ``Bool.true)) (synthetic := false)
+                 (unique := true)
+        let value := mkAppN (mkConst `Tamalean.Engine.Refutation.Checker.SourceEntry.checks_eq)
+          #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, entry, h]
+        pure (← inferType value, value)
+  -- outside "kernel", the plan check's time includes compiled code's
+  let t₃ ← IO.monoMsNow
+  let preMs := if mode == .kernel then 0 else t₃ - t₂
+  -- the certificate, once the plan check is a theorem
+  let finish (checksPf? : Option Expr) (checkMs : Nat) : TermElabM EntryStats := do
+    if let some checksPf := checksPf? then
+      addDecl (.thmDecl { name := checks, levelParams := [], type, value := checksPf })
+    -- the certificate
+    let certName := `Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn
+    let partial_ := mkAppN (mkConst (certName ++ `mk))
+      #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry, mkConst checks]
+    let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
+      | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
+    let closedPf ← forallBoundedTelescope closedTy (some 5) fun xs _ => do
+      let #[l, hl, dt, hv, hn] := xs
+        | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.closed`"
+      let htr ← mkAppM ``And.left #[hv]
+      let hfu ← mkAppM ``And.right #[hv]
+      -- the trace the criteria keep, from the traces the table is certified over
+      let hn ← if T.under then
+          mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.nonRedundant #[hn]
+        else pure hn
+      let pfs := closedThms.map fun (_, thm) =>
+        mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
+      let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
+      mkLambdaFVars xs (mkApp2 all l hl)
+    -- each seed holds, by the proof given for it, stated for the seed as emitted: the kernel checks
+    -- that the proof's formula is the emitted one
+    let .forallE _ seedsTy _ _ ← whnf (← inferType (mkApp partial_ closedPf))
+      | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
+    let seedsPf ← forallBoundedTelescope (← whnf seedsTy.consumeTypeAnnotations) (some 2)
+        fun xs body => do
+      let #[φ, _] := xs
+        | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.seedsHold`"
+      let P ← mkLambdaFVars #[φ] body
+      let seeds := (seedCs.map (·.appArg!)).toArray
+      let pfs ← (seeds.zip seedsHold).mapM fun (φ, pf) => mkExpectedTypeHint pf (P.beta #[φ])
+      mkMemForallOf fmlTy P seeds pfs
+    addDecl (.thmDecl {
+      name := suffixed "_checked", levelParams := []
+      type := mkAppN (mkConst certName)
+        #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry]
+      value := mkApp2 partial_ closedPf seedsPf })
+    return { text := d.text, nodes := d.nodes
+             cases := (leaves.filter (!·.2)).size - opened.size
+             proved := closedThms.size, opened := opened.toList
+             checkMs := preMs + checkMs, leavesMs := t₁ - t₀ }
+  return { checks, text := d.text, nodes := d.nodes, type, proof, finish }
+
+/-- One entry's plan check, alone, in the theorem `name_checks`, and the entry's certificate. -/
+private def finishAlone (p : PendingEntry) : TermElabM EntryStats := do
+  let t₀ ← IO.monoMsNow
   try
     withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) <|
-      addDecl (.thmDecl { name := checks, levelParams := [], type := ← mkEq lhs rhs
-                          value := ← mkEqRefl rhs })
+      addDecl (.thmDecl { name := p.checks, levelParams := [], type := p.type
+                          value := p.proof })
   catch e =>
-    throwError "source_table: the kernel does not confirm the plan of the entry of {d.text} \
+    throwError "source_table: the kernel does not confirm the plan of the entry of {p.text} \
       (`checkLeafPlan` does not return the leaves the unfolding gives); this is a bug of the \
       unfolding\n{e.toMessageData}"
-  let t₃ ← IO.monoMsNow
-  -- the certificate
-  let certName := `Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn
-  let partial_ := mkAppN (mkConst (certName ++ `mk))
-    #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry, mkConst checks]
-  let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
-    | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
-  let closedPf ← forallBoundedTelescope closedTy (some 5) fun xs _ => do
-    let #[l, hl, dt, hv, hn] := xs
-      | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.closed`"
-    let htr ← mkAppM ``And.left #[hv]
-    let hfu ← mkAppM ``And.right #[hv]
-    -- the trace the criteria keep, from the traces the table is certified over
-    let hn ← if T.under then
-        mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.nonRedundant #[hn]
-      else pure hn
-    let pfs := closedThms.map fun (_, thm) =>
-      mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
-    let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
-    mkLambdaFVars xs (mkApp2 all l hl)
-  -- each seed holds, by the proof given for it, stated for the seed as emitted: the kernel checks
-  -- that the proof's formula is the emitted one
-  let .forallE _ seedsTy _ _ ← whnf (← inferType (mkApp partial_ closedPf))
-    | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
-  let seedsPf ← forallBoundedTelescope (← whnf seedsTy.consumeTypeAnnotations) (some 2)
-      fun xs body => do
-    let #[φ, _] := xs
-      | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.seedsHold`"
-    let P ← mkLambdaFVars #[φ] body
-    let seeds := (seedCs.map (·.appArg!)).toArray
-    let pfs ← (seeds.zip seedsHold).mapM fun (φ, pf) => mkExpectedTypeHint pf (P.beta #[φ])
-    mkMemForallOf fmlTy P seeds pfs
-  addDecl (.thmDecl {
-    name := suffixed "_checked", levelParams := []
-    type := mkAppN (mkConst certName) #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry]
-    value := mkApp2 partial_ closedPf seedsPf })
-  return { text := d.text, nodes := d.nodes
-           cases := (leaves.filter (!·.2)).size - opened.size
-           proved := closedThms.size, opened := opened.toList
-           kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
+  let t₁ ← IO.monoMsNow
+  p.finish none (t₁ - t₀)
+
+/-- **The kernel checks the plans of the entries `ps` in one declaration** `name`: the conjunction
+of their plan checks, proved by the kernel's evaluation of each, so that what every check reads of
+the model is evaluated once (`sourceTableBatchNodes`).  Each entry's `_checks` is then
+the projection of the conjunction, and its certificate follows.  Where the kernel rejects the
+conjunction, each entry is checked alone, which names the entry it rejects; outside `tamalean.check
+"kernel"` too, where there is no evaluation to share. -/
+private def finishBatch (name : Name) (ps : Array PendingEntry) : TermElabM (Array EntryStats) := do
+  if ps.size ≤ 1 || (← checkMode) != .kernel then return ← ps.mapM finishAlone
+  -- `a₀ ∧ (a₁ ∧ … aₙ)`, with its proof
+  let last := ps.size - 1
+  let some pl := ps[last]? | return #[]
+  let (type, proof) := (ps.extract 0 last).foldr (init := (pl.type, pl.proof))
+    fun p (b, pb) => (mkAnd p.type b, mkApp4 (mkConst ``And.intro) p.type b p.proof pb)
+  let t₀ ← IO.monoMsNow
+  let ok ← try
+      withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) <|
+        addDecl (.thmDecl { name, levelParams := [], type, value := proof })
+      pure true
+    catch _ => pure false
+  let t₁ ← IO.monoMsNow
+  unless ok do return ← ps.mapM finishAlone
+  -- the projections: `.2.2….1`, and `.2.2….2` for the last
+  let mut stats := #[]
+  let mut rest := mkConst name
+  let mut restTy := type
+  for p in ps, i in [0:ps.size] do
+    let pf ← if i == last then pure rest else do
+      let some (a, b) := restTy.and? | throwError "source_table: unexpected batch statement"
+      let pf := mkApp3 (mkConst ``And.left) a b rest
+      rest := mkApp3 (mkConst ``And.right) a b rest
+      restTy := b
+      pure pf
+    stats := stats.push (← p.finish (some pf) ((t₁ - t₀) / ps.size))
+  return stats
 
 /-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
 constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, evaluated by the
@@ -425,23 +531,20 @@ the table is for, the constructor that makes a lemma ready to be seeded of it, a
 holds on the traces the criteria keep only. -/
 private structure TheoremLemma where
   registry : Expr
-  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook`, `ofHoldsNonRedundant`, or for a
-  lemma under restrictions `ofTextbookUnder`, `ofHoldsUnder`, `ofHoldsUnderNormalized`,
-  `ofHoldsNonRedundantUnder`. -/
+  /-- `ReusableLemma.ofHolds`, `ofHoldsNonRedundant`, or for a lemma under restrictions
+  `ofHoldsRestricted`, `ofHoldsNonRedundantUnder`. -/
   ctor : Name
   nonRedundant : Bool
   /-- For a lemma under restrictions: the restrictions, the formula, and the theorem that
   certifies the lemma over the traces of a table under restrictions that contain its own
-  (`ReusableLemma.ofTextbookUnder_holdsOnUnder` and the others). -/
+  (`ReusableLemma.ofHoldsRestricted_holdsOnUnder`, `ofHoldsNonRedundantUnder_holdsOnUnder`). -/
   under? : Option (Expr × Expr × Name) := none
 
 /-- Read a theorem's statement `ty` (`TheoremLemma`): a statement over every trace
-(`TraceFormula.Holds`, `ModuloTheory.Holds`, against the registry's attacker, or against its
-textbook attacker, `registry.textbook`, whose lemmas with a bridgeable formula
-do), or over the traces the criteria keep (`TraceFormula.HoldsNonRedundant`,
-`ModuloTheory.HoldsNonRedundant`), or one of these under restrictions
-(`ModuloTheory.HoldsUnder`, against the registry's attacker or its textbook attacker,
-`TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`,
+(`TraceFormula.Holds`, as a lemma of a model is through its bridge), or over the traces the
+criteria keep (`TraceFormula.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundant`), or one of these
+under restrictions (`TraceFormula.Holds` of a formula under them,
+`TraceFormula.HoldsNonRedundantUnder`,
 `ModuloTheory.HoldsNonRedundantUnder`).  A definition that states one, such as a lemma
 `Lemmas.l` of a `.spthy` file, is unfolded, at most `fuel` times.  `none` for any other
 statement. -/
@@ -454,34 +557,19 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
   let lemma (ctor : Name) (nr : Bool) : Option TheoremLemma :=
     args[2]?.map fun r => { registry := r, ctor, nonRedundant := nr }
   match ty.getAppFn.constName? with
-  | some `Tamalean.Engine.ModuloTheory.Holds =>
-      let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
-        return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbook
-            nonRedundant := false }
-      return lemma `Tamalean.Engine.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Spec.TraceFormula.Holds =>
+      -- a lemma of a model with restrictions, through its bridge: its formula under them
+      let f := (args[4]?.getD ty).consumeMData
+      if f.isAppOf `Tamalean.Spec.TraceFormula.restricted then
+        let fargs := f.getAppArgs
+        return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsRestricted false).map
+          ({ · with under? := some (fargs[fargs.size - 2]!, fargs[fargs.size - 1]!,
+            `Tamalean.Engine.ReusableLemma.ofHoldsRestricted_holdsOnUnder) })
       return lemma `Tamalean.Engine.ReusableLemma.ofHolds false
   | some `Tamalean.Engine.ModuloTheory.HoldsNonRedundant
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundant =>
       return lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant true
   -- under restrictions: the restrictions and the formula are the last two arguments
-  | some `Tamalean.Engine.ModuloTheory.HoldsUnder =>
-      let some (Rs, ψ) := underArgs? args | return none
-      let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
-        return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbookUnder
-            nonRedundant := false
-            under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
-      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnder false).map
-        ({ · with under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
-  | some `Tamalean.Spec.TraceFormula.HoldsUnder =>
-      let some (Rs, ψ) := underArgs? args | return none
-      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized false).map
-        ({ · with under? := some (Rs, ψ,
-          `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder =>
       let some (Rs, ψ) := underArgs? args | return none
       return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder true).map
@@ -518,19 +606,17 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
       let pf ← Term.elabTerm thm none
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars pf
-    -- a lemma of a model, through its bridge: the statement over the textbook registry
+    -- a lemma of a model, through its bridge: its formula over the registry's normalized traces
     let pf₀ := pf
     let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof "source_table" pf
     let bridged := !(pf == pf₀)
     let ty ← instantiateMVars (← inferType pf)
     let some st ← readStatement ty |
       throwErrorAt thm "source_table: `{thm}` states{indentExpr ty}\nwhich refines no table: \
-        a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the \
-        registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, \
-        or `TraceFormula.Holds`) or over the traces the criteria keep \
+        a table is refined by a lemma over every trace (a lemma `Lemmas.l` of a `.spthy` file, \
+        `model.Holds φ`, or `TraceFormula.Holds`) or over the traces the criteria keep \
         (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of \
-        these under restrictions (`ModuloTheory.HoldsUnder`, as a lemma of a `.spthy` file \
-        with restrictions states it, `TraceFormula.HoldsUnder`, \
+        these under restrictions (a lemma of a `.spthy` file with restrictions, \
         `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)"
     let registry ← match registry? with
       | none => pure st.registry
@@ -556,14 +642,29 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     let under? ← st.under?.mapM fun (Rs, ψ, cert) => do
       pure (← instantiateMVars Rs, ← instantiateMVars ψ, cert, pf, L.getAppArgs.back!)
     lemmas := lemmas.push { L, nonRedundant := st.nonRedundant, under? }
-    -- a `sorry` in the theorem's proof, or in what it uses
+    -- a `sorry` in the theorem's proof, or in what it uses, but for the proofs of imported
+    -- theorems, which the module system does not load
     let mut sorried := false
     for c in pf.getUsedConstants do
-      if (← collectAxioms c).contains ``sorryAx then sorried := true
+      if (← collectAxioms c (onUnresolved := .ignore)).contains ``sorryAx then sorried := true
     if sorried then
       logWarningAt thm m!"source_table: `{thm}` depends on `sorryAx`: the table cites it, so the \
         table and every theorem proved with it depend on `sorryAx` too"
   return (registry?, lemmas)
+
+/-- **`e = lit` by the kernel's evaluation of `e`**, `lit` a literal the compiled code wrote: where
+`tamalean.kernelPrecompute` is on and `e` has constants with copies or core twins
+(`KernelForm.kernelFormOf`: the copies of `SourceEntry.caseDataOf` and `SourceEntry.cases`,
+`CaseDataKernelForm.lean`), the kernel evaluates the copy `e'`, and `e' = e` turns its verdict into
+one about `e`; otherwise `e` itself (`Eq.refl lit`).  On WireGuard the kernel checks the equation
+of the source table's case data faster on the copy than on `e`. -/
+private def evalEqByKernelForm (e lit : Expr) : MetaM Expr := do
+  let some (e', h) ← (if !tamalean.kernelPrecompute.get (← getOptions) then pure none
+      else Tamalean.Engine.KernelForm.kernelFormOf e)
+    | mkExpectedTypeHint (← mkEqRefl lit) (← mkEq e lit)
+  -- `h : e' = e`; the kernel evaluates `e'` against the literal
+  let h₁ ← mkExpectedTypeHint (← mkEqRefl lit) (← mkEq e' lit)
+  mkEqTrans (← mkEqSymm h) h₁
 
 /-- **The cases of a table with seeds, written out**: for the table `T` of `registry`, where an
 entry has seeds, `T_cases`, the list of its entries' cases (`SourceEntry.cases`) as literal
@@ -591,16 +692,64 @@ private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × N
     for e in cases do
       let mut cs := #[]
       for c in e do
-        cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc regE x))
+        cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc x))
       entries := entries.push (listE ctxTy cs.toList)
     let tc := T.appendAfter "_cases"
     addAndCompileCut tc casesTy (listE (← mkAppM ``List #[ctxTy]) entries.toList)
     let tcEq := T.appendAfter "_cases_eq"
     let lhs ← mkAppM ``List.map #[mkApp2 (mkConst ``SourceEntry.cases) sig D, tE]
+    let value ← evalEqByKernelForm lhs (mkConst tc)
     withOptions (fun o => Elab.async.set o false) <|
       addDecl (.thmDecl { name := tcEq, levelParams := [], type := ← mkEq lhs (mkConst tc)
-                          value := ← mkEqRefl (mkConst tc) })
+                          value })
     return some (tc, tcEq)
+
+/-- **Data of cases, written out**: `N_data`, the value of `spec` (a list of lists of `CaseData`)
+as literals, computed by the compiled code (`Search.encodeCaseData`), and `N_data_eq : N_data =
+spec`, which the kernel checks by evaluation, once.  Graph sources that read the data
+(`SourceEntry.graphSourcesD`, `Exposure.graphSourceD`, `Exposure.headSourcesD`) read literals
+where the kernel would otherwise compute them from every leaf in every declaration that reads the
+sources.  Written once for a name: a second call reads the first's.  `none` where a case does not
+encode. -/
+private def emitCaseData (registry N : Name) (spec : Expr) : CommandElabM (Option (Name × Name)) :=
+  liftTermElabM do
+    let td := N.appendAfter "_data"
+    let tdEq := N.appendAfter "_data_eq"
+    if (← getEnv).contains tdEq then return some (td, tdEq)
+    let regE := mkConst registry
+    let .app (.app (.const ``GRuleRegistry _) sig) _ ← whnfR (← inferType regE) | return none
+    let cdTy ← mkAppM ``List #[mkConst ``ConstraintD]
+    let rowTy ← mkAppM ``Prod #[cdTy, ← mkAppM ``Prod #[cdTy,
+      ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Nat]]]
+    let dataTy ← mkAppM ``Option #[← mkAppM ``List #[← mkAppM ``List #[rowTy]]]
+    let some data ← evalData (Option (List (List (List ConstraintD × List ConstraintD × Nat × Nat))))
+      dataTy (← mkAppM ``Search.encodeCaseData #[regE, spec]) | return none
+    let sc ← mkSymCtx "source_table" sig regE
+    let cTy := mkApp (mkConst ``Constraint) sig
+    let dTy := mkApp (mkConst ``CaseData) sig
+    let mut entries := #[]
+    for e in data do
+      let mut ds := #[]
+      for (k, a, tc, slc) in e do
+        let kE := listE cTy (← k.mapM fun x => constraintE sc x)
+        let aE := listE cTy (← a.mapM fun x => constraintE sc x)
+        ds := ds.push (mkAppN (mkConst ``CaseData.mk) #[sig, kE, aE, mkNatLit tc, mkNatLit slc])
+      entries := entries.push (listE dTy ds.toList)
+    let dsTy ← mkAppM ``List #[dTy]
+    addAndCompileCut td (← mkAppM ``List #[dsTy]) (listE dsTy entries.toList)
+    let value ← mkEqSymm (← evalEqByKernelForm spec (mkConst td))
+    withOptions (fun o => Elab.async.set o false) <|
+      addDecl (.thmDecl { name := tdEq, levelParams := [], type := ← mkEq (mkConst td) spec
+                          value })
+    return some (td, tdEq)
+
+/-- **The data of a table's cases, written out** (`emitCaseData`): for the table `T` of
+`registry`, whose cases are `cases` (an expression: the literal `T_cases` of a table with seeds,
+or `T.map SourceEntry.cases`), `T_data`, the data of each case of each entry (`CaseData.of`), and
+`T_data_eq : T_data = SourceEntry.caseDataOf T cases`.  The registered sources read the data
+(`SourceEntry.graphSourcesD`). -/
+private def emitTableData (registry T : Name) (cases : Expr) : CommandElabM (Option (Name × Name)) :=
+  do emitCaseData registry T (← liftTermElabM (mkAppM ``SourceEntry.caseDataOf #[mkConst T, cases]))
 
 /-- **Register a table as the model's sources** for the traces its criteria keep, which `certify`,
 the step tactics and the search for a trace read (`DefaultGraphSourcesUnderCriteria`, at the
@@ -638,23 +787,60 @@ private def registerTable (registry T : Name) (overEveryTrace : Bool := false)
   let Rs := s!"{t}.restrictions"
   let TP := registry.appendAfter (if overEveryTrace then "_premiseTableAll" else "_premiseTable")
   -- a table with seeds as graph sources with its entries' cases written out (`emitTableCases`)
-  let (src, srcCert) ← match ← emitTableCases registry T with
-    | some (tc, tcEq) =>
+  -- the cases of a table, `T.map SourceEntry.cases`
+  let casesOfTable (T : Name) : MetaM Expr := do
+    let .app (.app (.const ``GRuleRegistry _) sig) D ← whnfR (← inferType (mkConst registry))
+      | throwError "source_table: no registry"
+    pure (mkAppN (mkConst ``List.map [0, 0]) #[mkApp (mkConst ``SourceEntry) sig,
+      mkApp (mkConst ``List [0]) (mkApp (mkConst ``Ctx) sig),
+      mkApp2 (mkConst ``SourceEntry.cases) sig D, mkConst T])
+  let tcs ← emitTableCases registry T
+  -- the data of the table's cases written out (`emitTableData`), read by the checker
+  let tdata ← emitTableData registry T (← match tcs with
+    | some (tc, _) => pure (mkConst tc)
+    | none => liftTermElabM (casesOfTable T))
+  let (src, srcCert) ← match tcs, tdata with
+    | some (tc, tcEq), some (td, tdEq) =>
+        pure (s!"{ns}.SourceEntry.graphSourcesD false {t} _root_.{tc} _root_.{td} _root_.{tdEq}",
+          s!"{ns}.SourceEntry.graphSourcesD_extendsOn_with (" ++
+          (if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked \
+              _root_.{tcEq}"
+          else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
+          ++ ")")
+    | none, some (td, tdEq) =>
+        pure (s!"{ns}.SourceEntry.graphSourcesD false {t} (List.map {ns}.SourceEntry.cases {t}) \
+            _root_.{td} _root_.{tdEq}",
+          s!"{ns}.SourceEntry.graphSourcesD_extendsOn_with (" ++
+          (if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked rfl"
+          else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked rfl")
+          ++ ")")
+    | some (tc, tcEq), none =>
         pure (s!"{ns}.SourceEntry.graphSourcesWith {t} _root_.{tc}",
           if underRestrictions then
             s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked \
               _root_.{tcEq}"
           else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
-    | none =>
+    | none, none =>
         pure (s!"{ns}.SourceEntry.graphSources {t}",
           if underRestrictions then
             s!"{ns}.SourceEntry.graphSourcesExtendOnUnder {reg} {R} {Rs} {t}.checked"
           else s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
+  let tpdata ← if (← getEnv).contains TP then
+      emitTableData registry TP (← liftTermElabM (casesOfTable TP))
+    else pure none
   let (S, cert) :=
     if (← getEnv).contains TP then
       let tp := s!"_root_.{TP}"
-      let premCert := s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked"
-      (s!"({src} ++ {ns}.SourceEntry.graphSourcesWithPremises {tp})",
+      let premCert0 := s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked"
+      let (premSrc, premCert) := match tpdata with
+        | some (td, tdEq) =>
+            (s!"{ns}.SourceEntry.graphSourcesD true {tp} (List.map {ns}.SourceEntry.cases {tp}) \
+                _root_.{td} _root_.{tdEq}",
+              s!"{ns}.SourceEntry.graphSourcesD_extendsOn_premises ({premCert0})")
+        | none => (s!"{ns}.SourceEntry.graphSourcesWithPremises {tp}", premCert0)
+      (s!"({src} ++ {premSrc})",
         s!"{ns}.GraphSource.extendsOn_append\n" ++
         s!"    ({srcCert})\n" ++
         (if underRestrictions then s!"    ({ns}.GraphSource.extendsOn_under ({premCert}) {Rs})"
@@ -790,21 +976,9 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
       let L := l.L
       match l.under?, criteria?, restrictions? with
       -- a lemma under restrictions, over the traces of the table under restrictions
-      | some (Rs, ψ, cert, pf, hc), some R, some RsT =>
+      | some (Rs, _, cert, pf, hc), some R, some RsT =>
           let hin ← inProof Rs RsT theorems[i]!
-          if cert == `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder then
-            -- the bridge under restrictions, for a formula stuck-invariant under them
-            let si ← mkAppM `Tamalean.Spec.TraceFormula.stuckInvariantB
-              #[← mkAppM `Tamalean.Spec.TraceFormula.restricted #[Rs, ψ]]
-            unless (← kernelWhnf si).isConstOf ``Bool.true do
-              throwErrorAt theorems[i]! "source_table: `{theorems[i]!}` is a lemma against the \
-                textbook attacker whose formula under its restrictions is not stuck-invariant \
-                (`TraceFormula.stuckInvariantB`), so the bridge does not take it to the \
-                registry's traces, which the table is certified over"
-            let hφ ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
-              (← mkEq si (mkConst ``Bool.true))
-            mkAppM cert #[pf, hc, hφ, R, hin]
-          else if cert == `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
+          if cert == `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
             mkAppM cert #[pf, hc, hin]
           else mkAppM cert #[pf, hc, R, hin]
       | some _, _, _ => throwError "source_table: the lemma{indentExpr L}\nholds on the traces \
@@ -851,6 +1025,9 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
     -- that is not: its certificate makes it a sound source all the same
     let scopeB := "Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
+    let mut pending : Array (PendingEntry × Bool) := #[]
+    let mut pendingNodes := 0
+    let mut batches := 0
     for d in table, k in [0:table.length] do
       let entryName := name ++ Name.mkSimple s!"entry{k}"
       -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`, or
@@ -864,7 +1041,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
         else
           mkAppOptM `Tamalean.Engine.ReusableLemma.seeded_holdsOn
             #[sig, dI, registry, none, L, NR, certs[i]!, mkNatLit offM, mkNatLit offT]
-      let st ← emitEntry T sc cache entryName d seedsHold
+      let p ← emitEntry T sc cache entryName d seedsHold
       let inScope ← if checkScope then do
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, dI, theory, mkConst entryName])
           pure (v.isConstOf ``Bool.true)
@@ -877,7 +1054,19 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
             premise goals as a premise source where `SourceEntry.premiseScopeB` holds" else
             "a completeness statement about the model takes the table of its entries in the \
             scope"}."
-      stats := stats.push { st with inScope }
+      -- the plan checks of consecutive entries, up to `sourceTableBatchNodes` plan nodes, in one
+      -- declaration (`finishBatch`)
+      if !pending.isEmpty && pendingNodes + p.nodes > sourceTableBatchNodes then
+        stats := stats ++ (← finishBatch (name ++ Name.mkSimple s!"checks{batches}")
+          (pending.map (·.1))).zipWith (fun st (_, b) => { st with inScope := b }) pending
+        batches := batches + 1
+        pending := #[]
+        pendingNodes := 0
+      pending := pending.push (p, inScope)
+      pendingNodes := pendingNodes + p.nodes
+    unless pending.isEmpty do
+      stats := stats ++ (← finishBatch (name ++ Name.mkSimple s!"checks{batches}")
+        (pending.map (·.1))).zipWith (fun st (_, b) => { st with inScope := b }) pending
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
     let kept := Array.range table.length
@@ -910,14 +1099,14 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
     let lines := stats.toList.map fun s =>
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
-        plan checked by the kernel in {s.kernelMs} ms" ++
+        plan checked in {s.checkMs} ms" ++
         (if s.inScope then "" else ", outside the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
       {sum (·.opened.length)} emitted open, over \
       {if overEveryTrace then "every trace" else "non-redundant traces"}; the unfolding \
-      {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
+      {unfoldMs} ms, the plan checks {sum (·.checkMs)} ms, the closed leaves \
       {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
   if register then
     if let some r := registryName? then
@@ -967,9 +1156,8 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
 ```
 
 * each theorem is made a lemma ready to be seeded as its statement asks: over every trace
-  (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma
-  `Lemmas.l` of a `.spthy` file states it, or `TraceFormula.Holds`;
-  `ReusableLemma.ofModuloHolds`, `ofTextbook`, `ofHolds`), or over the traces
+  (`TraceFormula.Holds`, as a lemma `Lemmas.l` of a `.spthy` file is through its model's bridge;
+  `ReusableLemma.ofHolds`), or over the traces
   the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`;
   `ReusableLemma.ofHoldsNonRedundant`), a sources lemma about `KU`, say; a statement given by a
   definition (`Lemmas.l`) is unfolded;
@@ -1002,8 +1190,8 @@ syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for 
 
 /-- `source_table_all_traces with [thm₁, …]` — `source_table with`, over every trace: the model's
 whole table computed with the data of no criteria, each entry refined by the theorems, which must
-hold on every trace (`ModuloTheory.Holds`, `TraceFormula.Holds`, against the registry's attacker,
-or its textbook attacker), certified over every trace, and registered as the model's sources over
+hold on every trace (`TraceFormula.Holds`, a lemma of a model through its bridge), certified over
+every trace, and registered as the model's sources over
 every trace (`DefaultGraphSources`, with `CertifiedGraphSources`), which `certify_all_traces` and
 the steps over every trace read, in place of the frontend's table over every trace and followed by
 its table of premise goals.  The table is `<registry>_refinedTableAll`, or `T` with
@@ -1012,13 +1200,31 @@ as `source_table_all_traces` is: over every trace no criterion ends their chains
 syntax (name := sourceTableAllTracesWithStx)
   "source_table_all_traces " (ident)? " with " "[" term,* "]" : command
 
+/-- `source_case_data N for registry := spec` — the data of cases `spec`, a list of lists of
+`CaseData` of `registry`'s signature, written out as `N_data`, with `N_data_eq : N_data = spec`,
+which the kernel checks once (`emitCaseData`).  The frontend writes the data of the model's tables
+and of its exposure analysis so, and registers graph sources that read them
+(`SourceEntry.graphSourcesD`, `Exposure.theoryGraphSourceD`, `Exposure.theoryHeadSourcesD`). -/
+syntax (name := sourceCaseDataStx) "source_case_data " ident " for " ident " := " term : command
+
+elab_rules : command
+  | `(command| source_case_data $N:ident for $registry:ident := $spec) => do
+      let r ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo registry
+      let specE ← liftTermElabM do
+        let e ← Term.elabTerm spec none
+        Term.synthesizeSyntheticMVarsNoPostponing
+        instantiateMVars e
+      discard <| emitCaseData r ((← getCurrNamespace) ++ N.getId) specE
+
 /-- A `source_table` command, timed where `tamalean.timing` asks for it (`Timing.timedCommand`):
-`made` or `failed`, and the table's name, which `name` gives until the command knows it. -/
+`made` or `failed`, under `name` in both lines; the end line gives the table made as `declaration`
+where its name differs. -/
 def timedSourceTable (command name : String) (k : CommandElabM Name) : CommandElabM Unit :=
   Tamalean.Engine.Timing.timedCommand command name "made" "failed" do
     return some (← k).toString
 
-/-- The name the line of `tamalean.timing` gives a table before the command names it. -/
+/-- The `name` of `tamalean.timing`'s lines for a table: `T` where it is written, else
+`the refined table`. -/
 def tableNameFor (T? : Option Name) : String :=
   match T? with
   | some T => T.toString

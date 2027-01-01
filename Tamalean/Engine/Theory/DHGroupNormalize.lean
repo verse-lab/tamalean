@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.DHMonoidNormalize
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Spec.Model.Theories.DHGroup
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -31,10 +31,9 @@ as a left-nested binary one, which is immaterial because AC is part of the theor
     12. mult(mult(x, inv(y)), inv(z)) = mult(x, inv(mult(y, z)))
     13. mult(inv(x), inv(y)) = inv(mult(x, y))
 
-`BuiltinTheory.equations S` is AC for `mult` (the engine's one-declaration spec `AC.acSpec₁ mult`)
+`EquationalTheory.equations S` is AC for `mult` (the engine's one-declaration spec `AC.acSpec₁ mult`)
 followed by exactly these thirteen, in this order.  Rules 1, 2, 3 and 9 are written with the very
-patterns of the DH monoid (`DHMonoid.eqsWithoutAC`), so the monoid theory is literally a
-sub-list (`DHGroup/Conservative.lean`).
+patterns of the DH monoid (`DHMonoid.eqsWithoutAC`).
 
 The five symbols are bundled with their distinctness (`Symbols`), which a concrete
 signature discharges by `decide`.  `one` and `DH-neutral` are **0-ary function
@@ -67,7 +66,7 @@ Structural recursion only (`gflat`, `cancelCommon`, `insertAll`, `sortedInsert`,
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)
 
@@ -75,11 +74,11 @@ variable {TSig : GTermSignature}
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
 theorem eqs_eq (S : Symbols TSig) :
-    BuiltinTheory.equations S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
+    EquationalTheory.equations S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
 end Tamalean.Engine.Theories.DHGroup
 
-namespace Tamalean.Spec.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
@@ -95,11 +94,11 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   distinct := S.distinct.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _))))
   arities := by have h := S.arities; simp_all
 
-end Tamalean.Spec.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)
 variable {TSig : GTermSignature}
@@ -182,16 +181,5 @@ def dhgNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv) &&
     !decide (f = S.one) && !decide (f = S.neutral)
-
-/-- Shape-preserving heads: everything but `exp`, `mult` and `inv`. -/
-@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv)
-
-/-- The tower head: `exp` (`RTheory.towerHead`). -/
-@[noinline] def towerGate (S : Symbols TSig) (f : TSig.FunSym) : Bool := decide (f = S.exp)
-
-/-- The torsion-free groups: the group of exponents, the theory's only one
-(`RTheory.torsionFree`). -/
-@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Engine.Theories.DHGroup

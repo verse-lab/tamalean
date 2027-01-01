@@ -16,8 +16,8 @@ h` overrides it for one call.  What is checked here:
   (`Search.SearchReachable.step`), so the statements hold whatever the heuristic;
 * the search's own order leaves the moves as they are, and the keys compare lexicographically,
   the larger first;
-* `certify` proves one lemma under each built-in order, by plans of different sizes, and with a
-  model's own heuristic, which an instance gives.
+* `certify` proves one lemma under each built-in order, Tamarin's `S` among them, by plans of
+  different sizes, and with a model's own heuristic, which an instance gives.
 -/
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
@@ -66,7 +66,8 @@ example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-! ## One lemma under each order
 
 Nonce secrecy under a key the protocol never sends: the search's own order closes it in 8 nodes,
-and each built-in order in 9, by an extra premise step; the default is Tamarin's smart ranking,
+and each built-in order in 9, by an extra premise step, as the search settles its plans (8 and 13
+as the read trace slices them, `tamalean.settle "slice"`, the default); the default is Tamarin's smart ranking,
 which solves the premise `!Key` of the `Secret` step before the `KU` of the nonce, as Tamarin ranks
 a protocol premise before the `KU` of a fresh value. -/
 
@@ -77,14 +78,14 @@ rule Send: [ !Key(k), Fr(~m) ] --[ Secret(~m) ]-> [ Out(senc(~m, k)) ]
 end
 
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUnique 2, nodeEq 1, openExistsAction 1, solvePremise 1; 2 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify
 
@@ -92,61 +93,61 @@ example : ModuloTheory.Holds registry
 /--
 info: certify: plan of 8 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substitute 3, substituteSlot 2, freshUnique 1, nodeEq 1, openExistsAction 1; 2 substitute steps right after a source case or table entry; 11 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .searchOrder
 
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUnique 2, nodeEq 1, openExistsAction 1, solvePremise 1; 2 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .oldestFirst
 
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUnique 2, nodeEq 1, openExistsAction 1, solvePremise 1; 2 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .fewestCases
 
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUnique 2, nodeEq 1, openExistsAction 1, solvePremise 1; 2 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .reverse
 
 -- Tamarin's smart ranking reads the model's registry
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substituteSlot 4, substitute 3, freshUnique 2, nodeEq 1, openExistsAction 1, solvePremise 1; 2 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by (.tamarinSmart registry)
 
@@ -170,6 +171,17 @@ end
 
 #guard TamarinRanking.loopBreakers Loops.registry == [("Step", 0), ("Walk", 1), ("Ping", 0)]
 
+/-! Tamarin's `S` (`Heuristic.tamarinS`) delays no loop breaker: the same ranking, with no premise
+read as one. -/
+
+#guard (Heuristic.tamarinS Loops.registry).name ==
+  "Tamarin's smart ranking, loop breakers not delayed"
+
+open Wrap in
+example : TraceFormula.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by (.tamarinS registry)
+
 -- a model without a loop has none
 #guard TamarinRanking.loopBreakers Wrap.registry == []
 
@@ -185,12 +197,12 @@ local instance : DefaultHeuristic Wrap.registry := ⟨.searchOrder⟩
 /--
 info: certify: plan of 8 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, substitute 3, substituteSlot 2, freshUnique 1, nodeEq 1, openExistsAction 1; 2 substitute steps right after a source case or table entry; 11 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify
 

@@ -28,7 +28,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.Checker
 
@@ -91,7 +91,7 @@ def deduction (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
   inT := inT
   normalApp := normalApp S
   admits := admits S
-  single := [S.exp]
+  notFollows := TheoryDeduction.notItself [S.exp]
 
 /-! ## The shapes of patterns -/
 
@@ -217,7 +217,7 @@ def heads (S : Symbols TSig) : HeadTable TSig where
 
 /-- The group of exponents at the symbols. -/
 abbrev exponentGroup (S : Symbols Sig.toGTermSignature) : SymbolGroup Sig.toGTermSignature :=
-  ⟨S.mult, some S.inv, S.one⟩
+  ⟨S.mult, some S.inv, S.one, []⟩
 
 /-- **A forbidden exponentiation, read off a node**: the node is of `d_exp_0`, its conclusion,
 after the context's definitions and normalized, is `g^c` with `g` a public name, every atom

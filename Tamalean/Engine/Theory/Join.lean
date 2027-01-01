@@ -53,6 +53,10 @@ def joinTop (R₁ R₂ : RTheory TSig) : NormConstructor TSig :=
 /-- The union's opacity: opaque to both. -/
 def joinOpaque (R₁ R₂ : RTheory TSig) (f : TSig.FunSym) : Bool := R₁.isOpaque f && R₂.isOpaque f
 
+/-- The union's arguments kept: those each theory keeps at its own symbols (`RTheory.keptArgs`). -/
+@[noinline] def joinKeptArgs (R₁ R₂ : RTheory TSig) (f : TSig.FunSym) : Bool :=
+  R₁.keptArgs f || R₂.keptArgs f
+
 /-- The union of two AC specifications whose heads differ. -/
 def acJoin (A₁ A₂ : AC.ACSpec TSig)
     (h : ∀ d₁ ∈ A₁.decls, ∀ d₂ ∈ A₂.decls, d₁.head ≠ d₂.head) : AC.ACSpec TSig where

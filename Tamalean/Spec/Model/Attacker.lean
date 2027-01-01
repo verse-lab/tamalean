@@ -1,7 +1,6 @@
 module
 
-public import Tamalean.Spec.Model.Rule
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 public import Tamalean.Spec.Model.Proofs.Attacker
 
 /-!
@@ -10,10 +9,9 @@ public import Tamalean.Spec.Model.Proofs.Attacker
 The rules of the textbook attacker over one knowledge fact `K`:
 receive every sent message (`recv`), send every known message (`send`), know every public
 name (`pub`) and every fresh name drawn (`fresh`), and apply any function symbol to known
-messages (`apply`).  Each builtin of the model brings its own attacker rules
-(`attackerRules`, from its theory's `BuiltinTheory`). Currently, only the multiset
-builtin contributes such a rule (`Theories.Multiset.takeApart`).  The textbook attacker's
-rules (`TextbookAttacker.rules`) are all of them, at the model's builtins.
+messages (`apply`).  Each theory of the model brings its own attacker rules (`attackerRules`);
+of the builtins, only multiset does (`Theories.Multiset.takeApart`).  The textbook attacker's
+rules (`TextbookAttacker.rules`) are all of them, at the model's theories.
 
 The rule that draws fresh names (`TextbookAttacker.fr`) produces `Fr` facts, which either a
 protocol rule or the attacker's rule `fresh` consumes.  Honest participants and the attacker thus
@@ -112,12 +110,14 @@ def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
 def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
-/-- All textbook attacker's rules incl. applying each function symbol and the attacker rules of
-each of the model's builtins (`BuiltinTheory.attackerRules`). -/
-def rules (Sig : GProtocolSignature) (builtins : List (Model.Builtin Sig.toGTermSignature)) :
-    List (GLawfulProtocolRule Sig) :=
-  [fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++ Sig.funSymbols.map (apply Sig) ++
-    builtins.flatMap fun b => b.theory.attackerRules b.S
+/-- **The textbook attacker's rules** of a model with the theories `theories`: the five above,
+the rule that applies each declared symbol (once, even if two theories declare it), and each
+theory's attacker rules, in the model's signature. -/
+def rules (theories : List Theory) (FA : FASig) :
+    List (GLawfulProtocolRule (Model.sig theories FA)) :=
+  [fr _, recv _, send _, pub _, fresh _] ++
+    (Model.sig theories FA).funSymbols.map (apply _) ++
+    theories.attach.flatMap fun ⟨T, hT⟩ => T.attackerRules.map (.rename (Theory.embed FA hT))
 
 end TextbookAttacker
 

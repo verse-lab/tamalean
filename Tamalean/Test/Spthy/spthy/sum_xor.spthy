@@ -1,0 +1,18 @@
+/* `msum` and `tag`, a sum and a tag, next to `xx` and `zz`, xor written as a table, as free
+   functions, which `with_theories` makes one table: the union of the two
+   (`Tamalean/Test/Redundancy/Cancellation.lean`).  A message is published padded with a fresh key,
+   and the key inside a sum. */
+theory SumXor
+begin
+
+functions: msum/2, tag/1, xx/2, zz/0
+
+rule Pad:
+  [ Fr(~k), Fr(~m), Fr(~b) ]
+--[ Secret(~m) ]->
+  [ Out(xx(~m, ~k)), Out(msum(tag(~k), ~b)), Out(~b) ]
+
+lemma secret:
+  "All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)"
+
+end

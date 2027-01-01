@@ -45,7 +45,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -124,7 +123,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -134,7 +132,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -144,9 +141,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -177,7 +174,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -211,10 +207,8 @@ import all Tamalean.Examples.Minimal.Pattern
 import all Tamalean.Examples.Minimal.Properties
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -231,11 +225,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Engine.Theory.XorNormalize
 
 /-!
@@ -284,11 +276,9 @@ structures of hypotheses, one for each known gap.  This file checks
   every hypothesis decided by the kernel or one of the model's declarations
   (`certify_proves_lemma`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
-  that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
-  does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
-  Tamarin, and the lemma's scope, refuse its lemma; and that the seed of a guarded lemma covers its
-  slots, through a time equation of its antecedent too (`SlotsCovered`,
-  `SlotsCovered.of_certifySeed`), which the statements no longer need;
+  that nothing guards, which the lemma's scope excludes, as Tamarin does; that Tamarin, and the
+  lemma's scope, refuse a lemma whose seed has a negated action at a slot that only a disjunction
+  guards; and that the seed of a guarded lemma solves a time equation of its antecedent;
 * that a false lemma of the scope, whose leaf observes a `KU` at a slot without a rule, of the
   class of a step that does not log it, has a move there: the origin of the `KU`, which the
   search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
@@ -325,28 +315,12 @@ info: 'Tamalean.Engine.Refutation.Search.SearchReachable.attack_of_solved' depen
 #print axioms SearchReachable.attack_of_solved
 
 /--
-info: 'Tamalean.Engine.Refutation.Search.SearchReachable.not_holds_of_solved' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.not_holds_of_solved
-
-/--
 info: 'Tamalean.Engine.Refutation.Search.SearchReachable.attack_of_solved_anyCriteria' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
 #print axioms SearchReachable.attack_of_solved_anyCriteria
-
-/--
-info: 'Tamalean.Engine.Refutation.Search.SearchReachable.not_holds_of_solved_anyCriteria' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.not_holds_of_solved_anyCriteria
 
 /--
 info: 'Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
@@ -363,14 +337,6 @@ info: 'Tamalean.Metatheory.Witness.satNonRedundant_of_check_of_bridgeable' depen
 -/
 #guard_msgs in
 #print axioms Witness.satNonRedundant_of_check_of_bridgeable
-
-/--
-info: 'Tamalean.Metatheory.Witness.eliminate_of_check_of_bridgeable' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms Witness.eliminate_of_check_of_bridgeable
 
 /--
 info: 'Tamalean.Engine.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
@@ -441,14 +407,6 @@ info: 'Tamalean.Metatheory.Refutation.Search.certifyData_plan_refutes' depends o
 #print axioms certifyData_plan_refutes
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Search.allTracesData_plan_refutes' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms allTracesData_plan_refutes
-
-/--
 info: 'Tamalean.Metatheory.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -461,26 +419,6 @@ info: 'Tamalean.Metatheory.Refutation.Seed.seedOf_spec' depends on axioms: [prop
 -/
 #guard_msgs in
 #print axioms Tamalean.Metatheory.Refutation.Seed.seedOf_spec
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Search.SlotsCovered.of_certifySeed' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms SlotsCovered.of_certifySeed
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Seed.seedOf_slotsCovered' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Metatheory.Refutation.Seed.seedOf_slotsCovered
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Seed.guardedB_simpGoal' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Metatheory.Refutation.Seed.guardedB_simpGoal
 
 /--
 info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext,
@@ -759,30 +697,6 @@ info: 'Tamalean.Metatheory.Refutation.Search.groundEquation_of_noMove' depends o
 #print axioms groundEquation_of_noMove
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Search.groundEquation_of_failure' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms groundEquation_of_failure
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Search.leafCloses_of_groundSort' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms leafCloses_of_groundSort
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Search.groundNormal_of_failure' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms groundNormal_of_failure
-
-/--
 info: 'Tamalean.Metatheory.Refutation.Search.GroundHeads.of_addGround' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -949,14 +863,6 @@ info: 'Tamalean.Metatheory.Refutation.Search.SearchNamesUnprimed.of_scope' depen
 -/
 #guard_msgs in
 #print axioms SearchNamesUnprimed.of_scope
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Search.SearchInstances.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchInstances.instanceOK_of_mem_rankedMoves
 
 /--
 info: 'Tamalean.Engine.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1209,20 +1115,6 @@ info: 'Tamalean.Metatheory.Refutation.SolvedForm.openContra_of_negatedLogged' de
 -/
 #guard_msgs in
 #print axioms Tamalean.Metatheory.Refutation.SolvedForm.openContra_of_negatedLogged
-
-/--
-info: 'Tamalean.Engine.Refutation.Search.SearchReachable.slotsCovered' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Engine.Refutation.Search.SearchReachable.slotsCovered
-
-/--
-info: 'Tamalean.Metatheory.Refutation.Search.SlotsCovered.anchored' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Metatheory.Refutation.Search.SlotsCovered.anchored
 
 /--
 info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
@@ -1696,7 +1588,13 @@ example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerDat
 
 /-- They are the graph sources the frontend registers for the model, which `certify` reads. -/
 example : D.graphSources =
-    Tamalean.Engine.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
+    Tamalean.Engine.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry := by
+  show Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+      Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable = _
+  rw [← Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesD_map_eq
+      registry_sourceTable_data_eq,
+    ← Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesD_true_eq
+      registry_premiseTable_data_eq]
   rfl
 
 /-- MinimalPSK's evidence is the checks' own record, which the statements read: the frontend's
@@ -1715,7 +1613,7 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
 /-- **MinimalPSK's carrier has the certificate** (`CarrierCertificate.of_structural`), every gap
 proved: structural, without a table of variants or a group, argument-wise at every constructor. -/
 theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **MinimalPSK's table of premise goals is in the scope** (`PremiseTableScope`): the kernel
 decides that each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -1775,7 +1673,7 @@ theorem criteriaScope :
   (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
 /-- The built-in criteria's theory has no symbols: the attacks over them are in the strong form
-(`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
+(`SearchReachable.attack_of_solved`). -/
 example : NoTheorySymbols registryDeductionOrder := ⟨rfl, rfl⟩
 
 /-- **The same, from the checks the earlier scope asked** (`CriteriaScope.of_checks`):
@@ -1783,7 +1681,7 @@ deconstruction before construction's check with the carrier's roots law, and fre
 construction check, with the registry's shape and a carrier without commutative symbols.  The requirements it
 builds keep the traces of the ones the frontend declares. -/
 example :=
-  CriteriaScope.of_checks (heads := [registryPairingHead]) (fun f => by cases f <;> decide +kernel)
+  CriteriaScope.of_checks (heads := [registryPairingHead]) (GTermSignature.forall_of_funSymbols (by decide +kernel))
     registry_mergeFacts ⟨_, _, _, registry_split⟩
     (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
     (by decide +kernel)
@@ -1901,15 +1799,17 @@ end MinimalPSK
 
 open Lean Meta Elab Tactic Tamalean.Engine.Refutation.Interactive
   Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
-/-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
-current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but formulas
-(`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
+/-- `seed_in_scope` enters the goal's seed as `refute_enter` does, unsimplified, and reports, as an
+error, the checks the scope asks of it (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but
+formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than the built-in `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
 (`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder
 of its formulas occurs in its body (`Ctx.bindersOccurB`); none of its public names has a prime
 (`Ctx.unprimedNamesB`); every application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 elab "seed_in_scope" : tactic => do
+  Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "seed_in_scope"
+  refuteEnterCore none "seed_in_scope" (entry := .fallback) (simplify := false)
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
@@ -1929,7 +1829,6 @@ elab "seed_in_scope" : tactic => do
 /-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
-  refute_enter
   seed_in_scope
 
 /-! ## Lemmas outside the scope -/
@@ -1957,7 +1856,6 @@ which `certify` gets stuck. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
-  refute_enter
   seed_in_scope
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
@@ -1966,7 +1864,6 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
-  refute_enter
   seed_in_scope
 
 /-! **A lemma with a name that has a prime is outside the scope**: the construction gives the
@@ -1978,7 +1875,6 @@ name too, and a Lean string can have one. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = "A'")) := by
-  refute_enter
   seed_in_scope
 
 /-- The model's rules have no name with a prime. -/
@@ -1997,7 +1893,6 @@ where the leaf observes it. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
-  refute_enter
   seed_in_scope
 
 /-! Two rules, each with a fresh name and an action of its own (the model `TimeEq` of
@@ -2024,7 +1919,6 @@ since `tamarinFormula` rejects it as unguarded, as Tamarin does. -/
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
         (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
-  refute_enter
   seed_in_scope
 
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
@@ -2034,7 +1928,6 @@ by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma wit
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
-  refute_enter
   seed_in_scope
 
 /-! So is a time point that only an equality with one bound further out guards. -/
@@ -2043,7 +1936,6 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
-  refute_enter
   seed_in_scope
 
 /-! ## The Diffie–Hellman example's names
@@ -2061,7 +1953,6 @@ example : Tamalean.Examples.DH.Dh.registry.attackerActionsAloneB = true := by de
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.Dh.registry
     Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
-  refute_enter
   seed_in_scope
 
 /-! ## A lemma whose negation has `⊥` among its parts
@@ -2212,7 +2103,7 @@ info: certify_all_traces: census: ; 0 substitute steps right after a source case
 #guard_msgs in
 /-- **`certify_all_traces` proves the lemma over the blind carrier**: the closer of distinct names
 closes `~5 = ~3` whatever the clash test says. -/
-example : ModuloTheory.Holds blindRegistry
+example : TraceFormula.Holds blindRegistry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by
@@ -2237,8 +2128,9 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
         (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
-          (.and (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩]))
-            (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
+          (.and (.mEq (.metaVar ⟨0⟩) (.func FstLemma.Fun.pair [.metaVar ⟨1⟩]))
+            (.mEq (.metaVar ⟨0⟩)
+              (.func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
   certify
 
 /-- `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`, as above. -/
@@ -2246,8 +2138,9 @@ private def onePair : TraceFormula FstLemma.protocolSig :=
   .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
     (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
       (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
-        (.and (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩]))
-          (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))
+        (.and (.mEq (.metaVar ⟨0⟩) (.func FstLemma.Fun.pair [.metaVar ⟨1⟩]))
+          (.mEq (.metaVar ⟨0⟩)
+            (.func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))
 
 /-! **A seed that applies a symbol at another arity than its own is outside the scope**
 (`SeedScope.wellFormed`): `pair` applied to one argument.  Its other checks pass. -/
@@ -2264,28 +2157,30 @@ reduction whose data apply a symbol at another arity than its own, the search's 
 An instance binding `x` to `pair(y)` is refused, the same at `pair(y, y)` is not. -/
 
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []).dataPasses .wellFormed
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataChecked
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []).dataChecked
 #guard (Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
 #guard !(Refutation.Plan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses
+    .wellFormed
 #guard !(Refutation.LeafPlan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses .wellFormed
+  [(⟨0⟩, .func FstLemma.Fun.pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses
+    .wellFormed
 
 /-- A context that observes `A(pair(~1))`, `pair` at one argument, and the universal
 `∀x #i. ¬A(x) @ #i`, guarded by `A`. -/
 private def illFormedObservation : Ctx FstLemma.protocolSig :=
   [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
       ⟨0⟩)))),
-    Constraint.observed (.ProtoAction .A [.func .pair [.fresh 1]]) ⟨1⟩]
+    Constraint.observed (.ProtoAction .A [.func FstLemma.Fun.pair [.fresh 1]]) ⟨1⟩]
 
 /-- The same with `pair` at its two arguments. -/
 private def wellFormedObservation : Ctx FstLemma.protocolSig :=
   [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
       ⟨0⟩)))),
-    Constraint.observed (.ProtoAction .A [.func .pair [.fresh 1, .fresh 1]]) ⟨1⟩]
+    Constraint.observed (.ProtoAction .A [.func FstLemma.Fun.pair [.fresh 1, .fresh 1]]) ⟨1⟩]
 
 /-! **The saturation skips an instance at another arity**: the universal's guard matches the
 observation and binds `x` to `pair(~1)`, which the search's test refuses, so the saturation
@@ -2298,23 +2193,18 @@ proposes no instance there; at `pair(~1, ~1)` it proposes the instance. -/
 
 A negated action at a slot whose class has neither a node nor an observed action holds on the
 trace read off a solved leaf: the class gets a dummy `fr` of a name of its own
-(`SolvedForm.dummyStep`), and the solved check reads no such action as a failure.  Before, the
-check did, and the gap on it was closed only from a seed that covers the free slots of its
-formulas with an action (`SlotsCovered`): without a source table, every leaf the search reaches
-covers them (`SearchReachable.slotsCovered`), and at a leaf that has opened all its formulas a
-covered slot has a node or an observed action in its class (`SlotsCovered.anchored`).  The seed
-`[¬Finish()@#0]` of MinimalPSK does not cover `#0`.  The seed of a closed lemma can be such a
-seed too, where the lemma's time point has no guard: the seed of
+(`SolvedForm.dummyStep`), and the solved check reads no such action as a failure.  The seed of a
+closed lemma can have such an action, where the lemma's time point has no guard: the seed of
 `All #i #j. A()@#i & not (B()@#j) ==> F` (written by hand: the property DSL refuses the unguarded
 `#j`) passes every check of the seed's part of the
-scope, and has `¬B()@#1` at a slot that nothing guards, which it does not cover.  The statement
+scope, and has `¬B()@#1` at a slot that nothing guards.  The statement
 about the lemma excludes it, as Tamarin does: `#j` is unguarded (`LemmaScope.guarded`), and the
 witness evaluator does not decide its negation (`LemmaScope.negationDecided`).  The seed of
 `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards, until
-the search splits it; it covers the slot, but Tamarin refuses the lemma, whose antecedent is no
-conjunction of guards, and so does the statement about the lemma.  The seed of a guarded lemma
-covers its slots (`SlotsCovered.of_certifySeed`): that of `All #i #j. A()@#i & #i = #j ==> C()@#j`
-solves the time equation, and has `¬C()@#0` at the slot of its observation. -/
+the search splits it; Tamarin refuses the lemma, whose antecedent is no
+conjunction of guards, and so does the statement about the lemma.  The seed of the guarded lemma
+`All #i #j. A()@#i & #i = #j ==> C()@#j` solves the time equation, and has `¬C()@#0` at the slot
+of its observation. -/
 
 tamarin_theory NegSlot
 rule R1:
@@ -2359,66 +2249,6 @@ private def timeEq : TraceFormula protocolSig :=
 
 #guard (timeEq.toNNF true).closed && timeEq.guardedB
 
-open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
-/-- The seed of `All #i #j. A()@#i & #i = #j ==> C()@#j` covers its slots, as the seed of every
-closed guarded lemma does. -/
-example : SlotsCovered (seedOf timeEq) := seedOf_slotsCovered (by decide +kernel) (by decide +kernel)
-
-open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
-/-- The seed of `All #i. A()@#i | B()@#i ==> C()@#i` covers its slot: the disjunction guards it,
-an action at `#0` on each side. -/
-example : SlotsCovered ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
-    (.atom true (.action (.ProtoAction .B []) ⟨0⟩))),
-    .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig) := by
-  have hcov : Covered ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
-      (.atom true (.action (.ProtoAction .B []) ⟨0⟩))),
-      .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig) ⟨0⟩ :=
-    Covered.of_guards List.mem_cons_self (.or (.action _ _) (.action _ _))
-  intro φ hφ _ s hs
-  simp only [List.mem_cons, List.not_mem_nil, or_false, Constraint.formula.injEq] at hφ
-  rcases hφ with rfl | rfl <;>
-    simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] at hs <;>
-    subst hs <;> exact hcov
-
-open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
-/-- The seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover its slot `#1`: no node,
-no observed action and no equation of slots puts it in a class with an action, and no formula of
-the seed guards it.  The statement about the lemma excludes the lemma (`LemmaScope.guarded`,
-`LemmaScope.negationDecided`). -/
-example : ¬SlotsCovered ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
-    .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] : Ctx protocolSig) := by
-  intro h
-  obtain ⟨n, hn⟩ := h _ (List.mem_cons_of_mem _ List.mem_cons_self) rfl ⟨1⟩
-    (by simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
-  induction n with
-  | zero =>
-      rcases hn with ⟨t, N, hN, -⟩ | ⟨B, t, hB, ht⟩
-      · simp [Constraint.observed] at hN
-      · simp only [Constraint.observed, List.mem_cons, Constraint.formula.injEq,
-          List.not_mem_nil, or_false] at hB
-        rcases hB with hB | hB | hB
-        · simp only [NNFFormula.atom.injEq, FormulaAtom.action.injEq] at hB
-          obtain ⟨-, -, rfl⟩ := hB
-          have : sameSlot ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
-              .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] :
-              Ctx protocolSig) ⟨0⟩ ⟨1⟩ = false := rfl
-          rw [this] at ht
-          cases ht
-        · simp at hB
-        · cases hB
-  | succ n ih =>
-      rcases hn with hn | ⟨ψ, hψ, hg⟩
-      · exact ih hn
-      · simp only [Constraint.observed, List.mem_cons, Constraint.formula.injEq,
-          List.not_mem_nil, or_false] at hψ
-        rcases hψ with rfl | rfl | rfl
-        · cases hg with
-          | ff _ hf => cases hf
-        · cases hg with
-          | ff _ hf => cases hf
-        · cases hg with
-          | ff _ hf => cases hf
-
 end NegSlot
 
 /-! ## A `KU` at a slot without a rule, whose class has a step
@@ -2457,7 +2287,7 @@ abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checker
 
 /-- **The model's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
 theorem knownLateCarrier : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **The model is in the scope**, with the empty source table. -/
 theorem knownLateModelScope : ModelScope registry knownD :=
@@ -3707,7 +3537,7 @@ run_meta do
       ``checkReductionFromG_cases_of_actions, ``checkReductionFromG_solvePremise_of_actions,
       ``GraphScope.ofTable, ``SourcesCertified.ofTable, ``TableScope.keepsInvariant,
       ``ModelScope.inScope, ``GraphScope.ofTables, ``PremiseTableScope.premiseKeepsInvariant,
-      ``PremiseTableScope.casesNoLast, ``PremiseImported.invariant, ``Reached.invariantInScope,
+      ``PremiseImported.invariant, ``Reached.invariantInScope,
       ``Reached.holdsP, ``checkReductionFromG_cases, ``graphPremiseCases?_imported,
       ``AttackerMoves.graphPremiseCases?_progress, ``AttackerMoves.accept_solvePremise_of,
       ``GraphSource.KeepsInvariant.of_noCases, ``TableScope.of_scopeB,
@@ -3772,7 +3602,7 @@ run_meta do
       ``openEq_of_linearMove_root, ``Tamalean.Metatheory.Refutation.Checker.changeVar_extends,
       ``Tamalean.Metatheory.Refutation.Checker.root_extends, ``root_replaced,
       ``changeVar_decomposition] do
-    for ax in ← collectAxioms thm do
+    for ax in ← collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

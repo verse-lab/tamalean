@@ -79,7 +79,7 @@ abbrev D : CriteriaData S := criteria.checkerData
 abbrev DAll : CriteriaData S :=
   (RedundancyCriteria.none (registry := registry)).checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-! ## The table with the model's criteria -/
 
@@ -151,17 +151,17 @@ example : (sources.entry2.useAt? (.KU (mv 2)) ⟨1⟩).bind
 source_table_all_traces sourcesAll for registry
 
 /--
-info: KU(senc(?0, ?1)): 3 cases
+info: KU(pair(?0, ?1)): 3 cases
+  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
+  KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(senc(?0, ?1)): 3 cases
   KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 3 cases
-  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
-  KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
@@ -232,7 +232,7 @@ theorem useCtx_extends {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 
 /-- The cases of the entry over every trace at the use. -/
 def useCasesAll : List (Supply × Ctx S) :=
-  (sourcesAll.entry0.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
+  (sourcesAll.entry1.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
 
 /-- **Over every trace**: the using context has a case in the extending form. -/
 theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
@@ -240,7 +240,7 @@ theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     {tv : S.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
     ∃ c ∈ useCasesAll, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
-  SourceEntry.covers_all registry sourcesAll.entry0_checked hv hπ
+  SourceEntry.covers_all registry sourcesAll.entry1_checked hv hπ
     (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
 
 end MinimalExample
@@ -265,13 +265,13 @@ KU(~?0): 2 cases
 #eval printTable registry sources
 
 /--
-info: KU(senc(?0, ?1)): 3 cases
+info: KU(pair(?0, ?1)): 2 cases
+  KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(senc(?0, ?1)): 3 cases
   KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 2 cases
-  KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by coerce | Wrap sends Out(senc(?2, ~?3)) | premises from Setup | chain kd_sdec | open KU: ~?3 | KU that is no goal: ?2 | chain left: (#7, 0) ~~> (#0, 0) waits at ?2
@@ -309,14 +309,14 @@ KU(~?0): 3 cases
 #eval printTable registry sources
 
 /--
-info: KU(aenc(?0, ?1)): 2 cases
+info: KU(pair(?0, ?1)): 1 case
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(aenc(?0, ?1)): 2 cases
   KU(aenc(~?3, pk(~?6))) by coerce | Send sends Out(aenc(~?3, pk(~?6))) | premises from Register | open KU: —
   KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
 KU(pk(?0)): 2 cases
   KU(pk(~?2)) by coerce | Register sends Out(pk(~?2)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 1 case
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal sends Out(~?0) | premises from Register | open KU: —
   KU(~?0) by coerce | Send sends Out(aenc(~?0, pk(~?5))) | premises from Register | chain kd_adec | open KU: ~?5
@@ -353,13 +353,13 @@ KU(~?0): 3 cases
 #eval printTable registry sources
 
 /--
-info: KU(g(?0)): 2 cases
+info: KU(pair(?0, ?1)): 1 case
+  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
+KU(g(?0)): 2 cases
   KU(g(~?2)) by coerce | Setup sends Out(g(~?2)) | open KU: —
   KU(g(?0)) by ku_g | open KU: — | KU that is no goal: ?0
 KU(enc(?0, ?1)): 1 case
   KU(enc(?0, ?1)) by ku_enc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 1 case
-  KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases
   KU(~?0) by coerce | Setup sends Out(g(~?0)) | chain kd_0_0_dec_enc | open KU: — | KU that is no goal: ?5, ?5
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
@@ -405,7 +405,10 @@ KU(~?0): 1 case
 its premise goals, the model being outside the completeness scope by its carrier. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  rfl
 
 -- So the entry of `exp` is not marked outside the scope in its documentation.
 open Lean Elab Command in
@@ -429,21 +432,29 @@ source_table with [no_other_base]
 /-- The line registers the refined table in place of the frontend's, followed by the frontend's
 table of premise goals, with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq := rfl
 
 /-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
 kernel checks once), so the sources it registers are the refined table's graph sources. -/
 theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_refinedTable ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := by
-  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq]
+  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq,
+    ← SourceEntry.graphSourcesD_false_eq registry_refinedTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
   rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
+    (SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq) :=
   inferInstance
 
 -- Every entry of the refined table has the lemma seeded in front.

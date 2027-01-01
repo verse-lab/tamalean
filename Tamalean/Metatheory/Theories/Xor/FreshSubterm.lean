@@ -14,8 +14,8 @@ honest-fresh `KU` source cannot exist over xor.  What holds instead, and what fr
 an xor application occurred in a normalized argument.
 
 As for the DH group, there is no new per-theory argument: the parity list is a sublist of the
-arguments' flattened atoms — `rtheory_alien_subterm` in `Composable.lean` — and the generic
-`RTheory.Composable.normFreshSubterm` reads the law off it.
+arguments' flattened atoms — the alien-subterm law of xor's table (`SymbolNormalizer.alien_subterm`)
+— and the generic `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
 public section
@@ -31,14 +31,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] (xr zr : TSig.FunSym)
 
 /-- **`xorTop` never invents a fresh atom as a subterm.** -/
-theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) :=
-  (rtheory_composable xr zr).normFreshSubterm
+theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) := by
+  rw [← rtheory_top]; exact (rtheory_composable xr zr).normFreshSubterm
 
 theorem xorNorm_normFreshSubterm : NormFreshSubterm (xorNorm (TSig := TSig) xr zr) :=
   xorTop_normFreshSubterm xr zr
 
 theorem rtheory_normFreshSubterm : NormFreshSubterm (rtheory xr zr).rNorm :=
-  xorTop_normFreshSubterm xr zr
+  (rtheory_composable xr zr).normFreshSubterm
 
 /-- A fresh atom in an xor normal form was in the term: the closed form. -/
 theorem fresh_subterm_of_xorNorm {n : Nat} (t : GTerm TSig)
@@ -58,6 +58,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem theory_normFreshSubterm (xr zr : Sig.FunSym) :
     NormFreshSubterm (theory Sig xr zr).normTerm :=
-  xorTop_normFreshSubterm xr zr
+  rtheory_normFreshSubterm xr zr
 
 end Tamalean.Metatheory.Theories.Xor

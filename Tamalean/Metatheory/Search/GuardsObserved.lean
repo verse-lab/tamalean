@@ -1,6 +1,7 @@
 module
 
 import Tamalean.Metatheory.Search.SteplessSupplied
+import Tamalean.Metatheory.Search.FormulaMoves
 public import Tamalean.Metatheory.Search.GuardsMatch
 
 /-!
@@ -52,7 +53,7 @@ theorem guards_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
     ∀ p ∈ g.guards, ∀ t, p.1 ≠ .Fresh t := by
   obtain ⟨hxs, his, hne, -, -⟩ := guardedOf_spec hgo
   have hX : Constraint.formula ψ ∈ X := by
-    rcases formula_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
+    rcases Search.formula_mem_of_mem_readCtx hψ with hX | ⟨i, j, rfl⟩
     · exact hX
     · simp [NNFFormula.peelAll, NNFFormula.peelAllAux] at hxs his
       rw [hxs, his] at hne

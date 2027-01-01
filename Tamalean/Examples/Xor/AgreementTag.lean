@@ -372,7 +372,7 @@ theorem Hc_offLayer (kn rn : Nat) (r0 : Term) : OffLayer xorL (Hc kn rn r0) :=
     intro g bs h
     simp only [Hc, GTerm.func.injEq] at h
     obtain ⟨rfl, -⟩ := h
-    refine ⟨?_, ?_⟩ <;> intro h <;> cases h)
+    exact ⟨by decide +kernel, by decide +kernel⟩)
 
 theorem Hc_not_sub_fresh {kn rn m : Nat} {r0 : Term} :
     ¬ (Hc kn rn r0).IsSubterm (.fresh m) := by
@@ -552,9 +552,9 @@ include htr hfu S in
 `H = h(X)` forces the matching `Running`. -/
 theorem tag_invariant : ∀ p T, (Hc kn rn r0).IsSubterm T → KnownAt registry dt p T →
     RunGoal dt kn rn r0 := by
-  refine knowledge_induction registry_standard registry_split htr _ (fun _ => RunGoal dt kn rn r0)
+  refine knowledge_induction registry_freshPayload registry_split htr _ (fun _ => RunGoal dt kn rn r0)
     (fun _ _ _ h => h) ?_ ?_ (tag_case_out htr hfu S) ?_ ?_ (kdPath_vacuous (by decide))
-    (by simp)
+    (by simp [show SplitAttacker.unionSymbols images = [] from rfl])
   · -- atoms
     intro p q hq hqp T hsub hT _
     exact absurd hsub (Hc_not_sub_atom hT)
@@ -658,13 +658,11 @@ theorem noninjectiveagreementTAG_checker :
 
 /-- **`lemma noninjectiveagreementTAG[use_induction]` of `LAK06.spthy`, against the textbook
 attacker and modulo xor and the pair projections.**  The invariant above is over the traces of the
-registry's attacker; the bridge from the textbook attacker, which also applies the pair
+registry's attacker; the model's bridge, which also covers the textbook attacker's pair
 projections, carries the lemma over, with the model's requirements (`registryTextbook`, which the
-frontend declared) and the formula's side condition, by `decide`; the model's bridge takes it to
-the model's statement, for a closed formula. -/
+frontend declared) and the formula's side conditions, closed and stuck-invariant, by the
+kernel. -/
 theorem noninjectiveagreementTAG_proved : Properties.noninjectiveagreementTAG :=
-  (model_holds_iff (by decide +kernel)).mpr <| (TextbookAttacker.holds_iff (by decide)).mpr
-    ((ModuloTheory.holds_iff registry _).mp
-      (ModuloTheory.holds_of_checker registry noninjectiveagreementTAG_checker))
+  (model_holds_iff (by decide +kernel) (by decide +kernel)).mpr noninjectiveagreementTAG_checker
 
 end Tamalean.Examples.Xor.LAK06

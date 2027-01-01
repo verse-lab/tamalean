@@ -55,15 +55,15 @@ example : ∃ φ, Lemmas.auth = model.Holds φ := ⟨_, rfl⟩
 
 example : ∃ φ, Lemmas.accepted = model.Sat φ := ⟨_, rfl⟩
 
-example : model.restrictions = restrictions := rfl
+example : model.restrictions = modelRestrictions := rfl
 
-/-- The model's bridges take them to the statements the tactics prove, over the textbook registry
-under the restrictions. -/
-example : ∃ φ, (Lemmas.auth ↔ ModuloTheory.HoldsUnder registry.textbook restrictions φ) :=
-  ⟨_, model_holds_iff (by decide +kernel)⟩
+/-- The model's bridges take them to the statements the tactics prove: the formula under the
+restrictions, over the registry's normalized traces. -/
+example : ∃ φ, (Lemmas.auth ↔ (TraceFormula.restricted restrictions φ).Holds registry) :=
+  ⟨_, model_holds_iff (by decide +kernel) (by decide +kernel)⟩
 
-example : ∃ φ, (Lemmas.accepted ↔ ModuloTheory.SatUnder registry.textbook restrictions φ) :=
-  ⟨_, model_sat_iff (by decide +kernel)⟩
+example : ∃ φ, (Lemmas.accepted ↔ (TraceFormula.admitted restrictions φ).Sat registry) :=
+  ⟨_, model_sat_iff (by decide +kernel) (by decide +kernel)⟩
 
 -- A formula with a free variable is no lemma the tactics prove: the model's statement reads it
 -- under every value of the variable, the tactics at one.
@@ -77,7 +77,7 @@ example : model.Holds (.exT ⟨0⟩ (.action (.ProtoAction .Accept [.metaVar ⟨
 theorem auth : Lemmas.auth := by certify
 
 theorem auth_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i) := by
   certify
 
@@ -86,14 +86,14 @@ theorem auth_every_trace : Lemmas.auth := by certify_all_traces
 theorem one_gen : Lemmas.one_gen := by certify
 
 theorem one_gen_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j) := by
   certify
 
 theorem pong_first : Lemmas.pong_first := by certify
 
 theorem pong_first_unrestricted :
-    ¬ ModuloTheory.Holds registry.textbook
+    ¬ TraceFormula.Holds registry
       (tamarinFormula All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j) := by
   certify
 
@@ -114,8 +114,8 @@ theorem accepted_nonRedundant :
   certify
 
 theorem one_gen_normalized :
-    TraceFormula.HoldsUnder registry restrictions
-      (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j) := by
+    TraceFormula.Holds registry (TraceFormula.restricted restrictions
+      (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j)) := by
   certify_all_traces
 
 end Restricted
@@ -127,15 +127,15 @@ namespace Embedded
 /-- Tamarin: `Got( x ), Restr_R_1( x, y, x, h(w) ), Restr_R_2( x ), Restr_R_3( <x, y> )`. -/
 example : RRule.actions =
     [.ProtoAction .Got [.metaVar ⟨0⟩],
-     .ProtoAction .Restr_R_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨0⟩, .func .h [.metaVar ⟨2⟩]],
+     .ProtoAction .Restr_R_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨0⟩, .func Fun.h [.metaVar ⟨2⟩]],
      .ProtoAction .Restr_R_2 [.metaVar ⟨0⟩],
-     .ProtoAction .Restr_R_3 [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]] := rfl
+     .ProtoAction .Restr_R_3 [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]] := rfl
 
 /-- Tamarin: `Accept( m ), Restr_Recv_1( t, h(<k, m>) )`. -/
 example : RecvRule.actions =
     [.ProtoAction .Accept [.metaVar ⟨1⟩],
      .ProtoAction .Restr_Recv_1
-       [.metaVar ⟨2⟩, .func .h [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]]] := rfl
+       [.metaVar ⟨2⟩, .func Fun.h [.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]]] := rfl
 
 example : restrictions = [Restrictions.Restr_R_1, Restrictions.Restr_R_2, Restrictions.Restr_R_3,
     Restrictions.Restr_Recv_1] := rfl
@@ -161,8 +161,8 @@ example : Restrictions.Restr_R_3 =
     .allM .msg ⟨0⟩ (.allT ⟨0⟩
       (.imp (.action (.ProtoAction .Restr_R_3 [.metaVar ⟨0⟩]) ⟨0⟩)
         (.allM .msg ⟨1⟩ (.allT ⟨1⟩
-          (.imp (.action (.ProtoAction .B [.func .pair [.metaVar ⟨1⟩, .metaVar ⟨0⟩]]) ⟨1⟩)
-            (.mEq (.metaVar ⟨1⟩) (.func .c []))))))) := rfl
+          (.imp (.action (.ProtoAction .B [.func Fun.pair [.metaVar ⟨1⟩, .metaVar ⟨0⟩]]) ⟨1⟩)
+            (.mEq (.metaVar ⟨1⟩) (.func Fun.c []))))))) := rfl
 
 /-- Tamarin: `∀ x #NOW x.1. (Restr_Recv_1( x, x.1 ) @ #NOW) ⇒ (x = x.1)`. -/
 example : Restrictions.Restr_Recv_1 =

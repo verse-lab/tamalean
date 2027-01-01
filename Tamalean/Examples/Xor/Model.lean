@@ -44,9 +44,9 @@ same with the `[reuse]`/`[use_induction]` annotations deleted.  The four lemmas 
 commutative, with unit `zero` and nilpotence `x ⊕ x = zero`.  The model's two pair
 projections are layered on top as destructor equations (`RTheory.withDestructors`), so the
 statements in `Properties.lean` are modulo exactly xor plus `fst`/`snd`.  The registry's
-attacker is `defaultAttackerRules protocolSig axioms builtinSymbols`, so besides the
-Dolev–Yao rules it has the KD-side theory-deconstruction rules for `xor` (Tamarin's `d_xor`,
-`AttackerRules.kdTheoryRule`); `registry_rules` pins this down.
+attacker is the split attacker, so besides the Dolev–Yao rules it has the KD-side
+theory-deconstruction rules for `xor` (Tamarin's `d_xor`, `AttackerRules.kdTheoryRule`);
+`registry_rules` pins this down.
 
 ## Every deviation from `LAK06.spthy`
 
@@ -132,16 +132,19 @@ open Tamalean.Metatheory Tamalean.Engine
 /-! ## Pinning the generated model down -/
 
 /-- The protocol rules, in source order. -/
-def protocolRules : List (GLawfulProtocolRule protocolSig) :=
-  [setup, initiatereader, tag1, acceptreader, accepttag]
+example : protocolRules = [setup, initiatereader, tag1, acceptreader, accepttag] := rfl
 
 /-- The builtin's symbols, at which the attacker has theory-deconstruction rules. -/
 theorem builtinSymbols_eq : builtinSymbols = [Fun.xor, Fun.zero] := rfl
 
-/-- The registry is the default attacker, with the KD-side rules for the xor symbols,
-followed by the five protocol rules. -/
+/-- The split attacker gives the xor symbols the theory deconstructions, and no symbol the union
+deconstruction. -/
+example : SplitAttacker.theorySymbols images = builtinSymbols ∧
+    SplitAttacker.unionSymbols images = [] := by decide +kernel
+
+/-- The registry is the split attacker, followed by the five protocol rules. -/
 theorem registry_rules :
-    registry.rules = defaultAttackerRules protocolSig axioms builtinSymbols ++ protocolRules :=
+    registry.rules = SplitAttacker.attackerRules images ++ protocolRules :=
   rfl
 
 end LAK06

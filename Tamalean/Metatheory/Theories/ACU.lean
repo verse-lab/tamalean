@@ -255,6 +255,16 @@ theorem eq_assoc (h : HasACU E op u) (a b c : GTerm TSig) :
     EquationalEq E (.func op [a, .func op [b, c]]) (.func op [.func op [a, b], c]) :=
   EquationalEq.mono h.ac (AC.eq_assoc (AC.acSpec₁ op) (hdm op) a b c)
 
+/-- `(a ∘ b) ∘ (c ∘ d) = (a ∘ c) ∘ (b ∘ d)`. -/
+theorem eq_middle_four (h : HasACU E op u) (a b c d : GTerm TSig) :
+    EquationalEq E (.func op [.func op [a, b], .func op [c, d]])
+      (.func op [.func op [a, c], .func op [b, d]]) := by
+  refine (eq_assoc h a b _).symm.trans ?_
+  refine (congr2 op (.refl a) ?_).trans (eq_assoc h a c _)
+  refine (eq_assoc h b c d).trans ?_
+  refine (congr2 op (eq_comm h b c) (.refl d)).trans ?_
+  exact (eq_assoc h c b d).symm
+
 theorem eq_unit (h : HasACU E op u) (a : GTerm TSig) :
     EquationalEq E (.func op [a, .func u []]) a := by
   have h' := EquationalEq.equation h.unit (fun _ => a)

@@ -41,7 +41,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -120,7 +119,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -130,7 +128,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -140,9 +137,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -173,7 +170,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -226,7 +222,7 @@ cases of `pub` and `gen_fresh`, which are contradictory, and the construction by
   `Fr` of the query, and applies where one does.
 * **The table in a plan**, its entries as graph sources (`SourceEntry.graphSources`), as a model's
   table reaches the checker: `solveAction` takes the entry's cases, and the rules' where no entry
-  applies; the refutation through `checkLeafPlan_sound_graph` with the entries' certificates; and
+  applies; the refutation through `checkTree_sound` with the entries' certificates; and
   `certify` with the table registered behind the model's own.
 -/
 
@@ -248,7 +244,7 @@ abbrev D : CriteriaData S := criteria.checkerData
 abbrev DAll : CriteriaData S :=
   (RedundancyCriteria.none (registry := registry)).checkerData
 def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+def sencP (m k : S.GTermPattern) : S.GTermPattern := .func Fun.senc [m, k]
 
 /-- A context, printed. -/
 private def render (ctx : Ctx S) : List String :=
@@ -519,28 +515,30 @@ example : checkReductionG registry (D.withGraphSources tableSources) (useCases.h
   decide +kernel
 
 /-- **The table in a proof**: the using context is refuted where both cases at the use are, by
-the plan that reads the table's graph sources, through `checkLeafPlan_sound_graph` and their
+the plan that reads the table's graph sources, through `checkTree_sound` and their
 certificate from the entries' (`SourceEntry.graphSourcesExtendOn`). -/
 theorem useCtx_by_table {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_graph registry criteria tableSources
-    (SourceEntry.graphSourcesExtendOn registry criteria table_checked) hv hn
-    usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+  checkTree_sound registry criteria tableSources
+    (SourceEntry.graphSourcesExtendOn registry criteria table_checked) hv hn hn
+    (.ofPlan usePlan) usePlan _ useCtx (useCases.map (·.2))
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
 
 /-- **Over every trace**: the same, with the data of no criteria and the table certified over
-every trace (`checkLeafPlan_sound_all_graph`, `SourceEntry.graphSourcesExtendOn_all`). -/
+every trace (`checkTree_sound`, `SourceEntry.graphSourcesExtendOn_all`). -/
 theorem useCtx_by_table_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_all_graph registry tableSources
+  checkTree_sound registry RedundancyCriteria.none tableSources
     (SourceEntry.graphSourcesExtendOn_all registry fun e he => by
       rw [table, List.mem_singleton] at he
       exact he ▸ entry_checked_all)
-    hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+    hv trivial trivial (.ofPlan usePlan) usePlan _ useCtx (useCases.map (·.2))
+    ⟨Supply.ofCtx_bounds _, by decide +kernel⟩ fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
 

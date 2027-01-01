@@ -4,21 +4,19 @@ public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Theories.Xor.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
-public import Tamalean.Metatheory.Theories.Xor.Swap
-public import Tamalean.Metatheory.Theories.DHGroup.Swap
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.JoinLaws
 public import Tamalean.Metatheory.Theory.FreshSubstSound
-public import Tamalean.Metatheory.Theories.DHModule.Swap
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.Xor.Atoms
-public import Tamalean.Metatheory.Theories.DHGroup.Atoms
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Metatheory.Theories.Builtins
 
 /-!
 # Unions of builtin theories, checked against Tamarin
 
-Three of Tamarin's builtins: xor, multiset union and Diffie–Hellman, as today's rewrite theories
-(`Xor.rtheory`, `RTheory.ofAC (acSpec₁ mun)`, `DHGroup.rtheory`), unchanged.  Each pair is combined
+Three of Tamarin's builtins: xor, multiset union and Diffie–Hellman, as rewrite theories
+(`Xor.rtheory`, the AC engine's `RTheory.ofAC (acSpec₁ mun)`, `DHGroup.rtheory`).  Each pair is combined
 by the one generic construction `joinTop` (`Engine/Theory/Join.lean`), with its certificate from
 the generic `Join.isNormalizingFor` (`Metatheory/Theory/JoinSound.lean`).  The three together, with a
 destructor equation on top, form one rewrite theory (`R3`).
@@ -61,7 +59,7 @@ def sig : GTermSignature where
 destructors from an instance, which a model gets from its layer of destructor equations. -/
 instance : Destructors sig := .none _
 
-def dh : Tamalean.Spec.Theories.DHGroup.Symbols sig :=
+def dh : Tamalean.Engine.Theories.DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide, by decide⟩
 
 /-! ## The three components, as they are today -/
@@ -187,6 +185,10 @@ theorem D_XM_disjoint : D.Disjoint XM := by intro f; cases f <;> decide
 /-- Diffie–Hellman, xor and multiset union. -/
 abbrev DXM : RTheory sig := RTheory.join D XM D_XM_disjoint D_composable XM_composable
 
+/-- The union keeps multiset union's union (`RTheory.unions`), at which its carrier splits
+equations. -/
+example : XM.unions = [.mun] ∧ DXM.unions = [.mun] := ⟨rfl, rfl⟩
+
 def sdecRule : GRewriteRule sig :=
   { head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
     rhs := .metaVar ⟨0⟩ }
@@ -252,19 +254,20 @@ theorem sdec_across : EquationalEq R3.equations
 
 /-! ## The swap's theory law of the three-builtin model, from each theory's law
 
-Each theory states its law once, in local form, next to the theory (`Xor.rtheory_swapAtEach`,
-`DHGroup.rtheory_swapAtEach`, `RTheory.ofAC_swapAtEach`).  The union carries it
-(`Join.swapAtEach`), and so does the destructor layer (`RTheory.withDestructors_swap`,
-`RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
+Each theory states its law once, in local form, next to the theory (`RTheory.ofAC_swapAtEach`),
+or has it as a composable theory (xor and Diffie–Hellman, `RTheory.Composable.swapAtEach`).  The
+union carries it (`Join.swapAtEach`), and so does the destructor layer
+(`RTheory.withDestructors_swap`, `RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
 
 theorem DXM_composable : DXM.Composable :=
   Join.join_composable D_XM_disjoint D_composable XM_composable
 
 theorem DXM_swapAtEach : DXM.SwapAtEach :=
   Join.swapAtEach D_XM_disjoint D_composable XM_composable
-    (Tamalean.Metatheory.Theories.DHGroup.rtheory_swapAtEach dh)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable dh).swapAtEach
     (Join.swapAtEach XM_disjoint X_composable M_composable
-      (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach _ _) (RTheory.ofAC_swapAtEach _))
+      (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
+      (RTheory.ofAC_swapAtEach _))
 
 /-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
 (the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
@@ -303,14 +306,9 @@ example : R3.rNorm (β₀ (R3.rNorm (xor a (mun b (xor a c))))) =
 Normal construction and the origin of the attacker's knowledge read it for the model's theory
 symbols (`GTheory.LayerAtomsLaw`). -/
 
-theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top := by
-  have h := Tamalean.Metatheory.Theories.Xor.xorTop_layerAtomsClosed (TSig := sig) (xr := CFun.xor)
-    (zr := CFun.zero)
-  have he : Tamalean.Metatheory.Theories.Xor.xorLayer (TSig := sig) CFun.xor CFun.zero =
-      fun f => !X.isOpaque f := by
-    funext f; cases f <;> decide
-  rw [he] at h
-  exact h
+theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top :=
+  Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed
+    (Tamalean.Metatheory.Theories.Xor.laws _ _)
 theorem D_layer : LayerAtomsClosed (fun f => !D.isOpaque f) D.top :=
   Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed dh
 theorem M_layer : LayerAtomsClosed (fun f => !M.isOpaque f) M.top := AC.ofAC_layerAtomsClosed _
@@ -346,20 +344,37 @@ example (xr zr mun : Sig.FunSym)
       (Join.join_composable hd (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)
         (AC.ofAC_composable _)) hD)).DestructorNormal D :=
   GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd
-    (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach xr zr)
+    (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
       (RTheory.ofAC_swapAtEach _))
 
-/-- The module of group elements with xor: the module's law in local form composes like the
-others. -/
-example (S : Tamalean.Spec.Theories.DHModule.Symbols Sig.toGTermSignature)
+open Tamalean.Metatheory.Theories (NormalizedEquationalTheory) in
+/-- The module of group elements with xor: the module's law, from its composability, composes like
+the others. -/
+example (S : Tamalean.Engine.Theories.DHModule.Symbols Sig.toGTermSignature)
     (xr zr : Sig.FunSym)
-    (hd : (Tamalean.Metatheory.Theories.DHModule.rtheory S).Disjoint
+    (hd : (NormalizedEquationalTheory.rtheory S).Disjoint
       (Tamalean.Metatheory.Theories.Xor.rtheory xr zr)) :
-    (RTheory.join _ _ hd (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S)
+    (RTheory.join _ _ hd (NormalizedEquationalTheory.composable S)
       (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)).SwapAtEach :=
-  Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.DHModule.rtheory_swapAtEach S)
-    (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach xr zr)
+  Join.swapAtEach hd _ _ (NormalizedEquationalTheory.composable S).swapAtEach
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
 
 end Generic
+
+/-! ## xor and multiset union as tables -/
+
+open Tamalean.Metatheory.Theories in
+/-- United as tables, xor and multiset union have their laws from each table's check: the pair
+needs only its symbols distinct. -/
+example : NormalizedEquationalTheory.Union Tamalean.Engine.Theories.Xor.Symbols
+    Tamalean.Engine.Theories.Multiset.Symbols sig where
+  left := ⟨.xor, .zero, rfl⟩
+  right := ⟨.mun, rfl⟩
+  nodup := by decide
+
+open Tamalean.Metatheory.Theories in
+example : NormalizedEquationalTheory (NormalizedEquationalTheory.Union
+    Tamalean.Engine.Theories.Xor.Symbols Tamalean.Engine.Theories.Multiset.Symbols) :=
+  inferInstance
 
 end Tamalean.Test.Theories.Combination

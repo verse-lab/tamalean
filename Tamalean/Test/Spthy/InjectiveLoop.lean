@@ -59,9 +59,9 @@ info: 'Tamalean.Test.Spthy.InjectiveLoop.no_next_between' depends on axioms: [pr
 set_option tamalean.certifyStats true in
 set_option tamalean.certifyTrace true in
 /--
-info: certify: plan of 20 nodes, 8 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×6, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 4 leaves, all by a reflected closer: sortConflict ×1, cyclicOrder ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 4, solveAction 3, solvePremise 3, substitute 3, freshUnique 2, injectiveEdge 2, nodeEq 2; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 info: certify: the plan in Tamarin's proof syntax:
 solve( Use( ?0, ?3 ) @ #2 )
@@ -69,11 +69,15 @@ solve( Use( ?0, ?2 ) @ #1 )
 solve( Next( ?0, ?1, ?2 ) @ #0 )
 solve( St( ?0, ?3 ) ▶0 #2 )
   case 1/2 Create+fr
+    [substitute]
     solve( St( ~?0, ~?2 ) ▶0 #1 )
       case 1/2 Create+fr
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substituteSlot]
         [substituteSlot]
         [injectiveEdge]
           case 1/3 
@@ -88,6 +92,9 @@ solve( St( ?0, ?3 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substituteSlot]
         [substituteSlot]
         [injectiveEdge]
           case 1/3 
@@ -104,9 +111,9 @@ example : Lemmas.no_use_between := by
 set_option tamalean.certifyStats true in
 set_option tamalean.certifyTrace true in
 /--
-info: certify: plan of 22 nodes, 10 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×8, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, cyclicOrder ×4, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 4, solveAction 3, solvePremise 3, substitute 3, freshUnique 2, injectiveEdge 2, nodeEq 2; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 info: certify: the plan in Tamarin's proof syntax:
 solve( Next( ?0, ?4, ?5 ) @ #2 )
@@ -114,11 +121,15 @@ solve( Next( ?0, ?2, ?3 ) @ #1 )
 solve( Next( ?0, ?1, ?2 ) @ #0 )
 solve( St( ?0, ?4 ) ▶0 #2 )
   case 1/2 Create+fr
+    [substitute]
     solve( St( ~?0, ~?2 ) ▶0 #1 )
       case 1/2 Create+fr
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substituteSlot]
         [substituteSlot]
         [injectiveEdge]
           case 1/4 
@@ -135,6 +146,9 @@ solve( St( ?0, ?4 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substituteSlot]
         [substituteSlot]
         [injectiveEdge]
           case 1/4 

@@ -4,6 +4,7 @@ public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
@@ -45,7 +46,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -124,7 +124,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -134,7 +133,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -144,9 +142,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -177,7 +175,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -214,10 +211,8 @@ import all Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Test.Reuse.Lemmas
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -234,11 +229,9 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Metatheory.Theories.Multiset
 import all Tamalean.Metatheory.Theories.Multiset.Attacker
 import all Tamalean.Metatheory.Theories.Multiset.Exposure
@@ -260,7 +253,6 @@ import all Tamalean.Metatheory.Theories.Xor.Leaves
 import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
-import all Tamalean.Metatheory.Theories.Xor.Swap
 import all Tamalean.Metatheory.Theories.Xor.Theory
 
 /-!
@@ -285,11 +277,9 @@ What is checked here:
   Diffie-Hellman or xor, where a construction can cancel to a pair, through normal construction
   (`NormalConstruction`); and `KU(<'1', x>) ⇒ KU(x)` over a multiset model's and a
   ground-equation model's non-redundant traces, by `certify`;
-* the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
-  message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
-  projections, the components' coercions and `ku_pair`; the result replays, has the same labels
-  once `KU` actions and silent steps are dropped, and coerces no pair (the model's fresh names
-  then construct the component `'1'` instead of projecting and coercing it);
+* a concrete trace, by `decide`: an attacker who decrypts an initiator's first message after a
+  reveal and coerces the pair `<'1', ~n>`, and that the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the branch of eager splitting, by `decide`: the checker over non-redundant traces adds the
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
@@ -323,7 +313,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The checker's evidence for them, which the model registers: eager splitting of `pair`, with
 its arity… -/
-example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
+example : ReductionEvidence.transparent (R := criteria) = [(Fun.pair, 2)] := by decide
 
 /-- …and the forbidden patterns: those of normal construction and normal deduction, which a model
 without theory symbols never meets, `illegalCoerce`, fresh names' `kdFresh` (`FreshNames`), and
@@ -351,7 +341,7 @@ constructor (AC union keeps `+` at the root), so it brings no pair to the root o
 construction… -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbMset.registry)) =
-      [(.pair, 2)] := by decide
+      [(Tamalean.Test.Frontend.Builtins.FbMset.Fun.pair, 2)] := by decide
 
 /-- …whose theory passes the decidable side condition: every constructor is argument-wise or
 keeps its head (`RTheory.rootsKeptB`)… -/
@@ -361,7 +351,7 @@ example : Tamalean.Test.Frontend.Builtins.FbMset.rtheory.rootsKeptB = true := by
 `verify` normalizes to itself or to the constant `true` (`RTheory.withDestructors_keepsArgwiseRoots`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)) =
-      [(.pair, 2)] := by decide
+      [(Tamalean.Test.Frontend.GroundEquations.GrPair.Fun.pair, 2)] := by decide
 
 /-- A Diffie-Hellman model fails the side condition: under its equations a construction can
 cancel to a pair, `(<a, b>^x)^(x⁻¹) = <a, b>`.  The same holds over xor, where
@@ -375,12 +365,12 @@ pairing among their criteria and rules out the constructions that cancel to a pa
 (`NormalConstruction`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)) =
-      [(.pair, 2)] := by
+      [(Tamalean.Test.Frontend.Builtins.FbDHG.Fun.pair, 2)] := by
   decide
 
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbXor.registry)) =
-      [(.pair, 2)] := by
+      [(Tamalean.Test.Frontend.Builtins.FbXor.Fun.pair, 2)] := by
   decide
 
 /-! ## The elimination on a concrete trace -/
@@ -430,42 +420,21 @@ example : (pairingEliminate registry [registryPairingHead] dt).map (·.lawfulRul
       "irecv", "kd_sdec", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "isend"] := by
   decide
 
-/-- …and the model's deconstruction before construction with fresh names, which comes last,
-constructs the public `'1'` instead of projecting and coercing it, and receives the message before
-it coerces the key: -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "irecv",
-      "coerce", "kd_sdec", "pub", "kd_snd", "coerce", "ku_pair", "isend"] := by
-  decide
-
-/-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped (the `K` of the sent
-pair among them)… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
 /-- …and coerce no pair, where the input coerces one. -/
 example : (dt.filter (transparentCoerce registry [registryPairingHead])).length = 1 := by
-  decide
-
-example :
-    ((criteria.eliminate dt).filter (transparentCoerce registry [registryPairingHead])).length =
-      0 := by
   decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The branch of eager splitting -/
 
-private def pairPat : S.GTermPattern := .func .pair [one.toPattern, .metaVar ⟨0⟩]
+private def pairPat : S.GTermPattern := .func Fun.pair [one.toPattern, .metaVar ⟨0⟩]
 
 /-- A logged `KU(<'1', ?0>)` at `#0`. -/
 private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
@@ -510,8 +479,9 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 5) [0])) coerceCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 5) [0])) _ coerceCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-! ## A pair behind a variable
 
@@ -543,7 +513,8 @@ example : (criteria.patterns.filter fun p => p.check (.of coercePairCtx) coerceP
 
 /-- With `?1 = h(?0)` it coerces no pair, and stays open. -/
 example : checkPlanR registry criteria.checkerData
-    (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
+    (Constraint.eqTerm v (.func Fun.h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) =
+      false := by
   decide
 
 /-- The node of a `coerce` of `?1` alone, without its logged `KU(?1)`, is read after the
@@ -555,8 +526,9 @@ example : checkPlanR registry criteria.checkerData
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
-  checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 5) [0, 1])) coercePairCtx [] (by decide) (by simp)
+  checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial .hint
+    (.leaf (.closer (.pattern 5) [0, 1])) _ coercePairCtx [] ⟨Supply.ofCtx_bounds _, by decide⟩
+    (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]
@@ -626,7 +598,7 @@ example : True := by
   -- `certify_all_traces` searches: against the textbook attacker the tactic would refuse it
   -- unsearched.
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
       certify_all_traces
   trivial
@@ -642,26 +614,56 @@ elab (name := guardPlanExactly) "guard_plan_exactly " tags:str* : tactic => do
 -- A check by design, which leaves the goal as it is.
 allow_unused_tactic Tamalean.Test.Redundancy.Pairing.guardPlanExactly
 
+/--
+trace: [tamalean.step] refute_enter: split KU(pair($1, ?0)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 /-- The search's plan is the split, alone: the component's `KU` contradicts the negated
-consequent, so its one branch closes at once. -/
+consequent, so its one branch closes at once.  `refute_enter` takes it, as the search's first
+simplification. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   refute_enter
-  guard_plan_exactly "kuImplicit"
-  certify_leaf
 
 /-- **The same lemma with the pair behind a variable**, `KU(p) & p = <'1', x> ⇒ KU(x)`: the search
-splits `KU(p)` as the pair the equation makes it, and that is its whole plan. -/
+substitutes the pair for `p` and splits `KU(p)` as the pair; its own settling leaves the split
+alone, the plan. -/
 theorem ku_pair_component_eq :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   certify
 
+/--
+trace: [tamalean.step] refute_enter: substitute pair($1, ?1) for ?0, which the context defines so, then:
+    split KU(pair($1, ?1)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   refute_enter
+
+/- The plan as the search finds it from the seed as entered, unsimplified, which
+`tamalean.settle "slice"` (the default) hands to the read trace unsettled: the substitution, then
+the split. -/
+open Tamalean.Engine.Refutation.Interactive in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
+  run_tac refuteEnterCore none (simplify := false)
+  guard_plan_exactly "substitute" "kuImplicit"
+  certify_leaf
+
+/- The plan as the search settles it (`tamalean.settle "trial"`): the split alone. -/
+set_option tamalean.settle "trial" in
+open Tamalean.Engine.Refutation.Interactive in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
+  run_tac refuteEnterCore none (simplify := false)
   guard_plan_exactly "kuImplicit"
   certify_leaf
 
@@ -700,7 +702,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify
 
@@ -722,8 +724,8 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_pair_component
-  unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph do
-    throwError "the proof of ku_pair_component does not mention checkLeafPlan_sound"
+  unless ← takesSound ``ku_pair_component false do
+    throwError "the proof of ku_pair_component does not take the plan checker over non-redundant traces"
   unless consts.contains ``Reduction.kuImplicit do
     throwError "the proof of ku_pair_component does not mention Reduction.kuImplicit"
 
@@ -742,9 +744,8 @@ run_meta do
       ``Tamalean.Metatheory.transparentSplit,
       ``Tamalean.Metatheory.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Metatheory.Refutation.Checker.checkKuImplicitReduction_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound] do
-    for ax in ← Lean.collectAxioms thm do
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound] do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

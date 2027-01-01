@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Search.SliceHandOff
 
 /-!
 # What the search answers `certify`, in stages
@@ -37,6 +38,12 @@ structure SettledPlan where
   nodes : Nat
   /-- The answer: the plan with explicit, hinted leaves, encoded, or why it cannot be. -/
   encode : Unit → CertifyD
+  /-- The pieces of the plan with their frames, where the settling computed them with it
+  (`sliceSettled`), for the framed check of the goal; untrusted data, as the answer. -/
+  framed : Unit → Option SliceHanded := fun _ => none
+  /-- Where the settling proposed a framed answer and the answer is the search's own settling's
+  instead (`guardedSettling`, `FramedGuard.lean`), why: for the trace. -/
+  fallback : Unit → Option String := fun _ => none
   deriving Inhabited
 
 /-- **What the search answers, in stages**: a trace or a failure, at once; or that it found a

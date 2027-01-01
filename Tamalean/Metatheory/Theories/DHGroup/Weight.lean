@@ -1,10 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.Weight
 import Tamalean.Metatheory.Theories.DHGroup.Signed
-import Tamalean.Metatheory.Theories.DHGroup.Conservative
 import Tamalean.Metatheory.Theories.DHGroup.Factors
 import Tamalean.Metatheory.Theory.SortedInsertSound
 import Tamalean.Metatheory.Theory.BagCountSound
@@ -33,7 +32,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)
@@ -122,6 +121,11 @@ theorem weight_cancelCommon : ∀ P Q : List (GTerm TSig),
       · have ih := weight_cancelCommon ps Q
         simp only [cancelCommon, hp, ↓reduceIte, List.map_cons, List.sum_cons]
         omega
+
+/-- Cancelling against no denominator keeps the numerator. -/
+theorem cancelCommon_nil_right : ∀ P : List (GTerm TSig), cancelCommon P [] = (P, [])
+  | [] => rfl
+  | p :: ps => by simp [cancelCommon, cancelCommon_nil_right ps]
 
 /-- **The canonical pair of a signed bag** has at most its atoms, and a denominator only where
 the bag has one. -/
@@ -289,6 +293,6 @@ theorem top_noHeavier (S : Symbols TSig) : NoHeavier (top S) := by
 
 /-- **The rewrite theory of the Diffie–Hellman group makes no application heavier.** -/
 theorem rtheory_noHeavier (S : Symbols TSig) : NoHeavier (rtheory S).top :=
-  top_noHeavier S
+  rtheory_top S ▸ top_noHeavier S
 
 end Tamalean.Metatheory.Theories.DHGroup

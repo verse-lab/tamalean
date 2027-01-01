@@ -507,8 +507,7 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
     {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : g.useAtAction? A s = some u)
     (hgoal : g.goal.formulasSortsAndNormalB = true)
     (hstep : ∀ A₀ s₀, g.goalAction? = some (A₀, s₀) → ∃ n, Constraint.node s₀ n ∈ leaf) :
-    ∃ N, Constraint.node s N ∈ (leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved := by
+    ∃ N, Constraint.node s N ∈ (g.kept leaf).map (g.renameAt next u) := by
   unfold GraphSource.useAtAction? at hu
   split at hu
   · rename_i A₀ t hga
@@ -526,21 +525,11 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
       · cases hga
     refine ⟨Node.ofSubst N.rule fun m => (N.σ m).subst
         (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (goalMetas g.goal) next.term),
-      List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hc, ?_⟩, ?_⟩⟩
+      List.mem_map.mpr ⟨_, GraphSource.mem_kept.mpr ⟨hc, fun hd => ?_, rfl⟩, ?_⟩⟩
+    · -- every constraint of the goal is a formula, a sort condition or a normal-form condition
+      have := List.all_eq_true.mp hgoal _ hd
+      simp [Constraint.isFormulaSortOrNormal] at this
     · simp [GraphSource.renameAt, Constraint.rename, useSlots, hlt, EntryUse.slotOf]
-    · -- every constraint of the goal is a formula or a sort condition, and so is its renaming
-      have hno : ∀ d ∈ g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩), d.isNode = false := by
-        intro d hd
-        obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
-        have := List.all_eq_true.mp hgoal d' hd'
-        cases d' <;> simp_all [Constraint.isFormulaSortOrNormal, GraphSource.renameAt,
-          Constraint.rename, Constraint.isNode]
-      cases hin : (g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩)).contains
-          (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
-            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (goalMetas g.goal) next.term)))
-      · rfl
-      · exfalso
-        exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
   · cases hu
 
 /-- **The search accepts the origin of an action at a slot without a node**, where every action
@@ -580,7 +569,7 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig} [RegistryCarrier
       simp only [List.isEmpty_nil, ↓reduceIte] at ht
       obtain ⟨g, hg, hev⟩ := List.exists_of_findSome?_eq_some ht
       obtain ⟨u, hu, hcs⟩ := Option.bind_eq_some_iff.mp hev
-      unfold GraphSource.casesAt? at hcs
+      rw [GraphSource.casesAt?_eq] at hcs
       split at hcs
       · rename_i cs' hcases
         split at hcs
@@ -589,7 +578,7 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig} [RegistryCarrier
           have hg' := hD g hg (GraphSource.premise_eq_none_of_useAtAction? hu)
           obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu hg'.goal
             (hg'.step u ctx cs' hcases leaf hleaf)
-          exact progresses_of_mem_node hN rfl
+          exact progresses_of_mem_node (next := next) hN rfl
             (by rw [Constraint.toNormal_node]; exact node_not_mem_of_hasRuleAt hr _)
         · cases hcs
       · cases hcs

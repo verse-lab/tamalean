@@ -18,8 +18,8 @@ the product split:
   before construction with fresh names (`DeductionOrder.Requirements.eliminateAt true`), whose
   first pass hands a forbidden step to the theory's block, which makes what the step concludes
   known as `KU` instead (`DeductionOrder.Requirements.eliminate_noForbidden`), then the product
-  split (`DeductionOrder.SplitClosure.eliminate`), whose steps are the trace's or no
-  deconstructions at a symbol of `single`, and so not forbidden
+  split (`DeductionOrder.SplitClosure.eliminate`), whose steps are the trace's or none that some
+  step may not follow, and so not forbidden
   (`DeductionOrder.SplitClosure.eliminate_noForbidden`);
 * **the result meets every criterion before it**: those are what the two eliminations establish
   and keep;
@@ -68,19 +68,19 @@ end ForbiddenDeconstruction
 
 namespace DeductionOrder
 
-/-- **A theory without a symbol of `single` forbids nothing**: a forbidden step is a
-deconstruction at such a symbol. -/
-theorem OrderClosure.forbidden_of_single_nil {registry : GRuleRegistry Sig}
+/-- **A theory in which every symbol follows every other forbids nothing**: a forbidden step is
+one that some step may not follow. -/
+theorem OrderClosure.forbidden_of_notFollows_nil {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     {D : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
-    (cl : OrderClosure registry D heads) (hs : D.single = []) (st : GStep Sig) :
+    (cl : OrderClosure registry D heads) (hs : D.notFollows = []) (st : GStep Sig) :
     cl.forbidden st = false := by
   cases h : cl.forbidden st with
   | false => rfl
   | true =>
-      obtain ⟨⟨g, hg, -⟩, -⟩ := cl.forbidden_single st h
-      rw [hs] at hg
-      cases hg
+      obtain ⟨⟨p, hp, -⟩, -⟩ := cl.forbidden_unfollowed st h
+      rw [hs] at hp
+      cases hp
 
 /-! ## The product split keeps it -/
 
@@ -97,30 +97,64 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 include hF htr hnd hp hc hfirst hfr
 
 /-- **The product split's elimination keeps a trace free of forbidden steps**, for forbidden steps
-that are deconstructions at a symbol of `single`: its steps are the trace's, no deconstructions at
-such a symbol, or `coerce`s. -/
+that some step may not follow: its steps are the trace's, none such, or `coerce`s. -/
 theorem SplitClosure.eliminate_noForbidden {forbidden : GStep Sig → Bool}
-    (hsingle : ∀ st, forbidden st = true → IsSingle hr.deduction st)
+    (hunf : ∀ st, forbidden st = true → Unfollowed hr.deduction st)
     (h : ForbiddenDeconstruction.criterion forbidden dt) :
     ForbiddenDeconstruction.criterion forbidden (S.eliminate dt) := by
   intro b hb
   cases hfb : forbidden b with
   | false => rfl
   | true =>
-      have hs := hsingle b hfb
+      have hs := hunf b hfb
       rcases S.mem_eliminate hr hb with hsim | ⟨hco, -⟩
       · let ⟨_, hs'⟩ := htr
         have hfrom := (S.simulate_spec hr hF hs' hnd hp hc hfirst hfr).choose_spec.2.2.2.2.2.2.1
         rcases hfrom b hsim with hb' | hns
         · rw [h b hb'] at hfb; cases hfb
         · exact absurd hs hns
-      · obtain ⟨g, -, hrg⟩ := hs
+      · obtain ⟨p, -, hrg⟩ := hs
         rw [hco] at hrg
         exact absurd hrg coerce_ne_kdTheoryRule
 
 end Split
 
 /-! ## The criterion among a model's criteria -/
+
+/-- The elimination of `forbiddenStep`, and its facts. -/
+@[expose] noncomputable def forbiddenPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} (R : Requirements registry heads)
+    (F : FreshRequirements registry R.deduction.deduction) :
+    RedundancyStep.Pass registry (Builtin.splitCriteria registry heads R F).NonRedundant
+      (ForbiddenDeconstruction.criterion R.closure.forbidden) where
+  eliminate dt := R.split.eliminate (R.eliminateAt true dt)
+  valid dt hv h :=
+    (splitPass R F).valid _ ((freshPass R F).valid dt hv h.1.1)
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+  establishes dt hv h := by
+    have h' := Builtin.nonRedundant_iff_deduction.mp h.1.1
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
+    exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
+      h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
+      (fun st hst => (R.closure.forbidden_unfollowed st hst).1)
+      (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
+        h'.2.2.2.2.2 rfl st hst)
+  preserves dt hv h :=
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    ⟨(splitPass R F).preserves _ hv₁ hn₁, (splitPass R F).establishes _ hv₁ hn₁⟩
+  labels dt hv h :=
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    ((splitPass R F).labels _ hv₁ hn₁).trans ((freshPass R F).labels dt hv h.1.1)
 
 /-- **No forbidden deconstruction, as a redundancy criterion** on top of the built-in criteria up
 to the product split (`Builtin.splitCriteria`): its elimination is that of deconstruction before
@@ -132,34 +166,7 @@ forbidden patterns are the theory's (`OrderClosure.patterns`). -/
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry (Builtin.splitCriteria registry heads R F).NonRedundant where
   criterion := ForbiddenDeconstruction.criterion R.closure.forbidden
-  eliminate dt := R.split.eliminate (R.eliminateAt true dt)
-  valid dt hv h :=
-    (splitStep R F).valid _ ((freshStep R F).valid dt hv h.1.1)
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-  establishes dt hv h := by
-    have h' := Builtin.nonRedundant_iff_deduction.mp h.1.1
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
-    exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
-      h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
-      (fun st hst => (R.closure.forbidden_single st hst).1)
-      (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
-        h'.2.2.2.2.2 rfl st hst)
-  preserves dt hv h :=
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    ⟨(splitStep R F).preserves _ hv₁ hn₁, (splitStep R F).establishes _ hv₁ hn₁⟩
-  labels dt hv h :=
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    ((splitStep R F).labels _ hv₁ hn₁).trans ((freshStep R F).labels dt hv h.1.1)
+  eliminate := (forbiddenPass R F).exists
   patterns := R.closure.patterns.map (·.weaken fun _ h =>
     ⟨(Builtin.nonRedundant_iff_split.mp h.1).2.2.2.2.2.2.2.1, h.2⟩)
 
@@ -209,19 +216,11 @@ split (`Builtin.splitEvidence`); the last criterion contributes forbidden patter
 evidence.  Its certificate is `Builtin.evidence_sound`. -/
 @[expose, instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
+    (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F)
-    where
-  transparent := heads.map fun h => (h.f, h.arity)
-  kuUnique := true
-  kdUnique := true
-  kdBeforeKu := true
-  freshNames := true
-  splitGroups := R.split.groups
-  constructionNormal := R.deduction.irreducibleAt
-  constructionNormalAC := R.deduction.irreducibleACAt
+    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F) :=
+  (Builtin.splitEvidence registry heads hm R F).transfer _
 
 /-- **The certificate of `Builtin.evidence`**, as that of `Builtin.splitEvidence`: the built-in
 criteria keep fewer traces. -/
@@ -231,18 +230,8 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.criteria registry heads R F)
-      (Builtin.evidence registry heads hm R F) := by
-  have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
-      (Builtin.splitCriteria registry heads R F).NonRedundant dt :=
-    fun _ h => h.1
-  have h := Builtin.splitEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
-    (Builtin.evidence registry heads hm R F)
-    (fun p hp => (h.transparent_sound p hp).weaken hn)
-    (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
-    (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)
-    (fun G hG => (h.splitGroups_sound G hG).weaken hn)
-    (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
-    (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
+      (Builtin.evidence registry heads hm R F) :=
+  (Builtin.splitEvidence_sound registry heads hm R F).transfer
+    (R' := Builtin.criteria registry heads R F) fun _ h => h.1
 
 end Tamalean.Metatheory

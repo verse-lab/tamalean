@@ -20,18 +20,20 @@ exists-trace lemma existentially.  A closed formula has the same value at every 
 
 namespace Tamalean.Spec.Model
 
+variable {FA : FASig}
+
 /-- **The model's traces**: traces of the attacker's and the protocol's rules, modulo the
 equations, with fresh names unique, and on which every restriction holds. -/
-def Traces {Sig : GProtocolSignature} (M : Model Sig) (t : QTrace Sig) : Prop :=
+def Traces (M : Model FA) (t : QTrace (Model.sig M.theories FA)) : Prop :=
   QTraces M.rules M.equations t ∧ t.FreshUniqueE M.equations ∧
     ∀ r ∈ M.restrictions, ∀ tv iv, r.evalE M.equations t tv iv
 
 /-- **An all-traces lemma**: `φ` holds on every trace of the model. -/
-def Holds {Sig : GProtocolSignature} (M : Model Sig) (φ : TraceFormula Sig) : Prop :=
+def Holds (M : Model FA) (φ : TraceFormula (Model.sig M.theories FA)) : Prop :=
   ∀ t, M.Traces t → ∀ tv iv, φ.evalE M.equations t tv iv
 
 /-- **An exists-trace lemma**: `ψ` holds on some trace of the model. -/
-def Sat {Sig : GProtocolSignature} (M : Model Sig) (ψ : TraceFormula Sig) : Prop :=
+def Sat (M : Model FA) (ψ : TraceFormula (Model.sig M.theories FA)) : Prop :=
   ∃ t, M.Traces t ∧ ∃ tv iv, ψ.evalE M.equations t tv iv
 
 end Tamalean.Spec.Model

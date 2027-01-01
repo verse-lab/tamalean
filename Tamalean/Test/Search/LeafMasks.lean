@@ -65,7 +65,7 @@ private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 /-- `?1` is a fresh name and the hash `h(?2)`, which `sortedClash` refutes, among constraints the
 clash does not read: two other fresh names, an ordering and another equation. -/
 private def leaf : Ctx S :=
-  [isFresh (mv 3), eq (mv 1) (.func .h [mv 2]), isFresh (mv 4),
+  [isFresh (mv 3), eq (mv 1) (.func Fun.h [mv 2]), isFresh (mv 4),
     .formula (.atom true (.tLt ⟨0⟩ ⟨1⟩)), isFresh (mv 1), eq (mv 5) (mv 6)]
 
 #guard NamedCloser.sortedClash.check registry {} leaf

@@ -4,6 +4,7 @@ public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Examples.DH.Types
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.SoundForms
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Test.Frontend.DHModel
@@ -45,7 +46,6 @@ import all Tamalean.Metatheory.Normalized.ProvidersReplay
 import all Tamalean.Metatheory.Normalized.QuotientTransfer
 import all Tamalean.Metatheory.Normalized.RegistrySound
 import all Tamalean.Metatheory.Normalized.Semantics
-import all Tamalean.Metatheory.Normalized.StandardRegistrySound
 import all Tamalean.Metatheory.Normalized.TraceEvalDecided
 import all Tamalean.Metatheory.Normalized.TraceEvalSound
 import all Tamalean.Metatheory.Normalized.TraceFormula
@@ -124,7 +124,6 @@ import all Tamalean.Metatheory.Search.AttackerMoves
 import all Tamalean.Metatheory.Search.CaseSupply
 import all Tamalean.Metatheory.Search.CertifyData
 import all Tamalean.Metatheory.Search.Completeness
-import all Tamalean.Metatheory.Search.CoveredSlots
 import all Tamalean.Metatheory.Search.Driver
 import all Tamalean.Metatheory.Search.EagerMoves
 import all Tamalean.Metatheory.Search.EdgeMoves
@@ -134,7 +133,6 @@ import all Tamalean.Metatheory.Search.FormulasHold
 import all Tamalean.Metatheory.Search.FreshMoves
 import all Tamalean.Metatheory.Search.GoalReader
 import all Tamalean.Metatheory.Search.GraphProgress
-import all Tamalean.Metatheory.Search.GuardedSeed
 import all Tamalean.Metatheory.Search.GuardsMatch
 import all Tamalean.Metatheory.Search.GuardsObserved
 import all Tamalean.Metatheory.Search.Invariant.BindersOccur
@@ -144,9 +142,9 @@ import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
 import all Tamalean.Metatheory.Search.Invariant.Decompositions
 import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
 import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.FormulaSim
 import all Tamalean.Metatheory.Search.Invariant.GuardSim
 import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
-import all Tamalean.Metatheory.Search.Invariant.InstanceSim
 import all Tamalean.Metatheory.Search.Invariant.KULogged
 import all Tamalean.Metatheory.Search.Invariant.NormalConditions
 import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
@@ -177,7 +175,6 @@ import all Tamalean.Metatheory.Search.SearchInstances
 import all Tamalean.Metatheory.Search.SeedSound
 import all Tamalean.Metatheory.Search.SolvedFormSound
 import all Tamalean.Metatheory.Search.SteplessSupplied
-import all Tamalean.Metatheory.Search.UnifiedFacts
 import all Tamalean.Metatheory.Search.UniversalsHold
 import all Tamalean.Metatheory.Search.VariableWalk
 import all Tamalean.Metatheory.Theory.ACComposable
@@ -213,10 +210,8 @@ import all Tamalean.Examples.Minimal.Pattern
 import all Tamalean.Examples.Minimal.Properties
 import all Tamalean.Metatheory.Theories.ACU
 import all Tamalean.Metatheory.Theories.DHGroup
-import all Tamalean.Metatheory.Theories.DHGroup.Atoms
 import all Tamalean.Metatheory.Theories.DHGroup.Chains
 import all Tamalean.Metatheory.Theories.DHGroup.Composable
-import all Tamalean.Metatheory.Theories.DHGroup.Conservative
 import all Tamalean.Metatheory.Theories.DHGroup.Deduction
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
 import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
@@ -233,18 +228,16 @@ import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Metatheory.Theories.DHGroup.Signed
-import all Tamalean.Metatheory.Theories.DHGroup.Swap
 import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Engine.Theory.XorNormalize
 
 /-!
 # Redundancy criteria and non-redundant traces
 
 A lemma is stated over every trace (`model.Holds`, a `.spthy` file, or a hand-written
-`ModuloTheory.Holds`), or over the traces the model's redundancy criteria keep
+`TraceFormula.Holds`), or over the traces the model's redundancy criteria keep
 (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`).  The criteria rule out attacker
 derivations for which an equivalent derivation remains, and `certify` and the tactics that work
 by hand search and check over the traces they keep, and over no others: a lemma over every trace
@@ -355,8 +348,12 @@ example : (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩ : Reduction S).needsNonRedunda
 /-! ## Every generated model declares its criteria -/
 
 /-- MinimalPSK's are the built-in ones, pairing, fresh names, the merges and deconstruction before
-construction, whose elimination keeps the empty trace. -/
-example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] = [] := rfl
+construction, which keep a trace with the labels of the empty one. -/
+example : ∃ dt', registry.ValidTrace dt' ∧
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' ∧
+    dt'.kuFreeLabels = GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) :=
+  (HasRedundancyCriteria.criteria (registry := registry)).eliminate (registry.traceOf [])
+    ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 
@@ -369,18 +366,18 @@ run_meta do
 /-! ## Statements over non-redundant traces -/
 
 example {φ : TraceFormula S} (h : ModuloTheory.SatNonRedundant registry φ) :
-    ModuloTheory.Sat registry φ :=
-  ModuloTheory.sat_of_satNonRedundant h
+    TraceFormula.Sat registry φ :=
+  TraceFormula.sat_of_satNonRedundant h
 
 /-- A witness becomes a non-redundant one through the bridge for all criteria. -/
-example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ModuloTheory.Sat registry φ) :
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : TraceFormula.Sat registry φ) :
     ModuloTheory.SatNonRedundant registry φ :=
-  (ModuloTheory.sat_iff_satNonRedundant hb).mp h
+  ((HasRedundancyCriteria.criteria (registry := registry)).sat_iff hb).mp h
 
 /-- An attack on a bridgeable lemma is an attack on the model's non-redundant traces. -/
-example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ ModuloTheory.Holds registry φ) :
+example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ TraceFormula.Holds registry φ) :
     ¬ ModuloTheory.HoldsNonRedundant registry φ :=
-  (ModuloTheory.not_holds_iff_not_holdsNonRedundant hb).mp h
+  mt ((HasRedundancyCriteria.criteria (registry := registry)).holds_iff hb).mpr h
 
 /-- A hand-written statement over the model's non-redundant traces. -/
 theorem running_implies_fresh_nonRedundant :
@@ -430,11 +427,12 @@ def registeredStep :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion dt := ∀ st ∈ dt, st.lawfulRule ∈ registry.rules
-  eliminate dt := dt
-  valid _ hv _ := hv
-  establishes _ hv _ := let ⟨_, hs⟩ := hv.1; steps_registered hs
-  preserves _ _ h := h
-  labels _ _ _ := rfl
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt
+      valid _ hv _ := hv
+      establishes _ hv _ := let ⟨_, hs⟩ := hv.1; steps_registered hs
+      preserves _ _ h := h
+      labels _ _ _ := rfl }
 
 /-- The criteria with the first criterion. -/
 def registeredCriteria : RedundancyCriteria registry :=
@@ -443,11 +441,12 @@ def registeredCriteria : RedundancyCriteria registry :=
 /-- The second criterion, on top of the first: its elimination must keep it. -/
 def freshStep : RedundancyStep registry registeredCriteria.NonRedundant where
   criterion dt := dt.FreshUnique
-  eliminate dt := dt
-  valid _ hv _ := hv
-  establishes _ hv _ := hv.2
-  preserves _ _ h := h
-  labels _ _ _ := rfl
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt
+      valid _ hv _ := hv
+      establishes _ hv _ := hv.2
+      preserves _ _ h := h
+      labels _ _ _ := rfl }
 
 /-- The user's criteria. -/
 def userCriteria : RedundancyCriteria registry := registeredCriteria.extend freshStep
@@ -474,11 +473,13 @@ theorem register_fresh_unique_user_steps :
   have _hn : userCriteria.NonRedundant _ := hnonredundant
   certify_leaf
 
-/-- Back over every trace, through the bridge: the user's elimination changes no trace. -/
+/-- Back over every trace, through the bridge: the user's criteria keep every trace. -/
 example : (tamarinFormula All a b c d n #i #j.
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j : TraceFormula S).Holds
     registry :=
-  (userCriteria.holds_iff_of_eliminate_id fun _ => rfl).mpr register_fresh_unique_user_steps
+  (userCriteria.holds_iff_of_nonRedundant fun _ hv =>
+    ⟨⟨trivial, let ⟨_, hs⟩ := hv.1; steps_registered hs⟩, hv.2⟩).mpr
+    register_fresh_unique_user_steps
 
 /-- The same through the bridge for all criteria, which takes the side condition instead. -/
 example : (tamarinFormula All a b c d n #i #j.
@@ -530,7 +531,7 @@ criteria keep it, and `certify` has one for the built-in criteria on a model wit
 alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the
 built-in ones.  Nor does the bridge to the traces any criteria keep apply, which needs no such
 proof: its formula mentions `KU`.
-Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
+Over every trace a trace suffices (`TraceFormula.Sat registry φ`, `¬ TraceFormula.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
 -/
@@ -571,11 +572,12 @@ def appendNilStep :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion _ := True
-  eliminate dt := dt ++ []
-  valid dt hv _ := by simpa using hv
-  establishes _ _ _ := trivial
-  preserves _ _ _ := trivial
-  labels dt _ _ := by simp
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt ++ []
+      valid dt hv _ := by simpa using hv
+      establishes _ _ _ := trivial
+      preserves _ _ _ := trivial
+      labels dt _ _ := by simp }
 
 /-- The criteria with it. -/
 def appendNilCriteria : RedundancyCriteria registry := RedundancyCriteria.none.extend appendNilStep
@@ -637,7 +639,7 @@ theorem running_implies_fresh_normalized :
 /-- A lemma of the Diffie-Hellman model, `ni_agreement_init` against the registry's attacker,
 entered by hand: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
-    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry
+    TraceFormula.Holds Tamalean.Examples.DH.Dh.registry
       Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
   refute_enter
   have _hn := hnonredundant
@@ -665,7 +667,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -- Stated against the textbook attacker, the tactics refuse it before any search
 -- (`Tamalean/Test/Textbook/Tactics.lean`).
 example :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify
@@ -679,7 +681,7 @@ and the sources certified over every trace.
 -- `refute_enter` does not refuse it: it enters it over every trace, where the steps prove it
 -- (`Tamalean/Test/Tactics/AllTracesByHand.lean`).
 example :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   refute_enter
@@ -703,7 +705,7 @@ guards.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry (.exT ⟨0⟩ .tt) := by
+example : TraceFormula.Holds registry (.exT ⟨0⟩ .tt) := by
   certify
 
 /--
@@ -714,7 +716,7 @@ not apply to it: its formula is not closed.
 with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
+example : TraceFormula.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
   certify
 
 /-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
@@ -753,12 +755,12 @@ example : True := by
   -- A lemma on `KU`, stated explicitly against the registry's attacker, as above: against the
   -- textbook attacker the refusal would be the other bridge's.
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
           ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check (.close .contra)
   fail_if_success
-    have : ModuloTheory.Holds registry (tamarinFormula
+    have : TraceFormula.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
           ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
       check_open_partial (.close .contra)
@@ -768,7 +770,7 @@ example : True := by
 
 All of them: a proof by `certify` or by the step tactics mentions
 `RedundancyCriteria.NonRedundant` and a checker over non-redundant traces (`certify`'s,
-`checkLeafPlan_sound`, for its plan with explicit leaves, as `refute_enter`'s for the steps by
+`checkTree_sound`, for its plan with explicit leaves, as `refute_enter`'s for the steps by
 hand), and, for a lemma stated over every trace, the bridge. -/
 
 open Lean Meta in
@@ -793,52 +795,50 @@ private meta def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := 
     throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
 
 open Lean Meta in
-/-- Fail unless the proof of `thm` mentions one of the plan checker's soundness theorems `c` or
-`c_graph` (the latter where the model's tables reach the checker as graph sources) exactly when
-`expected`. -/
-private meta def expectSound (thm c : Name) (expected : Bool) : MetaM Unit := do
-  let consts ← proofConstants thm
-  let found := consts.contains c || consts.contains (c.appendAfter "_graph")
+/-- Fail unless the proof of `thm` takes the plan checker's soundness over every trace (`all`) or
+over non-redundant traces, with graph sources or without, exactly when `expected`. -/
+private meta def expectSound (thm : Name) (all : Bool) (expected : Bool) : MetaM Unit := do
+  let found ← takesSound thm all
   unless found == expected do
-    throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
+    throwError "the proof of {thm} {if found then "takes" else "does not take"} the plan \
+      checker's soundness (all: {all})"
 
 run_meta do
-  let bridge := ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant
-  -- `certify` proves a bridgeable lemma against the textbook attacker through the bridge from it,
-  -- then the one from the split attacker's traces to the non-redundant ones, by the checker over
-  -- non-redundant traces, and not by the one over every trace
-  expectMention ``running_implies_fresh ``TextbookAttacker.holds_iff true
+  let bridge := ``Tamalean.Metatheory.RedundancyCriteria.holds_iff
+  -- `certify` proves a bridgeable lemma of the model through the model's bridge, then the one from
+  -- the split attacker's traces to the non-redundant ones, by the checker over non-redundant
+  -- traces, and not by the one over every trace
+  expectMention ``running_implies_fresh ``model_holds_iff true
   expectMention ``running_implies_fresh ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh ``checkLeafPlan_sound true
-  expectSound ``running_implies_fresh ``checkLeafPlan_sound_all false
+  expectSound ``running_implies_fresh false true
+  expectSound ``running_implies_fresh true false
   -- entered by hand, the same lemma goes through the same bridges
-  expectMention ``running_implies_fresh_bridged ``TextbookAttacker.holds_iff true
+  expectMention ``running_implies_fresh_bridged ``model_holds_iff true
   expectMention ``running_implies_fresh_bridged ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh_bridged ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_bridged false true
   -- a lemma over every trace of the registry goes through the bridge from it
   expectMention ``dh_ni_agreement_init_bridged bridge true
-  expectSound ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
+  expectSound ``dh_ni_agreement_init_bridged false true
   expectMention ``register_fresh_unique_declared ``RedundancyCriteria.holds_iff true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
   expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
-  expectMention ``running_implies_fresh_normalized bridge false
-  expectSound ``running_implies_fresh_normalized ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_normalized false true
   -- a statement over non-redundant traces needs no bridge, and is proved over them
   expectMention ``running_implies_fresh_nonRedundant bridge false
-  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound true
-  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound_all false
-  expectSound ``first_message_payload_nonRedundant ``checkLeafPlan_sound true
-  expectSound ``register_fresh_unique_user ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant false true
+  expectSound ``running_implies_fresh_nonRedundant true false
+  expectSound ``first_message_payload_nonRedundant false true
+  expectSound ``register_fresh_unique_user false true
   expectMention ``register_fresh_unique_user ``userCriteria true
   -- entered by hand, over non-redundant traces
-  expectSound ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
-  expectSound ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant_steps false true
+  expectSound ``register_fresh_unique_user_steps false true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
   expectMention ``running_implies_fresh_appendNil ``RedundancyCriteria.holds_iff true
-  expectSound ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil false true
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
-  expectSound ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil_explicit false true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
   -- over the user's criteria, a trace proves a bridgeable goal through the bridge, and not
   -- through a proof that the criteria keep it
@@ -848,7 +848,7 @@ run_meta do
   expectMention ``no_fresh_fails_user ``Witness.not_holdsNonRedundant_of_check false
   -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged
-    ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id false
+    ``Tamalean.Metatheory.RedundancyCriteria.holds_iff_of_nonRedundant false
 
 -- Lean's axioms only.
 run_meta do
@@ -860,7 +860,7 @@ run_meta do
       ``initiator_starts_bare, ``dh_ni_agreement_init_bridged, ``some_fresh_user,
       ``no_fresh_fails_user,
       ``running_implies_fresh_appendNil, ``running_implies_fresh_appendNil_explicit] do
-    for ax in ← Lean.collectAxioms thm do
+    for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 

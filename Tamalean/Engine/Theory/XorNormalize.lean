@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
-public import Tamalean.Spec.Model.Theories.Xor
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -29,7 +29,8 @@ two arguments are already normal, `xorTop`
 3. rebuilds it as a left comb (`encode`), the empty list as `zero`.
 
 The comb is `Spine.rebuild`, the very shape `AC.acTop` produces for an AC symbol, so
-xor normal forms are AC-normal (`xorTop_acNormal` in `Metatheory/Theories/Xor/NormalizeSpec.lean`).
+xor normal forms are AC-normal (`SymbolNormalizer.acNormal`, for xor's table in
+`Metatheory/Theories/Xor/SymbolNormalizer.lean`).
 
 Structural recursion only: `xflat` recurses on the literal argument positions,
 `cancelPairs`/`insertAll` are structural — so the kernel evaluates `xorNorm` under
@@ -38,7 +39,7 @@ Structural recursion only: `xflat` recurses on the literal argument positions,
 
 namespace Tamalean.Engine.Theories.Xor
 
-open Tamalean.Spec.Theories.Xor
+open Tamalean.Engine.Theories.Xor
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
@@ -58,8 +59,8 @@ abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
   Tamalean.Spec.Theories.AC.equations xr ++ xorRules xr zr
 
 /-- At the symbols of the theory, the engine's xor equations are the theory's
-(`BuiltinTheory.equations S`). -/
-theorem eqs_eq_xorEqs (S : Symbols TSig) : BuiltinTheory.equations S = xorEqs S.xor S.zero := rfl
+(`EquationalTheory.equations S`). -/
+theorem eqs_eq_xorEqs (S : Symbols TSig) : EquationalTheory.equations S = xorEqs S.xor S.zero := rfl
 
 /-- At the symbols of the theory, the engine's xor equations besides AC are the theory's
 (`Theories.Xor.eqsWithoutAC`). -/
@@ -100,8 +101,5 @@ def xorNorm (xr zr : TSig.FunSym) : GTerm TSig → GTerm TSig := norm (xorTop xr
 /-- Argument-wise heads: everything but `xr` and `zr`. -/
 @[simp, noinline] def opaqueGate (xr zr : TSig.FunSym) (f : TSig.FunSym) : Bool :=
   !decide (f = xr) && !decide (f = zr)
-
-/-- Shape-preserving heads: everything but `xr`. -/
-@[simp, noinline] def shapeGate (xr : TSig.FunSym) (f : TSig.FunSym) : Bool := !decide (f = xr)
 
 end Tamalean.Engine.Theories.Xor

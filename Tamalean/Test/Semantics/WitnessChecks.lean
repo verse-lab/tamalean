@@ -55,7 +55,7 @@ example : ev (.exM .msg x (.and (.mEq (.metaVar x) cB)
     (.exT i (.action (.ProtoAction .Honest [.metaVar x]) i)))) = some true := by decide +kernel
 
 /-- An equality guard through a pair: `∃ x. <x, 'B'> = <'A', 'B'>`. -/
-example : ev (.exM .msg x (.mEq (.func .pair [.metaVar x, cB]) (.func .pair [cA, cB]))) =
+example : ev (.exM .msg x (.mEq (.func Fun.pair [.metaVar x, cB]) (.func Fun.pair [cA, cB]))) =
     some true := by decide +kernel
 
 /-- A guarded universal: every honest agent is `'A'` or `'B'`. -/
@@ -65,7 +65,7 @@ example : ev (.allM .msg x (.allT i (.imp (.action (.ProtoAction .Honest [.metaV
 /-- Time: the responder commits before the initiator finishes. -/
 example : ev (.exT i (.exT j (.and (.action (.ProtoAction .Commit
     [.const "R", .const "I",
-      .func .pair [.func .pair [cA, cB], .fresh 3]]) i)
+      .func Fun.pair [.func Fun.pair [cA, cB], .fresh 3]]) i)
     (.and (.action (.ProtoAction .Finish []) j) (.tLt i j))))) = some true := by decide +kernel
 
 /-- A time point guarded by an equality with one bound further out: `∃ #i. Finish() @ i ∧
@@ -102,8 +102,8 @@ example : ev (.exM .msg x (.exM .msg y (.and (.and (.exT i (.action (.ProtoActio
 x = <y, 'B'> ∧ x = <'A', 'B'>`. -/
 example : ev (.exM .msg x (.exM .msg y (.exM .msg z (.and (.and (.and (.exT i (.action
     (.ProtoAction .Honest [.metaVar z]) i)) (.mEq (.metaVar y) (.metaVar z)))
-    (.mEq (.metaVar x) (.func .pair [.metaVar y, cB]))) (.mEq (.metaVar x)
-      (.func .pair [cA, cB])))))) = some true := by decide +kernel
+    (.mEq (.metaVar x) (.func Fun.pair [.metaVar y, cB]))) (.mEq (.metaVar x)
+      (.func Fun.pair [cA, cB])))))) = some true := by decide +kernel
 
 /-- A universal guarded through a variable bound after it: `∀ x y #i. Honest(y) @ #i ∧ x = y ⇒
 x = 'A' ∨ x = 'B'`. -/
@@ -190,7 +190,7 @@ example : check registry finish (StepD.named registry "Finish" [] :: happyRun) =
 check on it.  (The model's own proof of the lemma is `certify`'s, which builds the trace:
 `Tamalean/Examples/Minimal/CertifiedProofs.lean`.) -/
 
-example : ModuloTheory.Sat registry finish := by
+example : TraceFormula.Sat registry finish := by
   witness happyRun
 
 /-! ## The messages -/

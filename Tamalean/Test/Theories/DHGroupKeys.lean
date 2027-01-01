@@ -26,11 +26,11 @@ private def gT : protocolSig.GTerm := .const "g"
 
 /-- The initiator's key after an honest run: `Y^x` with `Y = "g"^y`. -/
 def aliceKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
-  .func .exp [.func .exp [gT, y], x]
+  .func Fun.exp [.func Fun.exp [gT, y], x]
 
 /-- The responder's key after the same run: `X^~y` with `X = "g"^x`. -/
 def bobKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
-  .func .exp [.func .exp [gT, x], y]
+  .func Fun.exp [.func Fun.exp [gT, x], y]
 
 /-- Before the theory boundary, the two parties' keys are distinct syntax. -/
 theorem alice_and_bob_disagree :
@@ -46,8 +46,8 @@ theorem alice_and_bob_agree_mod_dh :
 /-- The disagreement is exactly exponent commutativity: the keys agree on the
 base and on the *multiset* of exponents, and differ only in their order. -/
 example :
-    aliceKey (.fresh 0) (.fresh 1) = .func .exp [.func .exp [gT, .fresh 1], .fresh 0] ∧
-    bobKey (.fresh 0) (.fresh 1) = .func .exp [.func .exp [gT, .fresh 0], .fresh 1] :=
+    aliceKey (.fresh 0) (.fresh 1) = .func Fun.exp [.func Fun.exp [gT, .fresh 1], .fresh 0] ∧
+    bobKey (.fresh 0) (.fresh 1) = .func Fun.exp [.func Fun.exp [gT, .fresh 0], .fresh 1] :=
   ⟨rfl, rfl⟩
 
 /-! ### Normalized observations, read off the generated rules
@@ -61,7 +61,7 @@ def agentB : protocolSig.GTerm := .const "B"
 def xT : protocolSig.GTerm := .fresh 0
 /-- Bob's exponent `~y`. -/
 def yT : protocolSig.GTerm := .fresh 1
-private def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
+private def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func Fun.exp [gT, e]
 
 /-- `Alice_recvAndSend` in the honest run: `ridA ?0, A ?1, B ?2, skA ?3, skB ?4,
 x ?5, Y ?6`, with the responder's honest `Y = "g"^~y`. -/
@@ -86,14 +86,14 @@ theorem alice_commits_on_aliceKey :
     (Alice_recvAndSendRule.actions.getD 3 dfltAct).eval aliceVal
       = .ProtoAction .Commit
           [.const "I", .const "R",
-           .func .pair [agentA, .func .pair [agentB, aliceKey xT yT]]] := by decide
+           .func Fun.pair [agentA, .func Fun.pair [agentB, aliceKey xT yT]]] := by decide
 
 /-- Raw pattern evaluation, before the theory boundary, gives Bob `(g^x)^y`. -/
 theorem bob_runs_on_bobKey :
     (Bob_recvAndSendRule.actions.getD 1 dfltAct).eval bobVal
       = .ProtoAction .Running
           [.const "I", .const "R",
-           .func .pair [agentA, .func .pair [agentB, bobKey xT yT]]] := by decide
+           .func Fun.pair [agentA, .func Fun.pair [agentB, bobKey xT yT]]] := by decide
 
 /-- Raw evaluation alone still sees different syntax.  This theorem is
 intentionally about `.eval`, not the `.evalT` operation the registry semantics
@@ -101,7 +101,7 @@ uses. -/
 theorem no_matching_running :
     (GAction.ProtoAction (Sig := protocolSig) .Running
       [.const "I", .const "R",
-       .func .pair [agentA, .func .pair [agentB, aliceKey xT yT]]])
+       .func Fun.pair [agentA, .func Fun.pair [agentB, aliceKey xT yT]]])
       ≠ (Bob_recvAndSendRule.actions.getD 1 dfltAct).eval bobVal := by decide
 
 /-- At the actual theory boundary, Bob's generated `Running` action matches a
@@ -111,7 +111,7 @@ theorem matching_running_mod_dh :
       = registry.theory.normAction
           (.ProtoAction .Running
             [.const "I", .const "R",
-             .func .pair [agentA, .func .pair [agentB, aliceKey xT yT]]]) := by
+             .func Fun.pair [agentA, .func Fun.pair [agentB, aliceKey xT yT]]]) := by
   decide
 
 /-- Alice's generated `Commit` is normalized at rule evaluation too. -/
@@ -120,7 +120,7 @@ theorem alice_commit_normalized :
       = registry.theory.normAction
           (.ProtoAction .Commit
             [.const "I", .const "R",
-             .func .pair [agentA, .func .pair [agentB, bobKey xT yT]]]) := by
+             .func Fun.pair [agentA, .func Fun.pair [agentB, bobKey xT yT]]]) := by
   decide
 
 end Tamalean.Test.Theories.DHGroupKeys

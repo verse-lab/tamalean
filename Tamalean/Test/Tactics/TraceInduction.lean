@@ -100,7 +100,7 @@ example : Lemmas.AlwaysStarts := by
 
 -- without the induction, the search follows `A(x)` back through ever earlier steps of `again`
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase A 1`
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase A #26`
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.AlwaysStarts := by
@@ -148,8 +148,8 @@ info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic 
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.HoldsUnder registry.textbook [startsOnce]
-    alwaysStartsFormula := by
+example : TraceFormula.Holds registry (TraceFormula.restricted [startsOnce]
+    alwaysStartsFormula) := by
   certify by_induction
 
 -- the other statements: over normalized traces, and under restrictions over non-redundant traces
@@ -165,18 +165,18 @@ example : ModuloTheory.HoldsNonRedundantUnder registry [startsOnce] alwaysStarts
 error: certify by_induction: the induction proves an all-traces lemma, and this goal is an exists-trace lemma or the negation of a lemma, which a trace proves: use `certify` without `by_induction`
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry.textbook alwaysStartsFormula := by
+example : TraceFormula.Sat registry alwaysStartsFormula := by
   certify by_induction
 
 /--
 error: certify by_induction: the induction proves an all-traces lemma, and this goal is an exists-trace lemma or the negation of a lemma, which a trace proves: use `certify` without `by_induction`
 -/
 #guard_msgs in
-example : ¬ ModuloTheory.Holds registry.textbook alwaysStartsFormula := by
+example : ¬ TraceFormula.Holds registry alwaysStartsFormula := by
   certify by_induction
 
 -- a conjunct without an action that holds on the empty trace: the base case takes it
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.and alwaysStartsFormula .tt) := by
   certify by_induction
 
@@ -185,7 +185,7 @@ example : ModuloTheory.Holds registry.textbook
 error: certify by_induction: the lemma is not seen to hold on the empty trace, where the induction starts: the base case reads an action there as false and a negated one as true, and an ordering or an equation only where it holds at every valuation
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
       (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))) := by
   certify by_induction
@@ -196,7 +196,7 @@ example : ModuloTheory.Holds registry.textbook
 error: certify by_induction: the hypothesis of the lemma has an existential time point that no action at it guards: on the trace before the last position, a witness need not be a position of that trace
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
+example : TraceFormula.Holds registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩
       (.imp (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩) (.exT ⟨1⟩ (.tLt ⟨1⟩ ⟨0⟩))))) := by
   certify by_induction
@@ -205,8 +205,7 @@ example : ModuloTheory.Holds registry.textbook
 with no proof that they keep the prefixes of the traces they keep. -/
 def ownCriteria : RedundancyCriteria registry where
   NonRedundant _ := True
-  eliminate := id
-  eliminate_spec _ hv := ⟨hv, trivial, rfl⟩
+  eliminate dt hv := ⟨dt, hv, trivial, rfl⟩
 
 -- a step case is a prefix of a trace the criteria keep, which they must keep too
 /--
@@ -253,7 +252,7 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
 without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -285,7 +284,8 @@ private theorem modelScope : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s; decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -336,10 +336,10 @@ example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List
 /-! ### The `.spthy` lemma
 
 On the data `certify` builds for the model, in any order of the moves and with each step case's
-induction hypotheses marked, plans for every step case prove `AlwaysStarts` as the `.spthy` file
-states it, against the textbook attacker over every trace (with no restriction,
-`ModuloTheory.HoldsUnder` with none is `ModuloTheory.Holds`), and under `startsOnce` on every trace
-it admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel's decisions and
+induction hypotheses marked, plans for every step case prove `AlwaysStarts` on the registry's
+normalized traces, the statement the model's bridge takes to the `.spthy` file's (with no
+restriction, the formula under none is the formula), and under `startsOnce` on every trace it
+admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel's decisions and
 the model's declarations: the scope of the step cases, the model's table and the table of its
 premise goals as its graph sources, and the lemma's bridges to the registry's attacker. -/
 
@@ -350,8 +350,8 @@ example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List
   (by decide +kernel) (by simp)
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
-/-- Plans for the step case of `AlwaysStarts` prove the lemma as the `.spthy` file states it, in
-any order of the moves and with the step case's induction hypotheses marked. -/
+/-- Plans for the step case of `AlwaysStarts` prove the lemma on the registry's normalized traces,
+in any order of the moves and with the step case's induction hypotheses marked. -/
 example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _))
     (fuel : Nat)
     (hplans : ∀ ctx ∈ Induction.stepCases [] alwaysStartsFormula, ∃ d,
@@ -360,13 +360,12 @@ example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List
           registry.theory) ""
         (some ⟨(alwaysStartsFormula.restricted []).neg, true, "attack"⟩) [] = .plan d ∧
         d.leaves = []) :
-    ModuloTheory.Holds registry.textbook alwaysStartsFormula :=
-  (ModuloTheory.holdsUnder_iff [] _).mp
-    ((certify_proves_lemma_cases registry_mergeFacts
-      (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-      ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
-      (by decide +kernel) (by simp)
-      (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans)
+    TraceFormula.Holds registry alwaysStartsFormula :=
+  (certify_proves_lemma_cases registry_mergeFacts
+    (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
+    (by decide +kernel) (by simp)
+    (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans
 
 example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
@@ -486,7 +485,7 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
 without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
-  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+  .of_structural (by decide +kernel) (GTermSignature.forall_of_funSymbols (by decide +kernel))
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -518,7 +517,8 @@ private theorem modelScope : ModelScope registry D :=
   { registry_facts with
     graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
-    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    tables := ⟨fun s => List.mem_of_elem_eq_true (by cases s <;> decide +kernel),
+      fun a => List.mem_of_elem_eq_true (by cases a <;> decide +kernel)⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel
     bound := by decide +kernel }
@@ -573,11 +573,12 @@ hypothesis is a disjunction, split right after the chain goals, and the `OUT_I_1
 branch adds is an action, solved before the session's own `KU` goals.  The instance also leaves
 `#t ≮ L`, the hypothesis's `last(#t)`, which makes `#t` the last position in one move with one
 case, as Tamarin identifies `#t` with the last position (`insertLast`,
-`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`): plans of 36 and 38 nodes, as
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`): plans of 36 and 38 nodes as the
+search settles them (34 and 35 as the read trace slices them, the default), as
 Tamarin's treatment of the hypothesis within the search's own order
 (`ranked_by Heuristic.induction`) gives too.  In the search's own order
 (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead, and gives
-no verdict within 10 minutes. -/
+no verdict. -/
 theorem typesNR : Lemmas.types := by
   certify by_induction
 
@@ -591,13 +592,13 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 -- `!Pk` premise solved: one `solvePremise` fewer than by the rules
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 36 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 34 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 7, openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2, splitNotBefore 1, substituteSlot 1; 6 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 38 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 35 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 8, openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2, splitNotBefore 1, substituteSlot 1; 7 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by
@@ -605,7 +606,7 @@ example : ModuloTheory.HoldsNonRedundant registry types := by
 
 /-- `types`, over the traces the criteria keep, ready to be seeded over them
 (`with_nonredundant`).  Seeded into `nonce_secrecy` (Tamarin: 54 steps), the search instantiates
-it at each receiving step but gives no verdict within 30 minutes: Tamarin uses a sources lemma
+it at each receiving step but gives no verdict: Tamarin uses a sources lemma
 to refine the sources it computes before any proof, which here is the model's table refined by
 the theorem `typesNR` (`source_table with [typesNR]`, `Test/Sources/RefinedEntryNonRedundant.lean`).
 -/

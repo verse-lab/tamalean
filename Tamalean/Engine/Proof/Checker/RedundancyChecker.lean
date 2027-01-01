@@ -23,7 +23,7 @@ repeated knowledge, the ordering of deconstruction before construction).  `check
 reduction step that may do so, which the plan checker `checkLeafPlan` takes
 (`LeafPlanChecker.lean`).  It takes the data it reads from the model's criteria `R`
 (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), which the kernel evaluates when it
-checks a plan, and its soundness (`checkReductionR_sound`) takes the criteria themselves, with the
+checks a plan, and its soundness (`checkReductionFromR_caseExtends`) takes the criteria themselves, with the
 hypothesis `hn : R.NonRedundant dt`.
 
 It is `checkReduction` but at the reductions that need non-redundant traces
@@ -189,7 +189,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
   first, where one applies (`checkReductionFromG`), before the rules'.  The criteria's own data
   has none (`RedundancyCriteria.checkerData`); a model's source table reaches the checker here
   (`SourceEntry.graphSources`).  A plan checked with some is proved by
-  `checkLeafPlan_sound_graph`, which takes their certificates. -/
+  `checkTree_sound`, which takes their certificates. -/
   graphSources : List (GraphSource Sig) := []
   /-- The order in which the search takes its moves (`Refutation.Heuristic`), the search's own by
   default.  No checker reads it, and the completeness statements hold whatever it is
@@ -206,6 +206,17 @@ structure CriteriaData (Sig : GProtocolSignature) where
   plan settling leaves is one the search keeps either way; `false` hands up the plan as the
   search found it, every step kept, for measurements (`tamalean.check`). -/
   settle : Bool := true
+  /-- The search explores the later cases of a step as a task of Lean's thread pool while it
+  explores the first, where this is more than `1` (`Search.goUntilTreeCases`); `1` explores them
+  one after another.  The plan and the leaves are the same either way: a case's search does not
+  depend on another's, but for the budget of open leaves, and the later cases' result is taken
+  only where the case before them left the budget as it found it.  No checker reads it
+  (`tamalean.searchThreads`). -/
+  searchThreads : Nat := 1
+  /-- The search starts tasks only at the cases of a step taken at most this many steps that cost
+  fuel below the root (`Memo.depth`), so that each task has a subtree of some size
+  (`tamalean.searchTaskDepth`).  No checker reads it. -/
+  searchTaskDepth : Nat := 12
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -221,6 +232,11 @@ def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData 
 kept, for measurements (`tamalean.check`). -/
 def CriteriaData.withoutSettling (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with settle := false }
+
+/-- The same data with the search's cases explored on `n` threads and tasks started down to the
+depth `d` (`searchThreads`, `searchTaskDepth`), for `tamalean.searchThreads`. -/
+def CriteriaData.withSearchThreads (D : CriteriaData Sig) (n d : Nat) : CriteriaData Sig :=
+  { D with searchThreads := n, searchTaskDepth := d }
 
 /-- The same data with the heuristic `h`: what the search runs with under `certify … ranked_by h`,
 or a model's `DefaultHeuristic`. -/
@@ -820,7 +836,7 @@ records at `s` that is of the construction rule of a symbol `g` among `syms` or 
 argument patterns `args` whose instances are normal forms under normal values (`evalNormal`),
 the condition its conclusion gets (`constructionCondition`): `irreducible (g(args))` where `g` is
 among `syms`, and `irreducibleAC (g(args))` where it is among `symsAC` only. -/
-def constructionNormalAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+@[nospecialize] def constructionNormalAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (syms symsAC : List Sig.FunSym)
     (ctx : Ctx Sig) (s : TimeMetaId) : Option (Constraint Sig) :=
   ctx.findSome? fun c => match c with
@@ -929,7 +945,7 @@ other reduction by `checkReductionFrom`, with the registry's evidence.
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
-`checkReductionR_sound` uses the evidence's proof with `hn`. -/
+`checkReductionFromR_caseExtends` uses the evidence's proof with `hn`. -/
 def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
@@ -1002,8 +1018,7 @@ theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryCarri
 
 /-- **One reduction over the traces the criteria keep, on a context by itself**:
 `checkReductionFromR` from the context's ceilings (`Supply.ofCtx`), the cases without their
-supplies.  What a step tactic checks (`checkReductionR_step`); a plan carries the supply down
-from its root (`checkLeafPlanFrom`). -/
+supplies.  A plan carries the supply down from its root (`checkLeafPlanFrom`). -/
 def checkReductionR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
@@ -1011,8 +1026,8 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- **One reduction over the traces the criteria keep, with graph sources first, on a context by
 itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
-What a step tactic checks, with the registry's graph sources, as `certify` reads them
-(`checkReductionG_step`). -/
+What a step tactic computes its cases with, with the registry's graph sources, as `certify`
+reads them. -/
 def checkReductionG (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=

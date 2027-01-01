@@ -3,7 +3,6 @@ module
 import Tamalean.Metatheory.Search.SearchInstances
 public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Metatheory.Search.MatchModuloShapes
-import Tamalean.Metatheory.Search.AttackerMoves
 import Tamalean.Metatheory.Search.FormulaMoves
 import Tamalean.Metatheory.Search.Invariant.GuardSim
 import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
@@ -29,15 +28,15 @@ shape law says have no such name where the patterns have none:
 * the saturation binds a guard's variables to parts of the context's observations and facts,
   after its definitions too, and, over a carrier matched modulo the theory, to parts of their
   normal forms (`dac_of_saturationMove?`, with `MatchModuloShapes.lean`);
-* the solution of an equation in a group is the normal form of a quotient of the equation's
-  sides (`dac_of_mem_groupEquationMoves`);
+* the solution of an equation in a group, and a linear move, take normal forms of a quotient of
+  the equation's sides (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`);
 * a split by variants splits the sides of an equation of the context, an application inside
   one or inside the term of a sort condition, or the term of a `KU` it observes or a node reads
   (`dac_of_mem_variantEquationMoves`, `passes_of_mem_occursTargetsOf`,
-  `passes_of_mem_groupTargets`, `dac_of_kuSplit?`).
+  `passes_of_mem_groupTargets`, `passes_of_mem_openPremises`, `passes_of_mem_loggedKUGoals`).
 
-Every other generator supplies no data of its own, as `AttackerMoves.lean` and
-`FormulaMoves.lean` show of destructors, tier by tier.
+Every other move supplies no data of its own; the walk over the generators
+(`dataPasses_of_mem_rankedMoves`, `MoveWalk.lean`) puts the cases together.
 -/
 
 public section
@@ -55,7 +54,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {test : S
 namespace SearchNames
 
 open Tamalean.Metatheory.Refutation.Search.FormulaMoves
-  Tamalean.Metatheory.Refutation.Search.AttackerMoves
   Tamalean.Metatheory.Refutation.Search.SearchInstances
 
 /-! ## The saturation's bindings -/
@@ -268,40 +266,6 @@ theorem toMatch_passes {P : ShapeTest Sig} {g : Guarded Sig}
       | tLt _ _ | tEq _ _ => rfl
   · exact hg
 
-/-! ## The rewriting -/
-
-/-! ## The other generators -/
-
-/-- A move of a `filterMap` whose function yields only moves that supply no data. -/
-theorem dac_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
-    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataPasses (.concrete test) = true)
-    (h : r ∈ l.filterMap f) : r.dataPasses (.concrete test) = true := by
-  obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-  exact hf a r ha
-
-/-- The substitution supplies no data of its own. -/
-theorem dac_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : substitutionMove? registry D ctx next = some m) : m.1.dataPasses (.concrete test) = true := by
-  unfold substitutionMove? at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
-  dsimp only at hx
-  unfold substitutionFor? at hx
-  dsimp only at hx
-  split at hx
-  · cases hx
-  split at hx
-  · cases hx; rfl
-  · cases hx
-
 /-- A context that passes the scope's tests passes the two tests the shape law keeps. -/
 theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.kept {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : Passes ShapeTest.kept X := fun c hc => by
@@ -315,114 +279,6 @@ theorem unprimed_of_kept {p : Sig.GTermPattern} (h : p.passes ShapeTest.kept = t
     p.passes (.concrete GTerm.unprimed) = true := by
   rw [GTermPattern.passes_kept, Bool.and_eq_true] at h
   exact h.2
-
-/-- The collisions supply no data of their own. -/
-theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {next : Supply} {b tam : Bool} {r : Reduction Sig}
-    (h : r ∈ collisionMoves registry ctx next b tam) :
-    r.dataPasses (.concrete test) = true := by
-  unfold collisionMoves at h
-  dsimp only at h
-  simp only [List.mem_append] at h
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
-    split at h
-    · rw [List.mem_singleton.mp h]; rfl
-    · split at h
-      · rw [List.mem_singleton.mp h]; rfl
-      · cases h
-  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
-    rfl
-  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
-    rfl
-  · unfold nodeEqMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        unfold nodeEqMove? at h
-        repeat' split at h
-        all_goals cases h
-        rfl) h
-  · unfold edgeUniqueMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals cases h
-        all_goals rfl) h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
-
-/-- The merges, the orderings and the eager splits supply no data of their own. -/
-theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
-    r.dataPasses (.concrete test) = true := by
-  unfold eagerMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  simp only [List.mem_append] at h
-  rcases h with ((h | h) | h) | h
-  · unfold mergeMoves at h
-    simp only [List.mem_append] at h
-    rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
-      (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-  · unfold kdBeforeKuMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h <;> exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals cases h
-        all_goals rfl) h
-  · unfold eagerSplitMoves at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals cases h
-        all_goals rfl) h
-  · unfold eagerGroupSplitMoves at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals cases h
-        rfl) h
-
-/-- The moves on the goal's equations supply no data of their own. -/
-theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataPasses (.concrete test) = true := by
-  unfold equationMoves at h
-  dsimp only at h
-  split at h
-  · unfold argwiseEquationMoves at h
-    exact dac_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
-  split at h
-  · cases h
-  rcases List.mem_append.mp h with h | h
-  · unfold decomposeTermEqMoves at h
-    exact dac_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
-  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    exact dac_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals cases h
-      rfl) h
 
 /-- **The instance the saturation proposes binds patterns without a public name with a prime**,
 over a carrier with the shape law, on a context that passes the scope's tests: the guards are
@@ -488,26 +344,6 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
   rw [hbe]
   exact unprimed_of_kept (hσ'' b' hb')
 
-/-- The saturation step supplies data without a public name with a prime, over a carrier with the
-shape law, on a context that passes the scope's tests: an instance does, and a simplification in
-place supplies none. -/
-theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
-    (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
-    (h : saturationStep? registry ctx memo next chainBound = some r) :
-    r.dataPasses (.concrete GTerm.unprimed) = true := by
-  unfold saturationStep? at h
-  cases h1 : saturationMove? registry ctx memo chainBound next chainBound with
-  | some r' =>
-      rw [h1] at h
-      cases h
-      exact dac_of_saturationMove? hlaw hd h1
-  | none =>
-      rw [h1] at h
-      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
-      rfl
-
 /-- An equation of the list the group moves read is one of the context. -/
 theorem eq_mem_of_mem_eqTermList {ctx : Ctx Sig} {a b : Sig.GTermPattern}
     (h : (a, b) ∈ eqTermList ctx) : Constraint.formula (.atom true (.mEq a b)) ∈ ctx := by
@@ -556,26 +392,6 @@ theorem dac_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} [RegistryCa
       · cases h
         exact unprimed_of_kept (normPat_kept hlaw (hdiv _ _ _ rfl he.1 he.2))
       · cases h
-  · cases h
-
-/-- A solution of an equation in a group the search takes has no public name with a prime, over a
-carrier with the shape law (`dac_of_mem_groupEquationMoves`). -/
-theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (hlaw : registry.theory.ShapeLaw)
-    (hd : Passes ShapeTest.scope ctx) (h : groupSolveMove? registry ctx next = some m) :
-    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
-  unfold groupSolveMove? at h
-  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
-  have hr' := dac_of_mem_groupEquationMoves hlaw hd hr
-  split at h
-  · split at h
-    · cases h
-    split at h
-    · split at h
-      · cases h
-      · cases h; exact hr'
-    · cases h
   · cases h
 
 /-! ## The data of the linear moves in a group -/
@@ -680,92 +496,30 @@ theorem mem_linearMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry
 
 end LinearShapes
 
-/-- **The linear moves and the naming supply data without a public name with a prime**, over a
-carrier with the shape law, on a context that passes the scope's tests: the naming supplies no
-data of its own, and a linear move powers of atoms of a normal form of a quotient of the sides
-of an equation of the context (`linearMove_dataPasses`, `normPat_kept`). -/
-theorem dac_of_nameTermMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (hlaw : registry.theory.ShapeLaw)
-    (hd : Passes ShapeTest.scope ctx) (h : nameTermMove? registry ctx next = some m) :
-    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
-  unfold nameTermMove? at h
-  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
-  have hm : m.1 = r := by
-    cases r <;> simp only at h <;> try cases h
-    all_goals
-      split at h
-      · split at h
-        · cases h
-        · cases h; rfl
-      · cases h
-  rw [hm]
-  rcases List.mem_append.mp (List.mem_filter.mp hr).1 with hr | hr
-  · obtain ⟨G, hG, l, r', hlr, sorted, defined, hm⟩ := mem_linearMoves hr
-    have he := hd.kept _ (eq_mem_of_mem_eqTermList hlr)
-    simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-      Bool.and_eq_true] at he
-    obtain ⟨hop, hinv⟩ := hlaw.groups G hG
-    have hdiv : ∀ a b : Sig.GTermPattern, a.passes ShapeTest.kept = true →
-        b.passes ShapeTest.kept = true → (G.divP a b).passes ShapeTest.kept = true := by
-      intro a b ha hb
-      unfold SymbolGroup.divP
-      cases hi : G.inv with
-      | none => simp [GTermPattern.passes_func, hop, ha, hb]
-      | some i =>
-          simp only [hi, Option.all_some, Bool.not_eq_eq_eq_not, Bool.not_true] at hinv
-          simp [GTermPattern.passes_func, hop, hinv, ha, hb]
-    exact linearMove_dataPasses rfl (fun _ _ => rfl)
-      (unprimed_of_kept (normPat_kept hlaw (hdiv _ _ he.1 he.2)))
-      (fun x => unprimed_of_kept (normPat_kept hlaw (hdiv _ _ rfl rfl))) hm
-  · unfold nameTermMoves at hr
-    dsimp only at hr
-    split at hr
-    · cases hr
-    · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr
-      rfl
-
-theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry ctx next = some m) : m.1.dataPasses (.concrete test) = true := by
-  unfold evaluationMove? at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
-      ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → b.1.dataPasses (.concrete test) = true) →
-      ∀ b, rs.foldl (fun best r =>
-        match prunedCases registry next ctx r with
-        | some cases =>
-            match best with
-            | some (_, least) => if cases.length < least.length then some (r, cases) else best
-            | none => some (r, cases)
-        | none => best) best = some b → b.1.dataPasses (.concrete test) = true := by
-    intro rs
-    induction rs with
-    | nil => exact fun _ best hb => hb
-    | cons r rs ih =>
-        intro hrs best hb
-        refine ih (fun r' hr' => hrs r' (List.mem_cons_of_mem _ hr')) _ fun b hb' => ?_
-        have hr := hrs r List.mem_cons_self
-        dsimp only at hb'
-        split at hb'
-        · split at hb'
-          · split at hb'
-            · cases hb'; exact hr
-            · exact hb b hb'
-          · cases hb'; exact hr
-        · exact hb b hb'
-  refine key _ (fun r hr => ?_) none (fun _ h => by cases h) m h
-  unfold evaluationMoves at hr
-  dsimp only at hr
-  split at hr
-  · cases hr
-  · rcases List.mem_append.mp hr with hr | hr
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        simp only [Option.ite_none_right_eq_some] at h
-        obtain ⟨-, h⟩ := h
-        cases h
-        rfl) hr
-    · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
+/-- **A linear move supplies data without a public name with a prime**, over a carrier with the
+shape law, on a context that passes the scope's tests: powers of atoms of a normal form of a
+quotient of the sides of an equation of the context (`linearMove_dataPasses`, `normPat_kept`). -/
+theorem dac_of_mem_linearMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {r : Reduction Sig} (hlaw : registry.theory.ShapeLaw)
+    (hd : Passes ShapeTest.scope ctx) (hr : r ∈ linearMoves registry ctx) :
+    r.dataPasses (.concrete GTerm.unprimed) = true := by
+  obtain ⟨G, hG, l, r', hlr, sorted, defined, hm⟩ := mem_linearMoves hr
+  have he := hd.kept _ (eq_mem_of_mem_eqTermList hlr)
+  simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+    Bool.and_eq_true] at he
+  obtain ⟨hop, hinv⟩ := hlaw.groups G hG
+  have hdiv : ∀ a b : Sig.GTermPattern, a.passes ShapeTest.kept = true →
+      b.passes ShapeTest.kept = true → (G.divP a b).passes ShapeTest.kept = true := by
+    intro a b ha hb
+    unfold SymbolGroup.divP
+    cases hi : G.inv with
+    | none => simp [GTermPattern.passes_func, hop, ha, hb]
+    | some i =>
+        simp only [hi, Option.all_some, Bool.not_eq_eq_eq_not, Bool.not_true] at hinv
+        simp [GTermPattern.passes_func, hop, hinv, ha, hb]
+  exact linearMove_dataPasses rfl (fun _ _ => rfl)
+    (unprimed_of_kept (normPat_kept hlaw (hdiv _ _ he.1 he.2)))
+    (fun x => unprimed_of_kept (normPat_kept hlaw (hdiv _ _ rfl rfl))) hm
 
 /-- **An atom below a group's symbols of terms that pass a shape test passes it**
 (`groupTargets`): it is an atom of one of them (`atomsP_passes`). -/
@@ -827,170 +581,6 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} [Registry
     all_goals cases h
     simp [Reduction.dataPasses, htp]
 
-theorem dac_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
-    r.dataPasses (.concrete test) = true := by
-  unfold splitAtomsMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-
-theorem dac_of_mem_splitEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataPasses (.concrete test) = true := by
-  unfold splitEqMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-
-theorem dac_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ falsumMoves ctx) : r.dataPasses (.concrete test) = true := by
-  unfold falsumMoves at h
-  split at h
-  · rw [List.mem_singleton.mp h]; rfl
-  · cases h
-
-theorem dac_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {backstops : Bool}
-    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
-    r.dataPasses (.concrete test) = true := by
-  unfold chainMoves at h
-  exact dac_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dac_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) :
-    r.dataPasses (.concrete test) = true := by
-  rw [formulaMoves_eq] at h
-  refine dac_of_mem_filterMap (fun φ r h => ?_) h
-  have ho := Option.join_eq_some_iff.mp h
-  unfold formulaMove? at ho
-  dsimp only at ho
-  dco_cases ho
-
-theorem dac_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
-    {ctx : Ctx Sig} {kdF : Sig.GTermPattern → Bool}
-    {tab : Sig.GTermPattern → TimeMetaId → Bool} {r : Reduction Sig}
-    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataPasses (.concrete test) = true := by
-  unfold actionOriginMoves at h
-  dsimp only at h
-  have ho : ∀ A s r, originMove? settled ctx A s (.solveAction s A) kdF tab =
-      some r → r.dataPasses (.concrete test) = true := by
-    intro A s r h
-    unfold originMove? at h
-    dco_cases h
-  rcases List.mem_append.mp h with h | h
-  · exact dac_of_mem_filterMap (fun _ _ h => ho _ _ _ h) h
-  · exact dac_of_mem_filterMap (fun _ _ h => by
-      split at h
-      · cases h
-      · exact ho _ _ _ h) h
-
-theorem dac_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : r.dataPasses (.concrete test) = true := by
-  unfold premiseMove at h
-  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
-  rfl
-
-theorem dac_of_mem_producerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
-    r.dataPasses (.concrete test) = true := by
-  rw [producerMoves_eq] at h
-  dsimp only at h
-  exact dac_of_mem_filterMap (fun _ _ h => dac_premiseMove h) h
-
-theorem dac_of_mem_chaseMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry D ctx memo next) : r.dataPasses (.concrete test) = true := by
-  unfold chaseMoves at h
-  generalize hkd : kuDiscipline registry ctx _ = kd at h
-  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize hfe : List.partition _ (formulaMoves registry.theory ctx memo) = fe at h
-  obtain ⟨late, early⟩ := fe
-  dsimp only at h
-  generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
-  obtain ⟨derivedMoves, goalMoves⟩ := dg
-  dsimp only at h
-  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataPasses (.concrete test) = true :=
-    fun _ hx => dac_of_mem_formulaMoves (mem_of_partition hfe hx)
-  have hk : ∀ x, x ∈ origins ∨ x ∈ freshKU ∨ x ∈ kuOrigins →
-      x.dataPasses (.concrete test) = true :=
-    fun _ hx => dac_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
-  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataPasses (.concrete test) = true := by
-    intro x hx
-    have hx := mem_of_partition hdg hx
-    simp only [List.mem_append] at hx
-    rcases hx with (hx | hx) | hx
-    · exact hk x (.inl hx)
-    · exact hk x (.inr (.inl hx))
-    · exact dac_of_mem_producerMoves hx
-  simp only [List.mem_append] at h
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · exact dac_of_mem_falsumMoves h
-  · exact dac_of_mem_chainMoves h
-  · exact hf r (.inr h)
-  · exact hm r (.inr h)
-  · exact hk r (.inr (.inr h))
-  · exact hm r (.inl h)
-  · exact hf r (.inl h)
-
-theorem dac_of_mem_completionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
-    r.dataPasses (.concrete test) = true := by
-  unfold completionMoves at h
-  simp only [List.mem_append] at h
-  rcases h with (((h | h) | h) | h) | h
-  · unfold resolvedEquationMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold notBeforeMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold stepActionMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · unfold producerAtMoves at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        split at h
-        · split at h
-          · cases h; rfl
-          · cases h
-        · cases h) h
-  · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
-    rfl
-
-/-- **The split of a `KU` by variants before its chase has sides that pass the test** where its
-term does: both sides are the term. -/
-theorem dac_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
-    (ht : t.passes (.concrete test) = true) (h : kuSplit? registry D ctx memo t = some r) :
-    r.dataPasses (.concrete test) = true := by
-  unfold kuSplit? at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · split at h
-    · cases h
-    · cases h
-      simp [Reduction.dataPasses, ht]
-  · cases h
-
 /-- The premises the search chases pass the test where the context does: they are premises of
 the context's nodes. -/
 theorem passes_of_mem_openPremises {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1029,121 +619,27 @@ theorem passes_of_mem_loggedKUGoals {ctx : Ctx Sig} {P : ShapeTest Sig}
       exact hn _ hc
   · cases h
 
-theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (hn : Passes (.concrete test) ctx)
-    (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
-    r.dataPasses (.concrete test) = true := by
-  unfold rawAttackerMoves at h
-  rcases List.mem_append.mp h with h | h
-  swap
-  · exact AttackerMoves.of_mem_rawLogged (fun _ _ => rfl)
-      (fun _ _ _ hts hk => dac_of_kuSplit? (passes_of_mem_loggedKUGoals hn.expand hts) hk) h
-  obtain ⟨⟨F, s⟩, hFs, h⟩ := List.mem_filterMap.mp h
-  have hF := passes_of_mem_openPremises hn hFs
-  have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
-      r.dataPasses (.concrete test) = true := by
-    intro F s r h
-    unfold rawAttackerMove? at h
-    dsimp only at h
-    split at h
-    · split at h
-      · cases h
-      · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
-    · split at h
-      · cases h
-      · split at h
-        · cases h
-        · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
-    · cases h
-  dsimp only at h
-  simp only [Option.ite_none_left_eq_some] at h
-  obtain ⟨-, -, h⟩ := h
-  cases hr : rawAttackerMove? registry D ctx F s with
-  | none => rw [hr] at h; cases F <;> cases h
-  | some r' =>
-      rw [hr] at h
-      cases F with
-      | KU t =>
-          dsimp only at h
-          cases hk : kuSplit? registry D ctx memo t with
-          | some r₀ => rw [hk] at h; cases h; exact dac_of_kuSplit? hF hk
-          | none =>
-              rw [hk] at h
-              dsimp only at h
-              split at h
-              · cases h
-              · cases h; exact hraw _ _ _ hr
-      | _ => cases h; exact hraw _ _ _ hr
-
-theorem dac_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves ctx) : r.dataPasses (.concrete test) = true := by
-  obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
-  rfl
-
-/-- **Every move of the later tiers supplies data without a public name with a prime**
-(`laterTierMoves`), on a context that passes the scope's tests. -/
-theorem dac_of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (hd : Passes ShapeTest.scope ctx) (h : r ∈ laterTierMoves registry D ctx memo next) :
-    r.dataPasses (.concrete GTerm.unprimed) = true :=
-  of_mem_laterTierMoves (fun _ hr => dac_of_mem_variantEquationMoves hd.unprimed hr)
-    (fun _ hr => dac_of_mem_completionMoves hr)
-    (fun _ _ _ hr => dac_of_mem_rawAttackerMoves hd.unprimed hr)
-    (fun _ _ _ hr => dac_of_mem_producerMoves hr) (fun _ hr => dac_of_mem_chainMoves hr)
-    (fun _ hr => dac_of_mem_supplyMoves hr)
-    (fun _ hr => by obtain ⟨_, _, rfl⟩ := mem_actionMoves hr; rfl)
-    (fun _ hr => by rcases mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl)
-    (fun _ hr => by obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr; rfl) h
-
-/-- **Every move `rankedMoves` offers supplies data without a public name with a prime**, on a
-context that passes the scope's tests, over a carrier with the shape law: the instances the
-saturation proposes bind parts of the context or of normal forms of its patterns
-(`dac_of_saturationStep?`), the solution of an equation in a group is a normal form of its
-patterns (`dac_of_groupSolveMove?`), a split by variants
-splits its terms, and the other generators supply no data of their own. -/
-theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
-    (h : m ∈ rankedMoves registry D ctx memo next) :
-    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
-  unfold rankedMoves at h
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
-    exact of_simplificationMove? (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true)
-      (fun _ hm => dac_of_substitutionMove? hm) (fun _ hm => dac_of_groupSolveMove? hlaw hd hm)
-      (fun _ hm => hm.dataPasses _) (fun _ _ hr _ => dac_of_mem_collisionMoves hr)
-      (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
-      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dac_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => dac_of_mem_equationMoves hr)
-      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) hm'
-  · refine of_mem_acrossTierMoves
-      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_
-      (fun _ hm => dac_of_nameTermMove? hlaw hd hm) (fun _ hm => dac_of_evaluationMove? hm)
-      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) h
-    intro r m hm hr
-    rw [searchAccept_fst hm]
-    rcases hr with hr | hr | hr | hr
-    · exact dac_of_mem_splitAtomsMoves hr
-    · exact dac_of_mem_splitEqMoves hr
-    · exact dac_of_mem_chaseMoves hr
-    · exact dac_of_mem_laterTierMoves hd hr
-
 /-- **Every move the search takes supplies data without a public name with a prime**, on a context
-that passes the scope's tests, over a carrier with the shape law: `acceptedMoves` keeps moves of
-`rankedMoves` (`dac_of_mem_rankedMoves`). -/
+that passes the scope's tests, over a carrier with the shape law (`dataPasses_of_mem_rankedMoves`):
+the instances the saturation proposes bind parts of the context or of normal forms of its
+patterns (`dac_of_saturationMove?`), the solution of an equation in a group and a linear move are
+normal forms of its patterns (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`), and a
+split by variants splits its terms (`dac_of_mem_variantEquationMoves`, `passes_of_mem_openPremises`,
+`passes_of_mem_loggedKUGoals`). -/
 theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
     (h : m ∈ acceptedMoves registry D ctx memo next) :
-    m.1.dataPasses (.concrete GTerm.unprimed) = true :=
-  dac_of_mem_rankedMoves hlaw hd (List.mem_filter.mp h).1
+    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
+  refine dataPasses_of_mem_rankedMoves (fun _ hr _ => dac_of_mem_variantEquationMoves hd.unprimed hr)
+    (fun t _ ht hk _ => ?_) (fun _ _ _ hr _ => dac_of_saturationMove? hlaw hd hr)
+    (fun _ hr _ => dac_of_mem_groupEquationMoves hlaw hd hr)
+    (fun _ hr _ => dac_of_mem_linearMoves hlaw hd hr) (List.mem_filter.mp h).1
+  have : t.passes (.concrete GTerm.unprimed) = true := ht.elim
+    (fun ⟨_, h⟩ => passes_of_mem_openPremises hd.unprimed h)
+    (fun ⟨_, h⟩ => passes_of_mem_loggedKUGoals hd.unprimed.expand h)
+  simp [(kuSplit?_eq hk).1, Reduction.dataPasses, this]
 
 end SearchNames
 
