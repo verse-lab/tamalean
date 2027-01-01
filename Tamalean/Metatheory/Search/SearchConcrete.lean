@@ -684,8 +684,9 @@ theorem passes_of_mem_loggedKUGoals {ctx : Ctx Sig} {P : ShapeTest Sig}
 that passes the scope's tests, over a carrier with the shape law (`dataPasses_of_mem_rankedMoves`):
 the instances the saturation proposes bind parts of the context or of normal forms of its
 patterns (`dac_of_saturationMove?`), the solution of an equation in a group and a linear move are
-normal forms of its patterns (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`), and a
-split by variants splits its terms (`dac_of_mem_variantEquationMoves`, `passes_of_mem_openPremises`,
+normal forms of its patterns (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`), a
+cancellation in a ring supplies parts of them (`dac_of_mem_ringCancelMoves`), and a split by
+variants splits its terms (`dac_of_mem_variantEquationMoves`, `passes_of_mem_openPremises`,
 `passes_of_mem_loggedKUGoals`). -/
 theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
@@ -713,9 +714,9 @@ group it holds (`SearchFacts.of_structural`). -/
 structure SearchFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- **The carrier's shape law** (`GTheory.ShapeLaw`): normalizing a term without a destructor
   and a public name with a prime gives one, and the operations of its groups are no destructors.
-  So the data the search computes with the normalizer, the solution of an equation in a group and
-  the instances matched modulo the theory, have no public name with a
-  prime where the context has none (`SearchFacts.dataPass`).  Read by
+  So the data the search computes with the normalizer, the solution of an equation in a group, the
+  quotients of a cancellation in a ring and the instances matched modulo the theory, have no public
+  name with a prime where the context has none (`SearchFacts.dataPass`).  Read by
   `SearchNamesUnprimed.of_scope`. -/
   shapes : registry.theory.ShapeLaw
 
@@ -723,8 +724,8 @@ structure SearchFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] 
 passes the scope's tests, over a carrier with the shape law
 (`SearchNames.dac_of_mem_acceptedMoves`):
 the saturation binds parts of the context or of normal forms of its patterns, the solution of an
-equation in a group is a normal form of such patterns, and a split by variants
-splits terms of the context. -/
+equation in a group is a normal form of such patterns, a cancellation in a ring supplies parts of
+them, and a split by variants splits terms of the context. -/
 theorem SearchFacts.dataPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (F : SearchFacts registry)
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}

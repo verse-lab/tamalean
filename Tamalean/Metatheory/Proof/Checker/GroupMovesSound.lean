@@ -11,10 +11,11 @@ import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 
 /-!
-# The naming of a sorted group term, and linear moves in a group: the proofs
+# The naming of a sorted group term, linear moves in a group, and ring cancellation: the proofs
 
-The soundness of `Reduction.nameTerm`, `Reduction.changeVar` and `Reduction.root`, each in the
-form that extends the valuation, as `solveFor`'s (`solveFor_extends`).
+The soundness of `Reduction.nameTerm`, `Reduction.changeVar`, `Reduction.root` and
+`Reduction.cancel`, each in the form that extends the valuation, as `solveFor`'s
+(`solveFor_extends`).
 
 * **The naming** (`nameTerm_extends`): the valuation is extended at the new `?k` by the normal
   form of the term, which then has the sort the context gives the term (`sortOn_evalT`).
@@ -207,27 +208,22 @@ theorem root_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         · exact hall y (List.mem_cons_of_mem _ hy)⟩⟩
 
 /-- **A factor the check finds never zero is not the zero**, under a valuation that realizes the
-context: a name is its own normal form, a sorted metavariable's value normalizes to a name
-(`atomMetas_sound`), and an application whose head the carrier keeps normalizes to one of that
-head (`headKept_sound`). -/
+context: the head test is sound (`mayBeHeaded_sound`), on `c` and on `c` after the context's
+definitions (`resolveN_sound`). -/
 theorem neverZero_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     {R : SymbolRing Sig.toGTermSignature} {c : Sig.GTermPattern}
     (h : neverZero registry.theory ctx R c = true)
     (henv : ∀ d ∈ ctx, d.holds registry dt tv iv π) :
     registry.theory.normTerm (c.eval tv) ≠ .func R.zero [] := by
-  cases c with
-  | fresh n => simp [registry.theory.atomsFixed.1]
-  | const s => simp [registry.theory.atomsFixed.2]
-  | metaVar m =>
-      exact (atomMetas_sound registry henv m (by simpa [neverZero] using h)).not_func
-  | func f args =>
-      simp only [neverZero, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-      obtain ⟨bs, hbs⟩ := headKept_sound _ tv h.1
-      rw [hbs]
-      intro he
-      cases he
-      exact h.2 rfl
+  have hat := atomMetas_sound registry henv
+  have hdefs := ctxDefs_sound registry henv
+  simp only [neverZero, Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
+  rcases h with h | h
+  · exact mayBeHeaded_sound _ hat _ c h []
+  · rw [← resolveN_sound registry.theory tv hdefs _ c]
+    exact mayBeHeaded_sound _ (closeUnderDefs_sound registry.theory tv hdefs _ _
+      (fun a b h ha => by simpa [IsAtomNorm, h] using ha) hat) _ _ h []
 
 /-- **What the cancellation checks**: an equation the context has, and a ring the carrier has
 cancellation for, in which `c` is never zero and `l` and `c·a`, and `r` and `c·b`, have one

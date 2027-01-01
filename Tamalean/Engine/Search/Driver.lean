@@ -506,10 +506,10 @@ Kernel-reducible (structural). -/
 The search's step at a leaf it does not close at once has two parts, as Tamarin's has
 (`rankProofMethods`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).
 
-* **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group, a
-  collision of fresh values or a slot made the last position, a merge, an ordering or an eager
-  split, the goal's equations, an instance of a universal.  Each tier takes its first move it
-  accepts, alone, as Tamarin's simplifier runs before its heuristic.
+* **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group or a
+  cancellation in a ring, a collision of fresh values or a slot made the last position, a merge, an
+  ordering or an eager split, the goal's equations, an instance of a universal.  Each tier takes its
+  first move it accepts, alone, as Tamarin's simplifier runs before its heuristic.
 * **The goal tiers**: the moves on the leaf's goals, from the splits and the chases to the moves
   the loop backstops deferred.  Each is a `GoalMove`: the move, and its cases, which the search
   computes only for the move it takes.  The heuristic ranks the moves by what they are, as
@@ -756,10 +756,10 @@ The collisions read the view of the leaf `v` and the lineage chains `first`. -/
 
 /-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
 move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
-it); then the solution of an equation in a group (`groupSolveMove?`); then the substitution of a
-group's solution the definitions skip (`skippedSolutionMove?`); then a collision
-(`collisionMove?`, the first of `collisionMoves` the search takes); then the substitution of a slot
-a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
+it); then the solution of an equation in a group or a cancellation in a ring (`groupSolveMove?`);
+then the substitution of a group's solution the definitions skip (`skippedSolutionMove?`); then a
+collision (`collisionMove?`, the first of `collisionMoves` the search takes); then the substitution
+of a slot a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
 the goal's equations, and past it the decomposition of an equation between pairs that hides a
 definition (`equationMoves`); then the split of a conjunction or the opening of an existential

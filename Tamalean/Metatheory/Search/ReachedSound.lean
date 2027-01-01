@@ -630,12 +630,12 @@ theorem searchAccept_pruned {registry : GRuleRegistry Sig} [RegistryCarrier regi
 /-! ## The moves of the simplification tiers -/
 
 /-- **A property of the move of the simplification tiers** (`simplificationMove?`), from the
-property of the move of each tier: the substitution, the solution in a group, a substitution of a
-round (`RoundMove`, which the substitution of a group's solution the definitions skip is), a
-collision the search takes with its cases (`collisionCases`), the substitution of a slot, an eager
-move the search accepts (`searchAccept`), a move on the goal's equations with its checked cases,
-kept where they progress or where there are none, a formula move of the simplification the
-search accepts, and an instance with its checked cases. -/
+property of the move of each tier: the substitution, the solution in a group or cancellation in a
+ring, a substitution of a round (`RoundMove`, which the substitution of a group's solution the
+definitions skip is), a collision the search takes with its cases (`collisionCases`), the
+substitution of a slot, an eager move the search accepts (`searchAccept`), a move on the goal's
+equations with its checked cases, kept where they progress or where there are none, a formula move
+of the simplification the search accepts, and an instance with its checked cases. -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -711,10 +711,10 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
     exact hsat r cs hr hcs
 
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
-solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
-(`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
-no instance with checked cases; no substitution of a slot, no substitution of a group's
-solution the definitions skip, and no formula move of the simplification it accepts. -/
+solution in a group or cancellation in a ring, no collision the search takes (`collisionCases`), no
+eager move it accepts (`searchAccept`), no move on the goal's equations whose checked cases are none
+or progress, and no instance with checked cases; no substitution of a slot, no substitution of a
+group's solution the definitions skip, and no formula move of the simplification it accepts. -/
 theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -879,9 +879,9 @@ theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier r
 /-- **Every move the search takes is checked**: each move `acceptedMoves` offers comes with the
 cases the checker over the traces the criteria keep gives it, without those the syntactic closer
 closes (`prunedCasesR`).  The tiers that take a move by a test of their own (a substitution, a
-rewriting, a solution in a group) keep its one case unless the closer closes it, which is what
-the pruning leaves; those that ask the checker over every trace propose no `solveAction`, on
-which alone the two checkers differ. -/
+rewriting, a solution in a group or a cancellation in a ring) keep its one case unless the closer
+closes it, which is what the pruning leaves; those that ask the checker over every trace propose no
+`solveAction`, on which alone the two checkers differ. -/
 theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}

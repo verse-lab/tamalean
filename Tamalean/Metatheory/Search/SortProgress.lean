@@ -401,8 +401,8 @@ theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} [RegistryCar
   unfold groupSorted closeUnderDefs
   simp [h]
 
-/-- **Where `rankedMoves` offers no move, the solution in a group offers none**: it is the
-second simplification tier, after the substitution (`simplificationMove?`). -/
+/-- **Where `rankedMoves` offers no move, the solution in a group or cancellation in a ring offers
+none**: it is the second simplification tier, after the substitution (`simplificationMove?`). -/
 theorem groupSolveMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}

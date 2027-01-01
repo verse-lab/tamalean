@@ -546,8 +546,8 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig} [Regist
       rw [this] at hc
       cases hc
   | some m =>
-      -- the move is the substitution's, a solution in a group or a collision: the collision tier
-      -- has a move
+      -- the move is the substitution's, a solution in a group or a cancellation in a ring, or a
+      -- collision: the collision tier has a move
       dsimp only
       unfold simplificationMove? at hs
       split at hs

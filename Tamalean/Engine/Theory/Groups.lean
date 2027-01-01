@@ -215,17 +215,12 @@ structure SymbolRing (TSig : GTermSignature) where
 
 namespace SymbolRing
 
-/-- **Cancellation**, for the normalizer `nrm`: the zero is a normal form, and a factor that is
-not zero cancels, `c·a = c·b` giving `a = b`, up to `nrm`.  A ring whose normal forms denote
-the elements of an integral domain has it: there `c·(a - b) = 0` gives `a = b`. -/
+/-- **Cancellation**, for the normalizer `nrm`: a factor that is not zero cancels, `c·a = c·b`
+giving `a = b`, up to `nrm`.  A ring whose normal forms denote the elements of an integral domain
+has it: there `c·(a - b) = 0` gives `a = b`. -/
 structure CancelLaw (nrm : GTerm TSig → GTerm TSig) (R : SymbolRing TSig) : Prop where
-  zero : nrm (.func R.zero []) = .func R.zero []
   cancel : ∀ c a b, nrm c ≠ .func R.zero [] →
     nrm (.func R.mul [c, a]) = nrm (.func R.mul [c, b]) → nrm a = nrm b
-
-/-- The product and the zero are symbols of the theory (`isOpaque` is `false` at each). -/
-def inTheory (isOpaque : TSig.FunSym → Bool) (R : SymbolRing TSig) : Bool :=
-  !isOpaque R.mul && !isOpaque R.zero
 
 end SymbolRing
 

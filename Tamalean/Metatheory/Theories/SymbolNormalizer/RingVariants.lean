@@ -471,10 +471,10 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.va
       ringTable_rewrites h ht hl hV⟩
 
 include h ht in
-/-- **The table's rings have cancellation** (`RTheory.rings`, for `SymbolNormalizer.rings`): the
-zero is kept, and a factor that is not zero cancels (`ring_cancel`). -/
+/-- **The table's rings have cancellation** (`RTheory.rings`, for `SymbolNormalizer.rings`): a
+factor that is not zero cancels (`ring_cancel`). -/
 theorem rings_sound : ∀ S ∈ SymbolNormalizer.rings P,
-    S.CancelLaw (norm P.top) ∧ S.inTheory P.isOpaque = true := by
+    S.CancelLaw (norm P.top) ∧ P.isOpaque S.mul = false := by
   intro S hS
   obtain ⟨⟨f, k⟩, hm, he⟩ := List.mem_filterMap.mp hS
   cases k
@@ -482,10 +482,7 @@ theorem rings_sound : ∀ S ∈ SymbolNormalizer.rings P,
     cases he
     have hl := lookup_of_mem hm
     obtain ⟨hd, har, hR⟩ := ring_ops h hl
-    obtain ⟨ha, -, -⟩ := h.symbols f _ hl
-    obtain ⟨-, hz, -⟩ := h.symbols a _ ha
-    refine ⟨⟨by rw [norm_func]; exact hR.zero, fun c s t hc hst => ring_cancel ht hR hc hst⟩, ?_⟩
-    simp [SymbolRing.inTheory, isOpaque_of_lookup hl, isOpaque_of_lookup hz]
+    exact ⟨⟨fun c s t hc hst => ring_cancel ht hR hc hst⟩, isOpaque_of_lookup hl⟩
   all_goals simp at he
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer

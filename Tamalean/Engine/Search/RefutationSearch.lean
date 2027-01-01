@@ -4017,11 +4017,11 @@ def groupEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 A product in a commutative ring has no inverse, so `solveFor` does not solve
 `mult(~b, ?y) = mult(~a, ~b)`, whose one solution is `?y = ~a`.  Where a factor common to every
-monomial of both sides is never zero (`Checker.neverZero`: a name, a sorted metavariable), the
-cancellation (`Reduction.cancel`) replaces the equation by the quotients' equation, which says the
-same: `?y = ~a`.  The search reads the candidate factors and the quotients off the sides' normal
-forms, one factor at a time.  Tamarin unifies the two products modulo AC, which gives that
-solution for a monomial (`addEqs`, `lib/theory/src/Theory/Tools/EquationStore.hs`). -/
+monomial of both sides is never zero (`Checker.neverZero`), the cancellation (`Reduction.cancel`)
+replaces the equation by the quotients' equation, which says the same: `?y = ~a`.  The search
+reads the candidate factors and the quotients off the sides' normal forms, one factor at a time.
+Tamarin unifies the two products modulo AC, which gives that solution for a monomial (`addEqs`,
+`lib/theory/src/Theory/Tools/EquationStore.hs`). -/
 
 /-- The factors of the monomials of a ring term, read through its sums and negations. -/
 def ringFactors (R : SymbolRing Sig.toGTermSignature) : Sig.GTermPattern → List Sig.GTermPattern
@@ -4054,15 +4054,15 @@ def ringQuotient (R : SymbolRing Sig.toGTermSignature) (c : Sig.GTermPattern) :
       else if p == .func R.zero [] then some p else none
 
 /-- **The cancellations the search proposes**: for every equation of the context with a side
-headed by the product or the sum of a ring the carrier records, whose sides the open comparison
-does not equate, every factor of its sides' normal forms that is never zero (`Checker.neverZero`)
-and divides both (`ringQuotient`).  None under a carrier without rings. -/
+headed by the product, the sum or the negation of a ring the carrier records, whose sides the open
+comparison does not equate, every factor of its sides' normal forms that is never zero
+(`Checker.neverZero`) and divides both (`ringQuotient`).  None under a carrier without rings. -/
 def ringCancelMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   T.rings.flatMap fun R =>
     let inRing : Sig.GTermPattern → Bool := fun
-      | .func f _ => f == R.mul || f == R.add
+      | .func f _ => f == R.mul || f == R.add || f == R.neg
       | _ => false
     let eqs := (eqTermList ctx).filter fun (l, r) => (inRing l || inRing r) && !openEq T l r
     eqs.flatMap fun (l, r) =>
