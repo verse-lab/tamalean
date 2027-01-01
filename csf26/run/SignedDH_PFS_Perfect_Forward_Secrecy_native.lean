@@ -10,4 +10,4 @@ set_option tamalean.check "native"
 tamarin_theory_file "../SignedDH_PFS.spthy"
 
 theorem SignedDH_PFS_Perfect_Forward_Secrecy : SignedDH_PFS.Lemmas.Perfect_Forward_Secrecy := by
-  certify 1000
+  certify 26

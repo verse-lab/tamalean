@@ -9,4 +9,4 @@ set_option tamalean.timingFile "/Users/remote/NUS/.tamalean-tools/work/csf26/run
 tamarin_theory_file "../ElGamal.spthy"
 
 theorem ElGamal_secrecyA : ElGamal.Lemmas.secrecyA := by
-  certify 1000
+  certify 26

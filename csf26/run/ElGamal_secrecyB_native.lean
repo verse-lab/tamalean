@@ -10,4 +10,4 @@ set_option tamalean.check "native"
 tamarin_theory_file "../ElGamal.spthy"
 
 theorem ElGamal_secrecyB : ElGamal.Lemmas.secrecyB := by
-  certify 1000
+  certify 26

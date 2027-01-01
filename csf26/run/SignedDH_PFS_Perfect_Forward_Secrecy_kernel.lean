@@ -9,4 +9,4 @@ set_option tamalean.timingFile "/Users/remote/NUS/.tamalean-tools/work/csf26/run
 tamarin_theory_file "../SignedDH_PFS.spthy"
 
 theorem SignedDH_PFS_Perfect_Forward_Secrecy : SignedDH_PFS.Lemmas.Perfect_Forward_Secrecy := by
-  certify 1000
+  certify 26
