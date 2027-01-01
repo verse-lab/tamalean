@@ -21,8 +21,8 @@ reflected closer `NamedCloser.sumAtom`, sound by the carrier's law of its sums
 It reads what one side must keep, not what the other may: where the other side is a sum, or has
 an unknown value where the chain reads, it says nothing, and the equation is left to the moves.  So
 it settles an equation only while the rest of the sum is unknown, as where the search's bound on a
-sum's splits stops (`Search.splitBounded`).  The completeness statements assume that no case of a
-table keeps an application (`Variant.mayKeep`), so none reads the closer.
+sum's splits stops (`Search.splitBounded`).  The completeness statements are unchanged: the closer
+is one more sound leaf test.
 -/
 
 @[expose] public section
