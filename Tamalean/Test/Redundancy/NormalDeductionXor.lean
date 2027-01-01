@@ -532,7 +532,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_valid,
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_criterion,
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.kuFreeLabels_eliminate,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionCarrier.normal_xor_acCanon,
+      ``Tamalean.Metatheory.Theories.Xor.CancelCarrier.normal_xor_acCanon,
       ``Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors,
       ``XorNames.registryTheoryCriteriaOk, ``XorHash.registryTheoryCriteriaOk,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,

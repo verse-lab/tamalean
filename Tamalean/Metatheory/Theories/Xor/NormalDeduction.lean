@@ -30,8 +30,9 @@ The requirements, and how each is decided for a model:
 * `normal`: normal construction's requirements (`NormalConstruction.Requirements`), which every
   model over xor has;
 * `carrier`: the carrier's bag law, its normal forms are xor-canonical, and its AC
-  canonicalization is the AC engine at `⊕` (`DeductionCarrier`), proved for xor with any layer of
-  the model's equations, its ground ones among them (`deductionCarrier_withDestructors`);
+  canonicalization is the AC engine at a spec that declares `⊕` (`CancelCarrier`), proved for xor
+  with any layer of the model's equations, its ground ones among them
+  (`deductionCarrier_withDestructors`);
 * `symbols`: the theory symbols are `⊕` and `zero`, with their arities (the kernel);
 * `readers`: every rule that reads `KD` is `coerce`, a deconstruction rule
   of a theory symbol, or a destruction whose walk down its carrier is closed
@@ -71,7 +72,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.
 
 /-- **The requirements of the criterion's elimination**, from those of a registry over xor.  A
 construction at `⊕` on the traces the criterion keeps is its own normal form up to the
-arrangement of its summands (`irreducibleACAt`, `DeductionCarrier.normal_xor_acCanon`). -/
+arrangement of its summands (`irreducibleACAt`, `CancelCarrier.normal_xor_acCanon`). -/
 def requirements : NormalDeduction.Requirements registry where
   deduction := C.tests
   split := C.normal.split
@@ -80,7 +81,7 @@ def requirements : NormalDeduction.Requirements registry where
   roots := C.normal.roots
   readers := C.readers
   notFollows := by simp [deduction, TheoryDeduction.notItself, C.ok.xor, C.ok.arity_xor]
-  onLayer := onLayer_of_normalApp C.carrier.toCancelCarrier C.ok
+  onLayer := onLayer_of_normalApp C.carrier C.ok
   closure := C.closure
   commutative _ _ _ _ _ := by simp [deduction, admits]
   patterns := C.patterns

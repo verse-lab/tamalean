@@ -257,6 +257,8 @@ theorem cancelCarrier_withDestructors :
       fresh := fun _ => rfl
       const := fun _ => rfl }
   canon := canon_withDestructors h D hc hd hop
+  acAt := ⟨P.acSpec, fun _ => rfl, AC.declFor_of_mem P.acSpec (d := ⟨op⟩)
+    (List.mem_filterMap.mpr ⟨(op, .ac u (some .cancel)), hop, by simp [SymbolNorm.isAC]⟩)⟩
 
 end Model
 

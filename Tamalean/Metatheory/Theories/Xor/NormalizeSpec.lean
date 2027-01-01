@@ -33,12 +33,6 @@ variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
 variable {xr zr}
 
-/-- xor-canonical terms (and their atoms) are AC-canonical. -/
-theorem canon_ac : ∀ t : GTerm TSig, Canon xr zr t →
-    AC.Canon (AC.acSpec₁ xr) t ∧ ∀ u ∈ xflat xr zr t, AC.Canon (AC.acSpec₁ xr) u :=
-  ACU.canon_ac (fun f args h => ((canon_func f args).mp h).1)
-    (fun t h => (canon_xflat t h).1) encode_xflat
-
 variable (xr zr) in
 /-- **xor as a rewrite theory modulo AC**: its table's (`SymbolNormalizer.rtheory`), with the
 table's records (the group of xor among them). -/

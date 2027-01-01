@@ -717,7 +717,9 @@ theorem notFollowsOk : NotFollowsOk C.tests := fun p hp => by
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   exact h
 
-/-- **Normal deduction's requirements**, with the closure `tc`. -/
+/-- **Normal deduction's requirements**, with the closure `tc`.  A normal application at an
+associative-commutative theory symbol is its own normal form up to the arrangement of its
+arguments, by the test (`irreducibleACAt`). -/
 def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Requirements registry where
   deduction := C.tests
   split := C.normal.split
@@ -735,6 +737,9 @@ def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Require
     simp only [tests, deduction, admits, argsAt, Bool.and_eq_true, Bool.not_eq_true'] at ha
     rw [normalApp_of_normal heq] at ha
     cases ha.2
+  irreducibleACAt := registry.theory.commutative.filter C.normal.inT
+  irreducibleACAt_sound _ hg := ⟨(List.mem_filter.mp hg).2, fun _ _ _ hn => by
+    simpa [tests, deduction, normalApp] using hn⟩
 
 /-- **Deconstruction before construction's requirements**, with the closures `tc` and `oc`. -/
 def order (tc : TheoryClosure registry C.tests)

@@ -30,11 +30,10 @@ normal deduction (`deduction`, `TheoryDeduction`):
 * **`zero`**: its construction is normal; it has no deconstruction.
 
 The rest of the file is what the criterion's elimination reads of a carrier's normal forms
-(`CancelCarrier`: xor's bag law, `XorCarrier`, and normal forms are xor-canonical, which hold next
-to other theories too; `DeductionCarrier` adds that the AC canonicalization is the AC engine at
-`⊕`): what a normal sum is (`xflat_xor_perm`,
-`normal_xor_isApp`), that it is its own normal form up to the arrangement of its summands
-(`normal_xor_acCanon`), and that a normal application lies on the theory's layer
+(`CancelCarrier`: xor's bag law, `XorCarrier`, normal forms are xor-canonical, and the AC
+canonicalization declares `⊕`, which hold next to other theories too): what a normal sum is
+(`xflat_xor_perm`, `normal_xor_isApp`), that it is its own normal form up to the arrangement of
+its summands (`normal_xor_acCanon`), and that a normal application lies on the theory's layer
 (`onLayer_of_normalApp`).
 -/
 
@@ -124,29 +123,27 @@ theorem xflat_of_offLayer {xr zr : Sig.FunSym} {inT : Sig.FunSym → Bool} (hx :
 /-! ## The normal forms of a carrier -/
 
 /-- **A carrier with xor at `xr`, `zr`, as its closures read it**: xor's bag law (`XorCarrier`),
-and every normal form is xor-canonical (a sorted comb of distinct atoms).  Both are about `xr` and
-`zr` alone, so a carrier with other theories next to xor has them too. -/
+every normal form is xor-canonical (a sorted comb of distinct atoms), and the AC canonicalization
+is the AC engine at a spec that declares `xr` (`acAt`), which the normal-form condition of a
+construction at `⊕` reads.  All are about `xr` and `zr` alone, so a carrier with other theories
+next to xor has them too. -/
 structure CancelCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
   xor : XorCarrier T xr zr
   canon : ∀ t, Canon xr zr (T.normTerm t)
-
-/-- **A carrier with xor at `xr`, `zr`, as normal deduction reads it**: a `CancelCarrier` whose AC
-canonicalization is the AC engine at `xr`, which the normal-form condition of a construction at
-`⊕` reads. -/
-structure DeductionCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop
-    extends CancelCarrier T xr zr where
-  acCanon : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ xr) t
+  acAt : ∃ A : AC.ACSpec Sig.toGTermSignature,
+    (∀ t, T.acCanon t = AC.acNorm A t) ∧ A.declFor xr = some ⟨xr⟩
 
 /-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
 among them for `builtins: xor, signing`) is one. -/
 theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
     (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory xr zr).Composable)
     (hd : D.DisjointFrom (rtheory xr zr)) :
-    DeductionCarrier (GTheory.ofRTheory (Sig := Sig)
+    CancelCarrier (GTheory.ofRTheory (Sig := Sig)
       (RTheory.withDestructors (rtheory xr zr) D hc hd)) xr zr where
   xor := xorCarrier_withDestructors xr zr D hc hd
   canon t := Bag.canon_Nm xr zr D hd t
-  acCanon _ := by rw [acSpec_eq xr zr]; rfl
+  acAt := ⟨AC.acSpec₁ xr, fun _ => by rw [acSpec_eq xr zr]; rfl, by
+    rw [AC.declFor_acSpec₁]; simp⟩
 
 namespace CancelCarrier
 
@@ -239,30 +236,26 @@ theorem mem_xflat_xor {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm
   have h₂ := h.count_le_one hb u
   omega
 
-end CancelCarrier
-
-namespace DeductionCarrier
-
-variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : DeductionCarrier T xr zr)
-include h
-
 /-- **A normal sum is its own normal form up to the arrangement of its summands**: where `a`
 and `b` are normal forms that meet `xorNormal`, the normal form of `a ⊕ b` is the canonical
 arrangement of `a ⊕ b`.  Both are combs of the sorted list of the summands of `a` and `b`: the
 normal form's summands add up (`xflat_xor_perm`) and are sorted (it is xor-canonical), and the
-AC engine sorts the bags of `a` and `b`, which are their summands (`bag_canon`). -/
+AC engine sorts the bags of `a` and `b`, which are their summands (`bag_canon`), at arguments it
+fixes, as every normal form is AC-canonical (`ACCanonical.normal`). -/
 theorem normal_xor_acCanon {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm b = b)
     (hn : xorNormal xr zr a b = true) :
     T.normTerm (.func xr [a, b]) = T.acCanon (.func xr [a, b]) := by
   obtain ⟨hza, hzb, hd⟩ := xorNormal_iff.mp hn
   have hca : Canon xr zr a := ha ▸ h.canon a
   have hcb : Canon xr zr b := hb ▸ h.canon b
-  have hdecl : (AC.acSpec₁ xr : AC.ACSpec Sig.toGTermSignature).declFor xr = some ⟨xr⟩ := by
-    rw [AC.declFor_acSpec₁]
-    simp
-  rw [h.acCanon, AC.acNorm_func]
+  obtain ⟨A, hac, hdecl⟩ := h.acAt
+  have hcanon : ∀ t, T.normTerm t = t → AC.Canon A t := fun t ht => by
+    have hn := T.acCanon_law.normal t
+    rw [ht, hac] at hn
+    exact AC.canon_of_isNormalized _ hn
+  rw [hac, AC.acNorm_func]
   simp only [List.map_cons, List.map_nil]
-  rw [AC.canon_norm_eq _ a (canon_ac a hca).1, AC.canon_norm_eq _ b (canon_ac b hcb).1]
+  rw [AC.canon_norm_eq _ a (hcanon a ha), AC.canon_norm_eq _ b (hcanon b hb)]
   obtain ⟨c, x, cs, hins, htop⟩ := AC.acTop_ac _ hdecl a b
   rw [htop]
   -- the sorted summands of the normal form are the AC engine's sorted bag
@@ -278,7 +271,7 @@ theorem normal_xor_acCanon {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.nor
   rw [← encode_xflat _ hct, ← hbags]
   rfl
 
-end DeductionCarrier
+end CancelCarrier
 
 /-! ## A normal application lies on the theory's layer -/
 
