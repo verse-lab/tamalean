@@ -3,9 +3,9 @@ module
 public import Tamalean.Examples.Native.CSF26WireGuard.Model
 meta import Tamalean.Examples.Native.CSF26WireGuard.Model
 
-/-! `exists_session` of `wireguard_csf26.spthy` by an honest run written out by hand (`witness`),
-where `certify` finds no trace (scratch).  Each message is relayed by the attacker's `irecv`,
-`coerce` and `isend`. -/
+/-! The two exists-trace lemmas of `wireguard_csf26.spthy` by honest runs written out by hand
+(`witness`), where `certify` finds no trace (scratch).  Each message is relayed by the attacker's
+`irecv`, `coerce` and `isend`. -/
 
 public section
 
@@ -116,7 +116,7 @@ def twoRuns : List (Witness.StepD protocolSig) :=
 theorem exists_session : Lemmas.exists_session := by
   witness oneRun
 
-/-! `twoRuns` is the run for `exists_two_sessions`, whose check does not finish: the evaluator
-tries each of the lemma's four time points at every position of the run. -/
+theorem exists_two_sessions : Lemmas.exists_two_sessions := by
+  witness twoRuns
 
 end Tamalean.Examples.Native.CSF26WireGuard.Witnesses
