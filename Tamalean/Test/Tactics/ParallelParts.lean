@@ -538,7 +538,7 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 set_option tamalean.certifyStats true in
 set_option tamalean.searchThreads 4 in
 set_option tamalean.searchTaskDepth 100 in
-example : ModuloTheory.Holds registry.textbook (.and startsA backBefore) := by
+example : TraceFormula.Holds registry (.and startsA backBefore) := by
   certify by_induction
 
 /--
@@ -553,7 +553,7 @@ certify: out of fuel: this path used up the fuel bound of 26 proof steps
 set_option tamalean.certifyStats true in
 set_option tamalean.searchThreads 4 in
 set_option tamalean.searchTaskDepth 100 in
-example : ModuloTheory.Holds registry.textbook (.and startsOnce startsA) := by
+example : TraceFormula.Holds registry (.and startsOnce startsA) := by
   certify
 
 end InductionMutual
