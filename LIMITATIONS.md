@@ -2186,7 +2186,8 @@ universal block); and a hypothesis with an existential time point no action or e
 **Differences from Tamarin.** Nodes at `#t` and `L` are known to differ only by rule (Tamarin also
 compares instances). The ranking follows Tamarin's treatment of the hypotheses
 (`Heuristic.forInduction`, `Heuristic.induction`; `ranked_by` overrides it); the step tactics after
-`refute_enter by_induction` do not mark the hypotheses.
+`refute_enter by_induction`, or on a step case's statement (`step_case k of L`), do not mark the
+hypotheses.
 `certify` searches step cases and conjuncts at once, at most `tamalean.threads` (default `0`: no
 bound), with the same results; one search runs on one thread, where Tamarin evaluates a step's cases
 in parallel. `certify_never_stuck_cases` (§6.1) covers `by_induction`.

@@ -261,8 +261,10 @@ def forInduction (h : Heuristic Sig) : Heuristic Sig :=
   | some _ => h
   | none => induction
 
-/-- The heuristic for the lemma `name`. -/
-def forLemma (h : Heuristic Sig) (name : String) : Heuristic Sig := { h with lemma := name }
+/-- The heuristic for the lemma `name`, unless it is for a lemma already: the theorems of a
+lemma's step cases (`step_case k of L`) rank as the lemma does with `h.forLemma "L"`. -/
+def forLemma (h : Heuristic Sig) (name : String) : Heuristic Sig :=
+  if h.lemma.isEmpty then { h with lemma := name } else h
 
 end Heuristic
 

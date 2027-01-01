@@ -545,4 +545,28 @@ theorem holdsNonRedundant_of_stepCasesUnder {registry : GRuleRegistry Sig}
     (GDetailedTrace.freshUnique_take hv.2 k)
     (hR.take dt hv hn k) (safeRestrictions_take hready hRs k) hreal
 
+/-- **Step case `k` of the lemma `φ` under the restrictions `Rs` is refuted**, the step cases
+numbered from 1 in the order of `stepCases`: no trace the criteria `R` keep, with the safe
+restrictions on it, realizes it.  The type of a theorem that proves one step case
+(`step_case k of L`). -/
+@[expose] def StepCaseRefuted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (R : RedundancyCriteria registry) (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig)
+    (k : Nat) : Prop :=
+  ∀ dt, registry.DetailedTraces dt → dt.FreshUnique → R.NonRedundant dt →
+    (∀ r ∈ Rs.filter (safeRestriction ·),
+      r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) →
+    CtxRealized registry dt ((stepCases Rs φ).getD (k - 1) []) → False
+
+/-- **A refutation of each step case, one statement each, proves the lemma**
+(`holdsNonRedundant_of_stepCasesUnder`). -/
+theorem holdsNonRedundant_of_stepCaseRefuted {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {R : RedundancyCriteria registry} [R.PrefixClosed]
+    {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
+    (h : ∀ k ∈ List.range' 1 (stepCases Rs φ).length, StepCaseRefuted R Rs φ k) :
+    (φ.restricted Rs).HoldsNonRedundant registry R :=
+  holdsNonRedundant_of_stepCasesUnder hready fun ctx hctx dt htr hfu hn hRs hreal => by
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hctx
+    exact h (i + 1) (List.mem_range'_1.mpr ⟨by omega, by omega⟩) dt htr hfu hn hRs
+      (by simpa [hi] using hreal)
+
 end Tamalean.Metatheory.Refutation.Induction

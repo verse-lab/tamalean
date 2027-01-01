@@ -103,11 +103,11 @@ example : underOthers [startsOnce] alwaysStartsFormula = alwaysStartsFormula := 
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCaseRefuted' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms holdsNonRedundant_of_stepCases
+#print axioms holdsNonRedundant_of_stepCaseRefuted
 
 end Tamalean.Test.Search.InductionStep
