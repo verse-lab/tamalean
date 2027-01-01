@@ -57,6 +57,7 @@ def checkPre (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .irreducible => irreducibleClash registry e
   | .groupConflict => groupConflict registry e
   | .atomConflict => atomConflict registry e
+  | .sumAtom => sumAtomClash registry e
   | .last => lastClash sv
 
 /-! ### The closers that read the definitions, given them

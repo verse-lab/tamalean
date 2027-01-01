@@ -38,6 +38,24 @@ theorem argPut_of_argSplit : ∀ {i : Nat} {l k : List α} {v : α}, argSplit i 
           obtain ⟨h₁, h₂⟩ := argPut_of_argSplit hs
           exact ⟨by simp [argPut, h₁], by simp [h₂]⟩
 
+theorem le_of_argSplit : ∀ {i : Nat} {l k : List α} {v : α}, argSplit i l = some (k, v) →
+    i ≤ k.length
+  | 0, _, _, _, _ => Nat.zero_le _
+  | _ + 1, [], _, _, h => by simp [argSplit] at h
+  | i + 1, _ :: as, k, v, h => by
+      cases hs : argSplit i as with
+      | none => simp [argSplit, hs] at h
+      | some p =>
+          simp only [argSplit, hs, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          simpa using le_of_argSplit hs
+
+theorem getElem?_argPut_self (v : α) :
+    ∀ {i : Nat} {k : List α}, i ≤ k.length → (argPut i v k)[i]? = some v
+  | 0, _, _ => rfl
+  | _ + 1, [], h => absurd h (by simp)
+  | i + 1, _ :: k, h => getElem?_argPut_self v (i := i) (k := k) (by simpa using h)
+
 theorem argSplit_argPut : ∀ {i : Nat} {k : List α} (v : α), i ≤ k.length →
     argSplit i (argPut i v k) = some (k, v)
   | 0, k, v, _ => by cases k <;> rfl
@@ -118,6 +136,23 @@ theorem linSplit_cases {t : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
           simp only [Prod.mk.injEq] at he
           exact Or.inr ⟨hn, he.1.symm, o, ho, he.2.symm⟩
       · cases h
+
+/-- Without `one`, an atom with a key is a `g`-application whose value is at the position. -/
+theorem linSplit_none {t : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
+    (h : linSplit g n i none t = some (k, v)) : t = .func g (argPut i v k) ∧ i ≤ k.length := by
+  unfold linSplit at h
+  cases hs : gSplit g n i t with
+  | none => rw [hs] at h; simp at h
+  | some p =>
+      rw [hs] at h
+      cases h
+      refine ⟨(gSplit_some hs).1, ?_⟩
+      match t, hs with
+      | .func g' args, hs =>
+          simp only [gSplit] at hs
+          split at hs
+          · exact le_of_argSplit hs
+          · cases hs
 
 theorem linSplit_func {k : List (GTerm TSig)} {s : GTerm TSig} (hi : i < n)
     (hk : k.length + 1 = n) : linSplit g n i one (.func g (argPut i s k)) = some (k, s) := by

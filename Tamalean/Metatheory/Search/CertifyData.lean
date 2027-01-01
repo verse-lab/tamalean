@@ -114,7 +114,7 @@ theorem leafCloses_eq_any (registry : GRuleRegistry Sig) [RegistryCarrier regist
     leafCloses registry ctx =
       ([NamedCloser.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct,
         .timeGuard, .order, .cyclic, .slotEq, .adjacent, .occurs, .irreducible, .sortConflict,
-        .variantSort, .groupConflict, .atomConflict, .freshTwice, .last]).any
+        .variantSort, .groupConflict, .atomConflict, .sumAtom, .freshTwice, .last]).any
         (·.check registry D ctx) := by
   simp only [leafCloses_eq, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
     Bool.or_false, Bool.or_assoc]
@@ -131,7 +131,7 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} [RegistryCarrie
     refine leafHint_isSome ?_ hh
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl <;> simp [closerOrder]
+      rfl | rfl | rfl | rfl | rfl | rfl <;> simp [closerOrder]
   · obtain ⟨p, hp, hpc⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
     refine leafHint_isSome (c := .pattern k) (by simp [closerOrder, hk]) ?_

@@ -136,12 +136,6 @@ theorem entryOkB_of_sideOkB {P : SymbolNormalizer TSig} {C f : TSig.FunSym}
 
 /-! ## Positions in a list -/
 
-theorem getElem?_argPut_self {α : Type} (v : α) :
-    ∀ {i : Nat} {k : List α}, i ≤ k.length → (argPut i v k)[i]? = some v
-  | 0, _, _ => rfl
-  | _ + 1, [], h => absurd h (by simp)
-  | i + 1, _ :: k, h => getElem?_argPut_self v (i := i) (k := k) (by simpa using h)
-
 theorem argPut_set {α : Type} (v w : α) :
     ∀ {i : Nat} {k : List α}, i ≤ k.length → (argPut i v k).set i w = argPut i w k
   | 0, _, _ => rfl

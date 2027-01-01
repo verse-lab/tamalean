@@ -7,13 +7,16 @@ meta import Tamalean.Examples.HEncMonoid.Model
 # A sum whose last part has a kept head
 
 In the monoid tally (`Tamalean/Examples/HEncMonoid`), `hadd` merges `henc` linearly and keeps it
-at its arity.  The leaf of `vote_counted` has a sum whose last part is a ballot:
+at its arity.  In `vote_counted`, where `hdec`'s rule fires, a sum whose last part is a ballot
+equals `henc(pzero, pk(~s))`:
 
 1. **the split is bounded** (`Search.boundedPart`): a part at a head the carrier keeps at its
    arity counts, so the search splits the sum on its table;
 2. **the closer by heads reads the arrangement** (`irreducibleHead`): the case that keeps the sum
    writes it irreducible in its canonical order, next to the equation as written, whose other side
    keeps the head `henc` (`knownHead`).
+
+The other cases keep the vote, which `pzero` does not have (`Test/Checker/SumAtoms.lean`).
 -/
 
 @[expose] public section
@@ -74,9 +77,8 @@ private def outOfOrder : Ctx S :=
 
 example : irreducibleHead registry outOfOrder = true := by decide +kernel
 
--- what stays open: a sum of more parts than two, and the merge, whose plaintext is a sum with `?4`
-#guard ends leaf ==
-  [["variants", "substitute", "substitute"],
-    ["variants", "substitute", "decomposeTermEq", "substitute", "substitute", "decomposeTermEq"]]
+-- the other cases, a sum of more parts than two and the merge, whose plaintext is a sum with `?4`,
+-- keep the name `?4` that `henc(pzero, pk(?5))` does not have (`sumAtomClash`)
+#guard ends leaf == []
 
 end Tamalean.Test.Search.KeptSummand

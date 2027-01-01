@@ -6,6 +6,7 @@ public import Tamalean.Metatheory.Theory.Canon
 import Tamalean.Metatheory.Theory.DestructorMatchSound
 public import Tamalean.Metatheory.Theory.VariantsSound
 public import Tamalean.Metatheory.Theory.GroupsSound
+public import Tamalean.Metatheory.Theory.SumsSound
 public import Mathlib.Tactic.Set
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
@@ -898,6 +899,17 @@ theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
   simp only [destrTop, ruleFor_of_inTheory R D hd hop]
   exact ht a ha w e
 
+/-- **The layer keeps the law of the theory's sums** (`SumLevel.Law.layer`). -/
+theorem destrTop_sums {c : List (SumLevel TSig)} (h : c ∈ R.sums) :
+    SumLevel.Law (norm (destrTop R D)) c ∧ c.all (fun L => !destrOpaque R D L.sum) = true := by
+  obtain ⟨hlaw, hth⟩ := R.sums_sound c h
+  simp only [List.all_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hth
+  refine ⟨hlaw.layer (fun t => destrTop_normal R D hc hd _ (destrTop_idem R D hc hd t))
+    fun L hL x y => ?_, List.all_eq_true.mpr fun L hL => by simp [destrOpaque, hth L hL]⟩
+  rw [← destrTop_app R D hc hd (hth L hL) [norm (destrTop R D) x, norm (destrTop R D) y]
+    (by simp [destrTop_idem R D hc hd]), norm_func, norm_func]
+  simp [destrTop_idem R D hc hd]
+
 /-- **The layer keeps the arguments kept at the symbols of the theory**: at the layer's normal
 forms it normalizes an application of one as `R` does (`destrTop_app`), and they are `R`'s. -/
 theorem destrTop_keepsArgs (f : TSig.FunSym) (h : R.keepsArgs f = true)
@@ -1077,6 +1089,8 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
     exact destrTop_torsionFree R D hc hd (R.torsionFree_sound G hG h.1.1) h.1.2 h.2
   rings := R.rings
   rings_sound := fun _ h => destrTop_rings R D hc hd h
+  sums := R.sums
+  sums_sound _ h := destrTop_sums R D hc hd h
   unions := R.unions
   unions_sound u hu := by
     obtain ⟨hdecl, hin, htop⟩ := R.unions_sound u hu

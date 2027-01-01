@@ -26,6 +26,7 @@ public import Tamalean.Test.Checker.SolveFor
 public import Tamalean.Test.Checker.GroupMoves
 public import Tamalean.Test.Checker.RingCancel
 public import Tamalean.Test.Checker.SolveForXor
+public import Tamalean.Test.Checker.SumAtoms
 public import Tamalean.Test.Checker.GroupAtoms
 public import Tamalean.Test.Checker.GroupOccurs
 public import Tamalean.Test.Checker.Substitute

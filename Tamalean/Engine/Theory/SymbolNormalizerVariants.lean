@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.SymbolNormalizer
 public import Tamalean.Engine.Theory.Variants
+public import Tamalean.Engine.Theory.Sums
 
 /-!
 # The variants of a table's rules at the root, and of its sums
@@ -371,6 +372,23 @@ def sortTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (Symbo
       { sym := f, arity := 2, cases := [unitRight u, unitLeft u, sumNormal f] ++ ms,
         forSorts := true }
     if V.inTheory P.isOpaque then some V else none
+
+/-- **The chain of a sum that never cancels** (`SumLevel`), of `fuel` levels at most: at a sum
+without a merge, its level; at a sum whose atoms merge linearly into a kept symbol, with no `one`,
+its level, then the chain of the sum of the values where there is one.  A merge adds the values
+without merges (`baseTop`), as the next level reads them. -/
+def sumChain : Nat → TSig.FunSym → Option (List (SumLevel TSig))
+  | 0, _ => none
+  | fuel + 1, f =>
+      match P.lookup f with
+      | some (.ac u none) => some [⟨f, u, none⟩]
+      | some (.ac u (some (.linear g _ i h none))) =>
+          if P.keepsArgs g then some (⟨f, u, some (g, i)⟩ :: (sumChain fuel h).getD []) else none
+      | _ => none
+
+/-- The chains of the table's sums that never cancel (`GTheory.sums`). -/
+def sumChains : List (List (SumLevel TSig)) :=
+  P.entries.filterMap fun e => P.sumChain P.entries.length e.1
 
 /-! ## A ring's product, one part at a time
 

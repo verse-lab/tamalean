@@ -4,6 +4,7 @@ public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
 public import Tamalean.Engine.Proof.Constraints.Last
+public import Tamalean.Engine.Proof.Constraints.SumAtoms
 
 /-!
 # The plan checker: plans with an explicit leaf for every case
@@ -117,6 +118,7 @@ def _root_.Tamalean.Engine.Refutation.NamedCloser.check (registry : GRuleRegistr
   | .irreducible => irreducibleClash registry ctx.expand
   | .groupConflict => groupConflict registry ctx.expand
   | .atomConflict => atomConflict registry ctx.expand
+  | .sumAtom => sumAtomClash registry ctx.expand
   | .last => lastClash ctx.sourceView
 
 /-- **The closer is sound on every trace**: every named closer but two reads of a trace only that

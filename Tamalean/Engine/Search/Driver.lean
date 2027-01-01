@@ -1095,6 +1095,7 @@ def closerTest (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .irreducible => Checker.irreducibleClash registry (readCtx ctx)
   | .groupConflict => groupConflict registry (readCtx ctx)
   | .atomConflict => Checker.atomConflict registry (readCtx ctx)
+  | .sumAtom => Checker.sumAtomClash registry (readCtx ctx)
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p (LeafView.of ctx) ctx
@@ -1147,6 +1148,7 @@ def leafCloser? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   else if Checker.irreducibleClash registry rc then some .irreducible
   else if groupConflict registry rc then some .groupConflict
   else if Checker.atomConflict registry rc then some .atomConflict
+  else if Checker.sumAtomClash registry rc then some .sumAtom
   else (D.patterns.findIdx? (· (LeafView.of ctx) ctx)).map NamedCloser.pattern
 
 /-- **The leaf is still closed by the closer `h` that closed it in the found plan**: that closer's

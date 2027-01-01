@@ -151,6 +151,12 @@ structure RTheory (TSig : GTermSignature) where
       ∀ args : List (GTerm TSig), top u args = AC.acTop ac u args := by
     intro _ h
     cases h
+  /-- the sums that never cancel (`GTheory.sums`), at symbols of the theory -/
+  sums : List (List (SumLevel TSig)) := []
+  sums_sound : ∀ c ∈ sums,
+      SumLevel.Law (norm top) c ∧ c.all (fun L => !isOpaque L.sum) = true := by
+    intro _ h
+    cases h
 
 namespace RTheory
 
