@@ -102,11 +102,12 @@ private def splitCases : Option (List (Ctx S)) :=
   checkReduction registry splitLeaf
     (.variants (bsum (mv 0) (ballot (fr 6) (fr 7))) (ballot (mv 1) (fr 7)))
 
-/-- Six cases, all but the unit on the right… -/
-example : splitCases.map List.length = some 6 := by decide +kernel
+/-- Five cases: not the unit on the right, nor a sum on the right, since `ballot(~6, ~7)` keeps
+its head (`GTheory.keepsHead`)… -/
+example : splitCases.map List.length = some 5 := by decide +kernel
 
 -- …the last `?0` a ballot for `~7`, which merges with `ballot(~6, ~7)`
-#guard (splitCases.bind (·[5]?)).map (fun ctx => Search.eqTermList (Search.readCtx ctx)) ==
+#guard (splitCases.bind (·[4]?)).map (fun ctx => Search.eqTermList (Search.readCtx ctx)) ==
   some [(mv 0, ballot (mv 3) (mv 4)), (ballot (fr 6) (fr 7), ballot (mv 2) (mv 4)),
     (ballot (wadd (mv 2) (mv 3)) (mv 4), ballot (mv 1) (fr 7)),
     (bsum (mv 0) (ballot (fr 6) (fr 7)), ballot (mv 1) (fr 7))]

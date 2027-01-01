@@ -19,8 +19,9 @@ A model over additively homomorphic encryption over groups with decryption
 
 The model gets the built-in criteria from them, each slice with its order closure.  The kernel
 checks that decryption is admitted on a ciphertext and on a sum of two ciphertexts under one key,
-which normalizes to one, and on the ciphertexts' unit, and not on a fresh name; and that the
-merged group keeps its restriction next to decryption.
+which normalizes to one, and on the ciphertexts' unit, and not on a fresh name; that the
+merged group keeps its restriction next to decryption; and that the criteria close decryption of a
+public key, whose head the carrier keeps.
 -/
 
 @[expose] public section
@@ -207,6 +208,28 @@ example : ¬ normalDeduction slices.tests [dFresh] := by
   intro h
   have := (h.1 dFresh (by simp)).2 Fun.hdec 0 (by decide) (by decide +kernel) rfl
   exact absurd this (by decide +kernel)
+
+/-! ## Decryption of a public key -/
+
+/-- The patterns that close a context, by name. -/
+def closedBy (ctx : Refutation.Checker.Ctx protocolSig) : List String :=
+  ((HasRedundancyCriteria.criteria (registry := registry)).patterns.filter
+    (·.check (.of ctx) ctx)).map (·.name)
+
+/-- A node of the deconstruction rule of `f` at position `i`, at the patterns `inst`. -/
+def deconstructionAt (f : protocolSig.FunSym) (i : Nat) (inst : List protocolSig.GTermPattern)
+    (hf : protocolSig.isDestructor f = false := by decide +kernel) :
+    Refutation.Checker.Ctx protocolSig :=
+  [.node ⟨1⟩ ⟨AttackerRules.kdTheory protocolSig f i hf, inst⟩]
+
+/-- **Decryption that reads a public key concludes its own application**: `hdec` rewrites only at
+a ciphertext and at the ciphertexts' unit, and the carrier keeps the head of `hpk(~k)`
+(`GTheory.keepsHead`), so `kdTrivial` closes it, whatever the key.  Not where the term read is
+open. -/
+example : "kdTrivial" ∈
+      closedBy (deconstructionAt Fun.hdec 0 [.func Fun.hpk [.fresh 0], .metaVar ⟨1⟩]) ∧
+    "kdTrivial" ∉ closedBy (deconstructionAt Fun.hdec 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) := by
+  decide +kernel
 
 end HEncDecTable
 
