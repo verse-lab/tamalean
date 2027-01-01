@@ -79,7 +79,9 @@ theorem roots {inJ : Sig.FunSym → Bool} (h : rootsB M inJ = true) :
   · exact GTheory.offLayerRoots_of_argwise _ _ h
   · exact M.carrier ▸ RTheory.withDestructors_offLayerRoots _ M.layer _ M.disjoint inJ h
 
-/-- The table's layer, as the engine's test. -/
+/-- The table's layer, as the engine's test.  Where the search is given such a test, the slices
+write out `inLayer` of a table: a closure of the engine's function, which runs natively, rather
+than of this file's. -/
 abbrev inTable : Sig.FunSym → Bool :=
   Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S)
 
@@ -92,9 +94,15 @@ def lawSymbols (whole : Bool) (p : TablePart Sig.toGTermSignature) : Sig.FunSym 
   if whole then layer (NormalizedEquationalTheory.table S)
   else layer (restrict (NormalizedEquationalTheory.table S) p.sel)
 
-/-- The exempt slice's symbols: the part's layer, or the table's for a whole table. -/
-def exemptSymbols (whole : Bool) (p : TablePart Sig.toGTermSignature) : Sig.FunSym → Bool :=
-  if whole then inTable (S := S) else inPart (S := S) p
+/-- The exempt slice's table: the part's, or the table for a whole table. -/
+def exemptTable (whole : Bool) (p : TablePart Sig.toGTermSignature) :
+    Engine.SymbolNormalizer Sig.toGTermSignature :=
+  if whole then NormalizedEquationalTheory.table S
+  else restrict (NormalizedEquationalTheory.table S) p.sel
+
+/-- The exempt slice's symbols: its table's layer. -/
+abbrev exemptSymbols (whole : Bool) (p : TablePart Sig.toGTermSignature) : Sig.FunSym → Bool :=
+  Engine.SymbolNormalizer.inLayer (exemptTable (S := S) whole p)
 
 /-! ## A whole table with a group whose atoms merge -/
 
@@ -394,7 +402,8 @@ def exemptSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
     (hl : (Sig.funSymbols.all fun f =>
       lawSymbols (S := S) whole p f == exemptSymbols (S := S) whole p f) = true)
     (law : registry.theory.LayerAtomsLaw (lawSymbols (S := S) whole p)) : Slice registry heads :=
-  Exempt.slice (registry := registry) (inE := exemptSymbols (S := S) whole p) hok M.normal.split
+  Exempt.slice (registry := registry)
+    (inE := Engine.SymbolNormalizer.inLayer (exemptTable (S := S) whole p)) hok M.normal.split
     hc (layerAtomsLaw_of_check law hl) heads
 
 /-- **A part's slice**, from its check and what its kind asks of the model. -/
@@ -403,11 +412,14 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
     Slice registry heads :=
   match hk : p.kind with
   | some .nonCancelling =>
-      NonCancelling.slice (inPart (S := S) p) (by simp_all [partB]) M.normal.split
+      NonCancelling.slice
+        (Engine.SymbolNormalizer.inLayer (restrict (NormalizedEquationalTheory.table S) p.sel))
+        (by simp_all [partB]) M.normal.split
         ((tableCarrier M).partOffLayer p.sel (TablePart.partOk hp hk)
           (TablePart.nonCancelling hp hk)) heads
   | some (.cancelling op u) =>
-      Xor.slice (Xor.PatternLocal.ofCheck (inJ := inTable (S := S))
+      Xor.slice (Xor.PatternLocal.ofCheck
+        (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
         (M.carrier ▸ NormalizedEquationalTheory.cancelCarrier S M.layer M.disjoint
           (TablePart.cancelAt hp hk))
         (by simp_all [partB]) M.normal.split (by simp_all [partB]) (by simp_all [partB])
@@ -421,7 +433,8 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
   | some (.extracting d) =>
       Extracting.slice ((tableCarrier M).partExtracting p.sel (TablePart.partOk hp hk) d
           (TablePart.extracting hp hk))
-        (by simp_all [partB]) (by simp_all [partB]) M.normal.split (inJ := inTable (S := S))
+        (by simp_all [partB]) (by simp_all [partB]) M.normal.split
+        (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
         (fun _ h => layer_restrict h) (roots M (by simp_all [partB])) heads
   | some .exempt =>
       exemptSlice M heads hc whole p (by simp_all [partB]) (by simp_all [partB]) (by
