@@ -18,9 +18,9 @@ The carrier's record of its commutative rings (`GTheory.rings`), `Reduction.canc
 
 1. **the carrier's record**: the exponents' ring, through the destructor layer of implicit pairing;
 2. **the reduction**, by the kernel: `~b·?y = ~a·~b` becomes `?y = ~a`, and a factor whose table
-   of variants has no result headed by the zero cancels too (`'g'^?5`, `~1·~2`); a factor that may
-   be zero (an unsorted metavariable, the sum `~1 + ?4`) is not cancelled, nor a factor that does
-   not divide a side;
+   of variants, at its arguments, has no result headed by the zero cancels too (`'g'^?5`,
+   `~1·~2`); a factor that may be zero (an unsorted metavariable, the sum `~1 + ?4`) is not
+   cancelled, nor a factor that does not divide a side;
 3. **the search**: it cancels a name, a sorted metavariable, and a factor of a sum of monomials or
    of both sides' negations, and leaves a factor that may be zero; it does not factor a sum out
    (`(~1 + ~2)·?0 = (~1 + ~2)·?3`, a limit LIMITATIONS records).
@@ -115,8 +115,8 @@ example : checkReduction registry shared
     (.cancel (multP (mv 1) (mv 0)) (multP (mv 2) (mv 1)) (mv 1) (mv 0) (mv 2)) =
     some [[eq (mv 0) (mv 2), isFresh (mv 1), isFresh (mv 2)]] := by decide +kernel
 
-/-- **Cancelled**: a factor the context defines as a name, and factors whose table of variants has
-no result headed by the zero. -/
+/-- **Cancelled**: a factor the context defines as a name, and factors whose table of variants, at
+their arguments, has no result headed by the zero. -/
 example : checkReduction registry definedFactor
     (.cancel (multP (mv 6) (mv 0)) (multP (mv 6) (.fresh 2)) (mv 6) (mv 0) (.fresh 2)) =
     some [[eq (mv 0) (.fresh 2), eq (mv 6) (.fresh 7)]] := by decide +kernel
@@ -167,10 +167,11 @@ private def run (ctx : Ctx S) : String :=
 -- `'g'^?5`, whose table allows no zero, and `~1·~2`, one factor at a time
 #guard run expFactor == "[cancel] [?0 = ~2]"
 #guard run productFactor == "[cancel, cancel] [?0 = ~3]"
--- `?3·?0 = ?3·?2` and `(~1 + ?4)·?0 = (~1 + ?4)·?3`: the factor may be zero, no cancellation
+-- `?3·?0 = ?3·?2`: the factor may be zero, no cancellation
 #guard !(tags unsorted).contains "cancel"
-#guard !(tags sumFactor).contains "cancel"
--- `(~1 + ~2)·?0 = (~1 + ~2)·?3`: no factor of every monomial, no move
+-- `(~1 + ?4)·?0 = (~1 + ?4)·?3` and `(~1 + ~2)·?0 = (~1 + ~2)·?3`: no factor of every monomial,
+-- no move
+#guard tags sumFactor == []
 #guard tags closedSumFactor == []
 -- a factor of every monomial of a sum, and of the product equal to zero
 #guard run sumOfMonomials == "[cancel] [add(?0, ~2) = ?3]"

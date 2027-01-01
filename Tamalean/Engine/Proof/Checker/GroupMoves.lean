@@ -104,11 +104,12 @@ def checkRootReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 sorted-clash closer (`mayBeHeaded`), with the metavariables the context sorts as atoms, finds that
 no normal form of `c` is headed by the zero, of `c` itself or of `c` after the context's
 definitions (as `sortedClash` reads them).  It accepts a name, a sorted metavariable, an
-application whose head the carrier keeps (`headKept`) other than the zero, an application whose
-table of variants has no case with a result headed by the zero (`exp('g', ?y)`, `~a·~b`), and a
-term the definitions make one of these.  It refuses an unsorted metavariable (`?z·?x = ?z·?y`
-holds at `?z = DH_zero`) and, over `diffie-hellman-additive`, every sum, whose symbol has no
-table: `~1 + ?4` is zero at `?4 = neg(~1)`, but `~1 + ~2` is never zero. -/
+application whose head the carrier keeps (`headKept`) other than the zero, an application where
+no case of its head's table that the arguments allow has a result that may be headed by the zero
+(`exp('g', ?y)`; `~a·~b`, whose names rule out the cases of a zero factor), and a term the
+definitions make one of these.  It refuses an unsorted metavariable (`?z·?x = ?z·?y` holds at
+`?z = DH_zero`) and, over `diffie-hellman-additive`, every sum and every negation, whose symbols
+have no table: `~1 + ?4` is zero at `?4 = neg(~1)`, but `~1 + ~2` and `neg(~1)` are never zero. -/
 def neverZero (T : GTheory Sig) (ctx : Ctx Sig) (R : SymbolRing Sig.toGTermSignature)
     (c : Sig.GTermPattern) : Bool :=
   !mayBeHeaded T (atomMetas ctx) R.zero c ||

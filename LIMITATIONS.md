@@ -214,8 +214,8 @@ Limits:
   equation.
 - In a ring, the search cancels only a factor of every monomial of both sides
   (`Search.ringCancelMoves`): it does not factor polynomials, so `(~1 + ~2)·?0 = (~1 + ~2)·?3`,
-  whose one solution is `?0 = ?3`, has no move, and the checker's test does not read sums
-  (`Checker.neverZero`; `Tamalean/Test/Checker/RingCancel.lean`).
+  whose one solution is `?0 = ?3`, has no move, and the checker's test does not read sums or
+  negations (`Checker.neverZero`; `Tamalean/Test/Checker/RingCancel.lean`).
 - A table's group whose product merges atoms of one key, by a linear merge into `g`
   (`hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` of
   `Tamalean/Test/Theories/HEncGroup.lean`), is recorded with `g` keyed (`SymbolGroup.keyed`), and
@@ -1709,6 +1709,7 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
 - the laws of the carrier the completeness proofs read (`emitCarrierLaws`), except its tables'
   laws (§7.4);
+- the cancellation of a factor that is never zero in the exponents' ring (`cancel`, §1.2);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the layer-atom law of the module's table
   (`NormalizedEquationalTheory.layerAtomsClosed`);

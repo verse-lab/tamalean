@@ -506,10 +506,10 @@ Kernel-reducible (structural). -/
 The search's step at a leaf it does not close at once has two parts, as Tamarin's has
 (`rankProofMethods`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).
 
-* **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group, a
-  collision of fresh values or a slot made the last position, a merge, an ordering or an eager
-  split, the goal's equations, an instance of a universal.  Each tier takes its first move it
-  accepts, alone, as Tamarin's simplifier runs before its heuristic.
+* **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group or a
+  cancellation in a ring, a collision of fresh values or a slot made the last position, a merge, an
+  ordering or an eager split, the goal's equations, an instance of a universal.  Each tier takes its
+  first move it accepts, alone, as Tamarin's simplifier runs before its heuristic.
 * **The goal tiers**: the moves on the leaf's goals, from the splits and the chases to the moves
   the loop backstops deferred.  Each is a `GoalMove`: the move, and its cases, which the search
   computes only for the move it takes.  The heuristic ranks the moves by what they are, as
