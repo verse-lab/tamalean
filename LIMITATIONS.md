@@ -2033,6 +2033,15 @@ written. **Not done:** Tamarin's other conditions on these rules (a chain that s
 the attacker already knows), and recording that a construction's conclusion and the `KD` premise
 of `d_exp_0` are irreducible.
 
+**Bounded chains of deconstructions** (Tamarin's N12, `maxApplications` in
+`Theory/Tools/IntruderRules.hs`) restricts nothing on the equations the frontend reads, in Tamarin
+either, so there is nothing to port. Tamarin bounds a deconstruction rule from a user's equation
+only where the rule's conclusion unifies with the term it takes apart. It generates a rule only
+where the conclusion is a proper subterm of that term (for `f(g(h(x))) = g(h(x))` it generates
+none), and a term never unifies with a proper subterm of itself, so every such rule gets the bound
+0, which the solver reads as no bound. Tamarin's one bounded chain is at xor: a xor deconstruction
+never takes apart another's conclusion. Here that is `kdTwice`.
+
 **Union elements** (`RedundancyUnion.lean`) follows Tamarin's solver (no numbered condition):
 Tamarin never solves the `KU` of a union by a rule in trace mode, and `insertAction` adds the `KU`
 of each flattened argument earlier (`Tamalean/Test/Spthy/spthy/union_elements.spthy`). The criterion
