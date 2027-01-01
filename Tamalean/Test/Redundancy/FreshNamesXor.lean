@@ -75,9 +75,6 @@ namespace Fresh
 
 open XorFresh
 
-/-- Normal deduction's requirements, as the theory gives them to the model. -/
-abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -91,8 +88,8 @@ example : FreshNames.constructOkB registry = true := by decide +kernel
 before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction requirements.tests dt ∧
+      normalConstructionCriterion registrySlices.tests.inT dt ∧
+        normalDeduction registrySlices.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead])
@@ -163,7 +160,7 @@ def dxor : GDetailedTrace S := registry.traceOf
 /-- It is a trace that meets normal deduction, but not fresh names: the deconstruction concludes
 `KD('c')`. -/
 example : (registry.replayFrom initialState dxor).isSome = true ∧
-    normalDeduction requirements.tests dxor ∧ ¬ freshNamesCriterion dxor := by
+    normalDeduction registrySlices.tests dxor ∧ ¬ freshNamesCriterion dxor := by
   decide +kernel
 
 private theorem dxor_valid : registry.ValidTrace dxor :=
@@ -193,16 +190,17 @@ def built : GDetailedTrace S := registry.traceOf
 
 /-- It is a trace that meets normal deduction and fresh names. -/
 example : (registry.replayFrom initialState built).isSome = true ∧
-    normalDeduction requirements.tests built ∧ freshNamesCriterion built := by
+    normalDeduction registrySlices.tests built ∧ freshNamesCriterion built := by
   decide +kernel
 
 /-- The criterion's first pass with xor's block (`orderBlock`), from which its closure is built:
 the requirements' `simulateAt` reads the block the closure's statement chooses, which the kernel
 does not evaluate. -/
 def simulated (dt : GDetailedTrace S) : GDetailedTrace S :=
-  DeductionOrder.simulateWith registry true requirements.tests.inT
-    requirements.tests.notFollows registryDeductionOrder.closure.forbidden
-    (orderBlock registry [registryPairingHead] requirements.constructors) dt
+  DeductionOrder.simulateWith registry true registrySlices.tests.inT
+    registrySlices.tests.notFollows registryDeductionOrder.closure.forbidden
+    (orderBlock registry [registryPairingHead] (xr := Fun.xor) (zr := Fun.zero)
+      ⟨by decide, by decide⟩) dt
 
 /-- **The first pass drops the reception of the built sum**, whose `KU` came first, and answers
 the deconstruction by xor's block: `d_xor_0(~b ⊕ ~c, ~b)` on the received key, which concludes
@@ -251,9 +249,6 @@ namespace Publish
 
 open XorPublish
 
-/-- Normal deduction's requirements, as the theory gives them to the model. -/
-abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
 abbrev S := protocolSig
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
@@ -274,7 +269,7 @@ private def received : GDetailedTrace S := registry.traceOf
    (AttackerRules.coerce S, vals [.func Fun.h [.const "c"]])]
 
 example : (registry.replayFrom initialState received).isSome = true ∧
-    normalDeduction requirements.tests received ∧
+    normalDeduction registrySlices.tests received ∧
     ¬ freshNamesCriterion received := by decide +kernel
 
 end Publish
@@ -293,14 +288,9 @@ run_meta do
       ``Tamalean.Metatheory.Builtin.evidence_sound,
       ``Tamalean.Metatheory.Theories.Xor.Local.kuOf_grows,
       ``Tamalean.Metatheory.Theories.Xor.Local.sumBlockKU_spec,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.orderClosure,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.order,
+      ``Tamalean.Metatheory.Theories.Xor.Local.localOrderClosure,
       ``Tamalean.Metatheory.Theories.Xor.CancelCarrier.normalApp_of_normal,
-      ``Tamalean.Metatheory.Theories.Xor.xorTop_closed, ``Tamalean.Metatheory.Theories.Xor.xorTop_constructible,
-      ``Tamalean.Metatheory.Theories.Xor.xorTop_freshFree,
-      ``Tamalean.Metatheory.Theories.Xor.constructionLaws_withDestructors,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.canonical,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.freshOrder,
+      ``Tamalean.Metatheory.Theories.Xor.slice,
       ``XorFresh.registryDeductionFresh, ``XorPublish.registryDeductionFresh,
       ``Fresh.eliminate_dxor, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do

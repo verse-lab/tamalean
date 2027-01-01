@@ -387,20 +387,17 @@ namespace XorCase
 
 open XorPairLeak
 
-/-- Normal deduction's requirements, as the theory gives them to the model. -/
-abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-abbrev inT : protocolSig.FunSym → Bool := registryNormalConstruction.inT
+abbrev inT : protocolSig.FunSym → Bool := registrySlices.tests.inT
 
 /-- The symbols of the xor theory: `⊕` and `zero`. -/
 example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ normalDeduction requirements.tests dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction registrySlices.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
