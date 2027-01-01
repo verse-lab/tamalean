@@ -238,7 +238,17 @@ theorem knownHead_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
             exact ⟨_, rfl⟩
           · -- a constant: the head of its normal form
             cases args with
-            | cons _ _ => simp [hg] at h
+            | cons a as =>
+                by_cases hk : (registry.theory.keepsHead g &&
+                    (a :: as).length == Sig.funArity g) = true
+                · simp only [hg, Bool.false_eq_true, ↓reduceIte, List.isEmpty_cons, hk,
+                    Option.some.injEq] at h
+                  subst h
+                  simp only [Bool.and_eq_true, beq_iff_eq] at hk
+                  rw [GTermPattern.eval_func]
+                  exact registry.theory.keepsHead_sound g hk.1 _ (by simpa using hk.2)
+                · simp only [hg, Bool.false_eq_true, ↓reduceIte, List.isEmpty_cons, hk] at h
+                  cases h
             | nil =>
                 simp only [hg, Bool.false_eq_true, ↓reduceIte, List.isEmpty_nil,
                   Option.some.injEq] at h
@@ -301,7 +311,7 @@ theorem irreducibleHead_sound (ctx : Ctx Sig) (h : irreducibleHead registry ctx 
   have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
     ((ctxDefs registry.theory ctx).length + 1)
   simp only [List.any_map, Function.comp_apply, List.any_eq_true, Bool.or_eq_true,
-    Bool.and_eq_true, decide_eq_true_eq] at h
+    Bool.and_eq_true] at h
   obtain ⟨⟨f, q⟩, hfq, hor⟩ := h
   obtain ⟨bs, hq⟩ := irreducibleHeads_sound registry henv hres hfq
   rcases hor with hs | ⟨e, he, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
@@ -311,10 +321,10 @@ theorem irreducibleHead_sound (ctx : Ctx Sig) (h : irreducibleHead registry ctx 
     simp only [hs, ↓reduceIte]
   · have heq := ctxEqPairs_sound registry henv e he
     apply headedOtherThan_sound registry henv hres h2 bs
-    rw [hres, ← heq, ← hres e.1, h1, hq]
+    rw [hres, ← heq, ← hres e.1, sameValue_sound _ h1, hq]
   · have heq := ctxEqPairs_sound registry henv e he
     apply headedOtherThan_sound registry henv hres h2 bs
-    rw [hres, heq, ← hres e.2, h1, hq]
+    rw [hres, heq, ← hres e.2, sameValue_sound _ h1, hq]
 
 end Heads
 

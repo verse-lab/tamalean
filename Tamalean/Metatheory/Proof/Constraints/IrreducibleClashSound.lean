@@ -216,8 +216,8 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
         refine mayBeHeaded_sound registry.theory hat f _ (by simpa using h2)
           (args.map fun a => registry.theory.normTerm (a.eval tv)) ?_
         first
-          | (rw [hres, ← heq, ← hres, h1, hnorm])
-          | (rw [hres, heq, ← hres, h1, hnorm])
+          | (rw [hres, ← heq, ← hres, sameValue_sound _ h1, hnorm])
+          | (rw [hres, heq, ← hres, sameValue_sound _ h1, hnorm])
       · -- an irreducible application of another symbol
         obtain ⟨g, bs, rfl, hq'⟩ := irreducibleApps_res registry henv hx
         simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
@@ -227,8 +227,8 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
             .func f (args.map fun a => registry.theory.normTerm (a.eval tv)) := by
           rw [← hxe]
           first
-            | (rw [hres, ← heq, ← hres, h1, hnorm])
-            | (rw [hres, heq, ← hres, h1, hnorm])
+            | (rw [hres, ← heq, ← hres, sameValue_sound _ h1, hnorm])
+            | (rw [hres, heq, ← hres, sameValue_sound _ h1, hnorm])
         exact hgf (GTerm.func.inj (hq'.symm.trans hfx)).1
       · -- a closed term whose normal form is none
         rw [List.isEmpty_iff] at hclosed
@@ -236,8 +236,8 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
         simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hhead
         refine hhead ?_
         first
-          | (rw [hres, ← heq, ← hres, h1, hnorm]; rfl)
-          | (rw [hres, heq, ← hres, h1, hnorm]; rfl)
+          | (rw [hres, ← heq, ← hres, sameValue_sound _ h1, hnorm]; rfl)
+          | (rw [hres, heq, ← hres, sameValue_sound _ h1, hnorm]; rfl)
   · -- the arguments, as they stand or normalized, are those of a case of `f`'s table that
     -- rewrites the application
     unfold rewritingVariant at hrw

@@ -146,7 +146,7 @@ def irreducibleHeads (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
 `some none` where every normal form is an atom (a pattern a sort condition is on, among `sorted`,
 or a name, which the normalizer fixes); `some (some g)` where every normal form is an
 application of `g` (one of the irreducible applications `irrs`, or an application of a symbol
-at which the normalizer is argument-wise); the head of its normal form, for a constant (a
+at which the normalizer is argument-wise, or keeps the head at its arity); the head of its normal form, for a constant (a
 nullary application, as a ground equation's right-hand side `true()`); `none` where it does not
 know.  It normalizes constants only. -/
 @[nospecialize] def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
@@ -159,6 +159,7 @@ know.  It normalizes constants only. -/
       | .func g args =>
           if T.argwise g then some (some g)
           else if args.isEmpty then some (headOf (T.normTerm (.func g [])))
+          else if T.keepsHead g && args.length == Sig.funArity g then some (some g)
           else none
       | .fresh _ | .const _ => some none
       | .metaVar _ => none
@@ -180,9 +181,10 @@ The closer refutes a context, read after its definitions (`ctxDefs`), in which s
 application
 
 * is what a sort condition says is a fresh or a public name; or
-* is a side of an equation (`ctxEqPairs`) whose other side's normal forms are no application of
+* has the value of a side of an equation (`ctxEqPairs`, compared by `sameValue`, so up to the
+  arrangement of an AC symbol's arguments) whose other side's normal forms are no application of
   `f` by their head (`knownHead`): an application of another symbol at which the normalizer is
-  argument-wise, a constant whose normal form has another head, a name the context sorts, a name,
+  argument-wise or keeps the head, a constant whose normal form has another head, a name the context sorts, a name,
   or another irreducible application of another symbol.
 
 It decides by heads and sorts, and normalizes constants only: the part of the search's test
@@ -200,8 +202,8 @@ def irreducibleHead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   irrs.any fun fp =>
     sorted.contains fp.2 ||
       eqs.any fun e =>
-        (decide (e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 e.2) ||
-          (decide (e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 e.1)
+        (sameValue T e.1 fp.2 && headedOtherThan T irrs sorted fp.1 e.2) ||
+          (sameValue T e.2 fp.2 && headedOtherThan T irrs sorted fp.1 e.1)
 
 /-! ## Decomposition -/
 
@@ -327,7 +329,8 @@ With the context's definitions substituted (`ctxDefs`), and patterns compared as
 
 * an irreducible application is what a sort condition of the context says is a fresh or a public
   name;
-* an irreducible application of `f` is a side of an equation of the context whose other side
+* an irreducible application of `f` has the value of a side of an equation of the context
+  (`sameValue`) whose other side
   never normalizes to an application of `f`: its shape rules that out, given the metavariables
   the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
   symbol, or a closed term whose normal form is none;
@@ -367,7 +370,7 @@ carrier's tables (`irreducibleClash_sound`). -/
       | .func f args =>
           sorted.any (fun q => decide (q = p))
             || eqs.any (fun e =>
-                (decide (e.1 = p) && never f e.2) || (decide (e.2 = p) && never f e.1))
+                (sameValue T e.1 p && never f e.2) || (sameValue T e.2 p && never f e.1))
             || rewritingVariant T atoms rirrs f args
       | _ => false
 
