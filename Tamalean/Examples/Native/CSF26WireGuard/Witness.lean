@@ -116,7 +116,10 @@ def twoRuns : List (Witness.StepD protocolSig) :=
 theorem exists_session : Lemmas.exists_session := by
   witness oneRun
 
-theorem exists_two_sessions : Lemmas.exists_two_sessions := by
-  witness twoRuns
+/-- Through the model's bridge by hand: `witness` runs a compiled check of the run first, for its
+error message, and on this run that check, interpreted, spends the elaboration's budget. -/
+theorem exists_two_sessions : Lemmas.exists_two_sessions :=
+  (model_sat_iff (by decide +kernel) (by decide +kernel)).mpr
+    (Witness.sat_of_check (w := twoRuns) (by decide +kernel))
 
 end Tamalean.Examples.Native.CSF26WireGuard.Witnesses
