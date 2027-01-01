@@ -2033,6 +2033,16 @@ written. **Not done:** Tamarin's other conditions on these rules (a chain that s
 the attacker already knows), and recording that a construction's conclusion and the `KD` premise
 of `d_exp_0` are irreducible.
 
+The module (`diffie-hellman-additive`) has no counterpart of forbidden exponentiation. Under
+Diffie–Hellman the criterion is sound because the attacker knows every atom of an exponent it
+knows (the factor invariant, `DHGroup/FactorInvariant.lean`, which holds under the multiplication
+restriction), so it can build `c` from them. Over the module the same test would be unsound: with
+`[Fr(~a), Fr(~b)] --> [Out(add(~a, ~b)), Out('g'^~b)]`, the attacker learns
+`'g'^add(~a * ~b, ~b * ~b)` only by `d_exp_0` on `'g'^~b` and `add(~a, ~b)`, a step the test would
+forbid, since it knows neither `~a` nor `~b`. A sound version needs an atom law for the ring: the
+attacker knows every atom of a ring term it knows, under a restriction on the model's rules like
+the multiplication restriction.
+
 **Bounded chains of deconstructions** (Tamarin's N12, `maxApplications` in
 `Theory/Tools/IntruderRules.hs`) restricts nothing on the equations the frontend reads, in Tamarin
 either, so there is nothing to port. Tamarin bounds a deconstruction rule from a user's equation
