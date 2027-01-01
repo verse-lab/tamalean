@@ -1716,10 +1716,11 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
   not following themselves (`DHModule.DeductionRequirements.criteriaOfCheck`): sound with no gap
   left for a theory whose symbols are the module's, which the kernel checks at the model with the
-  model's rules (`holds_iff_module`), so `certify` searches the traces they keep. Where a check
-  fails, the model gets its table's slices instead (its table parts, `TableParts`), and the frontend
-  says so in an info. On `Tamalean/Examples/DHModule` it proves `ni_agreement_init`; forward
-  secrecy still needs its helper `honest_key_secret`, as over every trace;
+  model's rules (`holds_iff_module`), so `certify` searches the traces they keep. Where only fresh
+  names' check fails, the model gets the criteria up to the commutative criterion, and the frontend
+  says so in an info; where another check fails, it gives an error. On `Tamalean/Examples/DHModule`
+  it proves `ni_agreement_init`; forward secrecy still needs its helper `honest_key_secret`, as over
+  every trace;
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
   swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
   `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
@@ -1744,8 +1745,10 @@ What it does not get:
 A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
 primitives (`SymbolNormalizer`, `Tamalean/Engine/Theory/SymbolNormalizer.lean`), whose laws
 `symbol_normalizer_laws` proves from the table (`LawfulSymbolNormalizer.ofShapes`,
-`Tamalean/Metatheory/Theories/SymbolNormalizer/Shapes.lean`). What the primitives cannot say needs a
-proof of its own (`MergeForm.rule`, or a `LawfulSymbolNormalizer` proof written by hand):
+`Tamalean/Metatheory/Theories/SymbolNormalizer/Shapes.lean`). It states its table's parts once
+(`TableParts`), from which a model over it gets its criteria; where it states none, the frontend
+gives an error that prints them. What the primitives cannot say needs a proof of its own
+(`MergeForm.rule`, or a `LawfulSymbolNormalizer` proof written by hand):
 
 - **Every entry gives its symbol search moves**, computed from the entry: a group's record or a
   table of variants, or none needed (kept, AC only). The frontend rejects a model whose base

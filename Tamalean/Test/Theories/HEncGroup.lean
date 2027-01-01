@@ -29,6 +29,16 @@ def theory : Theory := Spec.Theories.AdditiveHomomorphicEncryption.theory
 instance impl : TheoryImpl theory Symbols :=
   inferInstanceAs (TheoryImpl Spec.Theories.AdditiveHomomorphicEncryption.theory Symbols)
 
+open Spec.Theories.AdditiveHomomorphicEncryption in
+/-- **The theory's table parts, decided once**: one theory, whose entries are no primitives of it.
+-/
+instance tableParts : Theories.TableParts theory where
+  parts := [⟨[henc.sym, pzero.sym, hzero.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, padd.sym,
+    pneg.sym], none⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
 /-! ## Normal forms, checked by the kernel -/
 
 namespace Check

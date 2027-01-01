@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 
 /-!
 # A sum whose merge is a rule, as a theory a model supplies
@@ -293,6 +294,15 @@ theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations 
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: the ballots' sum, which cancels at most to an
+argument, and the merge, whose entries are no primitives of it. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[ballot.sym, wadd.sym, wzero.sym], some .nonCancelling⟩,
+    ⟨[bsum.sym, bnone.sym], none⟩]
+  keeps := false
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end Tamalean.Test.Theories.SumRule
 

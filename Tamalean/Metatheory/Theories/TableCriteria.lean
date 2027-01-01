@@ -20,8 +20,8 @@ A theory whose normalizer is a table states the criteria it enables through the 
 extracting) or the exempt slice, and the model the slices' union (`Slice.union`).  With no exempt
 part the union has an order closure, and the model gets all of the built-in criteria; otherwise
 those up to the commutative criterion.  The parts are the theory's, proved once (`TableParts`)
-and renamed into the model's symbols, or the table's, checked at the model (`Parts`).  Every check
-is decided by the kernel at the model (`okB`).
+and renamed into the model's symbols (`Parts`).  Every check is decided by the kernel at the
+model (`okB`).
 -/
 
 @[expose] public section

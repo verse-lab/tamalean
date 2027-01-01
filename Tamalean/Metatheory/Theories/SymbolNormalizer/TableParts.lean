@@ -6,10 +6,11 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 # A theory's table parts, decided once
 
 The frontend gives each theory of a model's table the slice of the check it passes: the table's
-parts (`SymbolNormalizer.parts`), each with the kernel's check of its kind (`TablePart.okB`).
-A theory exists before any model, so its parts can be decided once, at its own declarations
-(`TableParts`), and carried to a model's symbols: the checks only compare symbols and read their
-arities, so a renaming that keeps both keeps them (`okB_rename`, `keepsB_rename`).
+parts, each with the kernel's check of its kind (`TablePart.okB`).  A theory exists before any
+model, so it decides its parts once, at its own declarations (`TableParts`), and they are carried
+to a model's symbols: the checks only compare symbols and read their arities, so a renaming that
+keeps both keeps them (`okB_rename`, `keepsB_rename`).  For a theory that states none, the
+frontend prints them as the kernel computes them (`SymbolNormalizer.parts`).
 -/
 
 @[expose] public section

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 
 /-!
 # A sum next to an additive homomorphism
@@ -92,5 +93,14 @@ theorem laws (S : Symbols TSig) :
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: the sum's, which cancels at most to an argument, and
+the encryption's, which passes none of the kernel's checks. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[msum.sym, tag.sym], some .nonCancelling⟩,
+    ⟨[henc.sym, hadd.sym, hzero.sym, padd.sym, pneg.sym, pzero.sym], some .exempt⟩]
+  keeps := false
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end Tamalean.Test.Theories.SumHom

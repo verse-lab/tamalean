@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.MergedEntry
 
 /-!
@@ -117,5 +118,13 @@ open Tamalean.Metatheory.Theories in
 /-- The theory with its normalizer, and the laws the frontend reads. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
   .ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: one theory, whose entries are no primitives of it.
+-/
+instance tableParts : Theories.TableParts theory where
+  parts := [⟨[henc.sym, pzero.sym, hzero.sym, hadd.sym, hneg.sym, padd.sym, pneg.sym], none⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end Tamalean.Test.Theories.HEncCipher

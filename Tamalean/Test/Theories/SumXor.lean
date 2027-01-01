@@ -77,6 +77,13 @@ theorem laws (S : Symbols TSig) :
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
 
+/-- **The theory's table parts, decided once**: one theory, `xx` cancelling with its unit `zz`. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[xx.sym, zz.sym], some (.cancelling xx.sym zz.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
 end XorT
 
 /-! ## The sum next to it -/
@@ -152,6 +159,15 @@ theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations 
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: the sum's, which cancels at most to an argument, and
+xor's. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[MSum.msum.sym, MSum.tag.sym], some .nonCancelling⟩,
+    ⟨[XorT.xx.sym, XorT.zz.sym], some (.cancelling XorT.xx.sym XorT.zz.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 /-! ## Each table's laws in the union -/
 

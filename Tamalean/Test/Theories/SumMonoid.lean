@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 
 /-!
 # A sum that never cancels, as a theory a model supplies
@@ -60,5 +61,12 @@ theorem laws (S : Symbols TSig) :
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: one theory, which cancels at most to an argument. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[madd.sym, mzero.sym], some .nonCancelling⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end Tamalean.Test.Theories.SumMonoid
