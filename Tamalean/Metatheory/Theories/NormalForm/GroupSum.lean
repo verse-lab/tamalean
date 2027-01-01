@@ -1476,7 +1476,7 @@ include hmod hsyms hns in
 `add`, `neg` and `zero`, and `OrderGap`'s core.** -/
 theorem holds_iff_cores_add (heads : List (TransparentHead registry))
     (h₁ : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero)
-    (h₂ : OrderCore registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    (h₂ : OrderCore registry C.tests heads) (h₃ : FreshNames.Construction registry)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl

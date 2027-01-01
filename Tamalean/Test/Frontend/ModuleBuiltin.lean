@@ -24,8 +24,8 @@ encryption on top, written in the `tamarin_theory` language:
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
   the exposure analysis over every trace, the built-in criteria from the module's closures
-  (`DHModule.criteria`, the criteria the module states it enables; where its check fails, its
-  table's slices, with an info), and the bridge from the textbook attacker,
+  (`DHModule.criteria`, the criteria the module states it enables; where fresh names' check fails,
+  those up to the commutative criterion, with an info), and the bridge from the textbook attacker,
   with the module's law of the swap of stuck terms.  An exists-trace lemma, that
   the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
   against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
@@ -251,28 +251,25 @@ example : FbModSign.registry.theory.alienOpaque FbModSign.Fun.exp = false ∧
 
 example : HasRedundancyCriteria FbModSign.registry := inferInstance
 
-/-! ## Where a check of the module's criteria fails
+/-! ## Where fresh names' check fails
 
 `Unwrap` outputs `x` from under an exponentiation it receives, a position normalization need not
-keep, so the check of deconstruction before construction with fresh names fails
-(`FreshNames.constructOkB`, part of the module's check `DHModule.okB`).  The model gets its table's
-slices, and an info says so. -/
+keep, so fresh names' check fails (`FreshNames.constructOkB`, part of `DHModule.fullB`).  The model
+gets the criteria up to the commutative criterion, and an info says so. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, whose criteria (`TheoryCriteria`) the frontend could not declare: the theory's check of the model (`TheoryCriteria.okB`) failed.
----
-info: tamarin_theory: `registry` is over `diffie-hellman-additive` whose theory at `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`, `DH_neutral`, `gmult` passes none of the kernel's checks (non-cancelling, cancelling, group, extracting), as `Tamalean.Spec.Theories.DHModule.theory`'s table parts say (`TableParts`): its entries at `gmult` are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the first argument of a commutative symbol (`Slice.deductionCriteria`).
+info: tamarin_theory: `registry` gets the redundancy criteria up to the commutative criterion, as it fails fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Unwrap`.
 -/
 #guard_msgs in
-tamarin_theory FbModFallback
+tamarin_theory FbModUpTo
 builtins: diffie-hellman-additive
 rule Send: [Fr(~x), Fr(~e)] --> [Out('g'^~x), Out(~e)]
 rule Unwrap: [In(x^e)] --> [Out(x)]
 end
 
-example : FreshNames.constructOkB FbModFallback.registry = false := by decide +kernel
+example : FreshNames.constructOkB FbModUpTo.registry = false := by decide +kernel
 
-example : HasRedundancyCriteria FbModFallback.registry := inferInstance
+example : HasRedundancyCriteria FbModUpTo.registry := inferInstance
 
 /-! ## Rejections -/
 

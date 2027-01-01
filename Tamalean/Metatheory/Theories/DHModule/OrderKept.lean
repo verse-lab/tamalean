@@ -89,14 +89,14 @@ theorem closures (heads : List (TransparentHead registry))
 /-- **The criteria over the module** for a theory whose symbols are the module's, with no gap
 left: the generic criteria from the module's closures. -/
 def moduleCriteria (heads : List (TransparentHead registry))
-    (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g) (h₃ : registry.theory.ConstructionLaws) :
-    RedundancyCriteria registry :=
+    (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)
+    (h₃ : FreshNames.Construction registry) : RedundancyCriteria registry :=
   C.closuresCriteria heads (C.closures hmod hring hgrp heads hsymsT) h₃
 
 /-- **The criteria are a sound optimization** for a theory whose symbols are the module's. -/
 theorem holds_iff_module (heads : List (TransparentHead registry))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)
-    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    (h₃ : FreshNames.Construction registry) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.moduleCriteria hmod hring hgrp heads hsymsT h₃) :=
   C.holds_iff_closures heads _ h₃ hb
@@ -113,15 +113,19 @@ theorem inT_iff (h : C.symbolsOkB = true) (g : Sig.FunSym) :
   rw [hg, decide_eq_true_iff]
   simp [modSymbols, ModSym, RingSym, or_assoc]
 
-/-- **The criteria the module enables** at a model whose theory's symbols are the module's, which
-the kernel decides (`symbolsOkB`): the requirements of deconstruction before construction from
-the module's closures, and those of fresh names from the carrier's construction laws. -/
-def enabledOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
-    (h₃ : registry.theory.ConstructionLaws) : Enabled registry heads :=
+/-- **Deconstruction before construction's requirements** at a model whose theory's symbols are
+the module's, which the kernel decides (`symbolsOkB`), from the module's closures. -/
+def orderOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true) :
+    DeductionOrder.Requirements registry heads :=
   let cl := C.closures hmod (fun f hf => (C.inT_iff h f).2 (.inl hf))
     ⟨(C.inT_iff h _).2 (.inr (.inl rfl)), (C.inT_iff h _).2 (.inr (.inr (.inl rfl))),
       (C.inT_iff h _).2 (.inr (.inr (.inr rfl)))⟩ heads (fun g hg => (C.inT_iff h g).1 hg)
-  ⟨C.order heads (theoryClosure cl.closureGap) (orderClosure cl.orderGap), C.fresh h₃⟩
+  C.order heads (theoryClosure cl.closureGap) (orderClosure cl.orderGap)
+
+/-- **The criteria the module enables** there, with fresh names' evidence `h₃`. -/
+def enabledOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
+    (h₃ : FreshNames.Construction registry) : Enabled registry heads :=
+  ⟨C.orderOfCheck hmod heads h, C.fresh h₃⟩
 
 end DeductionRequirements
 

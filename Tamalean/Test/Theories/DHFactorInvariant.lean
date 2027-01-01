@@ -199,7 +199,7 @@ example : sendsKnown theorySymbols registry = true ∧
 end Shapes
 
 /--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Divided`, `Root`.
+info: tamarin_theory: `registry` gets the redundancy criteria up to the commutative criterion, as it fails fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Divided`, `Root`.
 -/
 #guard_msgs (substring := true) in
 tamarin_theory Divides

@@ -1904,9 +1904,10 @@ The frontend decides the requirements once per model, in the kernel. **A model t
 a front-end error** naming the requirement and the rules that fail it, and is declared without
 criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, as
 `refute_enter` and the step tactics do by hand. The
-usual causes are a Diffie-Hellman rule that fails the multiplication restriction (below), and a
-rule that takes a variable of a conclusion from no subterm a premise keeps (where fresh names would
-be unsound).
+usual cause is a Diffie-Hellman rule that fails the multiplication restriction (below). A model
+with a rule that takes a variable of a conclusion from no subterm a premise keeps (where fresh names
+would be unsound) fails only fresh names' check: it keeps the criteria up to deconstruction at the
+first argument of a commutative symbol, with an info.
 
 **Multiset union is the one exception.** Deconstruction before construction is not proved under a
 union, so such a model keeps its own criteria (`Builtin.unionCriteria`): pairing, the merges, one
@@ -1915,8 +1916,8 @@ so in an info. The criteria, eager splitting and default sources per model:
 
 | Model (with or without ground equations) | criteria | eager splitting | default sources (§2) |
 |---|---|---|---|
-| no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
-| Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
+| no equational builtin | the set; up to the commutative criterion if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
+| Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman); up to the commutative criterion if one takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
 | the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
 | additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |

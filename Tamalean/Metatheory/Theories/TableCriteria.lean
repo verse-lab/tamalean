@@ -559,7 +559,7 @@ abbrev constructorsB (S : Symbols Sig.toGTermSignature) : Bool :=
 
 /-- **What the criteria of the table's parts `Q` ask of the model**, decided by the kernel: each
 part's slice and its layer-atom law, their union, the facts the criteria read of it, and, with no
-exempt part, the commutative symbols, fresh names' check and the carrier's construction laws. -/
+exempt part, the commutative symbols. -/
 def okB (Q : Parts S) : Bool :=
   match Q.parts with
   | [] => false
@@ -571,10 +571,7 @@ def okB (Q : Parts S) : Bool :=
         (partTests M Q.whole p) ps &&
       CommutativeDeconstruction.okB registry && NormalConstruction.okB registry U && rootsB M U &&
       registry.rules.all (NormalDeduction.readerOkB registry U) &&
-      ((p :: ps).any (exemptPart M Q.whole) ||
-        registry.theory.commutative.all U && FreshNames.constructOkB registry &&
-          (Q.keeps || keepsB (NormalizedEquationalTheory.table S)) && constructorsB S &&
-          M.layer.rhsConstructorB)
+      ((p :: ps).any (exemptPart M Q.whole) || registry.theory.commutative.all U)
 
 /-- The symbols of the parts' union. -/
 def unitedInT (Q : Parts S) : Sig.FunSym → Bool :=
@@ -628,19 +625,24 @@ abbrev slices (Q : Parts S) (h : okB M Q = true) (heads : List (TransparentHead 
     Slice registry heads :=
   (united M Q h heads).1
 
-/-- Whether the model gets all of the built-in criteria: no part is exempt. -/
-def fullB (Q : Parts S) : Bool := !Q.parts.any (exemptPart M Q.whole)
+/-- Whether the model gets all of the built-in criteria: no part is exempt, and it passes fresh
+names' check and those of the carrier's construction laws. -/
+def fullB (Q : Parts S) : Bool :=
+  !Q.parts.any (exemptPart M Q.whole) && FreshNames.constructOkB registry &&
+    (Q.keeps || keepsB (NormalizedEquationalTheory.table S)) && constructorsB S &&
+    M.layer.rhsConstructorB
 
 /-- **All of the built-in criteria the table's parts `Q` enable**, where no part is exempt, from
 the union of the parts' slices and its order closure. -/
 def enabled (Q : Parts S) (h : okB M Q = true) (hx : fullB M Q = true)
     (heads : List (TransparentHead registry)) : Enabled registry heads :=
   let U := united M Q h heads
-  have hx' : Q.parts.any (exemptPart M Q.whole) = false := by simpa [fullB] using hx
-  have hf : (registry.theory.commutative.all U.1.tests.inT &&
-      FreshNames.constructOkB registry &&
+  have hf : (!Q.parts.any (exemptPart M Q.whole) && FreshNames.constructOkB registry &&
       (Q.keeps || keepsB (NormalizedEquationalTheory.table S)) && constructorsB S &&
-      M.layer.rhsConstructorB) = true := by
+      M.layer.rhsConstructorB) = true := hx
+  have hx' : Q.parts.any (exemptPart M Q.whole) = false := by
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hf; exact hf.1.1.1.1
+  have hcT : registry.theory.commutative.all U.1.tests.inT = true := by
     rw [U.2.2.1]
     unfold okB at h
     unfold unitedInT
@@ -650,8 +652,6 @@ def enabled (Q : Parts S) (h : okB M Q = true) (hx : fullB M Q = true)
       simp only [hq] at hx' ⊢
       simp only [hx', Bool.false_or] at h
       exact (Bool.and_eq_true _ _).mp h |>.2
-  have hcT : registry.theory.commutative.all U.1.tests.inT = true := by
-    simp only [Bool.and_eq_true] at hf; exact hf.1.1.1.1
   have hco : FreshNames.constructOkB registry = true := by
     simp only [Bool.and_eq_true] at hf; exact hf.1.1.1.2
   have hk : keepsB (NormalizedEquationalTheory.table S) = true := by

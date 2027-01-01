@@ -157,13 +157,13 @@ theorem Closures.orderGap (h : C.Closures heads) : OrderGap registry C.tests hea
 variable (C heads)
 
 /-- **The criteria from the closures.** -/
-def closuresCriteria (h : C.Closures heads) (h₃ : registry.theory.ConstructionLaws) :
+def closuresCriteria (h : C.Closures heads) (h₃ : FreshNames.Construction registry) :
     RedundancyCriteria registry :=
   C.criteria h.closureGap h.orderGap h₃
 
 /-- **The criteria from the closures are a sound optimization**: a bridgeable formula holds on
 every trace exactly when it holds on the traces they keep. -/
-theorem holds_iff_closures (h : C.Closures heads) (h₃ : registry.theory.ConstructionLaws)
+theorem holds_iff_closures (h : C.Closures heads) (h₃ : FreshNames.Construction registry)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry (C.closuresCriteria heads h h₃) :=
   C.holds_iff _ _ h₃ hb

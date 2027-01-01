@@ -1572,11 +1572,16 @@ def freshWhy (registry : String) : CommandElabM String := do
   catch _ => pure "fresh names' requirements: the frontend could not prove the carrier's \
     construction laws"
 
+/-- **An info that the model gets the criteria up to the commutative criterion**, as it fails fresh
+names' requirements (`freshWhy`). -/
+def freshInfo (registry : String) : CommandElabM Unit := do
+  logInfo m!"tamarin_theory: `{registry}` gets the redundancy criteria up to the commutative \
+    criterion, as it fails {← freshWhy registry}."
+
 /-- **Why a model without theory symbols does not get the built-in criteria**: the first of their
-requirements that fails (`DeductionOrder.Requirements.ofEmpty`,
-`DeductionOrder.FreshRequirements.ofConstruction`), with the rules that fail it.  The registry's
-shape is none: every registry the frontend builds has it (`{registry}_split`). -/
-def builtinWhy (registry roots laws : String) : CommandElabM String := do
+requirements that fails (`DeductionOrder.Requirements.ofEmpty`), with the rules that fail it.  The
+registry's shape is none: every registry the frontend builds has it (`{registry}_split`). -/
+def builtinWhy (registry roots : String) : CommandElabM String := do
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
@@ -1597,9 +1602,7 @@ def builtinWhy (registry roots laws : String) : CommandElabM String := do
     s!"({registry}).theory.commutative.isEmpty")
   unless comm == some true do
     return "its carrier records a commutative symbol"
-  unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" do
-    return "fresh names' requirements: the frontend could not prove the carrier's construction laws"
-  freshWhy registry
+  return "their requirements, which the frontend could not prove"
 
 /-- **The requirements of normal construction** (`{registry}NormalConstruction`), from what
 `normalProofsOf` gives: the theory symbols of the rewrite theory `base`, the
@@ -1699,10 +1702,12 @@ and declare the criteria in their form (`emitCriteria`).
   rules, normal construction's check of it, the carrier keeps argument-wise roots (`split`'s
   proof), its rules that read `KD` are ones the elimination covers, it has no commutative symbol
   (`{registry}OrderOfEmpty`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
-  check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`).  Where the
-  kernel confirms that every deconstruction rule concludes an open subterm of what it reads
-  (`chainSubtermsB`), the requirements carry the table of heads that opens every position, for
-  the impossible-chain closer (`DeductionOrder.Requirements.withChains`, `ChainHeads.ofSubterms`).
+  check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`); a model that
+  fails only the last gets the criteria up to the commutative criterion, with an info
+  (`freshInfo`).  Where the kernel confirms that every deconstruction rule concludes an open
+  subterm of what it reads (`chainSubtermsB`), the requirements carry the table of heads that
+  opens every position, for the impossible-chain closer (`DeductionOrder.Requirements.withChains`,
+  `ChainHeads.ofSubterms`).
 * **Over multiset union, the one exception** (`Theories.Enabled.Union`): one element out and union
   elements (`{registry}UnionElements`, from `union?`), Tamarin's chain step at a union and its
   condition on the `KU` of a union, on pairing and the merges (`Builtin.unionCriteria`; the
@@ -1813,15 +1818,14 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       s!"    (by decide +kernel) ({roots}) (by decide +kernel) " ++
       s!"(by decide +kernel))" ++
       (if chains then "\n    |>.withChains (.ofSubterms (by decide +kernel))" else "")
-  let builtin ← if union?.isNone then
-      let reqs ← do
-        if ← lawThen roots "KeepsArgwiseRoots" (emptyCmd true) then pure true
-        else lawThen roots "KeepsArgwiseRoots" (emptyCmd false)
-      if reqs then
-        lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
-          s!"def {constructName} : Tamalean.Metatheory.FreshNames.Construction {registry} :=\n" ++
-          s!"  .ofCheck (by decide +kernel) ({laws})")
-      else pure false
+  let reqs ← if union?.isNone then
+      if ← lawThen roots "KeepsArgwiseRoots" (emptyCmd true) then pure true
+      else lawThen roots "KeepsArgwiseRoots" (emptyCmd false)
+    else pure false
+  let construct ← if reqs then
+      lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
+        s!"def {constructName} : Tamalean.Metatheory.FreshNames.Construction {registry} :=\n" ++
+        s!"  .ofCheck (by decide +kernel) ({laws})")
     else pure false
   -- The model's criteria: the built-in ones from the requirements without theory symbols, or, for
   -- a model over multiset union, the one exception, union elements; or why it gets none.
@@ -1835,9 +1839,12 @@ def emitRedundancyCriteria (registry : String) (roots : String)
         pure (.ok (.union s!"⟨{u}, {unionName}⟩" (if unionFresh then some freshName else none)))
       else pure (.error "the requirements of one element out and union elements, which the \
         frontend could not prove")
-    else if builtin then
+    else if construct then
       pure (.ok (.all s!"⟨{requirementsName}, .ofConstruction {constructName}⟩"))
-    else pure (.error (← builtinWhy registry roots laws))
+    else if reqs then
+      freshInfo registry
+      pure (.ok (.upTo s!"⟨{requirementsName}.deduction, {requirementsName}.commutative⟩"))
+    else pure (.error (← builtinWhy registry roots))
   match form with
   | .error why =>
       criteriaError registry why
@@ -1936,8 +1943,9 @@ def emitOverTheory (registry : String) (ground : Bool) (c : String) :
 decides here (`{registry}TheoryCriteriaOk`), and where the kernel confirms `fullSrc` too
 (`{registry}TheoryCriteriaFull`), all of the built-in criteria from `enabledOf ok full` (with
 `stronger`, the stronger ones where the kernel confirms their check too), else those up to the
-commutative criterion from `upToOf ok` (`emitCriteria`).  `none` where they were declared; else
-what failed, with nothing declared. -/
+commutative criterion from `upToOf ok` (`emitCriteria`), with an info where the model fails fresh
+names' check of its rules (`freshInfo`).  `none` where they were declared; else what failed, with
+nothing declared. -/
 def emitEnabled (registry okSrc fullSrc : String) (enabledOf : String → String → String)
     (upToOf : String → String)
     (stronger : Option (String × (String → String → String → String)) := none) :
@@ -1957,7 +1965,10 @@ def emitEnabled (registry okSrc fullSrc : String) (enabledOf : String → String
           s!"theorem {strong} : {strongerSrc} = true := by decide +kernel") then
         requirements := strongerOf ok full strong
     pure (CriteriaForm.all requirements)
-  else pure (.upTo (upToOf ok))
+  else
+    unless ← kernelCheck s!"Tamalean.Metatheory.FreshNames.constructOkB {registry}" do
+      freshInfo registry
+    pure (.upTo (upToOf ok))
   let some what ← emitCriteria registry form | return none
   set saved
   return some what

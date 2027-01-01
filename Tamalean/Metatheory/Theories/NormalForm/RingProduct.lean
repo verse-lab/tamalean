@@ -982,7 +982,7 @@ theorem holds_iff_mult (heads : List (TransparentHead registry))
     (hadd : ClosureCoreSwapAt registry C.tests (· = S.add))
     (h₁ : ClosureCoreSwapAt registry C.tests
       fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero ∧ g ≠ S.mult)
-    (h₂ : OrderCoreRest registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    (h₂ : OrderCoreRest registry C.tests heads) (h₃ : FreshNames.Construction registry)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl
