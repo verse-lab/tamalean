@@ -106,6 +106,7 @@ theorem atomDistinctClash_of_nullary {registry : GRuleRegistry Sig} [RegistryCar
   unfold atomDistinctClash
   refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr
     ⟨c, List.mem_filterMap.mpr ⟨_, hc, rfl⟩, ?_⟩))
+  refine openSortSplit_of_clash ?_ _
   simp only [openSortClash, hq]
   simp [pairwiseDistinct, GTerm.freshCeil, GTerm.freshCeilList,
     GTermPattern.encodeMetas, happ]

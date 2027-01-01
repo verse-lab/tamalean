@@ -346,6 +346,35 @@ theorem openSortClash_sound (T : GTheory Sig)
     rw [henc] at happ
     simp [isApp] at happ
 
+/-- A sort condition's pattern that `openSortSplit` accepts is not an atom: the two cases of a split
+cover every valuation, which sends the two metavariables to one name or to two. -/
+theorem openSortSplit_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {fresh : List TermMetaId} (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
+    (c : GTermCondition Sig.toGTermSignature) (k : Nat) :
+    ∀ {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+      {neqs : List (Sig.GTermPattern × Sig.GTermPattern)},
+      (∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) →
+      (∀ uv ∈ neqs, T.normTerm (uv.1.eval tv) ≠ T.normTerm (uv.2.eval tv)) →
+      openSortSplit T defs n fresh neqs c k = true →
+      ¬ IsAtomNorm T ((condPattern c).eval tv) := by
+  induction k with
+  | zero =>
+      intro defs n neqs hdefs hneqs h
+      exact openSortClash_sound T tv hdefs n hfresh hneqs h
+  | succ k ih =>
+      intro defs n neqs hdefs hneqs h
+      simp only [openSortSplit, Bool.or_eq_true] at h
+      rcases h with h | h
+      · exact openSortClash_sound T tv hdefs n hfresh hneqs h
+      · split at h
+        · rename_i a b _
+          simp only [Bool.and_eq_true] at h
+          -- one name or two
+          by_cases hab : T.normTerm (tv a) = T.normTerm (tv b)
+          · exact ih (List.forall_mem_cons.mpr ⟨by simpa using hab, hdefs⟩) hneqs h.1
+          · exact ih hdefs (List.forall_mem_cons.mpr ⟨by simpa using hab, hneqs⟩) h.2
+        · simp at h
+
 /-- **Soundness.** -/
 theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -376,7 +405,7 @@ theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier 
           (by rw [hl, hr]; exact hpair)
     rw [this] at hne
     exact Bool.noConfusion hne
-  · apply openSortClash_sound registry.theory tv hdefs n hfr hneqs hcl
+  · apply openSortSplit_sound registry.theory tv hfr c _ hdefs hneqs hcl
     simp only [sortConds, List.mem_filterMap] at hc
     obtain ⟨d, hd, hdc⟩ := hc
     split at hdc
