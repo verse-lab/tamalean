@@ -10,9 +10,10 @@ public import Tamalean.Engine.Theory.NormalFormShapes
 
 A model over a theory gets the built-in criteria (`Builtin.criteria`) with normal deduction by a
 subset of Tamarin's normal-form tests (`deduction`), once two closures of the known terms that the
-criteria's eliminations take from a theory are proved (`ClosureGap` and `OrderGap`), besides the
-carrier's construction laws.  With them, a bridgeable formula holds on every trace exactly when it
-holds on the traces the criteria keep (`Requirements.holds_iff`).
+criteria's eliminations take from a theory are proved (`ClosureGap` and `OrderGap`), besides fresh
+names' check of the rules and the carrier's construction laws.  With them, a bridgeable formula
+holds on every trace exactly when it holds on the traces the criteria keep
+(`Requirements.holds_iff`).
 
 **The tests** (`deduction`) read nothing of the theory but its carrier, its symbols and the
 pairs `notFollows` at which a symbol does not follow another:
@@ -690,8 +691,8 @@ end OrderCore
 (`normal`, which the frontend emits for every model over a theory with criteria), and the checks the kernel decides: every rule that reads `KD` is one the elimination
 covers (`readers`), the pairs that do not follow are of theory symbols with an argument
 (`notFollows`), the
-commutative criterion's requirements (`commutative`), whose symbols are theory symbols
-(`commutativeTheory`), and fresh names' check of the rules (`construction`). -/
+commutative criterion's requirements (`commutative`), and its symbols are theory symbols
+(`commutativeTheory`). -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (nf : List (Sig.FunSym × Sig.FunSym)) : Type where
   normal : NormalConstruction.Requirements registry
@@ -700,7 +701,6 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (normal.inT p.2 && decide (0 < Sig.funArity p.2))) = true
   commutative : CommutativeDeconstruction.Requirements registry
   commutativeTheory : registry.theory.commutative.all normal.inT = true
-  construction : FreshNames.constructOkB registry = true
 
 namespace Requirements
 
@@ -745,16 +745,16 @@ def order (tc : TheoryClosure registry C.tests)
   commutativeTheory := C.commutativeTheory
   closure := oc
 
-/-- **Fresh names' requirements**, with the carrier's construction laws. -/
-def fresh (laws : registry.theory.ConstructionLaws) :
+/-- **Fresh names' requirements**, with their evidence `laws`. -/
+def fresh (laws : FreshNames.Construction registry) :
     DeductionOrder.FreshRequirements registry C.tests where
-  construction := .ofCheck C.construction laws
+  construction := laws
   canonical _ _ _ h := normalApp_of_normal h
 
 /-- **The built-in criteria**, with the closures `tc`, `oc` and the laws. -/
 def criteriaWith (tc : TheoryClosure registry C.tests)
     (oc : DeductionOrder.OrderClosure registry C.tests heads)
-    (laws : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
+    (laws : FreshNames.Construction registry) : RedundancyCriteria registry :=
   Builtin.criteria registry heads (C.order heads tc oc) (C.fresh laws)
 
 /-- **The traces the criteria keep**: normal construction, normal deduction,
@@ -770,7 +770,7 @@ def NonRedundant (dt : GDetailedTrace Sig) : Prop :=
 /-- **The criteria keep the same traces however the gaps are closed.** -/
 theorem criteriaWith_nonRedundant (tc : TheoryClosure registry C.tests)
     (oc : DeductionOrder.OrderClosure registry C.tests heads) (hoc : oc.forbidden = constFalse)
-    (laws : registry.theory.ConstructionLaws) (dt : GDetailedTrace Sig) :
+    (laws : FreshNames.Construction registry) (dt : GDetailedTrace Sig) :
     (C.criteriaWith heads tc oc laws).NonRedundant dt ↔ C.NonRedundant heads dt := by
   refine Builtin.nonRedundant_iff.trans ?_
   unfold NonRedundant
@@ -789,24 +789,24 @@ variable {heads}
 
 /-- **The criteria**, from the gaps. -/
 def criteria (h₁ : ClosureGap registry C.tests)
-    (h₂ : OrderGap registry C.tests heads) (h₃ : registry.theory.ConstructionLaws) :
+    (h₂ : OrderGap registry C.tests heads) (h₃ : FreshNames.Construction registry) :
     RedundancyCriteria registry :=
   C.criteriaWith heads (theoryClosure h₁) (orderClosure h₂) h₃
 
 /-- **The criteria are a sound optimization, modulo the gaps**: a bridgeable formula holds on
 every trace exactly when it holds on the traces the criteria keep. -/
 theorem holds_iff (h₁ : ClosureGap registry C.tests) (h₂ : OrderGap registry C.tests heads)
-    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    (h₃ : FreshNames.Construction registry) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry (C.criteria h₁ h₂ h₃) :=
   RedundancyCriteria.holds_iff _ hb
 
 /-- **A proof over the traces the criteria keep, with any closures, proves the formula over
 every trace, modulo the gaps.** -/
 theorem holds_of_holdsNonRedundant (h₁ : ClosureGap registry C.tests)
-    (h₂ : OrderGap registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    (h₂ : OrderGap registry C.tests heads) (h₃ : FreshNames.Construction registry)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) (tc : TheoryClosure registry C.tests)
     (oc : DeductionOrder.OrderClosure registry C.tests heads) (hoc : oc.forbidden = constFalse)
-    (laws : registry.theory.ConstructionLaws)
+    (laws : FreshNames.Construction registry)
     (h : φ.HoldsNonRedundant registry (C.criteriaWith heads tc oc laws)) :
     φ.Holds registry := by
   refine (C.holds_iff h₁ h₂ h₃ hb).mpr fun dt hv hn => h dt hv ?_
@@ -815,7 +815,7 @@ theorem holds_of_holdsNonRedundant (h₁ : ClosureGap registry C.tests)
 
 /-- **The criteria are a sound optimization, modulo `ClosureGap`'s core and `OrderGap`.** -/
 theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap registry C.tests heads)
-    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    (h₃ : FreshNames.Construction registry) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.criteria (closureGap_of_core C.normal rfl h₁) h₂ h₃) :=
   C.holds_iff _ h₂ h₃ hb
@@ -823,7 +823,7 @@ theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap re
 /-- **The criteria are a sound optimization, modulo the cores of the two gaps**, `ClosureGap`'s without
 its swapped case. -/
 theorem holds_iff_cores_swap (h₁ : ClosureCoreSwap registry C.tests)
-    (h₂ : OrderCore registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    (h₂ : OrderCore registry C.tests heads) (h₃ : FreshNames.Construction registry)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl (closureCore_of_swap C.normal rfl h₁))
@@ -834,7 +834,7 @@ theorem holds_iff_cores_swap (h₁ : ClosureCoreSwap registry C.tests)
 
 /-- **The criteria are a sound optimization, modulo the cores of the two gaps.** -/
 theorem holds_iff_cores (h₁ : ClosureCore registry C.tests) (h₂ : OrderCore registry C.tests heads)
-    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    (h₃ : FreshNames.Construction registry) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl h₁)
         (orderGap_of_core C.normal rfl

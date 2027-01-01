@@ -70,10 +70,10 @@ rule Send: [ !S(x) ] --> [ Out(x) ]
 end
 
 -- A rule that binds the variable of what it stores in no premise.  Fresh names, among the
--- built-in criteria, are unsound for it, so the frontend reports an error and declares the model
--- without criteria.
+-- built-in criteria, are unsound for it, so the frontend declares the model with the criteria up to
+-- the commutative criterion.
 /--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Init`.
+info: tamarin_theory: `registry` gets the redundancy criteria up to the commutative criterion, as it fails fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Init`.
 -/
 #guard_msgs (substring := true) in
 tamarin_theory Unbound
@@ -269,13 +269,8 @@ open Unbound
 -- the rule `Init` binds `x` in no premise: the registry is not grounded, so the scope excludes it
 #guard !decide registry.Grounded
 
--- the model has no criteria, so `refute_enter` enters its lemma over every trace; the search from
--- there, with the data of no criteria, has no leaf stuck at the `KD` of a message variable
+-- the search from `refute_enter` has no leaf stuck at the `KD` of a message variable
 /--
-info: refute_enter: entered over every trace, since the bridge to non-redundant traces does not
-apply (the model has no redundancy criteria): the step tactics work with the data of no redundancy
-criteria and the sources certified over every trace.
----
 error: 0
 -/
 #guard_msgs in

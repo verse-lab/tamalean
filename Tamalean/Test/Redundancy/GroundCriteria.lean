@@ -198,11 +198,11 @@ end Send
 /-! ## Why the check of the rules is needed -/
 
 -- A model with `signing`, whose rule takes `m` from below `verify` alone.  Fresh names, among the
--- built-in criteria, are unsound for it (below), so the frontend reports an error and declares its
--- registry, with every equation, without criteria; the registry without the ground equation keeps
--- them.
+-- built-in criteria, are unsound for it (below), so the frontend declares its registry, with every
+-- equation, with the criteria up to the commutative criterion; the registry without the ground
+-- equation keeps all of them.
 /--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Check`.
+info: tamarin_theory: `registry` gets the redundancy criteria up to the commutative criterion, as it fails fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Check`.
 -/
 #guard_msgs (substring := true) in
 tamarin_theory GroundPremise

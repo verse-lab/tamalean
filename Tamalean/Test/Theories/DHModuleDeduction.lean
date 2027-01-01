@@ -36,11 +36,14 @@ def head : TransparentHead registry :=
 /-- **The case study passes the checks** of the criteria over the module. -/
 def requirements : DeductionRequirements registry theorySymbols :=
   ⟨registryNormalConstruction, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩
+    by decide +kernel⟩
 
 /-- **The case study's carrier has the construction laws**. -/
 theorem constructionLaws : registry.theory.ConstructionLaws :=
   constructionLaws_withDestructors theorySymbols (by decide) equationRules _ (by decide)
+
+/-- Fresh names' evidence: their check of the rules, and the construction laws. -/
+def construction : FreshNames.Construction registry := .ofCheck (by decide +kernel) constructionLaws
 
 /-- Modulo the gaps, a bridgeable lemma of the case study holds on every trace exactly when it
 holds on the traces the criteria keep. -/
@@ -48,8 +51,8 @@ example (h₁ : ClosureGap registry requirements.tests)
     (h₂ : OrderGap registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔
-      φ.HoldsNonRedundant registry (requirements.criteria h₁ h₂ constructionLaws) :=
-  requirements.holds_iff h₁ h₂ constructionLaws hb
+      φ.HoldsNonRedundant registry (requirements.criteria h₁ h₂ construction) :=
+  requirements.holds_iff h₁ h₂ construction hb
 
 /-- The same, with `ClosureGap` narrowed to its core. -/
 example (h₁ : ClosureCore registry requirements.tests)
@@ -57,20 +60,20 @@ example (h₁ : ClosureCore registry requirements.tests)
     (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (requirements.criteria (closureGap_of_core requirements.normal rfl h₁) h₂
-        constructionLaws) :=
-  requirements.holds_iff_core h₁ h₂ constructionLaws hb
+        construction) :=
+  requirements.holds_iff_core h₁ h₂ construction hb
 
 /-- The same, with both gaps narrowed to their cores. -/
 example (h₁ : ClosureCore registry requirements.tests)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores h₁ h₂ constructionLaws hb
+  requirements.holds_iff_cores h₁ h₂ construction hb
 
 /-- The same, with `ClosureGap`'s core without its swapped case. -/
 example (h₁ : ClosureCoreSwap registry requirements.tests)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_swap h₁ h₂ constructionLaws hb
+  requirements.holds_iff_cores_swap h₁ h₂ construction hb
 
 /--
 info: 'Tamalean.Metatheory.Theories.NormalForm.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -89,7 +92,7 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_cores_at moduleCarrier.group (by decide +kernel) (notFollows_group _) [head] h₁ h₂
-    constructionLaws hb
+    construction hb
 
 /--
 info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_at' depends on axioms: [propext,
@@ -105,7 +108,7 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_cores_add moduleCarrier.group (by decide +kernel) (notFollows_group _) [head] h₁ h₂
-    constructionLaws hb
+    construction hb
 
 /--
 info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_others' depends on axioms: [propext,
@@ -135,7 +138,7 @@ example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbol
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_mult ringCarrier.ring (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel) (notFollows_ring _)
-    [head] hadd h₁ h₂ constructionLaws hb
+    [head] hadd h₁ h₂ construction hb
 
 /-- The core at `add`. -/
 example : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
@@ -180,7 +183,7 @@ trace iff it holds over the traces the criteria keep. -/
 example {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_module fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] modSyms constructionLaws hb
+    (by decide +kernel) [head] modSyms construction hb
 
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_module' depends on axioms: [propext,

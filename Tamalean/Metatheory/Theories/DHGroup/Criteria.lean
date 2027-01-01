@@ -28,16 +28,18 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The group's check at a model**: the commutative criterion's, the multiplication restriction
 on every rule (`multRestrictedB`), that the theory's symbols are the group's five (`symbolsOkB`),
-that every rule that reads `KD` is one normal deduction's elimination covers (`readerOkB`), that
-the carrier's commutative symbols are the group's, fresh names' check of the rules
-(`FreshNames.constructOkB`), and those of the carrier's construction laws (`groupSymbolsB`,
-`DestructorRules.rhsConstructorB`). -/
+that every rule that reads `KD` is one normal deduction's elimination covers (`readerOkB`), and
+that the carrier's commutative symbols are the group's. -/
 def okB (M : OverTheory Spec.Theories.DHGroup.theory registry S) : Bool :=
   CommutativeDeconstruction.okB registry && multRestrictedB S registry &&
     symbolsOkB S M.normal.inT &&
     registry.rules.all (NormalDeduction.readerOkB registry M.normal.inT) &&
-    registry.theory.commutative.all M.normal.inT && FreshNames.constructOkB registry &&
-    groupSymbolsB S && M.layer.rhsConstructorB
+    registry.theory.commutative.all M.normal.inT
+
+/-- **Fresh names' check at a model**: that of the rules (`FreshNames.constructOkB`), and those of
+the carrier's construction laws (`groupSymbolsB`, `DestructorRules.rhsConstructorB`). -/
+def fullB (M : OverTheory Spec.Theories.DHGroup.theory registry S) : Bool :=
+  FreshNames.constructOkB registry && groupSymbolsB S && M.layer.rhsConstructorB
 
 /-- The checks the model fails, in words, in the order the criteria's requirements read them. -/
 def failures (M : OverTheory Spec.Theories.DHGroup.theory registry S) : List String :=
@@ -56,9 +58,7 @@ def failures (M : OverTheory Spec.Theories.DHGroup.theory registry S) : List Str
   (if readers.isEmpty then [] else [s!"normal deduction's requirements: these of its rules read \
     `KD` in a way the criterion's elimination does not cover: {quoteNames readers}"]) ++
   (if registry.theory.commutative.all M.normal.inT then [] else ["deconstruction before \
-    construction's requirements: the carrier's commutative symbols are not the group's"]) ++
-  (if FreshNames.constructOkB registry && groupSymbolsB S && M.layer.rhsConstructorB then []
-    else [freshFailure registry])
+    construction's requirements: the carrier's commutative symbols are not the group's"])
 
 /-- **The check of the destructions** for the DH table of heads (`chainReadersB`). -/
 def strongerB (M : OverTheory Spec.Theories.DHGroup.theory registry S) : Bool :=
@@ -70,38 +70,41 @@ variable {M : OverTheory Spec.Theories.DHGroup.theory registry S} (h : okB M = t
 def requirements : DeductionRequirements registry S where
   normal := M.normal
   factors := ⟨M.carrier ▸ FactorCarrier.withDestructors S M.layer _ M.disjoint,
-    by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.1.2⟩
-  symbols := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.2
-  readers := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.2
+    by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.2⟩
+  symbols := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2
+  readers := by simp only [okB, Bool.and_eq_true] at h; exact h.1.2
 
 /-- Deconstruction before construction's requirements, from the check. -/
 def order (heads : List (TransparentHead registry)) : DeductionOrder.Requirements registry heads :=
-  (requirements h).order ⟨by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.1.1⟩
-    (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.2) heads
+  (requirements h).order ⟨by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1⟩
+    (by simp only [okB, Bool.and_eq_true] at h; exact h.2) heads
 
-/-- Fresh names' requirements, from the check and the carrier's construction laws. -/
+variable (hf : fullB M = true)
+
+/-- Fresh names' requirements, from their check and the carrier's construction laws. -/
 def fresh : DeductionOrder.FreshRequirements registry (requirements h).tests :=
   (requirements h).freshOrder (.ofCheck
-    (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2)
+    (by simp only [fullB, Bool.and_eq_true] at hf; exact hf.1.1)
     (by
-      simp only [okB, Bool.and_eq_true] at h
-      exact M.carrier ▸ constructionLaws_withDestructors S h.1.2 M.layer M.disjoint h.2))
+      simp only [fullB, Bool.and_eq_true] at hf
+      exact M.carrier ▸ constructionLaws_withDestructors S hf.1.2 M.layer M.disjoint hf.2))
 
 /-- The requirements with the DH table of heads, where the model passes the check of the
 destructions too. -/
 def chained (hc : strongerB M = true) (heads : List (TransparentHead registry)) :
     Enabled registry heads :=
   ⟨(order h heads).withChains ((requirements h).chainHeads hc
-    (M.carrier ▸ headsLaw_withDestructors S M.layer _ M.disjoint)), fresh h⟩
+    (M.carrier ▸ headsLaw_withDestructors S M.layer _ M.disjoint)), fresh h hf⟩
 
 /-- **The criteria Diffie–Hellman enables**, at a model that passes its check; with the DH table
 of heads where the model passes the check of the destructions (`chainReadersB`). -/
 instance criteria : TheoryCriteria Spec.Theories.DHGroup.theory where
   okB := okB
-  enabled _ h _ heads := ⟨order h heads, fresh h⟩
+  fullB := fullB
+  enabled _ h hf heads := ⟨order h heads, fresh h hf⟩
   upTo _ h := ⟨(order h []).deduction, (order h []).commutative⟩
   strongerB := strongerB
-  stronger _ h _ hc heads := chained h hc heads
+  stronger _ h hf hc heads := chained h hf hc heads
   failures := failures
 
 end Tamalean.Metatheory.Theories.DHGroup

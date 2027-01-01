@@ -9,8 +9,8 @@ public import Tamalean.Metatheory.Theories.TheoryCriteria
 # The criteria xor enables
 
 At a model over `xor` that passes xor's check (`Xor.okB`): normal deduction with deconstruction
-before construction, and fresh names.  The carrier's laws are xor's with the model's equations on
-it, read off the model's carrier.
+before construction, and, where it passes fresh names' check too (`Xor.fullB`), fresh names.  The
+carrier's laws are xor's with the model's equations on it, read off the model's carrier.
 -/
 
 @[expose] public section
@@ -25,14 +25,16 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Xor's check at a model**: the commutative criterion's, that the theory's symbols are `⊕` and
 `zero` (`symbolsOkB`), that every rule that reads `KD` is one normal deduction's elimination covers
-(`readerOkB`), that the carrier's commutative symbols are xor's, fresh names' check of the rules
-(`FreshNames.constructOkB`), and those of the carrier's construction laws (`xorSymbolsB`,
-`DestructorRules.rhsConstructorB`). -/
+(`readerOkB`), and that the carrier's commutative symbols are xor's. -/
 def okB (M : OverTheory Spec.Theories.Xor.theory registry S) : Bool :=
   CommutativeDeconstruction.okB registry && symbolsOkB S.xor S.zero M.normal.inT &&
     registry.rules.all (NormalDeduction.readerOkB registry M.normal.inT) &&
-    registry.theory.commutative.all M.normal.inT && FreshNames.constructOkB registry &&
-    xorSymbolsB S.xor S.zero && M.layer.rhsConstructorB
+    registry.theory.commutative.all M.normal.inT
+
+/-- **Fresh names' check at a model**: that of the rules (`FreshNames.constructOkB`), and those of
+the carrier's construction laws (`xorSymbolsB`, `DestructorRules.rhsConstructorB`). -/
+def fullB (M : OverTheory Spec.Theories.Xor.theory registry S) : Bool :=
+  FreshNames.constructOkB registry && xorSymbolsB S.xor S.zero && M.layer.rhsConstructorB
 
 /-- The checks the model fails, in words, in the order the criteria's requirements read them. -/
 def failures (M : OverTheory Spec.Theories.Xor.theory registry S) : List String :=
@@ -46,9 +48,7 @@ def failures (M : OverTheory Spec.Theories.Xor.theory registry S) : List String 
   (if readers.isEmpty then [] else [s!"normal deduction's requirements: these of its rules read \
     `KD` in a way the criterion's elimination does not cover: {quoteNames readers}"]) ++
   (if registry.theory.commutative.all M.normal.inT then [] else ["deconstruction before \
-    construction's requirements: the carrier's commutative symbols are not xor's"]) ++
-  (if FreshNames.constructOkB registry && xorSymbolsB S.xor S.zero && M.layer.rhsConstructorB
-    then [] else [freshFailure registry])
+    construction's requirements: the carrier's commutative symbols are not xor's"])
 
 variable {M : OverTheory Spec.Theories.Xor.theory registry S} (h : okB M = true)
 
@@ -56,25 +56,26 @@ variable {M : OverTheory Spec.Theories.Xor.theory registry S} (h : okB M = true)
 def requirements : DeductionRequirements registry S.xor S.zero where
   normal := M.normal
   carrier := M.carrier ▸ deductionCarrier_withDestructors S.xor S.zero M.layer _ M.disjoint
-  symbols := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.2
-  readers := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.2
+  symbols := by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2
+  readers := by simp only [okB, Bool.and_eq_true] at h; exact h.1.2
 
 /-- **The criteria xor enables**, at a model that passes its check. -/
 instance criteria : TheoryCriteria Spec.Theories.Xor.theory where
   okB := okB
-  enabled M h _ heads :=
+  fullB := fullB
+  enabled M h hf heads :=
     ⟨(requirements h).order heads
-        ⟨(by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.1)⟩
-        (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.2),
+        ⟨(by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1)⟩
+        (by simp only [okB, Bool.and_eq_true] at h; exact h.2),
       (requirements h).freshOrder (.ofCheck
-      (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.2)
+      (by simp only [fullB, Bool.and_eq_true] at hf; exact hf.1.1)
       (by
-        simp only [okB, Bool.and_eq_true] at h
-        exact M.carrier ▸ constructionLaws_withDestructors h.1.2 M.layer _ M.disjoint h.2))⟩
+        simp only [fullB, Bool.and_eq_true] at hf
+        exact M.carrier ▸ constructionLaws_withDestructors hf.1.2 M.layer _ M.disjoint hf.2))⟩
   upTo M h :=
     let o := (requirements h).order (heads := [])
-      ⟨(by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.1.1.1)⟩
-      (by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1.2)
+      ⟨(by simp only [okB, Bool.and_eq_true] at h; exact h.1.1.1)⟩
+      (by simp only [okB, Bool.and_eq_true] at h; exact h.2)
     ⟨o.deduction, o.commutative⟩
   failures := failures
 

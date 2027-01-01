@@ -88,7 +88,7 @@ abbrev transparent := transparentTerm registry [registryPairingHead]
 /-- **The requirements**, as the theory gives them: fresh names' check of the rules without
 the part on the rules that read `KD`, which the kernel decides, the carrier's construction laws,
 and the group's law that its normal forms are normal applications. -/
-example : registryDeductionFresh = fresh registryTheoryCriteriaOk :=
+example : registryDeductionFresh = fresh registryTheoryCriteriaOk registryTheoryCriteriaFull :=
   rfl
 
 example : FreshNames.constructOkB registry = true := by decide +kernel
@@ -257,14 +257,14 @@ end Publish
 
 /-! ## A rule that takes a variable from below `exp` alone -/
 
-/-! **It gets no criteria**: its rule fails fresh names' check, since `x` is at no premise
-position below argument-wise symbols, and an instance of it, at `x := 'h'^fst('c')` and
-`e := inv(fst('c'))`, receives `'h'` and sends a term with a stuck destructor.  Fresh names are
-part of the one set of built-in criteria, so the frontend reports an error and declares the model
-without criteria. -/
+/-! **It gets the criteria up to the commutative criterion**: its rule fails fresh names' check,
+since `x` is at no premise position below argument-wise symbols, and an instance of it, at
+`x := 'h'^fst('c')` and `e := inv(fst('c'))`, receives `'h'` and sends a term with a stuck
+destructor.  The criteria before deconstruction before construction do not read the check, so the
+frontend declares the model with them, and says so in an info. -/
 
 /--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Strip`.
+info: tamarin_theory: `registry` gets the redundancy criteria up to the commutative criterion, as it fails fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Strip`.
 -/
 #guard_msgs (substring := true) in
 tamarin_theory DhBase
@@ -301,7 +301,7 @@ both occurrences by one variable and accepts the rule too. -/
 example : registry.theory.argwiseAt Fun.exp = false := by decide +kernel
 example : FreshNames.constructOkB registry = true := by decide +kernel
 
-example : registryDeductionFresh = fresh registryTheoryCriteriaOk :=
+example : registryDeductionFresh = fresh registryTheoryCriteriaOk registryTheoryCriteriaFull :=
   rfl
 
 example : ReductionEvidence.kdBeforeKu

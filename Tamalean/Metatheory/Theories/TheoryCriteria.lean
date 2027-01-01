@@ -69,9 +69,9 @@ structure Enabled.Union (registry : GRuleRegistry Sig) [RegistryCarrier registry
 
 /-- **The criteria a theory enables**, with a proof for each: at a model over the theory `T` that
 passes its check (`okB`), the requirements of all of the built-in criteria where it passes `fullB`
-too (`enabled`), else those up to the commutative criterion (`upTo`); where the model passes a
-second check too (`strongerB`), stronger ones (`stronger`).  `failures` names, for the message,
-the checks a model fails. -/
+too (`enabled`), else those up to the commutative criterion (`upTo`), which do not read fresh
+names' check, so `fullB` has it; where the model passes a second check too (`strongerB`), stronger
+ones (`stronger`).  `failures` names, for the message, the checks a model fails. -/
 class TheoryCriteria (T : Theory) {Symbols : outParam (GTermSignature → Type)}
     [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols] where
   /-- what the criteria ask of the model, decided by the kernel there -/
