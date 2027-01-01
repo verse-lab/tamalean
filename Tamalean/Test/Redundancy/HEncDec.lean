@@ -21,7 +21,7 @@ The model gets the built-in criteria from them, each slice with its order closur
 checks that decryption is admitted on a ciphertext and on a sum of two ciphertexts under one key,
 which normalizes to one, and on the ciphertexts' unit, and not on a fresh name; that the
 merged group keeps its restriction next to decryption; and that the criteria close decryption of a
-public key, whose head the carrier keeps.
+public key, whose head the carrier keeps, and decryption of a decryption of a ciphertext.
 -/
 
 @[expose] public section
@@ -229,6 +229,17 @@ open. -/
 example : "kdTrivial" ∈
       closedBy (deconstructionAt Fun.hdec 0 [.func Fun.hpk [.fresh 0], .metaVar ⟨1⟩]) ∧
     "kdTrivial" ∉ closedBy (deconstructionAt Fun.hdec 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) := by
+  decide +kernel
+
+/-- **Decryption of a decryption concludes its own application**: `hdec(henc(~v, hpk(~s)), ?2)`
+normalizes to `~v` or stays as it is, never to a ciphertext or the unit, since `hdec`'s rule gives
+back the plaintext nested in its ciphertext pattern, here a fresh name.  Not where the plaintext is
+open, which may be a ciphertext. -/
+example :
+    let c (m : protocolSig.GTermPattern) : protocolSig.GTermPattern :=
+      .func Fun.hdec [.func Fun.henc [m, .func Fun.hpk [.fresh 1]], .metaVar ⟨2⟩]
+    "kdTrivial" ∈ closedBy (deconstructionAt Fun.hdec 0 [c (.fresh 0), .metaVar ⟨3⟩]) ∧
+      "kdTrivial" ∉ closedBy (deconstructionAt Fun.hdec 0 [c (.metaVar ⟨0⟩), .metaVar ⟨3⟩]) := by
   decide +kernel
 
 end HEncDecTable

@@ -125,17 +125,56 @@ def caseExcluded (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.GT
     | some h, some k => !decide (k = some h)
     | _, _ => false
 
+/-- **The carrier keeps `f(args)` at its root**: `f` keeps its arguments (`GTheory.splitsArgs`), or
+every case of `f`'s table that does not keep the application is excluded by the shapes of the
+arguments (`caseExcluded`).  Then the normal form of an instance is `f` over the arguments' normal
+forms: `henc(~v, hpk(~s))`, whose one rewriting case needs `pzero` for `~v`. -/
+def rootKept (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  T.splitsArgs f args.length ||
+    match variantsOf T f args.length with
+    | some V => V.cases.all fun c => c.keepsApplication f || caseExcluded T atoms args c
+    | none => false
+
+/-- How deep `boundArg` looks into a case's argument pattern: deeper than a table's patterns go. -/
+def boundDepth : Nat := 8
+
+/-- **The argument a case's metavariable `x` stands for**, nested in the case's argument pattern
+`p` at the argument `a`: at `x` itself, `a`; below an application of one symbol on both sides,
+whose case pattern is normal (a normal-form condition of the case, or a symbol that keeps its
+arguments) and whose argument is kept at its root (`rootKept`), what the matching arguments say.
+For `hdec(henc(?0, hpk(?1)), ?1)` at `hdec(henc(~v, hpk(~s)), ?2)`, `?0` stands for `~v`. -/
+def boundArg (T : GTheory Sig) (atoms : List TermMetaId) (c : Variant Sig.toGTermSignature)
+    (x : TermMetaId) : Nat → Sig.GTermPattern → Sig.GTermPattern → Option Sig.GTermPattern
+  | _, .metaVar y, a => if y = x then some a else none
+  | n + 1, .func h ps, .func h' as =>
+      if decide (h = h') && ps.length == as.length &&
+          (c.normal.contains (.func h ps) || T.splitsArgs h ps.length) && rootKept T atoms h as
+      then (ps.zip as).findSome? fun pa => boundArg T atoms c x n pa.1 pa.2
+      else none
+  | _, _, _ => none
+
 /-- **The result of a case may have the root `g`**, at the arguments `args`: where the result is
-one of the case's argument patterns, by the shape of that argument (`shapeHead?`), and by the head
-the result surely has (`variantArgHead`); where neither says, it may.  The result `?0` of the
-case of `exp(?0, one)` is the base: `'g'^x` normalizes to `'g'` there, an atom. -/
+one of the case's argument patterns, or a metavariable nested in one (`boundArg`), by the shape of
+the argument it stands for (`shapeHead?`), and by the head the result surely has
+(`variantArgHead`); where neither says, it may.  The result `?0` of the case of `exp(?0, one)` is
+the base: `'g'^x` normalizes to `'g'` there, an atom; that of `hdec(henc(?0, hpk(?1)), ?1)` at
+`hdec(henc(~v, hpk(~s)), ?2)` is `~v`, a fresh name. -/
 def caseMayHead (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym)
     (args : List Sig.GTermPattern) (c : Variant Sig.toGTermSignature) : Bool :=
   (match (c.args.zip args).find? (fun pa => decide (pa.1 = c.result)) with
     | some pa => match shapeHead? T atoms pa.2 with
         | some k => decide (k = some g)
         | none => true
-    | none => true) &&
+    | none => match c.result with
+      | .metaVar x =>
+          match (c.args.zip args).findSome?
+              (fun pa => boundArg T atoms c x boundDepth pa.1 pa.2) with
+          | some a => match shapeHead? T atoms a with
+              | some k => decide (k = some g)
+              | none => true
+          | none => true
+      | _ => true) &&
   (match variantArgHead T c c.result with
     | some h => decide (h = g)
     | none => true)
