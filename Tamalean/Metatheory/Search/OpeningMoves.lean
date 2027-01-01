@@ -57,11 +57,11 @@ namespace OpeningMoves
 
 open Tamalean.Metatheory.Refutation.Search.FormulaMoves (mem_of_mem_dedupFirstAux)
 
-/-- No equation is solved in a group over a carrier without one. -/
+/-- No equation is solved in a group, or cancelled in a ring, over a carrier without either. -/
 theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (h : registry.theory.groups = []) {ctx : Ctx Sig} {next : Supply} :
-    groupSolveMove? registry ctx next = none := by
-  simp [groupSolveMove?, groupEquationMoves, h]
+    (h : registry.theory.groups = []) (hr : registry.theory.rings = []) {ctx : Ctx Sig}
+    {next : Supply} : groupSolveMove? registry ctx next = none := by
+  simp [groupSolveMove?, groupEquationMoves, ringCancelMoves, h, hr]
 
 /-- No linear move and no naming over a carrier without a group. -/
 theorem nameTermMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]

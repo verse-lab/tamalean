@@ -442,7 +442,21 @@ theorem substituteSlotMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarri
   rw [h1]
   exact prunedCasesR_of_prunedCases (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) h2
 
-/-- **The solution of an equation in a group is checked**, with its pruned case. -/
+/-- **The move of `replacingMove?`** is its reduction, with the one case it was given, pruned. -/
+theorem replacingMove?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {r : Reduction Sig} {cs : Option (List (Supply × Ctx Sig))}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : replacingMove? registry ctx r cs = some m) :
+    m.1 = r ∧ cs.map (·.filter (!prunedCase registry ·.2)) = some m.2 := by
+  unfold replacingMove? at h
+  split at h
+  · split at h
+    · cases h
+    · cases h
+      exact ⟨rfl, by rw [Option.map_some, filter_singleton_pruned]⟩
+  · cases h
+
+/-- **The solution of an equation in a group, or the cancellation, is checked**, with its pruned
+case. -/
 theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -451,16 +465,16 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier r
   unfold groupSolveMove? at h
   obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
   split at hr
-  · split at hr
-    · cases hr
-    · split at hr
-      · rename_i c hc
-        split at hr
-        · cases hr
-        · cases hr
-          simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom,
-            hc, Option.map_some, filter_singleton_pruned]
-      · cases hr
+  · cases hr
+  split at hr
+  · obtain ⟨h1, h2⟩ := replacingMove?_spec hr
+    rw [h1]
+    simpa only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom]
+      using h2
+  · obtain ⟨h1, h2⟩ := replacingMove?_spec hr
+    rw [h1]
+    simpa only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom]
+      using h2
   · cases hr
 
 /-- **The linear moves and the naming are checked**, each with its pruned case. -/
@@ -918,7 +932,7 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
       simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
       rw [GTermPattern.passes_inf, ShapeTest.inf_app, hP.1, hQ.1, hP.2, hQ.2]
       exact ⟨rfl, rfl⟩
-  | root l r a b g =>
+  | root _ _ a b _ | cancel _ _ _ a b =>
       simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
       rw [GTermPattern.passes_inf, GTermPattern.passes_inf, hP.1, hQ.1, hP.2, hQ.2]
       exact ⟨rfl, rfl⟩

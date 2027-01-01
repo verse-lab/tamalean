@@ -8,6 +8,7 @@ import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 import Tamalean.Metatheory.Theory.GroupsSound
 import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 
 /-!
 # The naming of a sorted group term, and linear moves in a group: the proofs
@@ -24,6 +25,10 @@ form that extends the valuation, as `solveFor`'s (`solveFor_extends`).
   unit, so `a · b⁻¹` is, by torsion-freeness, and `a = b`.  Back, `a = b` makes `a · b⁻¹` the
   unit and every power of it (`SymbolGroup.Law.pow_unit`), so `l = r`: the case says what the
   context says (`checkRootReduction_iff`).
+* **The cancellation** (`cancel_extends`): the equation makes `c·a` and `c·b` equal, and `c` is
+  not the zero where the context holds (`neverZero_sound`), so `a = b` by the ring's
+  cancellation; back, `a = b` makes `c·a` and `c·b` equal by congruence
+  (`checkCancelReduction_iff`).
 
 The code they are about is in `GroupMoves.lean`.
 -/
@@ -190,6 +195,110 @@ theorem root_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   obtain ⟨c', hcases, hiff⟩ := checkRootReduction_iff (π := π) (dt := dt) registry hred tv iv
   have hc' := (checkRootReduction_cases hred).1.symm.trans hcases
+  rw [List.cons.injEq] at hc'
+  obtain ⟨rfl, -⟩ := hc'
+  have hall := hiff.mpr henv
+  exact ⟨_, hcases ▸ List.mem_singleton_self _,
+    .of_agree (new := [Constraint.eqTerm a b])
+      (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1)
+      ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, fun y hy => by
+        rcases List.mem_cons.mp hy with rfl | hy
+        · exact (Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self)
+        · exact hall y (List.mem_cons_of_mem _ hy)⟩⟩
+
+/-- **A factor the check finds never zero is not the zero**, under a valuation that realizes the
+context: a name is its own normal form, a sorted metavariable's value normalizes to a name
+(`atomMetas_sound`), and an application whose head the carrier keeps normalizes to one of that
+head (`headKept_sound`). -/
+theorem neverZero_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    {R : SymbolRing Sig.toGTermSignature} {c : Sig.GTermPattern}
+    (h : neverZero registry.theory ctx R c = true)
+    (henv : ∀ d ∈ ctx, d.holds registry dt tv iv π) :
+    registry.theory.normTerm (c.eval tv) ≠ .func R.zero [] := by
+  cases c with
+  | fresh n => simp [registry.theory.atomsFixed.1]
+  | const s => simp [registry.theory.atomsFixed.2]
+  | metaVar m =>
+      exact (atomMetas_sound registry henv m (by simpa [neverZero] using h)).not_func
+  | func f args =>
+      simp only [neverZero, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+      obtain ⟨bs, hbs⟩ := headKept_sound _ tv h.1
+      rw [hbs]
+      intro he
+      cases he
+      exact h.2 rfl
+
+/-- **What the cancellation checks**: an equation the context has, and a ring the carrier has
+cancellation for, in which `c` is never zero and `l` and `c·a`, and `r` and `c·b`, have one
+normal form under every valuation. -/
+theorem checkCancelReduction_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig} {l r c a b : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hred : checkCancelReduction registry next ctx l r c a b = some cases) :
+    cases = [next.case registry.theory [Constraint.eqTerm a b]
+        (ctx.filter (fun d => !isEquationOf l r d))] ∧
+      (∃ d ∈ ctx, isEquationOf l r d = true) ∧
+      ∃ R ∈ registry.theory.rings, neverZero registry.theory ctx R c = true ∧
+        ∀ tv : Sig.TermValuation,
+          registry.theory.normTerm (l.eval tv) =
+            registry.theory.normTerm (.func R.mul [c.eval tv, a.eval tv]) ∧
+          registry.theory.normTerm (r.eval tv) =
+            registry.theory.normTerm (.func R.mul [c.eval tv, b.eval tv]) := by
+  simp only [checkCancelReduction] at hred
+  split_ifs at hred with h
+  simp only [Option.some.injEq] at hred
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨heq, hR⟩ := h
+  refine ⟨hred.symm, List.any_eq_true.mp heq, ?_⟩
+  obtain ⟨R, hR, hc⟩ := List.any_eq_true.mp hR
+  simp only [Bool.and_eq_true] at hc
+  exact ⟨R, hR, hc.1.1, fun tv =>
+    ⟨openEq_sound registry.theory hc.1.2 tv, openEq_sound registry.theory hc.2 tv⟩⟩
+
+/-- **The case of `cancel l r c a b` says what the context says**: a valuation realizes it
+exactly when it realizes the context, with the same provider assignment. -/
+theorem checkCancelReduction_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {next : Supply} {ctx : Ctx Sig} {l r c a b : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hred : checkCancelReduction registry next ctx l r c a b = some cases)
+    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    ∃ c', cases = [c'] ∧
+      ((∀ d ∈ c'.2, d.holds registry dt tv iv π) ↔ ∀ d ∈ ctx, d.holds registry dt tv iv π) := by
+  obtain ⟨rfl, ⟨d₀, hd₀, he₀⟩, R, hR, hnz, hcmp⟩ := checkCancelReduction_cases hred
+  have hlaw := registry.theory.rings_sound R hR
+  set T := registry.theory
+  -- the equation back from `a = b`, by congruence
+  have hback : T.normTerm (a.eval tv) = T.normTerm (b.eval tv) →
+      T.normTerm (l.eval tv) = T.normTerm (r.eval tv) := fun h =>
+    (hcmp tv).1.trans ((T.normFunc_congr _ _ _ (by simp [h])).trans (hcmp tv).2.symm)
+  refine ⟨_, rfl, fun hall d hd => ?_, fun hall d hd => ?_⟩
+  · have hab := (eqTerm_holds_iff registry dt tv iv _ _).mp
+      ((Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self))
+    by_cases he : isEquationOf l r d = true
+    · exact (isEquationOf_holds registry dt iv he).mpr (hback hab)
+    · exact hall d (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hd, by simpa using he⟩))
+  · rcases List.mem_cons.mp hd with rfl | hd
+    · have hlr := (isEquationOf_holds registry dt iv he₀).mp (hall d₀ hd₀)
+      exact (Constraint.holds_toNormal registry dt tv iv _).mpr
+        ((eqTerm_holds_iff registry dt tv iv _ _).mpr
+          (hlaw.cancel _ _ _ (neverZero_sound registry hnz hall)
+            ((hcmp tv).1.symm.trans (hlr.trans (hcmp tv).2))))
+    · exact hall d (List.mem_filter.mp hd).1
+
+/-- **`cancel`, extending the valuation**: its one case holds under the context's valuations
+(`checkCancelReduction_iff`), and the rest of the case is constraints of the context. -/
+theorem cancel_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {l r c a b : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hred : checkCancelReduction registry next ctx l r c a b = some cases)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ d ∈ ctx, d.holds registry dt tv iv π) :
+    ∃ d ∈ cases, CaseExtends registry dt π next tv iv d := by
+  obtain ⟨c', hcases, hiff⟩ := checkCancelReduction_iff (π := π) (dt := dt) registry hred tv iv
+  have hc' := (checkCancelReduction_cases hred).1.symm.trans hcases
   rw [List.cons.injEq] at hc'
   obtain ⟨rfl, -⟩ := hc'
   have hall := hiff.mpr henv

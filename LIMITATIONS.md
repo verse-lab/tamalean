@@ -192,6 +192,7 @@ theories (`RTheory.join`) keep them: multiset union, and the `comb` of `Tamalean
 | `nameTerm` | a sort condition on a group term moves onto a new metavariable, which `solveFor` then solves | `isFresh(?x·?y)` gives `isFresh(?k)`, `?y = ?k·?x⁻¹` |
 | `changeVar` | in a torsion-free group (`GTheory.torsionFree`), a step of Euclid's algorithm on two unsorted variables' coefficients: `?x = ?k·?y^(-q)` at a new `?k`, which every value of `?x` meets at `?k = ?x·?y^q` | `?x·?x·?y·?y·?y = ~a` gives `?k·?k·?y = ~a`, which `solveFor` solves |
 | `root` | in a torsion-free group, where `l·r⁻¹` is `(?x·b⁻¹)^g`: `l = r` becomes `?x = b`, since `z^g = 1` only for `z = 1` | `?x·?x = ~a·~a` gives `?x = ~a` |
+| `cancel` | in a commutative ring the carrier records (`GTheory.rings`: a table's ring entry, as the exponents of `diffie-hellman-additive`), a factor of every monomial of both sides that is never zero (a name, a sorted metavariable, or an application whose head the carrier keeps) cancels, one factor at a time: `c·a = c·b` becomes `a = b` (`SymbolRing.CancelLaw`: normal forms denote integer polynomials, which have no zero divisors). A factor that may be zero stays: `?z·?x = ?z·?y` holds for `?z = zero` | `~b·?y = ~a·~b` gives `?y = ~a` |
 
 Limits:
 

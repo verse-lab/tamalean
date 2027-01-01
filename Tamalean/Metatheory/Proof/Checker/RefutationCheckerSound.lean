@@ -1928,6 +1928,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryC
   | nameTerm c => exact nameTerm_extends registry hnext hred henv
   | changeVar x f s => exact changeVar_extends registry hnext hred henv
   | root l r a b g => exact root_extends registry hnext hred henv
+  | cancel l r c a b => exact cancel_extends registry hnext hred henv
   | defVariants x t => exact defVariants_extends registry hnext hred henv
   | sortVariants c => exact sortVariants_extends registry hnext hred henv
 

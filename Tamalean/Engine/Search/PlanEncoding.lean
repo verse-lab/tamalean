@@ -148,6 +148,7 @@ inductive RedD where
   | nameTerm (fresh : Bool) (t : PatD)
   | changeVar (x : Nat) (f : Nat) (s : PatD)
   | root (l r a b : PatD) (g : Nat)
+  | cancel (l r c a b : PatD)
   | defVariants (x : Nat) (t : PatD)
   | sortVariants (fresh : Bool) (t : PatD)
   | chainStep (s k t l : Nat)
@@ -324,6 +325,10 @@ def encAtom (registry : GRuleRegistry Sig)
   | .root l r a b g => do
       let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig a; let v ← encPat Sig b
       some (.root x y u v g)
+  | .cancel l r c a b => do
+      let x ← encPat Sig l; let y ← encPat Sig r; let z ← encPat Sig c
+      let u ← encPat Sig a; let v ← encPat Sig b
+      some (.cancel x y z u v)
   | .defVariants x t => (encPat Sig t).map (.defVariants x.val ·)
   | .sortVariants (.isFresh t) => (encPat Sig t).map (.sortVariants true ·)
   | .sortVariants (.isConst t) => (encPat Sig t).map (.sortVariants false ·)

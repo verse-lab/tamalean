@@ -347,6 +347,21 @@ theorem groups_left {G : SymbolGroup TSig} (h : G ∈ R₁.groups) :
   congr 1
   exact List.map_congr_left fun a _ => (hidem a).symm
 
+/-- **The union keeps the left component's rings.** -/
+theorem rings_left {S : SymbolRing TSig} (h : S ∈ R₁.rings) :
+    S.CancelLaw (norm (joinTop R₁ R₂)) ∧ S.inTheory (joinOpaque R₁ R₂) = true := by
+  obtain ⟨hlaw, hth⟩ := R₁.rings_sound S h
+  have htop := topCanon hd hc₁ hc₂
+  have hidem := norm_idempotent_of_topCanon htop
+  refine ⟨hlaw.of_layer (fun t => normal_left hd htop _ (hidem t)) fun f args hf => ?_,
+    SymbolRing.inTheory_mono (fun f hf => by simp [joinOpaque, hf]) hth⟩
+  rw [← app_eq_left hd hc₁ hc₂ (SymbolRing.inTheory_sym hth f hf) _ fun a ha => by
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    exact hidem b]
+  rw [norm_func, norm_func, List.map_map]
+  congr 1
+  exact List.map_congr_left fun a _ => (hidem a).symm
+
 /-- **The union keeps the torsion-freeness of the left component's groups.** -/
 theorem torsionFree_left {G : SymbolGroup TSig} (hG : G ∈ R₁.groups)
     (h : G.TorsionFree (norm R₁.top)) : G.TorsionFree (norm (joinTop R₁ R₂)) := by
@@ -576,6 +591,13 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
     · exact groups_left hd hc₁ hc₂ h
     · rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
       exact groups_left (disjoint_comm R₁ R₂ hd) hc₂ hc₁ h
+  rings := R₁.rings ++ R₂.rings
+  rings_sound := by
+    intro S hS
+    rcases List.mem_append.mp hS with h | h
+    · exact rings_left hd hc₁ hc₂ h
+    · rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
+      exact rings_left (disjoint_comm R₁ R₂ hd) hc₂ hc₁ h
   torsionFree G := (!R₁.isOpaque G.op && R₁.torsionFree G) || (!R₂.isOpaque G.op && R₂.torsionFree G)
   torsionFree_sound := by
     intro G hG htf

@@ -137,6 +137,12 @@ structure RTheory (TSig : GTermSignature) where
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree (norm top) := by
     intro _ _ h
     simp at h
+  /-- the commutative rings at symbols the theory has cancellation for (`GTheory.rings`), over
+  symbols of the theory -/
+  rings : List (SymbolRing TSig) := []
+  rings_sound : ∀ R ∈ rings, R.CancelLaw (norm top) ∧ R.inTheory isOpaque = true := by
+    intro R h
+    cases h
   /-- the unions: symbols the theory declares associative-commutative, of the theory, at which it
   normalizes as the AC engine does (no rule of its own), as multiset union; the carrier's
   (`GTheory.unions`) -/

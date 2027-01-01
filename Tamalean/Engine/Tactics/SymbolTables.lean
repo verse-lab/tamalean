@@ -80,6 +80,7 @@ def withGates (R : RTheory TSig) (iso : {g // g = R.isOpaque}) (ss : {g // g = R
     alienHead_sound := by rcases iso with ⟨_, rfl⟩; exact R.alienHead_sound
     variants_sound := by rcases iso with ⟨_, rfl⟩; exact R.variants_sound
     groups_sound := by rcases iso with ⟨_, rfl⟩; exact R.groups_sound
+    rings_sound := by rcases iso with ⟨_, rfl⟩; exact R.rings_sound
     unions_sound := by rcases iso with ⟨_, rfl⟩; exact R.unions_sound }
 
 theorem withGates_eq (R : RTheory TSig) (iso : {g // g = R.isOpaque})

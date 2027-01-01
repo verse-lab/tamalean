@@ -197,6 +197,7 @@ def reductionVars : Reduction Sig → List TimeMetaId × List TermMetaId
   | .solveFor l r x t => ([], x :: (l.metas ++ r.metas ++ t.metas))
   | .splitGroupAtoms l r u v | .root l r u v _ =>
       ([], l.metas ++ r.metas ++ u.metas ++ v.metas)
+  | .cancel l r c u v => ([], l.metas ++ r.metas ++ c.metas ++ u.metas ++ v.metas)
   | .nameTerm c | .sortVariants c => ([], c.metas)
   | .chainStep s _ t _ => ([s, t], [])
 

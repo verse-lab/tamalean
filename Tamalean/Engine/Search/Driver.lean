@@ -701,8 +701,9 @@ The collisions read the view of the leaf `v` and the lineage chains `first`. -/
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
-  -- alone (the case replaces the equation): Tamarin solves an equation when it is added
+  -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, or a
+  -- factor of a ring product that is never zero cancelled, and alone (the case replaces the
+  -- equation): Tamarin solves an equation when it is added
   match groupSolveMove? registry ctx next with
   | some m => some m
   | none =>
@@ -893,6 +894,7 @@ def moveGoalViewWith (tv : Sig.GTermPattern → TermView) (ctx : Ctx Sig) :
   | .nameTerm _ => .other "nameTerm"
   | .changeVar .. => .other "changeVar"
   | .root .. => .other "root"
+  | .cancel .. => .other "cancel"
   | _ => .other "other"
 
 /-- The goal the move `r` answers at `ctx`, with its terms as `termView` reads them
@@ -950,7 +952,7 @@ def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
             ms.contains a && ms.contains b
         | _ => false
     | .splitAtoms l r | .variants l r | .irreducibleEq l r _ _ | .solveFor l r _ _
-    | .splitGroupAtoms l r _ _ | .root l r _ _ _ => pos (eqn l r)
+    | .splitGroupAtoms l r _ _ | .root l r _ _ _ | .cancel l r _ _ _ => pos (eqn l r)
     | .defVariants x t => pos (eqn (.metaVar x) t)
     | .sortVariants c | .nameTerm c => pos (· == .termCondition c)
     | .splitNotBefore i j => pos (· == .formula (.atom false (.tLt i j)))
@@ -1449,6 +1451,7 @@ end
   | .nameTerm _ => "nameTerm"
   | .changeVar _ _ _ => "changeVar"
   | .root _ _ _ _ _ => "root"
+  | .cancel _ _ _ _ _ => "cancel"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
   | .substituteSlot _ _ => "substituteSlot"
@@ -1724,6 +1727,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .nameTerm (.isConst u) => .nameTerm (.isConst (rp u))
   | .changeVar y f u => .changeVar (rm y) f (rp u)
   | .root l r a b g => .root (rp l) (rp r) (rp a) (rp b) g
+  | .cancel l r c a b => .cancel (rp l) (rp r) (rp c) (rp a) (rp b)
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
