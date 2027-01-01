@@ -63,14 +63,14 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **What normal deduction needs of a registry over xor at `xr`, `zr`**:
 
 * normal construction's requirements (`normal`), whose Boolean part the kernel decides;
-* the carrier's normal forms as normal deduction reads them (`carrier`: `DeductionCarrier`);
+* the carrier's normal forms as normal deduction reads them (`carrier`: `CancelCarrier`);
 * the theory symbols are `⊕` and `zero`, with their arities (`symbols`, decided by the kernel);
 * every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
   symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
 structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (xr zr : Sig.FunSym) : Type where
   normal : NormalConstruction.Requirements registry
-  carrier : DeductionCarrier registry.theory xr zr
+  carrier : CancelCarrier registry.theory xr zr
   symbols : symbolsOkB xr zr normal.inT = true
   readers : registry.rules.all (NormalDeduction.readerOkB registry normal.inT) = true
 
@@ -952,7 +952,7 @@ theorem constructors : Constructors xr zr := ⟨C.xor_constructor, C.zero_constr
 include C in
 /-- **What xor's closures read**, from a registry over xor. -/
 theorem toLocal : Local registry xr zr where
-  carrier := C.carrier.toCancelCarrier
+  carrier := C.carrier
   split := C.normal.split
   payload := C.normal.payload
   coerce := C.normal.coerce_mem

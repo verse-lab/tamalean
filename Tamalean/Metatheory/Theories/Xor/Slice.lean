@@ -7,11 +7,12 @@ public import Tamalean.Metatheory.Theories.Xor.FreshNames
 # xor's slice
 
 xor's evidence in local form (`Local`, `PatternLocal`) is a slice (`slice`): its tests at its two
-symbols, its local closures, its tests on patterns, and its order closure, which deconstructs at
-`⊕`.  It composes with any other theory's slice (`Slice.union`).  What it reads of a registry is
-xor's carrier facts at its two symbols, which a model over a table with a cancelling entry has
-(`SymbolNormalizer.cancelCarrier_withDestructors`), and checks the kernel decides
-(`PatternLocal.ofCheck`).
+symbols, its local closures, its tests on patterns, its order closure, which deconstructs at `⊕`,
+and `⊕` as a symbol at which a normal application is its own normal form up to the arrangement of
+its summands (`CancelCarrier.normal_xor_acCanon`).  It composes with any other theory's slice
+(`Slice.union`).  What it reads of a registry is xor's carrier facts at its two symbols, which a
+model over a table with a cancelling entry has (`SymbolNormalizer.cancelCarrier_withDestructors`),
+and checks the kernel decides (`PatternLocal.ofCheck`).
 -/
 
 @[expose] public section
@@ -67,5 +68,16 @@ def slice {inJ : Sig.FunSym → Bool} (C : PatternLocal registry xr zr inJ)
   closure := C.toLocal.localClosure
   patterns := C.patterns
   order := some (C.toLocal.localOrderClosure heads)
+  irreducibleACAt := [xr]
+  irreducibleACAt_sound g hg := by
+    rw [List.mem_singleton] at hg
+    subst g
+    refine ⟨by simp [localTests, deduction, xorSymbols], fun args hlen hargs hn => ?_⟩
+    rw [C.arity_xor] at hlen
+    match args, hlen with
+    | [a, b], _ =>
+        have hn' : xorNormal xr zr a b = true := by
+          simpa [localTests, deduction, normalApp] using hn
+        exact C.carrier.normal_xor_acCanon (hargs a (by simp)) (hargs b (by simp)) hn'
 
 end Tamalean.Metatheory.Theories.Xor

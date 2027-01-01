@@ -7,8 +7,9 @@ public import Tamalean.Metatheory.Theories.Group.Order
 
 What a group's evidence in local form gives a model over several theories (`slice`): its tests at
 its three symbols (`GroupShapes.lean`), its local closure (`Local.localClosure`), its tests on
-patterns (`patterns`: no deconstruction at the product's second argument), and its order closure
-(`Local.localOrderClosure`).  It composes with any
+patterns (`patterns`: no deconstruction at the product's second argument), its order closure
+(`Local.localOrderClosure`), and the inverse as a symbol at which a normal application is its own
+normal form (`GroupCarrier.normal_inv`).  It composes with any
 other theory's slice (`Slice.union`).  What it reads of a registry is the carrier's group at the
 three symbols, which a model over a table with a group entry has
 (`SymbolNormalizer.groupCarrier_withDestructors`), and checks the kernel decides (`Local.ofCheck`).
@@ -91,5 +92,14 @@ def slice (C : PlainLocal registry op i u) (heads : List (TransparentHead regist
   closure := C.loc.localClosure (.none fun _ hg => hg)
   patterns := patterns op i u
   order := some (C.loc.localOrderClosure heads)
+  irreducibleAt := [i]
+  irreducibleAt_sound g hg := by
+    rw [List.mem_singleton] at hg
+    subst g
+    refine ⟨by simp [deduction, groupSymbols], fun args hlen hargs hn => ?_⟩
+    rw [C.loc.arity_inv] at hlen
+    match args, hlen with
+    | [a], _ =>
+        exact C.carrier.normal_inv (hargs a (by simp)) (by simpa [deduction, normalApp] using hn)
 
 end Tamalean.Metatheory.Theories.Group

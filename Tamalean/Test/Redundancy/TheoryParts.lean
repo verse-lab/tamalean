@@ -122,6 +122,10 @@ example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.xx ∧
   decide
 example : registrySlices.order.isSome := rfl
 
+/-- A normal application at xor's `xx` is its own normal form up to the arrangement of its
+summands. -/
+example : registrySlices.irreducibleACAt = [Fun.xx] := rfl
+
 end SumXor
 
 /-! ## A group next to a sum -/
@@ -140,6 +144,9 @@ example : part 0 Fun.msum ∧ part 0 Fun.tag ∧ part 1 Fun.gm ∧
     part 1 Fun.gi ∧ part 1 Fun.gu := by
   decide
 example : registrySlices.order.isSome := rfl
+
+/-- A normal application at the group's inverse `gi` is its own normal form. -/
+example : registrySlices.irreducibleAt = [Fun.gi] := rfl
 
 /-- `d_gm_1` at a fresh name. -/
 def dgm₁ : GStep protocolSig :=

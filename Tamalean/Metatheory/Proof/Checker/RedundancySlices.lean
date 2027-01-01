@@ -585,8 +585,10 @@ def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
 its pairs that do not follow of symbols with an argument, no deconstruction admitted at the second argument of
 a commutative symbol (`commutative`), an application that is its own normal form is normal
 (`canonical`), its local closure, its pattern tests, its local order closure, `none` for a
-theory without one, and the symbols at which no admitted deconstruction is a normal application
-(`rewrites`), none by default. -/
+theory without one, the symbols at which no admitted deconstruction is a normal application
+(`rewrites`), and those at which a normal application is its own normal form
+(`irreducibleAt`), or is so up to the arrangement of AC factors (`irreducibleACAt`), none by
+default. -/
 structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) : Type where
   tests : TheoryDeduction Sig
@@ -606,11 +608,53 @@ structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       tests.admits g i t keys = true → tests.normalApp g (keys.take i ++ t :: keys.drop i) = false := by
     intro _ h
     cases h
+  irreducibleAt : List Sig.FunSym := []
+  irreducibleAt_sound : ∀ g ∈ irreducibleAt, tests.inT g = true ∧
+      ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+        (∀ a ∈ args, registry.theory.normTerm a = a) → tests.normalApp g args = true →
+          registry.theory.normTerm (.func g args) = .func g args := by
+    intro g hg
+    cases hg
+  irreducibleACAt : List Sig.FunSym := []
+  irreducibleACAt_sound : ∀ g ∈ irreducibleACAt, tests.inT g = true ∧
+      ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+        (∀ a ∈ args, registry.theory.normTerm a = a) → tests.normalApp g args = true →
+          registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args) := by
+    intro g hg
+    cases hg
 
 namespace Slice
 open Tamalean.Engine.KnowledgeInvariant
 
 variable {heads : List (TransparentHead registry)}
+
+/-- A symbol at which a normal application of one of two slices' tests with arguments that meet
+`R` has a property `P` has it for their union's. -/
+theorem irreducible_union {D₁ D₂ : TheoryDeduction Sig}
+    (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false) (R : Sig.GTerm → Prop)
+    (P : Sig.FunSym → List Sig.GTerm → Prop) {L₁ L₂ : List Sig.FunSym}
+    (h₁ : ∀ g ∈ L₁, D₁.inT g = true ∧ ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, R a) → D₁.normalApp g args = true → P g args)
+    (h₂ : ∀ g ∈ L₂, D₂.inT g = true ∧ ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, R a) → D₂.normalApp g args = true → P g args) :
+    ∀ g ∈ L₁ ++ L₂, (D₁.union D₂).inT g = true ∧ ∀ args : List Sig.GTerm,
+      args.length = Sig.funArity g → (∀ a ∈ args, R a) → (D₁.union D₂).normalApp g args = true →
+        P g args := by
+  intro g hg
+  rcases List.mem_append.mp hg with hg | hg
+  · obtain ⟨hT, hP⟩ := h₁ g hg
+    refine ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, hT], fun args hl hR hn => ?_⟩
+    simp only [TheoryDeduction.union, TheoryDeduction.dispatch, hT, ↓reduceIte] at hn
+    exact hP args hl hR hn
+  · obtain ⟨hT, hP⟩ := h₂ g hg
+    have h1 : D₁.inT g = false := by
+      cases h : D₁.inT g
+      · rfl
+      · simp [hdisj g h] at hT
+    refine ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, hT], fun args hl hR hn => ?_⟩
+    simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
+      ↓reduceIte] at hn
+    exact hP args hl hR hn
 
 /-- **The union of two slices with disjoint symbols**: the order closure is the union's when
 both have one. -/
@@ -666,6 +710,14 @@ def union (S₁ S₂ : Slice registry heads)
       simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
         ↓reduceIte] at ha ⊢
       exact S₂.rewrites_sound g h h2 i t keys hn ha
+  irreducibleAt := S₁.irreducibleAt ++ S₂.irreducibleAt
+  irreducibleAt_sound := irreducible_union hdisj (fun a => registry.theory.normTerm a = a)
+    (fun g args => registry.theory.normTerm (.func g args) = .func g args)
+    S₁.irreducibleAt_sound S₂.irreducibleAt_sound
+  irreducibleACAt := S₁.irreducibleACAt ++ S₂.irreducibleACAt
+  irreducibleACAt_sound := irreducible_union hdisj (fun a => registry.theory.normTerm a = a)
+    (fun g args => registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args))
+    S₁.irreducibleACAt_sound S₂.irreducibleACAt_sound
 
 /-- **What the criteria need of the registry beyond the slice**, for the slice's symbols `inT`:
 the registry's shape, normal construction's check (`okB`), the carrier's layer-atom law and the
@@ -698,6 +750,10 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
   closure := S.closure.toClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
   commutative := S.commutative
   patterns := S.patterns
+  irreducibleAt := S.irreducibleAt
+  irreducibleAt_sound := S.irreducibleAt_sound
+  irreducibleACAt := S.irreducibleACAt
+  irreducibleACAt_sound := S.irreducibleACAt_sound
   rewrites := S.rewrites
   rewrites_sound g h hT i t keys hn ha heq := by
     have hna := S.rewrites_sound g h hT i t keys hn ha

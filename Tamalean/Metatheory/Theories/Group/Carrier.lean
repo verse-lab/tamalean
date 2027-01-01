@@ -345,6 +345,24 @@ theorem normalApp_of_normal (hop : Sig.funArity op = 2) (hi : Sig.funArity i = 1
     | [_, _] => simp [normalApp, huop]
     | _ :: _ :: _ :: _ => simp [normalApp]
 
+/-- **A normal inverse is its own normal form**: the inverse of a normal product of atoms without
+an inverse. -/
+theorem normal_inv {a : Sig.GTerm} (ha : T.normTerm a = a) (hn : positive op i u a = true) :
+    T.normTerm (.func i [a]) = .func i [a] := by
+  simp only [positive, Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true',
+    List.isEmpty_eq_false_iff] at hn
+  obtain ⟨hred, hnf⟩ := h.canon_of ha
+  rw [h.inv, ha, ginv]
+  generalize gflat op i u a = X at hred hnf hn
+  obtain ⟨P, Q⟩ := X
+  obtain ⟨hQ, hP⟩ := hn
+  simp only at hP hQ
+  subst hQ
+  have ha' : a = encode op u P := by rw [← hnf]; rfl
+  rw [gNF_of_reduced ⟨hred.sorted₂, hred.sorted₁, fun x => (hred.disjoint x).symm⟩]
+  match P, hP with
+  | p :: ps, _ => rw [ha']; rfl
+
 end GroupCarrier
 
 end Tamalean.Metatheory.Theories.Group
