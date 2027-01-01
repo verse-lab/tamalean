@@ -201,6 +201,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   commutative_sound := fun _ hf => R.rNorm_comm hf
   unions := R.unions
   unions_sound := fun _ hu => R.unionLaw hu
+  sums := R.sums
+  sums_sound := fun c h => (R.sums_sound c h).1
   generic := R.equations.nameFree
   generic_sound := R.rNorm_isNormalizingFor.generic
 

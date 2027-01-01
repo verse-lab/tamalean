@@ -8,6 +8,7 @@ public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.RingVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.ActionVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.CancelGroup
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.SumChains
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
@@ -947,6 +948,8 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
   keepsArgs_sound _ h := NormConstructor.keepsArgs fun args _ => top_of_keepsArgs h args
   unions := P.unions
   unions_sound _ hu := union_of_mem hu
+  sums := P.sumChains
+  sums_sound _ hc := sumChains_sound hc
   acInTheory d hd := by
     obtain ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
       exact isOpaque_of_lookup hf

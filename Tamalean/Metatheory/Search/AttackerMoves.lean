@@ -857,7 +857,7 @@ theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrie
     n'.rule = n.rule := by
   rw [leafCloses_eq] at h
   simp only [Bool.or_eq_false_iff] at h
-  have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
+  have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
   simp only [checkCloserF, Bool.or_eq_false_iff] at hc
   have h3 := hc.1.1.1.1.2
   rw [List.any_eq_false] at h3

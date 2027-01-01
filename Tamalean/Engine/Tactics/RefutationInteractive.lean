@@ -1191,6 +1191,7 @@ private def namedCloserE : NamedCloser → Expr
   | .irreducible => mkConst ``NamedCloser.irreducible
   | .groupConflict => mkConst ``NamedCloser.groupConflict
   | .atomConflict => mkConst ``NamedCloser.atomConflict
+  | .sumAtom => mkConst ``NamedCloser.sumAtom
   | .last => mkConst ``NamedCloser.last
 
 /-- The positions a leaf hinted to a reflected closer names, as a literal list. -/

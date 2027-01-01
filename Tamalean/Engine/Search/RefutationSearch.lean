@@ -10,6 +10,7 @@ public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
+public import Tamalean.Engine.Proof.Constraints.SumAtoms
 public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Theory.XorShapes
 
@@ -240,8 +241,9 @@ theorem closerFast_eq (fs : Bool) (ctx : Ctx Sig) (cs : Bool) :
 
 /-- The search's leaf test: the checker's own leaf closer (`checkCloserT`), a sort condition no
 term meets (`sortConflict`), a group term no term it is equated with or sorted as meets
-(`groupConflict`), and an equation whose sides count an atom differently (`atomConflict`), all
-four on the context's expansion (`readCtx`), the syntactic closer with the context's nodes too
+(`groupConflict`), an equation whose sides count an atom differently (`atomConflict`), and an
+equation one side of which keeps a name the other does not (`sumAtomClash`), all five on the
+context's expansion (`readCtx`), the syntactic closer with the context's nodes too
 (`Ctx.sourceView`), whose rules it compares; and a fresh name taken twice, by one step or by two
 steps of different rules (`freshTwiceClash`), on the context itself, whose nodes it reads; and
 a step after the last position (`lastClash`), with the nodes, on a context that has one.
@@ -252,10 +254,10 @@ context they read (`closerFast`, `closerFast_eq`), as the pruning reads it (`pru
 The order of the disjuncts is for speed alone.  First come the tests that read the context's
 parts directly, or resolve only a few of its terms (its sort conditions, the equations of a
 metavariable, the names its steps take): they are cheap, and one of them closes most leaves
-(`freshTwiceClash` about 70% of them in the WireGuard and DH models).  Last come the five that
+(`freshTwiceClash` about 70% of them in the WireGuard and DH models).  Last come the six that
 resolve the context's equations under its definitions and compare their sides (`sortedClash`,
-`atomDistinctClash`, `irreducibleClash`, `groupConflict`, `atomConflict`): each costs several
-times as much a leaf, and they close few.  The order changes neither the test's value
+`atomDistinctClash`, `irreducibleClash`, `groupConflict`, `atomConflict`, `sumAtomClash`): each
+costs several times as much a leaf, and they close few.  The order changes neither the test's value
 (`leafCloses_eq` states it in another order) nor the kernel's work: the kernel never evaluates
 this test, but the closer `LeafHints.closerOrder` names at each leaf.  The two tests of the slots'
 classes read them off the view of the leaf `v` (by default the context's, `LeafView.of`). -/
@@ -282,6 +284,7 @@ classes read them off the view of the leaf `v` (by default the context's, `LeafV
     || Checker.irreducibleClash registry ctx
     || groupConflict registry ctx
     || Checker.atomConflict registry ctx
+    || Checker.sumAtomClash registry ctx
 
 /-- **The leaf test, with the checker's syntactic closer**: what the completeness and soundness
 statements read (`closerFast_eq`). -/
@@ -307,6 +310,7 @@ theorem leafCloses_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] 
         || Checker.variantSortClash registry ctx
         || groupConflict registry ctx
         || Checker.atomConflict registry ctx
+        || Checker.sumAtomClash registry ctx
         || Checker.freshTwiceClash registry whole
         || Checker.lastClash view := by
   simp only [leafCloses, closerFast_eq, slotClasses_readCtx]

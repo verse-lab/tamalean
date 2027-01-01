@@ -56,6 +56,7 @@ def NamedCloser.name : NamedCloser → String
   | .irreducible => "irreducibleClash"
   | .groupConflict => "groupConflict"
   | .atomConflict => "atomConflict"
+  | .sumAtom => "sumAtomClash"
   | .last => "lastClash"
 
 end Tamalean.Engine.Refutation
@@ -70,14 +71,15 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 (`leafCloses`) but the three of a theory with a table of variants or a group, in its order, then
 the comparison of an irreducible application's head, the sort condition on an application with a
 table (`variantSort`), the criteria's patterns, and last those three: the irreducibility test
-beyond heads (`irreducible`), the group conflict (`groupConflict`) and the atom conflict
-(`atomConflict`), which the cheaper closers before them leave fewer leaves to. -/
+beyond heads (`irreducible`), the group conflict (`groupConflict`), the atom conflict
+(`atomConflict`) and a name a sum keeps (`sumAtom`), which the cheaper closers before them leave
+fewer leaves to. -/
 @[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .last, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
     .variantSort] ++
     (List.range D.patterns.length).map NamedCloser.pattern ++
-      [.irreducible, .groupConflict, .atomConflict]
+      [.irreducible, .groupConflict, .atomConflict, .sumAtom]
 
 /-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
 closer reads one but the syntactic closer, which compares two nodes' rules. -/

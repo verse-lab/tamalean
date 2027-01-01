@@ -472,6 +472,9 @@ closed by (`Search.leafCloses`, `Search.patternCloses`):
   every other atom is apart from it, inside it on a path the counts see through, or counted too
   often to make up the difference (`atomConflict`), sound by the carrier's laws of its tables and
   groups;
+* an equation one side of which keeps a name, at a sum that never cancels, that the other side's
+  normal form does not have (`sumAtom`, for `sumAtomClash`), sound by the carrier's law of its
+  sums;
 * the test that fires only where the context has a last position (`Constraint.last`): a step of
   the trace after it, or a negated ordering that the ordering with it refutes (`last`, for
   `lastClash`, with the context's nodes). -/
@@ -495,6 +498,7 @@ inductive NamedCloser where
   | irreducible
   | groupConflict
   | atomConflict
+  | sumAtom
   | last
   deriving @[expose] DecidableEq, Inhabited, Repr
 

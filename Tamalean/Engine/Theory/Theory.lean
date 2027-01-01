@@ -8,6 +8,7 @@ import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.FreshSubst
 public import Tamalean.Engine.Theory.Variants
 public import Tamalean.Engine.Theory.Groups
+public import Tamalean.Engine.Theory.Sums
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -336,6 +337,14 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   unions : List Sig.FunSym := []
   unions_sound : ∀ u ∈ unions, AC.UnionLaw normTerm u := by
     intro u h
+    cases h
+  /-- **The sums that never cancel**, by their chains of levels: a name a chain reads in a part's
+  normal form it reads in the sum's (`SumLevel.Law`).  The checker refutes an equation one side of
+  which keeps a name the other side does not (`Refutation.Checker.sumAtomClash`).  Defaults to
+  none, which asks the carrier for nothing. -/
+  sums : List (List (SumLevel Sig.toGTermSignature)) := []
+  sums_sound : ∀ c ∈ sums, SumLevel.Law normTerm c := by
+    intro c h
     cases h
   /-- **Genericity** (`Normalization.Generic`), where the carrier has it: an injective renaming of
   fresh atoms into fresh or public names that two terms without destructors do not mention reflects

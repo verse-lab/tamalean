@@ -8,6 +8,7 @@ import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
 import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
 import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
 import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Constraints.SumAtomsSound
 import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
 import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
 import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
@@ -32,7 +33,8 @@ and a sort condition no term meets on the context's expansion, which a realized 
 `sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`, `cyclicOrder_sound`,
 `slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound`,
 `irreducibleHead_sound`, `variantSortClash_sound`, and, from the laws of the carrier's tables and
-groups, `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`; a fresh name
+groups, `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`, and from the law
+of its sums, `sumAtomClash_sound`; a fresh name
 taken twice on the context, by `freshTwiceClash_sound`; a step after the last position on the
 context's expansion and its nodes, by `lastClash_sound`; a forbidden pattern on the
 context, by its own certificate.  A leaf
@@ -127,6 +129,7 @@ theorem _root_.Tamalean.Engine.Refutation.NamedCloser.check_sound {registry : GR
       exact groupConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
   | atomConflict =>
       exact atomConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sumAtom => exact sumAtomClash_sound registry ctx.expand h (CtxRealized.expand hreal)
   | last =>
       obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
       exact lastClash_sound registry ctx.sourceView h ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩
@@ -209,6 +212,7 @@ theorem _root_.Tamalean.Engine.Refutation.NamedCloser.closes_anyTrace
       exact groupConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
   | atomConflict =>
       exact atomConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sumAtom => exact sumAtomClash_sound registry ctx.expand h (CtxRealized.expand hreal)
   | last =>
       obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
       exact lastClash_sound registry ctx.sourceView h ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩

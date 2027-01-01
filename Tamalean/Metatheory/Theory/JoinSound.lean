@@ -362,6 +362,18 @@ theorem rings_left {S : SymbolRing TSig} (h : S ∈ R₁.rings) :
   congr 1
   exact List.map_congr_left fun a _ => (hidem a).symm
 
+/-- **The union keeps the law of the left component's sums.** -/
+theorem sums_left {c : List (SumLevel TSig)} (h : c ∈ R₁.sums) :
+    SumLevel.Law (norm (joinTop R₁ R₂)) c ∧ c.all (fun L => !joinOpaque R₁ R₂ L.sum) = true := by
+  obtain ⟨hlaw, hth⟩ := R₁.sums_sound c h
+  simp only [List.all_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hth
+  have hidem := norm_idempotent_of_topCanon (topCanon hd hc₁ hc₂)
+  refine ⟨hlaw.layer (fun t => normal_left hd (topCanon hd hc₁ hc₂) _ (hidem t))
+    fun L hL x y => ?_, List.all_eq_true.mpr fun L hL => by simp [joinOpaque, hth L hL]⟩
+  rw [← app_eq_left hd hc₁ hc₂ (hth L hL) [norm (joinTop R₁ R₂) x, norm (joinTop R₁ R₂) y]
+    (by simp [hidem]), norm_func, norm_func]
+  simp [hidem]
+
 /-- **The union keeps the torsion-freeness of the left component's groups.** -/
 theorem torsionFree_left {G : SymbolGroup TSig} (hG : G ∈ R₁.groups)
     (h : G.TorsionFree (norm R₁.top)) : G.TorsionFree (norm (joinTop R₁ R₂)) := by
@@ -577,6 +589,13 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
       have hj := declFor_acJoin (h := acHeads_ne hd) (.inr hdecl)
       exact ⟨hj, by simp [joinOpaque, hin], fun args => (top_of_right R₁ R₂ h₁ hin args).trans
         ((htop args).trans (acTop_congr (by rw [hdecl, hj]) args))⟩
+  sums := R₁.sums ++ R₂.sums
+  sums_sound := by
+    intro c hc
+    rcases List.mem_append.mp hc with h | h
+    · exact sums_left hd hc₁ hc₂ h
+    · rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
+      exact sums_left (disjoint_comm R₁ R₂ hd) hc₂ hc₁ h
   variants := R₁.variants ++ R₂.variants
   variants_sound := by
     intro V hV

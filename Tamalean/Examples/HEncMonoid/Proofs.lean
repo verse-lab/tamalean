@@ -1,25 +1,24 @@
 module
 
 public import Tamalean.Examples.HEncMonoid.Model
-public import Tamalean.Examples.HEncMonoid.NoCancellation
 meta import Tamalean.Examples.HEncMonoid.Model
 
 /-!
 # The lemmas of `henc_tally.spthy`, modulo the theory
 
 The model has the built-in redundancy criteria (`hdec`'s rule extracts the plaintext), and
-`certify` proves `tally_executable` and `tally_integrity`.  Under the criteria `hdec`'s
-deconstruction is admitted only where its rule fires, so the search drops the chains that decrypt
-a public key or a name.
+`certify` proves the three lemmas.  Under the criteria `hdec`'s deconstruction is admitted only
+where its rule fires, so the search drops the chains that decrypt a public key or a name.
 
 `tally_integrity`: the search binds the tally's ballots to the two cast ciphertexts, and the
 normal form of `hdec(hadd(henc(~v1, pk(~k)), henc(~v2, pk(~k))), ~k)` is `padd(~v1, ~v2)`.  It
 says what the tally computes from two ballots cast under its key; a tally of a ballot the attacker
 posts is outside its premise.
 
-`vote_counted` is proved by step tactics.  The search binds the tally's first ballot to the cast
-one and reaches the equation `hdec(hadd(c2, henc(~v, pk(~s))), ~s) = pzero`, for which it has no
-move; `tally_ne_pzero` refutes it in Lean's context (`HEnc.hdec_sum_ne_pzero`).
+`vote_counted`: the search binds the tally's first ballot to the cast one and splits
+`hdec(hadd(c2, henc(~v, pk(~s))), ~s) = pzero` on `hdec`'s variants.  Where the rule fires, the sum
+equals `henc(pzero, pk(~s))`, and it keeps `~v` in a plaintext, where `pzero` has no name: neither
+sum cancels (`sumAtomClash`).
 -/
 
 @[expose] public section
@@ -28,9 +27,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.HEncMonoid
 
-open Tamalean.Metatheory Tamalean.Engine HEncTally
-
-abbrev Term := HEncTally.protocolSig.GTerm
+open HEncTally
 
 /-- **`lemma tally_executable: exists-trace`**:
 
@@ -50,52 +47,13 @@ theorem tally_executable : Lemmas.tally_executable := by
 theorem tally_integrity : Lemmas.tally_integrity := by
   certify
 
-/-- The model's normal form of an application of a symbol of the theory to normal arguments:
-the theory's normalizer, per symbol. -/
-theorem normTerm_func {f : protocolSig.FunSym} (hf : destructors.ruleFor f = none)
-    {args : List Term} (hargs : ∀ a ∈ args, registry.theory.normTerm a = a) :
-    registry.theory.normTerm (.func f args) = (HEnc.perSymbol theorySymbols).top f args := by
-  show Normalization.norm (destrTop _ destructors) (.func f args) = _
-  rw [Normalization.norm_func]
-  show destrTop _ destructors f (args.map registry.theory.normTerm) = _
-  rw [List.map_congr_left hargs, List.map_id']
-  exact destrTop_of_none _ destructors hf args
-
-/-- **The leaf of `vote_counted`**: a tally of a ballot of a fresh vote is not `pzero`
-(`HEnc.hdec_sum_ne_pzero`). -/
-theorem tally_ne_pzero {c v s : Term} (hc : registry.theory.normTerm c = c)
-    (hv : registry.theory.normTerm v = v) (hs : registry.theory.normTerm s = s)
-    (hfr : v.IsFresh)
-    (h : registry.theory.normTerm (.func Fun.hdec [registry.theory.normTerm (.func Fun.hadd
-      [c, registry.theory.normTerm
-        (.func Fun.henc [v, registry.theory.normTerm (.func Fun.pk [s])])]),
-      s]) = registry.theory.normTerm (.func Fun.pzero [])) : False := by
-  have hpk : registry.theory.normTerm (.func Fun.pk [s]) = .func Fun.pk [s] :=
-    (normTerm_func (by decide) (by simpa using hs)).trans
-      (Theories.SymbolNormalizer.top_kept (by rfl) _)
-  have hb : registry.theory.normTerm (.func Fun.henc [v, .func Fun.pk [s]]) =
-      .func Fun.henc [v, .func Fun.pk [s]] :=
-    (normTerm_func (by decide) (by simp [hv, hpk])).trans
-      (Theories.SymbolNormalizer.top_kept (by rfl) _)
-  rw [hpk, hb, normTerm_func (by decide) (by simp [hs, registry.theory.normTerm_idempotent]),
-    normTerm_func (by decide) (by simp [hc, hb]), normTerm_func (by decide) (by simp)] at h
-  exact HEnc.hdec_sum_ne_pzero theorySymbols hfr
-    (h.trans (Theories.SymbolNormalizer.top_kept (by rfl) []))
-
-/-- **`lemma vote_counted`**, over every trace:
+/-- **`lemma vote_counted`**:
 
     All pkT c1 c2 t v #i #j. Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v, c1) @ #j
       ==> not (t = pzero)
 -/
 theorem vote_counted : Lemmas.vote_counted := by
-  refute_enter
-  chase
-  origin Cast
-  chase
-  origin Tally #0 0
-  chase
-  realize
-  exact tally_ne_pzero (hnv ⟨2⟩) (hnv ⟨4⟩) (hnv ⟨5⟩) ‹_› ‹_›
+  certify
 
 /-- info: 'Tamalean.Examples.HEncMonoid.tally_executable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -34,7 +34,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 from the interpreted search measured slower on MinimalPSK), on the context, and the sort,
 group and atom conflicts on its expansion (`readCtx`), which no reflected closer reads and Lean's
 automation closes (`sortConflict`, `groupConflict`, `atomConflict`), the reflected closer on a
-sorted application with a table (`variantSortClash`), and, on the context itself, whose nodes it
+sorted application with a table (`variantSortClash`) and on a name a sum keeps
+(`sumAtomClash`), and, on the context itself, whose nodes it
 reads, the reflected closer for a fresh name taken twice (`freshTwiceClash`), and, with the
 nodes, the reflected closer for a step after the last position (`lastClash`); if
 the checker's closer changes, this stops being `rfl`.  The search reads the syntactic closer with
@@ -45,11 +46,12 @@ example (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig
       (Checker.checkCloserT registry ctx .contra || sortConflict registry (readCtx ctx)
         || Checker.variantSortClash registry (readCtx ctx)
         || groupConflict registry (readCtx ctx) || Checker.atomConflict registry (readCtx ctx)
+        || Checker.sumAtomClash registry (readCtx ctx)
         || Checker.freshTwiceClash registry ctx || Checker.lastClash ctx.sourceView) :=
   (leafCloses_eq registry ctx).trans rfl
 
 /-- The leaf test of `synthPlanE` is the closer of the checker over non-redundant traces, the
-sort, group and atom conflicts, the fresh name taken twice, and the step after the last position: the leaf closer on
+sort, group and atom conflicts, a name a sum keeps, the fresh name taken twice, and the step after the last position: the leaf closer on
 the context's expansion, and a forbidden pattern and the last on the context itself, whose nodes
 they may read. -/
 example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -58,10 +60,12 @@ example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       (Checker.checkCloserR registry D ctx || sortConflict registry (readCtx ctx)
         || Checker.variantSortClash registry (readCtx ctx)
         || groupConflict registry (readCtx ctx) || Checker.atomConflict registry (readCtx ctx)
+        || Checker.sumAtomClash registry (readCtx ctx)
         || Checker.freshTwiceClash registry ctx || Checker.lastClash ctx.sourceView) := by
   simp only [leafCloses_eq, patternCloses, Checker.checkCloserR, Checker.checkCloserT, readCtx]
   cases sortConflict registry ctx.expand <;> cases Checker.variantSortClash registry ctx.expand <;>
     cases groupConflict registry ctx.expand <;> cases Checker.atomConflict registry ctx.expand <;>
+    cases Checker.sumAtomClash registry ctx.expand <;>
     cases Checker.freshTwiceClash registry ctx <;> cases Checker.lastClash ctx.sourceView <;> simp
 
 /-! ## Collisions of fresh values -/
