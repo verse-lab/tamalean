@@ -222,7 +222,7 @@ theorem fixedB_eq_of_agree {E : List TermMetaId} {x : TermMetaId} {bound : List 
     · exact ⟨fun e => hzE (e ▸ hx), fun hzb => hzE (hb z hzb)⟩
 
 theorem tEqGuard_isSome (i : TimeMetaId) (bound : List TimeMetaId) (a b : TimeMetaId) :
-    (tEqGuard i bound a b).isSome =
+    (tEqGuard (Sig := Sig) i bound a b).isSome =
       (decide (a = i ∧ b ≠ i ∧ b ∉ bound) ||
         decide (b = i ∧ a ≠ i ∧ a ∉ bound)) := by
   unfold tEqGuard
@@ -236,7 +236,7 @@ theorem tEqGuard_isSome (i : TimeMetaId) (bound : List TimeMetaId) (a b : TimeMe
 theorem tEqGuard_isSome_agree {T : List TimeMetaId} {i : TimeMetaId} {bound : List TimeMetaId}
     (hi : i ∈ T) (hb : ∀ u ∈ bound, u ∈ T) {a b a' b' : TimeMetaId}
     (h : (TAgree T a a' ∧ TAgree T b b') ∨ (TAgree T a b' ∧ TAgree T b a')) :
-    (tEqGuard i bound a b).isSome = (tEqGuard i bound a' b').isSome := by
+    (tEqGuard (Sig := Sig) i bound a b).isSome = (tEqGuard (Sig := Sig) i bound a' b').isSome := by
   rw [tEqGuard_isSome, tEqGuard_isSome]
   rcases h with ⟨ha, hb'⟩ | ⟨ha, hb'⟩
   · have e1 : a = i ↔ a' = i := ⟨fun h => (ha i hi).mp h.symm |>.symm,
@@ -369,7 +369,7 @@ theorem ESim.posTimeGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
             | (rename_i G j G' j'
                simp only [posTimeGuards]
                by_cases hj : j = i
-               · simp only [hj, (ha.2.eq_iff hi).mp hj, ↓reduceIte]
+               · simp only [hj, (ha.2.eq_iff hi).mp hj, ↓reduceIte, Option.isSome_some]
                · have hj' : ¬ j' = i := fun h => hj ((ha.2.eq_iff hi).mpr h)
                  simp only [hj, hj', ↓reduceIte])
             | (simp only [posTimeGuards]; exact tEqGuard_isSome_agree hi hb ha)
@@ -431,7 +431,7 @@ theorem ESim.negTimeGuards_isSome {E : List TermMetaId} {Tm : List TimeMetaId}
             | (rename_i G j G' j'
                simp only [negTimeGuards]
                by_cases hj : j = i
-               · simp only [hj, (ha.2.eq_iff hi).mp hj, ↓reduceIte]
+               · simp only [hj, (ha.2.eq_iff hi).mp hj, ↓reduceIte, Option.isSome_some]
                · have hj' : ¬ j' = i := fun h => hj ((ha.2.eq_iff hi).mpr h)
                  simp only [hj, hj', ↓reduceIte])
             | (simp only [negTimeGuards]; exact tEqGuard_isSome_agree hi hb ha)
