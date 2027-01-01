@@ -120,6 +120,7 @@ public import Tamalean.Test.Search.SolvedFormulas
 public import Tamalean.Test.Search.TableVariants
 public import Tamalean.Test.Search.ModuleVariants
 public import Tamalean.Test.Search.SumVariants
+public import Tamalean.Test.Search.KeptSummand
 public import Tamalean.Test.Search.RuleVariants
 public import Tamalean.Test.Search.SortTables
 public import Tamalean.Test.Semantics.CollapseCounterexample

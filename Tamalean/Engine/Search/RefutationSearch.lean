@@ -2833,12 +2833,13 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     | _ => false
 
 /-- **A part a sum's split may take off**: a name, a metavariable among `atoms` (sorted as a
-name), an application at a symbol the carrier normalizes argument-wise, or one at a head a group
+name), an application at a symbol the carrier normalizes argument-wise or keeps at its arity
+(`GTheory.splitsArgs`: the ballot `henc(~v, pk(~s))` of the monoid tally), or one at a head a group
 merges (`SymbolGroup.keyed`: `henc(?2, ~3)` at `hadd`). -/
 def boundedPart (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
   | .fresh _ | .const _ => true
   | .metaVar m => atoms.contains m
-  | .func g _ => T.argwise g || T.groups.any (·.keyed.contains g)
+  | .func g args => T.argwise g || T.groups.any (·.keyed.contains g) || T.splitsArgs g args.length
 
 /-- **The search may split the application `t` on its table** (`t` after the definitions, `atoms`
 the metavariables sorted as names): at a table with a case that may keep the application
