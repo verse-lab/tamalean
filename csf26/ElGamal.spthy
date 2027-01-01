@@ -1,0 +1,73 @@
+theory ElGamal
+begin
+
+/* Port of case_studies/ElGamal.spthy in the artifact of Giampietro, Sasse, Basin, "Beyond the Finite
+   Variant Property" (CSF 2026), doi:10.5281/zenodo.18261510.  Licence: CC BY 4.0 (the record's licence).
+   Changes, nothing else: builtin DH-multiplication -> diffie-hellman-additive; dhExp(a, b) -> a^b; dhMult(a, b) -> gmult(a, b); dhGinv(s) -> s^neg(one), the inverse in the module; P'g' -> 'g'; FrDH(Fx) -> Fr(~Fx), and each F-variable of a rule is fresh (~F...); E- and G-variables are message variables. */
+
+
+
+/* Load the built-in symmetrical encryption theory */
+builtins: diffie-hellman-additive
+
+/* -------------- */
+/*  Setup rules   */
+/* -------------- */
+
+rule GenKey:  
+   [ Fr(~Fx) ] 
+   --[  ]->
+   [ !SKey($B,~Fx),
+     !PubKey($B,'g'^~Fx), Out('g'^~Fx) ]
+
+// Allow parties to get compromised by revealing their secret key.
+rule RevealKey: 
+   [!SKey($Y, ~Fx)] 
+   --[Compromised($Y)]->
+   [Out(~Fx)]
+
+
+/* --------------- */
+/* Protocol rules  */
+/* --------------- */
+
+rule BobEncrypts:
+let pka = 'g'^Esa
+    s = pka^~Fy
+    c = 'g'^~Fy
+in
+  [!PubKey($A,pka), Fr(~Fy), Fr(~Fm)]
+  --[Secret($B, $A,'g'^~Fm), BobSent($B, $A, 'g'^~Fm) ]->
+  [Out(<$B,c>), Out(gmult('g'^~Fm, s)) ]
+
+rule AliceReceives:
+let c1 = 'g'^Ec1
+    c2 = 'g'^Ec2
+    s = c1^~Fska
+    m = gmult(c2, s^neg(one))
+in
+  [!SKey($A, ~Fska), In(<$B,c1>), In(c2)]
+  --[ ReceivedA($A, $B, m)]->
+  []
+
+
+/* --------------- */
+/* Properties      */
+/* --------------- */
+
+lemma executable:
+exists-trace
+"Ex Gm A B #i #j.  BobSent(B, A, Gm)@i & ReceivedA(A, B, Gm)@j & (not (Ex #l X. Compromised(X)@l) )"
+
+
+lemma secrecyB:
+"All Gm A B #i. Secret(B,A,Gm)@i& (not (Ex #l. Compromised(A)@l) ) ==> not (Ex #j. K(Gm)@j)"
+
+
+lemma secrecyA:
+"All Gm A B #i. ReceivedA(A, B, Gm)@i & (not (Ex #l. Compromised(A)@l) ) ==> not (Ex #k. K(Gm)@k)"
+
+end
+
+
+

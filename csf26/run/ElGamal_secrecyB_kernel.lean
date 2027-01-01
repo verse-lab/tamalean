@@ -1,0 +1,12 @@
+import Tamalean.Metatheory
+import Tamalean.Metatheory.Theories
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+set_option tamalean.timing "text"
+set_option tamalean.timePhases true
+set_option tamalean.timingFile "/Users/remote/NUS/.tamalean-tools/work/csf26/runs/ElGamal_secrecyB_kernel.timing"
+
+tamarin_theory_file "../ElGamal.spthy"
+
+theorem ElGamal_secrecyB : ElGamal.Lemmas.secrecyB := by
+  certify 1000

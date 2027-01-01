@@ -1,0 +1,74 @@
+theory SignedDH_PFS
+begin
+
+/* Port of evaluationfiles/SignedDH_PFS_myDH.spthy, the artifact's translation of Tamarin's examples/csf12/SignedDH_PFS.spthy (Simon Meier, Benedikt Schmidt) in the artifact of Giampietro, Sasse, Basin, "Beyond the Finite
+   Variant Property" (CSF 2026), doi:10.5281/zenodo.18261510.  Licence: GPL-3.0, as a derivative of a file of the Tamarin prover.
+   Changes, nothing else: builtin DH-multiplication -> diffie-hellman-additive; dhExp(a, b) -> a^b; P'g' -> 'g'; FrDH(Fx) -> Fr(~Fx), and each F-variable of a rule is fresh (~F...); E- and G-variables are message variables. */
+
+
+section{* The Signed Diffie-Hellman Protocol *}
+
+/*
+ * Protocol:	Signed Diffie-Hellman
+ * Modeler: 	Simon Meier, Benedikt Schmidt
+ * Date: 	January 2012
+ *
+ * Status: 	working
+ */
+
+builtins: diffie-hellman-additive, signing
+
+// Public key infrastructure
+rule Register_pk:
+  [ Fr(~ltk) ] 
+  --> 
+  [ !Ltk($A, ~ltk), !Pk($A, pk(~ltk)) ]
+
+rule Get_pk:
+  [ !Pk(A, pk) ] 
+  --> 
+  [ Out(pk) ]
+
+rule Reveal_ltk:
+    [ !Ltk(A, ltk) ]
+  --[ LtkReveal(A) ]->
+    [ Out(ltk) ]
+
+// Protocol
+rule Init_1:
+  [ Fr(~FekI), !Ltk($I, ltkI) ]
+  -->
+  [ Init_1( $I, $R, ~FekI )
+  , Out( <$I, $R, 'g'^~FekI, sign{'1', $I, $R,'g'^~FekI }ltkI> ) ]
+
+rule Init_2:
+    [ Init_1( $I, $R, ~FekI )
+    , !Pk($R, pk(ltkR))
+    , In( <$R, $I, 'g'^EY, sign{'2', $R, $I, 'g'^EY }ltkR> ) 
+    ]
+  --[ SessionKey($I,$R, ('g'^EY)^~FekI ) ]->
+    []
+
+rule Resp:
+    [ !Pk($I, pk(ltkI))
+    , !Ltk($R, ltkR)
+    , Fr(~FekR)
+    , In( <$I, $R, 'g'^EX, sign{'1', $I, $R, 'g'^EX}ltkI> ) 
+    ]
+  --[ SessionKey($I,$R, ('g'^EX)^~FekR) ]->
+    [
+      Out( <$R, $I, 'g'^~FekR, sign{'2', $R, $I, 'g'^~FekR }ltkR> ) 
+    ]
+
+lemma Perfect_Forward_Secrecy:
+  "All I R GsessKey #i #k. 
+     SessionKey(I,R,GsessKey) @ i &
+     K(GsessKey) @ k
+     ==>
+     ( (Ex #r. LtkReveal(I) @ r & r < i)
+     | (Ex #r. LtkReveal(R) @ r & r < i)
+     )
+  "
+
+
+end
