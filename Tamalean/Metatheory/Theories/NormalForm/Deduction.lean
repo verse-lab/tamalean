@@ -757,21 +757,6 @@ def criteriaWith (tc : TheoryClosure registry C.tests)
     (laws : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
   Builtin.criteria registry heads (C.order heads tc oc) (C.fresh laws)
 
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def evidenceWith (hm : MergeFacts registry) (tc : TheoryClosure registry C.tests)
-    (oc : DeductionOrder.OrderClosure registry C.tests heads)
-    (laws : registry.theory.ConstructionLaws) :
-    Refutation.Checker.ReductionEvidence (C.criteriaWith heads tc oc laws) :=
-  Builtin.evidence registry heads hm (C.order heads tc oc) (C.fresh laws)
-
-theorem evidenceWith_sound (hm : MergeFacts registry) (tc : TheoryClosure registry C.tests)
-    (oc : DeductionOrder.OrderClosure registry C.tests heads)
-    (laws : registry.theory.ConstructionLaws) :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
-      (C.criteriaWith heads tc oc laws) (C.evidenceWith heads hm tc oc laws) :=
-  Builtin.evidence_sound registry heads hm (C.order heads tc oc) (C.fresh laws)
-
 /-- **The traces the criteria keep**: normal construction, normal deduction,
 pairing, the merges, the commutative criterion, deconstruction before construction with fresh
 names, and the product split and forbidden deconstructions, which keep every trace here. -/
