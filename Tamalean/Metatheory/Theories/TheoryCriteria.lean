@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
+public import Tamalean.Metatheory.Proof.Checker.RedundancyOneElementOut
 
 /-!
 # The criteria a theory enables
@@ -57,6 +58,14 @@ a model: from normal deduction's requirements and the commutative criterion's. -
 structure UpToCommutative (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   deduction : NormalDeduction.Requirements registry
   commutative : CommutativeDeconstruction.Requirements registry
+
+/-- **Union elements**, the criteria of a model over a union at the symbol `union`: one element out
+and union elements on pairing and the merges (`Builtin.unionCriteria`), in place of the built-in
+ones until deconstruction before construction is proved under a union. -/
+structure Enabled.Union (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) where
+  union : Sig.FunSym
+  requirements : UnionElements.Requirements registry heads union
 
 /-- **The criteria a theory enables**, with a proof for each: at a model over the theory `T` that
 passes its check (`okB`), the requirements of all of the built-in criteria where it passes `fullB`

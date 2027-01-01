@@ -93,22 +93,6 @@ def moduleCriteria (heads : List (TransparentHead registry))
     RedundancyCriteria registry :=
   C.closuresCriteria heads (C.closures hmod hring hgrp heads hsymsT) h₃
 
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def moduleEvidence (heads : List (TransparentHead registry))
-    (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g) (h₃ : registry.theory.ConstructionLaws)
-    (hm : MergeFacts registry) :
-    Refutation.Checker.ReductionEvidence (C.moduleCriteria hmod hring hgrp heads hsymsT h₃) :=
-  C.closuresEvidence heads _ h₃ hm
-
-theorem moduleEvidence_sound (heads : List (TransparentHead registry))
-    (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g) (h₃ : registry.theory.ConstructionLaws)
-    (hm : MergeFacts registry) :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
-      (C.moduleCriteria hmod hring hgrp heads hsymsT h₃)
-      (C.moduleEvidence hmod hring hgrp heads hsymsT h₃ hm) :=
-  C.closuresEvidence_sound heads _ h₃ hm
-
 /-- **The criteria are a sound optimization** for a theory whose symbols are the module's. -/
 theorem holds_iff_module (heads : List (TransparentHead registry))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)

@@ -161,19 +161,6 @@ def closuresCriteria (h : C.Closures heads) (h₃ : registry.theory.Construction
     RedundancyCriteria registry :=
   C.criteria h.closureGap h.orderGap h₃
 
-/-- The checker's evidence for them. -/
-@[instance_reducible]
-def closuresEvidence (h : C.Closures heads) (h₃ : registry.theory.ConstructionLaws)
-    (hm : MergeFacts registry) :
-    Refutation.Checker.ReductionEvidence (C.closuresCriteria heads h h₃) :=
-  C.evidenceWith heads hm _ _ h₃
-
-theorem closuresEvidence_sound (h : C.Closures heads) (h₃ : registry.theory.ConstructionLaws)
-    (hm : MergeFacts registry) :
-    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
-      (C.closuresCriteria heads h h₃) (C.closuresEvidence heads h h₃ hm) :=
-  C.evidenceWith_sound heads hm _ _ h₃
-
 /-- **The criteria from the closures are a sound optimization**: a bridgeable formula holds on
 every trace exactly when it holds on the traces they keep. -/
 theorem holds_iff_closures (h : C.Closures heads) (h₃ : registry.theory.ConstructionLaws)

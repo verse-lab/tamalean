@@ -1623,6 +1623,59 @@ def pairingHeadCmd (registry : String) : String :=
     "    Tamalean.Engine.AttackerRules.kuApply protocolSig Fun.pair (by decide),\n" ++
     s!"    Tamalean.Engine.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩"
 
+/-- **The form of a model's criteria**, as terms: all of the built-in criteria from their
+requirements (`Theories.Enabled`), those up to the commutative criterion
+(`Theories.UpToCommutative`), or union elements (`Theories.Enabled.Union`), with fresh names on
+top where `fresh` is. -/
+inductive CriteriaForm where
+  | all (enabled : String)
+  | upTo (upTo : String)
+  | union (union : String) (fresh : Option String)
+
+/-- **The model's criteria, declared in the form `form`**: the form's requirements
+(`{registry}Enabled`, with `{registry}DeductionOrder` and `{registry}DeductionFresh`;
+`{registry}UpTo`; `{registry}Union`), and the criteria from them with their evidence and its
+certificate.  `none` where they were declared; else what failed, with nothing declared. -/
+def emitCriteria (registry : String) (form : CriteriaForm) : CommandElabM (Option String) := do
+  let head := s!"[{registry}PairingHead]"
+  let merges := s!"{registry}_mergeFacts"
+  let bt := "Tamalean.Metatheory.Builtin"
+  let ts := "Tamalean.Metatheory.Theories"
+  let (defs, args, eargs, criteria, evidence) := match form with
+    | .all enabled =>
+        let (e, o, f) := (s!"{registry}Enabled", s!"{registry}DeductionOrder",
+          s!"{registry}DeductionFresh")
+        (#[s!"abbrev {e} : {ts}.Enabled {registry} {head} :=\n  {enabled}",
+          s!"abbrev {o} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} {head} :=\n" ++
+            s!"  {e}.order",
+          s!"abbrev {f} : Tamalean.Metatheory.DeductionOrder.FreshRequirements {registry}\n" ++
+            s!"    {o}.deduction.deduction :=\n  {e}.fresh"],
+          s!"{head} {o} {f}", s!"{head} {merges} {o} {f}", "criteria", "evidence")
+    | .upTo upTo =>
+        let u := s!"{registry}UpTo"
+        (#[s!"def {u} : {ts}.UpToCommutative {registry} :=\n  {upTo}"],
+          s!"{head} {u}.deduction {u}.commutative", s!"{head} {merges} {u}.deduction {u}.commutative",
+          "deductionCriteria", "deductionEvidence")
+    | .union union fresh =>
+        let u := s!"{registry}Union"
+        let fresh := (fresh.map (s!" (some {·})")).getD ""
+        (#[s!"def {u} : {ts}.Enabled.Union {registry} {head} :=\n  {union}"],
+          s!"{head} {u}.union {u}.requirements{fresh}",
+          s!"{head} {u}.union {u}.requirements {merges}{fresh}", "unionCriteria", "unionEvidence")
+  let crit := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
+  let saved ← get
+  for src in defs ++ #[
+      s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+        s!"  criteria := {bt}.{criteria} {registry} {args}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {crit} :=\n" ++
+        s!"  {bt}.{evidence} {registry} {eargs}",
+      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {crit} :=\n" ++
+        s!"  {bt}.{evidence}_sound {registry} {eargs}"] do
+    unless ← tryEmitCmd src do
+      set saved
+      return some "the criteria's evidence"
+  return none
+
 /-- **A model that fails a requirement of its criteria**: an error naming the requirement, `why`;
 the model is declared without criteria. -/
 def criteriaError (registry why : String) : CommandElabM Unit :=
@@ -1637,23 +1690,24 @@ only, with the model's theory: normal construction, normal deduction, pairing, t
 commutative criterion, and deconstruction before construction with fresh names.  A theory's
 criteria never apply on a model without its symbols (`Builtin.nonRedundant_iff_empty`).
 Returns whether the model has criteria.  A model whose base theory states the criteria it enables
-(Diffie-Hellman, xor, the module) gets them from it instead (`emitTheoryCriteria`).
+gets them from it instead (`emitCriteriaOrWhy`).  Both kinds below build their requirements here
+and declare the criteria in their form (`emitCriteria`).
 
 * **Without theory symbols**: the same criteria with the theory that has none, where the kernel
   confirms the checks their proofs read: the registry is the default attacker followed by its
   rules, normal construction's check of it, the carrier keeps argument-wise roots (`split`'s
   proof), its rules that read `KD` are ones the elimination covers, it has no commutative symbol
-  (`{registry}DeductionOrder`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
+  (`{registry}OrderOfEmpty`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
   check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`).  Where the
   kernel confirms that every deconstruction rule concludes an open subterm of what it reads
   (`chainSubtermsB`), the requirements carry the table of heads that opens every position, for
   the impossible-chain closer (`DeductionOrder.Requirements.withChains`, `ChainHeads.ofSubterms`).
-* **Over multiset union, the one exception**: one element out and union elements
-  (`{registry}UnionElements`, from `union?`), Tamarin's chain step at a union and its condition on
-  the `KU` of a union, on pairing and the merges (`Builtin.unionCriteria`; the requirements include
-  the check that only `coerce` and the union deconstruction read `KD` of a union, and
-  the construction rule at the union), with fresh names on top where the model passes their
-  requirements
+* **Over multiset union, the one exception** (`Theories.Enabled.Union`): one element out and union
+  elements (`{registry}UnionElements`, from `union?`), Tamarin's chain step at a union and its
+  condition on the `KU` of a union, on pairing and the merges (`Builtin.unionCriteria`; the
+  requirements include the check that only `coerce` and the union deconstruction read `KD` of a
+  union, and the construction rule at the union), with fresh names on top where the model passes
+  their requirements
   with the check reading the union element by element (`{registry}FreshNames`,
   `FreshNames.Requirements.ofUnion`, the union's law `{registry}UnionGate` and `unionLaws`).
   Deconstruction before construction is not proved under a union, so such a model does not get
@@ -1743,12 +1797,10 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           else pure false
         else pure false
     | none => pure false
-  let unionArgs := s!"{registry} [{head}] {(union?.map (·.1)).getD ""} {unionName}"
-  let unionFreshOpt := if unionFresh then s!" (some {freshName})" else ""
   -- Without theory symbols, the built-in criteria with the theory that has none: the checks
   -- their proofs read, which the kernel decides here, once the carrier's roots law elaborates,
   -- and fresh names' construction check, once the carrier's construction laws elaborate.
-  let requirementsName := s!"{registry}DeductionOrder"
+  let requirementsName := s!"{registry}OrderOfEmpty"
   let constructName := s!"{registry}FreshConstruction"
   -- With the table that opens every position and its chain law where the kernel confirms that
   -- every deconstruction rule concludes an open subterm (`chainSubtermsB`), for the
@@ -1770,42 +1822,29 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           s!"  .ofCheck (by decide +kernel) ({laws})")
       else pure false
     else pure false
-  -- The model's criteria, their evidence and its certificate: the built-in criteria, or, for a
-  -- model over multiset union, the one exception, one element out and union elements; or why the
-  -- model gets none.
-  let chosen : Except String (String × String × String) ← do
-    if union?.isSome then
+  -- The model's criteria: the built-in ones from the requirements without theory symbols, or, for
+  -- a model over multiset union, the one exception, union elements; or why it gets none.
+  let form : Except String CriteriaForm ← do
+    if let some (u, _) := union? then
       if union then
         logInfo m!"tamarin_theory: `{registry}` is over multiset union: its redundancy criteria \
           are one element out and union elements{if unionFresh then " with fresh names" else ""}, \
           pairing and the merges, not the built-in ones, until deconstruction before construction \
           is proved under a union"
-        pure (.ok (s!"Tamalean.Metatheory.Builtin.unionCriteria {unionArgs}{unionFreshOpt}",
-          s!"Tamalean.Metatheory.Builtin.unionEvidence {unionArgs} {merges}{unionFreshOpt}",
-          s!"Tamalean.Metatheory.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}"))
+        pure (.ok (.union s!"⟨{u}, {unionName}⟩" (if unionFresh then some freshName else none)))
       else pure (.error "the requirements of one element out and union elements, which the \
         frontend could not prove")
     else if builtin then
-      let args := s!"{registry} [{head}] {requirementsName} (.ofConstruction {constructName})"
-      let eargs := s!"{registry} [{head}] {merges} {requirementsName} (.ofConstruction {constructName})"
-      pure (.ok (s!"Tamalean.Metatheory.Builtin.criteria {args}",
-        s!"Tamalean.Metatheory.Builtin.evidence {eargs}",
-        s!"Tamalean.Metatheory.Builtin.evidence_sound {eargs}"))
+      pure (.ok (.all s!"⟨{requirementsName}, .ofConstruction {constructName}⟩"))
     else pure (.error (← builtinWhy registry roots laws))
-  match chosen with
+  match form with
   | .error why =>
       criteriaError registry why
       return false
-  | .ok (criteria, evidence, sound) =>
-      emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-        s!"  criteria := {criteria}")
-      emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
-        s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-          evidence)
-      emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
-        s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-          sound)
-      return true
+  | .ok form =>
+      let some what ← emitCriteria registry form | return true
+      criteriaError registry s!"{what}, which the frontend could not prove"
+      return false
 
 /-- What the kernel's checks prove of a theory of a table, as the frontend reads it off the table's
 parts (`SymbolNormalizer.TablePart`): the check's name and its symbols, `none` where its entries
@@ -1894,68 +1933,33 @@ def emitOverTheory (registry : String) (ground : Bool) (c : String) :
 
 /-- **The criteria a check enables, declared for the model**: the check `okSrc`, which the kernel
 decides here (`{registry}TheoryCriteriaOk`), and where the kernel confirms `fullSrc` too
-(`{registry}TheoryCriteriaFull`), the requirements of all of the built-in criteria `enabledOf ok
-full` (`{registry}Enabled`; with `stronger`, the stronger ones where the kernel confirms their check
-too) and the criteria from them, `{registry}DeductionOrder` and `{registry}DeductionFresh`; else
-those up to the commutative criterion, from `upToOf ok` (`{registry}UpTo`,
-`Builtin.deductionCriteria`).  `none` where they were declared; else what failed, with nothing
-declared. -/
+(`{registry}TheoryCriteriaFull`), all of the built-in criteria from `enabledOf ok full` (with
+`stronger`, the stronger ones where the kernel confirms their check too), else those up to the
+commutative criterion from `upToOf ok` (`emitCriteria`).  `none` where they were declared; else
+what failed, with nothing declared. -/
 def emitEnabled (registry okSrc fullSrc : String) (enabledOf : String → String → String)
     (upToOf : String → String)
     (stronger : Option (String × (String → String → String → String)) := none) :
     CommandElabM (Option String) := do
   let ok := s!"{registry}TheoryCriteriaOk"
   let full := s!"{registry}TheoryCriteriaFull"
-  let enabled := s!"{registry}Enabled"
-  let upTo := s!"{registry}UpTo"
-  let order := s!"{registry}DeductionOrder"
-  let fresh := s!"{registry}DeductionFresh"
-  let head := s!"[{registry}PairingHead]"
-  let merges := s!"{registry}_mergeFacts"
-  let bt := "Tamalean.Metatheory.Builtin"
-  let ts := "Tamalean.Metatheory.Theories"
   let saved ← get
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {ok} : {okSrc} = true := by decide +kernel") do
     return some "the theory's check of the model (`TheoryCriteria.okB`)"
-  let isFull ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"theorem {full} : {fullSrc} = true := by decide +kernel")
-  let mut defs : Array String := #[]
-  let mut terms := ("", "", "")
-  if isFull then
+  let form ← if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {full} : {fullSrc} = true := by decide +kernel") then
     let mut requirements := enabledOf ok full
     if let some (strongerSrc, strongerOf) := stronger then
       let strong := s!"{registry}TheoryCriteriaStronger"
       if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
           s!"theorem {strong} : {strongerSrc} = true := by decide +kernel") then
         requirements := strongerOf ok full strong
-    let args := s!"{registry} {head} {order} {fresh}"
-    let eargs := s!"{registry} {head} {merges} {order} {fresh}"
-    defs := #[s!"def {enabled} : {ts}.Enabled {registry} {head} :=\n  {requirements}",
-      s!"def {order} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} {head} :=\n" ++
-        s!"  {enabled}.order",
-      s!"def {fresh} : Tamalean.Metatheory.DeductionOrder.FreshRequirements {registry}\n" ++
-        s!"    {order}.deduction.deduction :=\n  {enabled}.fresh"]
-    terms := (s!"{bt}.criteria {args}", s!"{bt}.evidence {eargs}", s!"{bt}.evidence_sound {eargs}")
-  else
-    let args := s!"{registry} {head} {upTo}.deduction {upTo}.commutative"
-    let eargs := s!"{registry} {head} {merges} {upTo}.deduction {upTo}.commutative"
-    defs := #[s!"def {upTo} : {ts}.UpToCommutative {registry} :=\n  {upToOf ok}"]
-    terms := (s!"{bt}.deductionCriteria {args}", s!"{bt}.deductionEvidence {eargs}",
-      s!"{bt}.deductionEvidence_sound {eargs}")
-  let (criteria, evidence, sound) := terms
-  let crit := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
-  for src in defs ++ #[
-      s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-        s!"  criteria := {criteria}",
-      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {crit} :=\n" ++
-        s!"  {evidence}",
-      s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {crit} :=\n" ++
-        s!"  {sound}"] do
-    unless ← tryEmitCmd src do
-      set saved
-      return some "the criteria's evidence"
-  return none
+    pure (CriteriaForm.all requirements)
+  else pure (.upTo (upToOf ok))
+  let some what ← emitCriteria registry form | return none
+  set saved
+  return some what
 
 /-- The instance of `TheoryCriteria` the model's base theory `c` has, if any. -/
 def criteriaInstance? (registry c : String) : CommandElabM (Option Name) := do
