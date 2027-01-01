@@ -55,3 +55,7 @@ jobs:
       # Quot.sound, and the axioms native_decide adds for its own proofs.
       - name: Axioms of the WireGuard example
         run: lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.Native.WireGuard
+      - name: Build WireGuard over additive Diffie-Hellman
+        run: lake build --wfail Tamalean.Examples.Native.WireGuardAdditive
+      - name: Axioms of WireGuard over additive Diffie-Hellman
+        run: lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.Native.WireGuardAdditive
