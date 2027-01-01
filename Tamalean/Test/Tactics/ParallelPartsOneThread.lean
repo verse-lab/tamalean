@@ -66,8 +66,7 @@ info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic 
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.textbook
-    (.and startsA (.and startsB startsA)) := by
+example : TraceFormula.Holds registry (.and startsA (.and startsB startsA)) := by
   certify by_induction
 
 end InductionMutual
