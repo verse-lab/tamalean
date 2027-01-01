@@ -4066,7 +4066,10 @@ def onEachPartSearched (gs : List MVarId) (part : Nat → Nat → String)
       match running with
       | [] => break
       | t :: ts =>
-          let _ ← IO.waitAny (t :: ts)
+          -- `IO.waitAny` blocks on a dedicated thread, which `IO.wait` waits for: `IO.wait` lets
+          -- Lean's pool start another worker while this thread waits, `IO.waitAny` does not, so
+          -- on a pool of one thread the searches would never start
+          let _ ← IO.wait (← BaseIO.asTask (prio := .dedicated) (IO.waitAny (t :: ts)))
           running ← running.filterM fun t => return !(← IO.hasFinished t)
     -- close part `i`, as `onEachPart` does
     let (prepared, msgs) := parts[i]!
