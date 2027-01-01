@@ -108,7 +108,7 @@ partial def undecided (T : GTheory Sig) (L : Labels Sig) :
             undecided T L body tv' iv else none
   | φ@(.exT i body), tv, iv =>
       match posTimeGuards i [] body with
-      | some gs => (timeCands L.length iv gs).findSome? fun k =>
+      | some gs => (timeCands L iv gs).findSome? fun k =>
           if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
           else none
       | none => some s!"the quantifier ∃#{i.val} of {showF φ} is not decided: #{i.val} has no \
@@ -116,7 +116,7 @@ partial def undecided (T : GTheory Sig) (L : Labels Sig) :
           bound further out or guarded in turn"
   | φ@(.allT i body), tv, iv =>
       match negTimeGuards i [] body with
-      | some gs => (timeCands L.length iv gs).findSome? fun k =>
+      | some gs => (timeCands L iv gs).findSome? fun k =>
           if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
           else none
       | none => some s!"the quantifier ∀#{i.val} of {showF φ} is not decided: #{i.val} has no \
@@ -159,7 +159,7 @@ partial def whyFalse (T : GTheory Sig) (L : Labels Sig) :
   | φ@(.exT _ _), _, _ => s!"no step satisfies {showF φ}"
   | φ@(.allT i body), tv, iv =>
       let ks := match negTimeGuards i [] body with
-        | some gs => timeCands L.length iv gs
+        | some gs => timeCands L iv gs
         | none => []
       match ks.find? (fun k => evalG T L body tv (iv.set i k) = some false) with
       | some k => s!"at #{i.val} = {k}: {whyFalse T L body tv (iv.set i k)}"

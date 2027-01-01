@@ -382,7 +382,8 @@ theorem eqGuard_rename_isSome (T : GTheory Sig) (hf : Function.Injective f) (x :
 
 theorem tEqGuard_rename_isSome (hg : Function.Injective g) (i : TimeMetaId)
     (bound : List TimeMetaId) (a b : TimeMetaId) :
-    (tEqGuard (g i) (bound.map g) (g a) (g b)).isSome = (tEqGuard i bound a b).isSome := by
+    (tEqGuard (Sig := Sig) (g i) (bound.map g) (g a) (g b)).isSome =
+      (tEqGuard (Sig := Sig) i bound a b).isSome := by
   rw [tEqGuard_isSome, tEqGuard_isSome]
   simp only [hg.eq_iff, ne_eq, List.mem_map_of_injective hg]
 
@@ -472,7 +473,8 @@ theorem posTimeGuards_mapVars (hg : Function.Injective g) :
       | true =>
           cases a with
           | action A j =>
-              simp only [NNFFormula.mapVars, FormulaAtom.mapVars, posTimeGuards, hg.eq_iff]
+              by_cases hj : j = i <;>
+                simp [NNFFormula.mapVars, FormulaAtom.mapVars, posTimeGuards, hg.eq_iff, hj]
           | tEq a b =>
               simp only [NNFFormula.mapVars, FormulaAtom.mapVars, posTimeGuards]
               exact tEqGuard_rename_isSome hg i bound a b
@@ -517,7 +519,8 @@ theorem negTimeGuards_mapVars (hg : Function.Injective g) :
       | false =>
           cases a with
           | action A j =>
-              simp only [NNFFormula.mapVars, FormulaAtom.mapVars, negTimeGuards, hg.eq_iff]
+              by_cases hj : j = i <;>
+                simp [NNFFormula.mapVars, FormulaAtom.mapVars, negTimeGuards, hg.eq_iff, hj]
           | tEq a b =>
               simp only [NNFFormula.mapVars, FormulaAtom.mapVars, negTimeGuards]
               exact tEqGuard_rename_isSome hg i bound a b

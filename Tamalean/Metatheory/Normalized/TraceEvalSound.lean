@@ -15,8 +15,9 @@ variable, that value is among the candidates.
   at an argument-wise position of its guard, and normalization commutes with the symbols on the
   path to it (`GTheory.argwise_sound`), so the normal form of the guard has the value itself at
   that position (`termAt?_argwisePath`).
-* For a time point (`admits_of_posTimeGuards`, `admits_of_negTimeGuards`), an action puts it in
-  the trace, and an equality at the other time point's position.
+* For a time point (`admits_of_posTimeGuards`, `admits_of_negTimeGuards`), an action puts it at a
+  position whose label has an action with the atom's head (`mem_headPositions`), and an equality
+  at the other time point's position.
 
 Both are stated at a valuation that agrees with the one the candidates are computed at outside the
 variables bound between the quantifier and the subformula.  So a guard through a variable `y`
@@ -435,74 +436,73 @@ theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
 
 /-! ## Time points: the candidates are complete -/
 
-end Tamalean.Metatheory.TraceEval
+/-- **A position whose label has an action with the head of `A` is among `A`'s positions.** -/
+theorem mem_headPositions (A : GActionPattern Sig) :
+    ∀ (L : Labels Sig) (n k : Nat) {l : List (GAction Sig)}, L[k]? = some l →
+      l.any (sameHead A) = true → n + k ∈ headPositions A n L
+  | [], _, _, _, h, _ => by simp at h
+  | l' :: L, n, 0, l, h, ha => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      simp [headPositions, ha]
+  | l' :: L, n, k + 1, l, h, ha => by
+      have := mem_headPositions A L (n + 1) k h ha
+      rw [show n + (k + 1) = n + 1 + k by omega, headPositions]
+      split <;> simp [this]
 
-namespace Tamalean.Engine.TraceEval
-open Tamalean.Metatheory Tamalean.Metatheory.TraceEval
-open Tamalean.Metatheory
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- The guard admits the position `k`, on a trace of length `n`, with the time points at `iv`. -/
-def TimeGuard.Admits (n : Nat) (iv : TimeValuation) (k : Nat) : TimeGuard → Prop
-  | .trace => k < n
-  | .eq j => k = iv j
-
-end Tamalean.Engine.TraceEval
-
-namespace Tamalean.Metatheory.TraceEval
-open Tamalean.Engine Tamalean.Engine.TraceEval
-open Tamalean.Metatheory
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+/-- An action guard admits the position of its action. -/
+theorem mem_cands_of_action (T : GTheory Sig) (dt : GDetailedTrace Sig) {A : GActionPattern Sig}
+    {tv : Sig.TermValuation} {iv₀ : TimeValuation} {k : Nat}
+    (h : dt.actionAtIdx (A.evalT T tv) k) : k ∈ (TimeGuard.action A).cands (labelsOf dt) iv₀ := by
+  obtain ⟨l, hl, ha⟩ := (actionAtIdx_iff dt _ k).mp h
+  simpa [TimeGuard.cands] using
+    mem_headPositions A _ 0 k hl (List.any_eq_true.mpr ⟨_, ha, sameHead_evalT T A tv⟩)
 
 /-- A position a guard admits is among the candidates. -/
-theorem mem_timeCands {n : Nat} {iv : TimeValuation} {k : Nat} {gs : List TimeGuard}
-    {g : TimeGuard} (hg : g ∈ gs) (h : g.Admits n iv k) : k ∈ timeCands n iv gs := by
-  cases g with
-  | trace =>
-      have : gs.any TimeGuard.isTrace = true := List.any_eq_true.mpr ⟨_, hg, rfl⟩
-      simp only [timeCands, this, ↓reduceIte, List.mem_append, List.mem_range]
-      exact Or.inl h
-  | eq j =>
-      simp only [timeCands, List.mem_append, List.mem_filterMap]
-      exact Or.inr ⟨_, hg, by simp [TimeGuard.Admits] at h; simp [TimeGuard.point?, h]⟩
+theorem mem_timeCands {L : Labels Sig} {iv : TimeValuation} {k : Nat} {gs : List (TimeGuard Sig)}
+    {g : TimeGuard Sig} (hg : g ∈ gs) (h : k ∈ g.cands L iv) : k ∈ timeCands L iv gs := by
+  simpa [timeCands] using ⟨g, hg, h⟩
 
 /-- An equality guard admits the position of the other time point. -/
 theorem tEqGuard_admits {i : TimeMetaId} {bound : List TimeMetaId} {a b : TimeMetaId}
-    {gs : List TimeGuard} {n : Nat} {iv iv₀ : TimeValuation} (h : tEqGuard i bound a b = some gs)
+    {gs : List (TimeGuard Sig)} {L : Labels Sig} {iv iv₀ : TimeValuation}
+    (h : tEqGuard i bound a b = some gs)
     (hagree : ∀ j, j ∉ bound → j ≠ i → iv j = iv₀ j) (he : iv a = iv b) :
-    ∃ g ∈ gs, g.Admits n iv₀ (iv i) := by
+    ∃ g ∈ gs, iv i ∈ g.cands L iv₀ := by
   unfold tEqGuard at h
   split_ifs at h with h₁ h₂ <;> simp only [Option.some.injEq] at h <;> subst h
   · obtain ⟨rfl, hbi, hbb⟩ := h₁
-    exact ⟨_, List.mem_singleton_self _, he.trans (hagree b hbb hbi)⟩
+    exact ⟨_, List.mem_singleton_self _, by simp [TimeGuard.cands, he, hagree b hbb hbi]⟩
   · obtain ⟨rfl, hai, hab⟩ := h₂
-    exact ⟨_, List.mem_singleton_self _, he.symm.trans (hagree a hab hai)⟩
+    exact ⟨_, List.mem_singleton_self _, by simp [TimeGuard.cands, ← he, hagree a hab hai]⟩
 
 /-- **Through a time point bound inside**: when the guards `gs` admit `k` with `j` at `m`, and the
 guards `hs` of `j` admit `m`, then `gs` with `j`'s equality replaced by `hs` admit `k`. -/
-theorem admits_subst {n : Nat} {iv : TimeValuation} {k m : Nat} {j : TimeMetaId}
-    {gs hs : List TimeGuard} (hg : ∃ g ∈ gs, g.Admits n (iv.set j m) k)
-    (hh : ∃ h ∈ hs, h.Admits n iv m) : ∃ g ∈ TimeGuard.subst j hs gs, g.Admits n iv k := by
+theorem admits_subst {L : Labels Sig} {iv : TimeValuation} {k m : Nat} {j : TimeMetaId}
+    {gs hs : List (TimeGuard Sig)} (hg : ∃ g ∈ gs, k ∈ g.cands L (iv.set j m))
+    (hh : ∃ h ∈ hs, m ∈ h.cands L iv) : ∃ g ∈ TimeGuard.subst j hs gs, k ∈ g.cands L iv := by
   obtain ⟨g, hg, hgk⟩ := hg
   cases g with
-  | trace => exact ⟨.trace, List.mem_flatMap.mpr ⟨_, hg, by simp [TimeGuard.substOne]⟩, hgk⟩
+  | action A =>
+      exact ⟨.action A, List.mem_flatMap.mpr ⟨_, hg, by simp [TimeGuard.substOne]⟩,
+        by simpa [TimeGuard.cands] using hgk⟩
   | eq l =>
       by_cases hl : l = j
       · subst hl
         obtain ⟨h, hh, hhm⟩ := hh
-        have hkm : k = m := by simpa [TimeGuard.Admits, TimeValuation.set] using hgk
+        have hkm : k = m := by simpa [TimeGuard.cands, TimeValuation.set] using hgk
         subst hkm
         exact ⟨h, List.mem_flatMap.mpr ⟨_, hg, by simpa [TimeGuard.substOne] using hh⟩, hhm⟩
       · exact ⟨.eq l, List.mem_flatMap.mpr ⟨_, hg, by simp [TimeGuard.substOne, hl]⟩,
-          by simpa [TimeGuard.Admits, TimeValuation.set, hl] using hgk⟩
+          by simpa [TimeGuard.cands, TimeValuation.set, hl] using hgk⟩
 
 /-- **Completeness of the candidates for `∃ #i`**: when `φ` holds, one of the guards
 `posTimeGuards` finds admits the position of `i`. -/
 theorem admits_of_posTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (i : TimeMetaId) :
-    ∀ (φ : NNFFormula Sig) (bound : List TimeMetaId) (gs : List TimeGuard)
+    ∀ (φ : NNFFormula Sig) (bound : List TimeMetaId) (gs : List (TimeGuard Sig))
       (tv : Sig.TermValuation) (iv iv₀ : TimeValuation),
       posTimeGuards i bound φ = some gs → (∀ j, j ∉ bound → j ≠ i → iv j = iv₀ j) →
-      φ.evalT T dt tv iv → ∃ g ∈ gs, g.Admits dt.length iv₀ (iv i) := by
+      φ.evalT T dt tv iv → ∃ g ∈ gs, iv i ∈ g.cands (labelsOf dt) iv₀ := by
   intro φ
   induction φ generalizing i with
   | tt => intro bound gs tv iv iv₀ h; simp [posTimeGuards] at h
@@ -513,7 +513,7 @@ theorem admits_of_posTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (i :
       case true.action A j =>
         split_ifs at h with hj
         simp only [Option.some.injEq] at h; subst h hj
-        exact ⟨.trace, List.mem_singleton_self _, he.1⟩
+        exact ⟨_, List.mem_singleton_self _, mem_cands_of_action T dt he⟩
       case true.tEq a b => exact tEqGuard_admits h hagree he
   | and a b iha ihb =>
       intro bound gs tv iv iv₀ h hagree he
@@ -576,10 +576,10 @@ theorem admits_of_posTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (i :
 /-- **Completeness of the candidates for `∀ #i`**: when `φ` fails, one of the guards
 `negTimeGuards` finds admits the position of `i`. -/
 theorem admits_of_negTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (i : TimeMetaId) :
-    ∀ (φ : NNFFormula Sig) (bound : List TimeMetaId) (gs : List TimeGuard)
+    ∀ (φ : NNFFormula Sig) (bound : List TimeMetaId) (gs : List (TimeGuard Sig))
       (tv : Sig.TermValuation) (iv iv₀ : TimeValuation),
       negTimeGuards i bound φ = some gs → (∀ j, j ∉ bound → j ≠ i → iv j = iv₀ j) →
-      ¬ φ.evalT T dt tv iv → ∃ g ∈ gs, g.Admits dt.length iv₀ (iv i) := by
+      ¬ φ.evalT T dt tv iv → ∃ g ∈ gs, iv i ∈ g.cands (labelsOf dt) iv₀ := by
   intro φ
   induction φ generalizing i with
   | tt => intro bound gs tv iv iv₀ _ _ he; exact absurd trivial he
@@ -591,7 +591,7 @@ theorem admits_of_negTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (i :
         split_ifs at h with hj
         simp only [Option.some.injEq] at h; subst h hj
         simp only [NNFFormula.evalT, not_not] at he
-        exact ⟨.trace, List.mem_singleton_self _, he.1⟩
+        exact ⟨_, List.mem_singleton_self _, mem_cands_of_action T dt he⟩
       case false.tEq a b =>
         simp only [NNFFormula.evalT, not_not, FormulaAtom.evalT] at he
         exact tEqGuard_admits h hagree he
