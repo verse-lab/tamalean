@@ -94,11 +94,11 @@ names, so that two steps take one fresh name: the plan hints them to the closer 
 (`freshTwiceClash`).  The leaf tactics do not close two of its leaves. -/
 
 /--
-info: no_name: 2 leaves; 2 by a reflected closer (sortedClash ×1, groupConflict ×1), all closed by the leaf tactics too
+info: no_name: 2 leaves; 2 by a reflected closer (sortedClash ×1, atomDistinctClash ×1), the leaf tactics close 1, not 1 (atomDistinctClash)
 no_hash: 0 leaves, all in Lean's context and closed
 no_hash_odd: 0 leaves, all in Lean's context and closed
 read_mixed: 4 leaves; 4 by a reflected closer (freshTwiceClash ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)
-total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
+total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 set_option maxHeartbeats 400000 in
@@ -167,11 +167,11 @@ theorem no_triple : Lemmas.no_triple := by
 
 /--
 info: recovered_generated: 0 leaves, all in Lean's context and closed
-no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+no_name: 1 leaf; 1 by a reflected closer (atomDistinctClash ×1), the leaf tactics close 0, not 0 (atomDistinctClash)
 no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
 read_mixed: 4 leaves; 4 by a reflected closer (freshTwiceClash ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 3, not 3 (atomDistinctClash)
 no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctClash ×1), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash), 3 (atomDistinctClash)
-total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 5; axioms: propext, Classical.choice, Quot.sound
+total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify_all_traces [recovered_generated, no_name, no_hash, read_mixed, no_triple]
@@ -207,10 +207,10 @@ theorem no_hash : Lemmas.no_hash := by
   certify
 
 /--
-info: no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+info: no_name: 1 leaf; 1 by a reflected closer (atomDistinctClash ×1), the leaf tactics close 0, not 0 (atomDistinctClash)
 no_pair: 0 leaves, all in Lean's context and closed
 no_hash: 0 leaves, all in Lean's context and closed
-total: 1 leaves; 0 in Lean's context, all closed; 1 by a reflected closer, of which the leaf tactics close 1; axioms: propext, Classical.choice, Quot.sound
+total: 1 leaves; 0 in Lean's context, all closed; 1 by a reflected closer, of which the leaf tactics close 0; axioms:
 -/
 #guard_msgs in
 #grind_leaves certify [no_name, no_pair, no_hash]

@@ -441,7 +441,7 @@ open Tamalean.Test.Reuse.Lemmas Tamalean.Test.Frontend
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 156 nodes, 53 leaves, all by a reflected closer: clashEquation ×3, groupConflict ×10, freshTwiceClash ×27, forbidden pattern 9 ×8, cyclicOrder ×2, timeGuardClash ×3, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 156 nodes, 53 leaves, all by a reflected closer: clashEquation ×3, groupConflict ×2, atomDistinctClash ×8, freshTwiceClash ×27, forbidden pattern 9 ×8, cyclicOrder ×2, timeGuardClash ×3, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: substituteSlot 120, substitute 118, freshUnique 50, solveAction 18, nodeEq 16, splitEq 16, edgeUnique 13, kuUnique 9, solveFor 8, consumerCollide 4, kdBeforeKu 4, variants 4, splitAtoms 3, decomposeFormula 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 42 substitute steps right after a source case or table entry; 31 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

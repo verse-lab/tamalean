@@ -18,7 +18,8 @@ table, as those of any theory described per symbol do.  On a model over it:
 1. **the ring's product** `mult` has a table (`SymbolNormalizer.ringTable?`): the six cases of a
    sum at `mult` and `one`, then the zero, a sum and a negation on either side;
 2. **`isFresh(mult(~5, ~6))` closes**: the cases of the unit need a part that is `one`, and an
-   irreducible product is no name;
+   irreducible product is no name; and a product of two fresh-sorted metavariables is no public
+   name, whether they are one name or two (`atomDistinctClash`);
 3. **`mult(?0, ~6)` equal to a name splits**: seven cases match, among them `?0` a sum, whose
    product distributes;
 4. **the closer of irreducible applications** refutes a product with the zero, a sum or a negation
@@ -107,6 +108,18 @@ example : asWritten freshLeaf = true := by decide +kernel
 
 -- the split closes every case
 #guard ends freshLeaf == []
+
+private def pubLeaf : Ctx S :=
+  [.termCondition (.isConst (mult (mv 0) (mv 1))), isFresh (mv 0), isFresh (mv 1), .last ⟨0⟩]
+
+example : asWritten pubLeaf = true := by decide +kernel
+
+example : atomDistinctClash registry pubLeaf = true := by decide +kernel
+
+example (dt : GDetailedTrace S) : CtxRealized registry dt pubLeaf → False := by
+  rclose
+
+#guard ends pubLeaf == []
 
 /-! ## 3. A product equal to a name -/
 

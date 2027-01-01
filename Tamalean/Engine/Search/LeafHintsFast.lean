@@ -79,7 +79,8 @@ def atomDistinctClashD (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPa
   let neqs := negEqs ctx
   let fresh := freshMetasR defs n ctx
   ((ctxEqPairs T ctx).any fun ab => distinctClash T defs n fresh neqs ab.1 ab.2)
-    || (sortConds ctx).any (openSortClash T defs n fresh neqs)
+    || (sortConds ctx).any fun c =>
+        openSortSplit T defs n fresh neqs c (fresh.length * fresh.length)
 
 /-- `sortConflict`, the definitions `defs` of `ctx` given. -/
 def sortConflictD (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (ctx : Ctx Sig) :

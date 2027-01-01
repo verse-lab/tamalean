@@ -94,7 +94,7 @@ them. -/
 /--
 info: unblinded_registered: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
 recovered_generated: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
-no_single_exponent: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+no_single_exponent: 1 leaf; 1 by a reflected closer (atomDistinctClash ×1), all closed by the leaf tactics too
 total: 3 leaves; 0 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in

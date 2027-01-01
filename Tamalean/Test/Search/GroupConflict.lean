@@ -25,11 +25,11 @@ of a product is a fresh name and its degree is `1`, the product is a name exactl
 them are one, and the search splits on that (`Search.splitEqMoves`).  On contexts of a model
 over Diffie–Hellman with a hash, and of one over xor:
 
-1. **closed**, where the leaf test closed none of them before (`closedBefore`): a hash, a fresh
-   name, a public name and an irreducible exponentiation against `(~a·~b)·(~c·~d)⁻¹`, of degree
-   `0`; a hash against `~a·~b·~c⁻¹`, of degree `1` but `0` at the hashes; under xor, a fresh
-   name against `~a ⊕ h(~b)`, a pair against `<~a, ~b> ⊕ ~c`, and a hash against
-   `~a ⊕ ~b ⊕ ~c`;
+1. **closed**, where the leaf test closed none of them before (`closedBefore`): a hash and an
+   irreducible exponentiation against `(~a·~b)·(~c·~d)⁻¹`, of degree `0` (and a fresh name and a
+   public name, which the distinct-names closer refutes too, whichever of the names are one); a
+   hash against `~a·~b·~c⁻¹`, of degree `1` but `0` at the hashes; under xor, a fresh name
+   against `~a ⊕ h(~b)`, a pair against `<~a, ~b> ⊕ ~c`, and a hash against `~a ⊕ ~b ⊕ ~c`;
 2. **not closed, where a solution exists**: a product with an unsorted factor, `h(?0) = ?2·~1`,
    which the search solves for `?2`; a hash against a product with another hash among its
    factors; an exponentiation not known irreducible, which the variants split; `~0` sorted
@@ -107,13 +107,13 @@ private def odd : Pat := multP (multP (mv 1) (mv 2)) (invP (mv 3))
 
 /- …a fresh name, sorted so or equated with it… -/
 #guard groupConflict registry (isFresh even :: fresh [1, 2, 3, 4])
-#guard !closedBefore registry (isFresh even :: fresh [1, 2, 3, 4])
+#guard closedBefore registry (isFresh even :: fresh [1, 2, 3, 4])
 #guard groupConflict registry (eq (mv 0) even :: fresh [0, 1, 2, 3, 4])
-#guard !closedBefore registry (eq (mv 0) even :: fresh [0, 1, 2, 3, 4])
+#guard closedBefore registry (eq (mv 0) even :: fresh [0, 1, 2, 3, 4])
 
 /- …a public name… -/
 #guard groupConflict registry (isConst even :: fresh [1, 2, 3, 4])
-#guard !closedBefore registry (isConst even :: fresh [1, 2, 3, 4])
+#guard closedBefore registry (isConst even :: fresh [1, 2, 3, 4])
 #guard groupConflict registry (eq g even :: fresh [1, 2, 3, 4])
 #guard !closedBefore registry (eq g even :: fresh [1, 2, 3, 4])
 

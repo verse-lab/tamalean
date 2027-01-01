@@ -112,9 +112,44 @@ def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern
   q.freshCeil == 0 && ms.all (fresh.contains ·) && pairwiseDistinct defs n neqs ms
     && isApp (T.normTerm (q.encodeMetas 0))
 
-/-- **The distinct-names leaf closer.**  An equation, or a sort condition, that terms over
-pairwise-distinct fresh names cannot satisfy, and an equation of two terms without metavariables
-whose normal forms differ, two different names among them. -/
+/-- The first two metavariables of the list not known distinct. -/
+def undistinctPair (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) :
+    List TermMetaId → Option (TermMetaId × TermMetaId)
+  | [] => none
+  | a :: as =>
+      match as.find? fun b => !(decide (a = b) || knownDistinct defs n neqs a b) with
+      | some b => some (a, b)
+      | none => undistinctPair defs n neqs as
+
+/-- **`openSortClash`, split on the names that may be one**: it holds, or two metavariables of the
+pattern are not known distinct and it holds in both cases, split at most `k` deep: the first
+defined as the second, and the two distinct.  `~x·~y` is no public name whether `~x` is `~y` or
+not, as Tamarin's sorted unification binds a public variable to no product (`elim`,
+`lib/term/src/Term/Unification.hs`). -/
+@[nospecialize]
+def openSortSplit (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+    (c : GTermCondition Sig.toGTermSignature) : Nat → Bool
+  | 0 => openSortClash T defs n fresh neqs c
+  | k + 1 => openSortClash T defs n fresh neqs c ||
+      match undistinctPair defs n neqs (resolveN defs n (condPattern c)).metas.eraseDups with
+      | some (a, b) =>
+          openSortSplit T ((a, .metaVar b) :: defs) (n + 1) fresh neqs c k
+            && openSortSplit T defs n fresh ((.metaVar a, .metaVar b) :: neqs) c k
+      | none => false
+
+theorem openSortSplit_of_clash {T : GTheory Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {n : Nat} {fresh : List TermMetaId} {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    {c : GTermCondition Sig.toGTermSignature} (h : openSortClash T defs n fresh neqs c = true)
+    (k : Nat) : openSortSplit T defs n fresh neqs c k = true := by
+  cases k <;> simp [openSortSplit, h]
+
+/-- **The distinct-names leaf closer.**  An equation that terms over pairwise-distinct fresh names
+cannot satisfy, a sort condition that terms over fresh names cannot meet, and an equation of two
+terms without metavariables whose normal forms differ, two different names among them.  A split
+adds a pair known distinct or removes a metavariable, so the square of the fresh ones bounds its
+depth. -/
 def atomDistinctClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
@@ -123,6 +158,7 @@ def atomDistinctClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let fresh := freshMetasR defs n ctx
   ((ctxEqPairs registry.theory ctx).any fun ab =>
       distinctClash registry.theory defs n fresh neqs ab.1 ab.2)
-    || (sortConds ctx).any (openSortClash registry.theory defs n fresh neqs)
+    || (sortConds ctx).any fun c =>
+        openSortSplit registry.theory defs n fresh neqs c (fresh.length * fresh.length)
 
 end Tamalean.Engine.Refutation.Checker
