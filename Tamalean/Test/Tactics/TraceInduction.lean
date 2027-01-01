@@ -33,7 +33,8 @@ conjunct by conjunct.  The completeness statement of the step cases
 * NSLPK3's sources lemma `types` (`spthy/nslpk3.spthy`, the manual's `NSLPK3.spthy` with its
   `types` restored): two conjuncts, about `KU`, so stated over the model's non-redundant traces,
   Tamarin's reading of it (`restating_non_redundant [types]`), and proved by mutual induction, the
-  search ranking the step cases as Tamarin does, by its smart ranking (`Heuristic.forInduction`).
+  search ranking the step cases as Tamarin does, by its smart ranking (`Heuristic.forInduction`);
+  and again from one theorem per step case (`step_case k of L`, `step_cases`).
 -/
 
 @[expose] public section
@@ -603,6 +604,46 @@ info: certify: census: substitute 8, openExistsFormula 6, decomposeFormula 5, so
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by
   certify by_induction
+
+/-! ## One step case per declaration
+
+Each step case of `types` is a theorem of its own (`step_case k of L`), entered by `refute_enter`
+as `refute_enter by_induction` enters it and closed by `certify_leaf`; `step_cases` proves the
+lemma from them, in any order, and names a step case with no theorem. -/
+
+theorem types_step_1 : step_case 1 of Lemmas.types := by
+  refute_enter
+  certify_leaf
+
+theorem types_step_2 : step_case 2 of Lemmas.types := by
+  refute_enter
+  certify_leaf
+
+/-- **`types`, from the theorems of its step cases.** -/
+theorem typesByCases : Lemmas.types := by
+  step_cases [types_step_2, types_step_1]
+
+/--
+info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesByCases' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms typesByCases
+
+/--
+error: step_cases: step case 2 of 2 has no theorem in the list: state it as `step_case 2 of Lemmas.types` and prove it
+-/
+#guard_msgs in
+example : Lemmas.types := by
+  step_cases [types_step_1]
+
+/-- error: step_cases: step case 1 of 2 has two theorems in the list -/
+#guard_msgs in
+example : Lemmas.types := by
+  step_cases [types_step_1, types_step_1, types_step_2]
+
+/-- error: step_case: the lemma has 2 step cases, numbered from 1 -/
+#guard_msgs in
+#check step_case 3 of Lemmas.types
 
 /-- `types`, over the traces the criteria keep, ready to be seeded over them
 (`with_nonredundant`).  Seeded into `nonce_secrecy` (Tamarin: 54 steps), the search instantiates

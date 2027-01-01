@@ -331,6 +331,7 @@ of the verified checker, so a step tactic adds nothing to what the proof trusts.
 | Tactic | What it does |
 |---|---|
 | `refute_enter` | turns the goal into its refutation: the lemma's negation as constraints, simplified (`by_induction`: its step cases) |
+| `step_case k of L`, `step_cases [h₁, …]` | states step case `k` of the lemma `L`, the type of a theorem of its own that `refute_enter` enters; proves `L` from one such theorem per step case |
 | `chase` | takes the search's next step; `chase F [#t [l]]` solves the premise named `F` (of the step at `#t`, its `l`-th) |
 | `origin A [#t]` | finds the step that logged the action named `A` (at `#t`) |
 | `collide n` | identifies the steps that consume `Fr(?n)`, and the steps of `fr` that generate `?n` |
