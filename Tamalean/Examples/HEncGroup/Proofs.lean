@@ -6,14 +6,12 @@ meta import Tamalean.Examples.HEncGroup.Model
 /-!
 # The lemmas of `henc_group_tally.spthy`, modulo the builtin
 
-The model has the built-in redundancy criteria from its table's slices.  The exists-trace lemmas
-are proved by traces, and `tally_integrity` over every trace.
+The model has the built-in redundancy criteria from its table's slices.  `certify` proves
+`tally_executable`, `vote_cancelled` is proved by a trace, and `tally_integrity` over every trace.
 
-Both traces are written by hand and checked by `witness`.  `certify` finds neither.  In both, its
-search derives a cast ballot `c` by the deconstruction at `hadd` from a tallier's public key
-`hpk(~t)` with the key `hadd(c, hneg(hpk(~t)))`, and derives that key the same way, with one more
-`hpk` under `hneg` at each step, until the fuel runs out.  The criteria rule these steps out, as
-each key cancels all of the received term, but no pattern of theirs reads the key.
+`certify` does not find the cancellation: its search decrypts a cast ballot with a key it has not
+chosen yet (`hdec(henc(~v, hpk(~t)), ?k)`) and splits that ciphertext on its variants until the
+fuel runs out.  That trace is written by hand and checked by `witness`.
 
 `tally_integrity` needs no step by hand, as over the monoid.
 -/
@@ -27,23 +25,6 @@ namespace Tamalean.Examples.HEncGroup
 open Tamalean.Metatheory Tamalean.Engine HEncGroupTally
 
 abbrev Term := HEncGroupTally.protocolSig.GTerm
-
-/-- **The honest run**: a tallier's setup, two votes cast under its key, each ballot relayed by the
-attacker, and the tally of the two. -/
-def honestRun : List (Witness.StepD HEncGroupTally.protocolSig) := Witness.ofNamed registry
-  [("fr", [sk]), ("Setup_Tallier", [sk]),
-   ("fr", [v₁]), ("Cast_Vote", [pkT, v₁]),
-   ("irecv", [ballot₁]), ("coerce", [ballot₁]), ("isend", [ballot₁]),
-   ("fr", [v₂]), ("Cast_Vote", [pkT, v₂]),
-   ("irecv", [ballot₂]), ("coerce", [ballot₂]), ("isend", [ballot₂]),
-   ("Tally", [sk, ballot₁, ballot₂])]
-where
-  sk : Term := .fresh 0
-  v₁ : Term := .fresh 1
-  v₂ : Term := .fresh 2
-  pkT : Term := .func Fun.hpk [sk]
-  ballot₁ : Term := .func Fun.henc [v₁, pkT]
-  ballot₂ : Term := .func Fun.henc [v₂, pkT]
 
 /-- **The cancellation**: a vote cast under the tallier's key, its ballot relayed by the attacker
 together with the ballot's inverse, and the tally of the two, which decrypts `hzero` to
@@ -61,14 +42,14 @@ where
   ballot : Term := .func Fun.henc [v, pkT]
   inverse : Term := .func Fun.hneg [ballot]
 
-/-- **`lemma tally_executable: exists-trace`**, by the honest run:
+/-- **`lemma tally_executable: exists-trace`**:
 
     Ex pkT c1 c2 t v1 v2 #i #j #k.
       Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
         & not (v1 = v2)
 -/
 theorem tally_executable : Lemmas.tally_executable := by
-  witness honestRun
+  certify
 
 /-- **`lemma tally_integrity`**, over every trace:
 

@@ -80,7 +80,7 @@ structure GroupView (T : GTheory Sig) (op i u : Sig.FunSym) where
     (∀ x, coef x w = coef x v + sgn b * coef x ℓ) → 0 < sgn b * coef σ ℓ * coef σ w →
     noCancel v (value T i (b, ℓ)) = true
   keeps_of : ∀ {t k : Sig.GTerm} {σ : ι}, T.normTerm t = t → T.normTerm k = k →
-    coef σ t ≠ 0 → coef σ t + coef σ k ≠ 0 → keeps t k = true
+    0 < coef σ t * (coef σ t + coef σ k) → keeps t k = true
 
 /-- **What the closures read of the tests `D₀` at the group's symbols**, through the view: the
 three symbols are the tests'; a product is normal where neither factor is the unit and nothing
@@ -219,7 +219,7 @@ variable {T : GTheory Sig} {op i u : Sig.FunSym}
 /-- An atom of the product keeps a coefficient. -/
 def keepsAt (op i u : Sig.FunSym) (t k : Sig.GTerm) : Bool :=
   (gatoms op i u t).any fun y =>
-    decide (gcoefT op i u y t ≠ 0) && decide (gcoefT op i u y t + gcoefT op i u y k ≠ 0)
+    decide (0 < gcoefT op i u y t * (gcoefT op i u y t + gcoefT op i u y k))
 
 /-- **The view of a carrier with a group**: the atoms as indices. -/
 def view (h : GroupCarrier T op i u) : GroupView T op i u where
@@ -299,9 +299,10 @@ def view (h : GroupCarrier T op i u) : GroupView T op i u where
     rw [hσe, hc ℓ, ite_eq_left rfl] at hpe
     rw [hc ℓ, ite_eq_left rfl] at h1
     cases b <;> simp [sgn] at hxc hpe h1 <;> omega
-  keeps_of {t k σ} ht hk h0 hs := by
-    simp only [keepsAt, List.any_eq_true, Bool.and_eq_true, gcoefT_eq]
-    exact ⟨σ, h.mem_gatoms h0, decide_eq_true h0, decide_eq_true hs⟩
+  keeps_of {t k σ} ht hk hs := by
+    simp only [keepsAt, List.any_eq_true, gcoefT_eq]
+    have h0 : coef op i u σ t ≠ 0 := fun h0 => by rw [h0, Int.zero_mul] at hs; omega
+    exact ⟨σ, h.mem_gatoms h0, decide_eq_true hs⟩
 
 theorem admitsKey_eq (t k : Sig.GTerm) :
     admitsKey op i u t k = (!noCancel op i u t k && keepsAt op i u t k) := by

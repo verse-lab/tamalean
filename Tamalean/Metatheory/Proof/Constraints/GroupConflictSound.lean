@@ -53,7 +53,8 @@ def kindOf : Option Sig.FunSym → Sig.GTerm → Bool
 /-- **What `patDegree` takes an atom for, semantically**, under `tv`: an application of a symbol
 outside the group and not keyed whose instance normalizes to an application of that symbol, or a
 pattern that is no application whose instance normalizes to a name. -/
-def DegreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (tv : Sig.TermValuation) :
+@[expose] def DegreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
+    (tv : Sig.TermValuation) :
     Sig.GTermPattern → Prop
   | .func f args => f ≠ G.op ∧ G.inv ≠ some f ∧ f ≠ G.unit ∧ G.keyed.contains f = false ∧
       ∃ bs, T.normTerm ((GTermPattern.func f args).eval tv) = .func f bs

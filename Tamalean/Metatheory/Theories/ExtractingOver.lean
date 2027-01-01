@@ -374,6 +374,21 @@ def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
     · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, hS, Bool.false_eq_true,
         ↓reduceIte, atTests] at ha ⊢
       exact extractingAdmits_rewrites registry.theory _ hn ha
+  onePart := Refutation.Checker.dispatchGroup S.tests.inT S.onePart constFalse
+  onePart_sound G h := by
+    simp only [Refutation.Checker.dispatchGroup] at h
+    split at h
+    · rename_i h1
+      simp only [Bool.and_eq_true, Option.all_eq_true] at h1
+      refine (S.onePart_sound G h).of_admits fun g hg t keys => ?_
+      have hg1 : S.tests.inT g = true := by
+        rcases hg with rfl | hg
+        · exact h1.1
+        · exact h1.2 g hg
+      simp [TheoryDeduction.union, TheoryDeduction.dispatch, hg1]
+    · split at h
+      · simp [constFalse] at h
+      · cases h
 
 end Slice
 

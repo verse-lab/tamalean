@@ -1126,6 +1126,28 @@ def AdmitsRewritesAt (T : GTheory Sig) (D : TheoryDeduction Sig) (g : Sig.FunSym
       T.normTerm (.func g (keys.take i ++ t :: keys.drop i)) ≠
         .func g (keys.take i ++ t :: keys.drop i)
 
+/-- **An atom of the group `G`**: an application of a symbol other than the group's three, at a
+head the group does not merge (`SymbolGroup.keyed`), or a name. -/
+def GroupAtomT (G : SymbolGroup Sig.toGTermSignature) : Sig.GTerm → Prop
+  | .func f _ => f ≠ G.op ∧ G.inv ≠ some f ∧ f ≠ G.unit ∧ G.keyed.contains f = false
+  | _ => True
+
+/-- **At the group `G`, no deconstruction of a single atom is admitted**, at the first argument
+of its operation or of its inverse: an atom of the group has one part, of which a key cannot both
+cancel some and keep some.  Tamarin's deconstruction rules at xor read a sum on top. -/
+structure OnePartAt (T : GTheory Sig) (D : TheoryDeduction Sig)
+    (G : SymbolGroup Sig.toGTermSignature) : Prop where
+  never : ∀ g, (g = G.op ∨ G.inv = some g) → ∀ (t : Sig.GTerm) (keys : List Sig.GTerm),
+    T.normTerm t = t → GroupAtomT G t → D.admits g 0 t keys = false
+
+/-- `OnePartAt` reads the tests only at the group's operation and inverse. -/
+theorem OnePartAt.of_admits {T : GTheory Sig} {D D' : TheoryDeduction Sig}
+    {G : SymbolGroup Sig.toGTermSignature} (h : OnePartAt T D G)
+    (hadm : ∀ g, (g = G.op ∨ G.inv = some g) → ∀ t keys,
+      D'.admits g 0 t keys = D.admits g 0 t keys) :
+    OnePartAt T D' G :=
+  ⟨fun g hg t keys ht hat => by rw [hadm g hg]; exact h.never g hg t keys ht hat⟩
+
 /-- `(List.range n).erase i`, for `i < n`: the numbers below `i`, then those above. -/
 theorem range_erase_split : ∀ (n i : Nat), i < n →
     (List.range n).erase i = List.range i ++ (List.range (n - i - 1)).map (· + (i + 1))
@@ -1179,7 +1201,10 @@ theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
   arrangement (`Constraint.irreducibleAC`); none by default;
 * the theory symbols at which an admitted deconstruction rewrites its application (`rewrites`,
   `AdmitsRewritesAt`), at which the criterion's pattern `kdTrivial` closes a deconstruction whose
-  application is its own normal form; none by default. -/
+  application is its own normal form; none by default;
+* the groups the carrier records at which no deconstruction of a single atom is admitted
+  (`onePart`, `OnePartAt`), at which the criterion's pattern `kdOnePart` closes a deconstruction
+  whose received term is an atom; none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1213,6 +1238,10 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     cases hg
   rewrites : Sig.FunSym → Bool := constFalse
   rewrites_sound : ∀ g, rewrites g = true → AdmitsRewritesAt registry.theory deduction g := by
+    intro _ h
+    cases h
+  onePart : SymbolGroup Sig.toGTermSignature → Bool := constFalse
+  onePart_sound : ∀ G, onePart G = true → OnePartAt registry.theory deduction G := by
     intro _ h
     cases h
 

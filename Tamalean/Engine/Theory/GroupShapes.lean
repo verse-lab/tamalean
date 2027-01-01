@@ -60,11 +60,12 @@ application up to the arrangement of the factors. -/
   | _ => true
 
 /-- **A key that cancels part of the received term and keeps part of it**: an atom has
-coefficients of opposite signs in `t` and `k`, and an atom of `t` survives in the product. -/
+coefficients of opposite signs in `t` and `k`, and an atom of `t` keeps a coefficient of its sign in
+the product.  So a single atom is never deconstructed, as in Tamarin. -/
 def admitsKey (t k : GTerm TSig) : Bool :=
   (gatoms op i u t).any (fun x => decide (gcoefT op i u x t * gcoefT op i u x k < 0)) &&
     (gatoms op i u t).any fun y =>
-      decide (gcoefT op i u y t ≠ 0) && decide (gcoefT op i u y t + gcoefT op i u y k ≠ 0)
+      decide (0 < gcoefT op i u y t * (gcoefT op i u y t + gcoefT op i u y k))
 
 /-- **The admitted deconstructions**: at the first argument of the product with a key that
 `admitsKey`, and at the inverse of a term that is no atom. -/

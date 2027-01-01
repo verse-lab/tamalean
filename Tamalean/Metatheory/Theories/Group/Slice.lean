@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.Group.Order
+public import Tamalean.Metatheory.Theories.Group.OnePart
 
 /-!
 # A group's slice
@@ -101,5 +102,9 @@ def slice (C : PlainLocal registry op i u) (heads : List (TransparentHead regist
     match args, hlen with
     | [a], _ =>
         exact C.carrier.normal_inv (hargs a (by simp)) (by simpa [deduction, normalApp] using hn)
+  onePart := Refutation.Checker.groupIs op (some i) u []
+  onePart_sound G hG := by
+    simp only [Refutation.Checker.groupIs, Bool.and_eq_true, decide_eq_true_eq] at hG
+    exact plainOnePart hG.1.1.1 hG.1.1.2 hG.1.2 C.loc.inv_ne_op
 
 end Tamalean.Metatheory.Theories.Group

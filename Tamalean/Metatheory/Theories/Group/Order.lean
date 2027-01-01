@@ -745,7 +745,6 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
         cases h
       rw [hcm] at hmσ
       have hKDℓ : GFact.KD e.2 ∈ tc.persistent := hleaf.2.2.resolve_right hna
-      have hσℓ : V.coef σ e.2 ≠ 0 := by intro h0; rw [h0] at hmσ; simp at hmσ
       split
       · -- a leaf of positive sign: `d_op_0(ℓ, v)`, admitted
         rename_i hpos
@@ -771,7 +770,11 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
         obtain ⟨t₄, e₃, hKD⟩ := C.dOp_extends hD g₂.kept.deduction hℓn hvn
           ((g₁.le.trans g₂.le).2 hKDℓ) hKUv
           (by rw [V.noCancel_comm hℓn hvn, ← hme]; exact hnc)
-          (V.keeps_of hℓn hvn hσℓ (by have := hcount σ; omega))
+          (V.keeps_of hℓn hvn (by
+            have h1 := hcount σ
+            have h2 : V.coef σ e.2 + V.coef σ (gprod registry.theory op i u L') =
+                V.coef σ w := by omega
+            rw [h2]; simpa using hpe))
         have hwmv : registry.theory.normTerm (.func op [e.2, gprod registry.theory op i u L']) =
             w := (V.ext hw (hidem _) fun x => by
               rw [hcount x, V.coef_mul hℓn hvn]; omega).symm
@@ -815,7 +818,15 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
           V.ext (hidem _) hvn fun x => by rw [V.coef_inv hv'n, hcv']; omega
         have hnc' : V.noCancel e.2 (gprod registry.theory op i u (negL L')) = false := by
           rw [← V.noCancel_inv hℓn hv'n, hvv, ← hme, V.noCancel_comm hmn hvn]; exact hnc
-        have hkp := V.keeps_of hℓn hv'n hσℓ (by rw [hcv']; have := hcount σ; omega)
+        have hkp := V.keeps_of hℓn hv'n (by
+          rw [hcv']
+          have h1 := hcount σ
+          have h2 : V.coef σ e.2 + - V.coef σ (gprod registry.theory op i u L') =
+              - V.coef σ w := by omega
+          rw [h2, Int.mul_neg]
+          have := hpe
+          simp only [Int.neg_mul, Int.one_mul] at this
+          omega)
         have hy : registry.theory.normTerm (.func i [w]) = registry.theory.normTerm
             (.func op [e.2, gprod registry.theory op i u (negL L')]) :=
           V.ext (hidem _) (hidem _) fun x => by

@@ -532,9 +532,11 @@ def view (hM : MergedCarrier T op i u C n j h hi e) : GroupView T op i u where
           rw [hcm, hc]
           simp only [hkk, ↓reduceIte, Int.mul_zero, Int.add_zero]
           exact hy
-  keeps_of {t k σ} _ _ h0 hs := by
-    simp only [keepsM, List.any_eq_true, Bool.and_eq_true]
-    exact ⟨σ, hM.mem_suppM h0, decide_eq_true h0, decide_eq_true hs⟩
+  keeps_of {t k σ} _ _ hs := by
+    simp only [keepsM, List.any_eq_true]
+    have h0 : coefM op i u C n j h hi e σ t ≠ 0 := fun h0 => by
+      rw [h0, Int.zero_mul] at hs; omega
+    exact ⟨σ, hM.mem_suppM h0, decide_eq_true hs⟩
 
 /-- **The tests at a group whose atoms merge, and at `C`, through the merged view**, for four
 distinct symbols and `C` of arity `n`. -/

@@ -763,7 +763,7 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List (Bool × Sig.GTerm)) {cur : GDet
           ((hKv.mono e₂.le.2)) e₂.criterion (fun _ h => h)
         obtain ⟨t₅, e₄, hKD⟩ := C.dOp_extends hD e₃.criterion hmn hvn (e₃.le.2 hKDm₃) hKUv
           (by rw [V.noCancel_comm hmn hvn]; exact hnc)
-          (V.keeps_of hmn hvn hmσ (by rw [Int.add_comm, ← hcount]; exact hσw))
+          (V.keeps_of hmn hvn (by rw [Int.add_comm, ← hcount]; exact hmw))
         exact ⟨t₅, e₁.trans (e₂.trans (e₃.trans e₄)), .inr (hwmv ▸ hKD)⟩
 
 end Steps

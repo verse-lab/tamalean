@@ -77,11 +77,11 @@ def noCancelM (a b : GTerm TSig) : Bool :=
     | .inl _ => decide (0 ≤ coefM op i u C n j h hi e σ a * coefM op i u C n j h hi e σ b)
     | .inr (k, _) => blockNZ op i u C n j h hi e k a b
 
-/-- A coefficient of `t` survives in the product with `k`. -/
+/-- A coefficient of `t` keeps its sign in the product with `k`. -/
 def keepsM (t k : GTerm TSig) : Bool :=
   (suppM op i u C n j h hi e t).any fun σ =>
-    decide (coefM op i u C n j h hi e σ t ≠ 0) &&
-      decide (coefM op i u C n j h hi e σ t + coefM op i u C n j h hi e σ k ≠ 0)
+    decide (0 < coefM op i u C n j h hi e σ t *
+      (coefM op i u C n j h hi e σ t + coefM op i u C n j h hi e σ k))
 
 /-- **A normal application**: a product of two terms other than the unit in which nothing cancels;
 an inverse of a product of atoms without an inverse; an atom `C(…v…)` of arity `n` whose value is
