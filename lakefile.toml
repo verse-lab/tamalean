@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.UserTheory", "Tamalean.Examples.HEncMonoid", "Tamalean.Examples.Native"]
+defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.UserTheory", "Tamalean.Examples.HEncMonoid", "Tamalean.Examples.HEncGroup", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
@@ -117,6 +117,19 @@ text = true
 [[lean_lib]]
 name = "Tamalean.Examples.HEncMonoid"
 needs = ["henc_tally_spthy"]
+
+# The same tally over the builtin `additive-homomorphic-encryption`, read from
+# `henc_group_tally.spthy` (`Tamalean/Examples/HEncGroup/Model.lean`).  Lake does not see a file a
+# command reads, so the library declares it: a change to it rebuilds the library.
+[[input_file]]
+name = "henc_group_tally_spthy"
+path = "Tamalean/Examples/HEncGroup/henc_group_tally.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.HEncGroup"
+leanOptions = { weak.tamalean.searchCompiled = true }
+needs = ["henc_group_tally_spthy"]
 
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
 # "native"): the one folder where that mode is used, and whose declarations alone may depend on the
