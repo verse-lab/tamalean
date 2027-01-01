@@ -26,8 +26,9 @@ one of which holds whenever `φ` fails (`negGuards`, `negTimeGuards`).
   the path from the root to `x` must be one at which the theory normalizes argument-wise
   (`GTheory.argwise`).  A variable that occurs in its guards only below a theory symbol (under
   `⊕` or `^`, say) has no candidates, and the quantifier is not decided.
-* **A time point** `i` is guarded by an action `A @ i`, which admits the positions of the trace,
-  and by an equality `#i = #j`, which admits the position of `j`.
+* **A time point** `i` is guarded by an action `A @ i`, which admits the positions whose label has
+  an action with `A`'s head (its kind, its symbol and its number of arguments: `sameHead`), and by
+  an equality `#i = #j`, which admits the position of `j`.
 
 The other side of an equality guard must be fixed (Tamarin's `remainingUnguarded`): each of its
 variables is bound outside the quantifier, or bound inside it and guarded in turn without the
@@ -99,10 +100,11 @@ def actionPath? (argwise : Sig.FunSym → Bool) (x : TermMetaId) :
   | .Fresh t | .K t | .KU t => (argwisePath? argwise x t).map (0 :: ·)
   | .ProtoAction _ args => argwisePathList argwise x 0 args
 
-/-- The action `a` has the head of the pattern `A`: the same kind, and the same symbol. -/
+/-- The action `a` has the head of the pattern `A`: the same kind, and the same symbol with as
+many arguments. -/
 def sameHead : GActionPattern Sig → GAction Sig → Bool
   | .Fresh _, .Fresh _ | .K _, .K _ | .KU _, .KU _ => true
-  | .ProtoAction a _, .ProtoAction b _ => decide (a = b)
+  | .ProtoAction a as, .ProtoAction b bs => decide (a = b) && as.length == bs.length
   | _, _ => false
 
 /-! ## Guards, of message variables and of time points alike -/
@@ -230,41 +232,32 @@ def cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (gs : List
 /-! ## Time points -/
 
 /-- An atom that bounds a time point to finitely many positions. -/
-inductive TimeGuard where
-  /-- An action at the time point: a position of the trace. -/
-  | trace
+inductive TimeGuard (Sig : GProtocolSignature) where
+  /-- The action `A` at the time point: a position whose label has an action with `A`'s head. -/
+  | action (A : GActionPattern Sig)
   /-- An equality with the time point `j`: `j`'s position. -/
   | eq (j : TimeMetaId)
 
-/-- How many positions a guard admits, roughly: one for an equality, many for an action. -/
-def TimeGuard.cost : TimeGuard → Nat
-  | .trace => 16
+/-- How many positions a guard admits, roughly: one for an equality, more for an action. -/
+def TimeGuard.cost : TimeGuard Sig → Nat
+  | .action _ => 16
   | .eq _ => 1
-
-/-- The guard is an action's. -/
-def TimeGuard.isTrace : TimeGuard → Bool
-  | .trace => true
-  | .eq _ => false
-
-/-- The time point an equality guard equates with. -/
-def TimeGuard.point? : TimeGuard → Option TimeMetaId
-  | .trace => none
-  | .eq j => some j
 
 /-- The guard with `j`'s equality replaced by the guards `hs` of `j`: an equality admits the other
 time point's position itself, so through `j` it admits what `j`'s guards admit. -/
-def TimeGuard.substOne (j : TimeMetaId) (hs : List TimeGuard) : TimeGuard → List TimeGuard
-  | .trace => [.trace]
+def TimeGuard.substOne (j : TimeMetaId) (hs : List (TimeGuard Sig)) :
+    TimeGuard Sig → List (TimeGuard Sig)
+  | .action A => [.action A]
   | .eq k => if k = j then hs else [.eq k]
 
 /-- The guards `gs` with `j`'s equality replaced by the guards `hs` of `j`. -/
-def TimeGuard.subst (j : TimeMetaId) (hs gs : List TimeGuard) : List TimeGuard :=
+def TimeGuard.subst (j : TimeMetaId) (hs gs : List (TimeGuard Sig)) : List (TimeGuard Sig) :=
   gs.flatMap (TimeGuard.substOne j hs)
 
 /-- The equality `#a = #b` as a guard of `i`: `i` on one side, and on the other a time point
 other than `i` and outside `bound`. -/
 def tEqGuard (i : TimeMetaId) (bound : List TimeMetaId) (a b : TimeMetaId) :
-    Option (List TimeGuard) :=
+    Option (List (TimeGuard Sig)) :=
   if a = i ∧ b ≠ i ∧ b ∉ bound then some [.eq b]
   else if b = i ∧ a ≠ i ∧ a ∉ bound then some [.eq a]
   else none
@@ -274,9 +267,9 @@ them admits.  `bound` are the time points bound between `i`'s quantifier and `φ
 must not mention; an equality with a time point an `∃` of `φ` binds is replaced by that point's
 own guards (`guardsUnder`). -/
 def posTimeGuards (i : TimeMetaId) :
-    List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+    List TimeMetaId → NNFFormula Sig → Option (List (TimeGuard Sig))
   | _, .ff => some []
-  | _, .atom true (.action _ j) => if j = i then some [.trace] else none
+  | _, .atom true (.action A j) => if j = i then some [.action A] else none
   | bound, .atom true (.tEq a b) => tEqGuard i bound a b
   | bound, .and a b =>
       preferGuards TimeGuard.cost (posTimeGuards i bound a) (posTimeGuards i bound b)
@@ -293,9 +286,9 @@ def posTimeGuards (i : TimeMetaId) :
 /-- **The guards of the time point `i` against `φ`**: whenever `φ` fails, `i` is at a position
 one of them admits.  The dual of `posTimeGuards`, through a time point bound by a `∀` of `φ`. -/
 def negTimeGuards (i : TimeMetaId) :
-    List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+    List TimeMetaId → NNFFormula Sig → Option (List (TimeGuard Sig))
   | _, .tt => some []
-  | _, .atom false (.action _ j) => if j = i then some [.trace] else none
+  | _, .atom false (.action A j) => if j = i then some [.action A] else none
   | bound, .atom false (.tEq a b) => tEqGuard i bound a b
   | bound, .or a b =>
       preferGuards TimeGuard.cost (negTimeGuards i bound a) (negTimeGuards i bound b)
@@ -309,12 +302,21 @@ def negTimeGuards (i : TimeMetaId) :
   | bound, .exT j body => if j = i then none else negTimeGuards i (j :: bound) body
   | _, _ => none
 
-/-- **The candidates** of a time point with guards `gs`, on a trace of length `n`, with the time
-points outside the quantifier at `iv`: the positions of the trace, if an action guards, and the
-position of each time point an equality guards with. -/
-def timeCands (n : Nat) (iv : TimeValuation) (gs : List TimeGuard) : List Nat :=
-  (if gs.any TimeGuard.isTrace then List.range n else []) ++
-    gs.filterMap fun g => g.point?.map iv
+/-- The positions, numbered from `k`, of the labels `L` that have an action with the head of `A`. -/
+def headPositions (A : GActionPattern Sig) : Nat → Labels Sig → List Nat
+  | _, [] => []
+  | k, l :: L =>
+      if l.any (sameHead A) then k :: headPositions A (k + 1) L else headPositions A (k + 1) L
+
+/-- The positions a guard admits, on the labels `L`, with the time points outside the quantifier at
+`iv`. -/
+def TimeGuard.cands (L : Labels Sig) (iv : TimeValuation) : TimeGuard Sig → List Nat
+  | .action A => headPositions A 0 L
+  | .eq j => [iv j]
+
+/-- **The candidates** of a time point with guards `gs`: every position one of them admits. -/
+def timeCands (L : Labels Sig) (iv : TimeValuation) (gs : List (TimeGuard Sig)) : List Nat :=
+  (gs.flatMap (TimeGuard.cands L iv)).eraseDups
 
 /-! ## The evaluator -/
 
@@ -384,11 +386,11 @@ def evalG (T : GTheory Sig) (L : Labels Sig) :
       | none => none
   | .exT i body, tv, iv =>
       match posTimeGuards i [] body with
-      | some gs => anyOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | some gs => anyOpt ((timeCands L iv gs).map fun k => evalG T L body tv (iv.set i k))
       | none => none
   | .allT i body, tv, iv =>
       match negTimeGuards i [] body with
-      | some gs => allOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | some gs => allOpt ((timeCands L iv gs).map fun k => evalG T L body tv (iv.set i k))
       | none => none
 
 /-- **Every quantifier of the formula has the guards the evaluator reads its candidates from**:
