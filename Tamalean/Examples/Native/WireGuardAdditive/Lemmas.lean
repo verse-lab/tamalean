@@ -15,8 +15,8 @@ The kernel checks the plans.
 
 These are the two loop lemmas.  `first_message_exec` is proved by a trace written by hand
 (`witness`), as its search for a trace runs out of fuel at WireGuard's fuel.  The model's other
-lemmas are not proved here: the sources lemma and the security lemmas run out of fuel at
-WireGuard's fuel.
+lemmas are not proved here: the sources lemma is proved in `Sources.lean`, one theorem per step
+case, and the security lemmas run out of fuel at WireGuard's fuel.
 -/
 
 open Tamalean.Spec
