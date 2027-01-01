@@ -300,9 +300,8 @@ run_meta do
       throwError "the proof of {thm} does not mention RedundancyCriteria.holds_iff_none"
     for c in [``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
-  unless (← proofConstants ``running_implies_fresh).contains
-      ``TextbookAttacker.holds_iff do
-    throwError "the lemma against the textbook attacker is not taken through the bridge from it"
+  unless (← proofConstants ``running_implies_fresh).contains ``model_holds_iff do
+    throwError "the lemma of the model is not taken through the model's bridge"
 
 /--
 info: 'Tamalean.Test.Tactics.CertifyAllTraces.first_payload_pair' depends on axioms: [propext,

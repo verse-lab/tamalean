@@ -60,6 +60,15 @@ theorem holdsUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier re
     (hs : ∀ ψ ∈ ψs, ψ.HoldsUnder registry Rs) : φ.HoldsUnder registry Rs :=
   fun dt ha => h _ dt _ _ fun ψ hψ => hs ψ hψ dt ha
 
+/-- Under restrictions in the formula, as a lemma of a model with restrictions is through its
+bridge. -/
+theorem holdsRestricted_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)} {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig}
+    (h : Implies ψs φ) (hs : ∀ ψ ∈ ψs, (ψ.restricted Rs).Holds registry) :
+    (φ.restricted Rs).Holds registry :=
+  fun dt htr hfu => (TraceFormula.evalT_restricted _ _ _ _ Rs φ).mpr fun hr =>
+    h _ dt _ _ fun ψ hψ => (TraceFormula.evalT_restricted _ _ _ _ Rs ψ).mp (hs ψ hψ dt htr hfu) hr
+
 theorem holdsNonRedundantUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {Rs : List (TraceFormula Sig)}
     {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (h : Implies ψs φ)

@@ -54,7 +54,7 @@ theorem create_unique : model.Holds (tamarinFormula
 
 /-- `create_unique`, ready to be seeded. -/
 def createUnique : ReusableLemma registry :=
-  ReusableLemma.ofTextbook ((model_holds_iff (by decide +kernel)).mp create_unique)
+  ReusableLemma.ofHolds ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp create_unique)
 
 /--
 warning: certify: the lemma `create_unique_xor` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:

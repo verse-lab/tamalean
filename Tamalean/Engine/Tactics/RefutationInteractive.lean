@@ -424,17 +424,20 @@ def searchCriteria : MetaM Expr := do
   withSearchData (← criteriaData R)
 
 /-- The constructors that make a lemma from its proof under restrictions
-(`RestrictedReuse.lean`), with their number of arguments; the proof is the ninth. -/
-private def restrictedConstructors : List Name :=
-  [`Tamalean.Engine.ReusableLemma.ofHoldsUnder, `Tamalean.Engine.ReusableLemma.ofTextbookUnder]
+(`RestrictedReuse.lean`), each with its number of arguments and the position of the proof. -/
+private def restrictedConstructors : List (Name × Nat × Nat) :=
+  [(`Tamalean.Engine.ReusableLemma.ofHoldsUnder, 10, 8),
+   (`Tamalean.Engine.ReusableLemma.ofTextbookUnder, 10, 8),
+   (`Tamalean.Engine.ReusableLemma.ofHoldsRestricted, 8, 6)]
 
 /-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at most
 `fuel` times, `ReusableLemma.ofHoldsUnder h` or `ofTextbookUnder h`, the proof `h` of
-`ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other lemma. -/
+`ModuloTheory.HoldsUnder registry Rs ψ`, or `ofHoldsRestricted h`, the proof `h` of
+`(ψ.restricted Rs).Holds registry`; `none` for any other lemma. -/
 partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
   let e ← instantiateMVars e
-  if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 10 then
-    return some e.getAppArgs[8]!
+  if let some (_, n, k) := restrictedConstructors.find? (e.getAppFn.isConstOf ·.1) then
+    if e.getAppNumArgs == n then return some e.getAppArgs[k]!
   if fuel == 0 then return none
   match ← unfoldDefinition? e with
   | some e' => restrictedLemma? e'.headBeta (fuel - 1)
@@ -483,9 +486,10 @@ def theoremProving? (p : Expr) : MetaM (Option Name) := do
 /-- **The reusable lemmas of a list of statements**, such as the list `NAME.Lemmas.l.reused` the
 `.spthy` reader emits: `none` where `stx` is no list of statements (`List Prop`), else, for each
 statement, the theorem that proves it (`theoremProving?`), as the term of a reusable lemma: an
-all-traces lemma against the textbook attacker by `ReusableLemma.ofTextbook`, which the tactics
-seed, and one under restrictions by `ReusableLemma.ofTextbookUnder`, which `certify` adds to the
-goal's restrictions; the list of those terms.  A statement no theorem proves is an error that
+all-traces lemma of a model through its bridge by `ReusableLemma.ofHolds`, which the tactics seed,
+and one of a model with restrictions by `ReusableLemma.ofHoldsRestricted`, which `certify` adds to
+the goal's restrictions (and a lemma against the textbook attacker by `ofTextbook` and
+`ofTextbookUnder`); the list of those terms.  A statement no theorem proves is an error that
 names it, and so is one of another form. -/
 def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax) := do
   let listProp := mkApp (mkConst ``List [.zero]) (mkSort .zero)
@@ -502,20 +506,28 @@ def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax)
     let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof clause (mkConst n)
     let pfStx : Term ← if pf.isConstOf n then pure (mkCIdent n)
       else Lean.Elab.Term.exprToSyntax pf
-    let s ← exposeHead [holds, holdsUnder] (← inferType pf)
+    let normalized := `Tamalean.Spec.TraceFormula.Holds
+    let s ← exposeHead [holds, holdsUnder, normalized] (← inferType pf)
     let textbook ← if s.getAppNumArgs < 2 then pure false
       else pure (← textbookRegistryBase? (s.getArg! 2)).isSome
     -- the proof library's names, which this module does not import, as global identifiers
-    if textbook && s.isAppOfArity holdsUnder 6 then
+    if !(pf.isConstOf n) && s.isAppOfArity normalized 5 then
+      -- a lemma of a model, through its bridge: its formula, under the model's restrictions if it
+      -- has any
+      if (← instantiateMVars s.appArg!).isAppOf `Tamalean.Spec.TraceFormula.restricted then
+        `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHoldsRestricted) $pfStx)
+      else `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHolds) $pfStx)
+    else if textbook && s.isAppOfArity holdsUnder 6 then
       `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofTextbookUnder) $pfStx)
     else if textbook && s.isAppOfArity holds 5 then
       `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofTextbook)
           (show $(mkCIdent holds) ($(mkCIdent `Tamalean.Engine.GRuleRegistry.textbook) _) _
             from $pfStx))
     else throwError "{clause}: the statement{indentExpr p}\nproved by `{n}`, is neither an \
-      all-traces lemma against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`) \
-      nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the two \
-      forms a list of statements takes: list a reusable lemma of `{n}` instead (`ReusableLemma`)."
+      all-traces lemma of a model (`model.Holds φ`), nor one against the textbook attacker \
+      (`ModuloTheory.Holds registry.textbook φ`), nor one under restrictions \
+      (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the forms a list of statements takes: \
+      list a reusable lemma of `{n}` instead (`ReusableLemma`)."
   return some (← `([$elems,*]))
 
 /-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
@@ -3803,7 +3815,10 @@ private def allTracesStatements : List (Name × Nat × Name) :=
       `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundantUnder_of_implies)]
 
 /-- An all-traces statement `S φ`, as read: `S`'s function and its arguments but the formula, the
-formula `φ`, and the theorem that transfers it (`allTracesStatements`). -/
+formula `φ`, and the theorem that transfers it (`allTracesStatements`).  A statement over
+normalized traces whose formula is under restrictions, `(φ.restricted Rs).Holds registry` (a
+lemma of a model with restrictions, through its bridge), is read as the statement of `φ` under
+`Rs` (`restricted?`). -/
 structure AllTracesStatement where
   /-- The statement's function, and its arguments but the formula. -/
   fn : Expr
@@ -3812,6 +3827,15 @@ structure AllTracesStatement where
   formula : Expr
   /-- The theorem that proves the statement from the statements of formulas that imply it. -/
   transfer : Name
+  /-- The signature and the restrictions the formula is under, if it is. -/
+  restricted? : Option (Expr × Expr) := none
+
+/-- The statement `s` of the formula `ψ` in place of its own, under its restrictions. -/
+def AllTracesStatement.stmt (s : AllTracesStatement) (ψ : Expr) : Expr :=
+  match s.restricted? with
+  | none => mkAppN s.fn (s.args.push ψ)
+  | some (sig, Rs) =>
+      mkAppN s.fn (s.args.push (mkApp3 (mkConst `Tamalean.Spec.TraceFormula.restricted) sig Rs ψ))
 
 /-- **The all-traces statement the goal `t` is**, its head (a lemma's name, an abbreviation)
 unfolded until it is one of `allTracesStatements`; `none` for any other goal. -/
@@ -3820,6 +3844,12 @@ partial def allTracesStatement? (t : Expr) : MetaM (Option AllTracesStatement) :
   if let some (_, n, transfer) := allTracesStatements.find? (t.isAppOf ·.1) then
     unless t.getAppNumArgs == n do return none
     let args := t.getAppArgs
+    let f ← instantiateMVars args.back!
+    if t.isAppOf `Tamalean.Spec.TraceFormula.Holds &&
+        f.isAppOfArity `Tamalean.Spec.TraceFormula.restricted 3 then
+      let transfer := `Tamalean.Metatheory.Refutation.Induction.holdsRestricted_of_implies
+      return some { fn := t.getAppFn, args := args.pop, formula := (f.getArg! 2), transfer,
+                    restricted? := some ((f.getArg! 0), (f.getArg! 1)) }
     return some { fn := t.getAppFn, args := args.pop, formula := args.back!, transfer }
   match ← unfoldDefinition? t with
   | some t' => allTracesStatement? t'.headBeta
@@ -3832,8 +3862,8 @@ def replaceByImplying (g : MVarId) (s : AllTracesStatement) (ψs : Array Expr) (
     MetaM (List MVarId) := do
   let fTy ← inferType s.formula
   let goals ← ψs.mapM fun ψ => do
-    mkFreshExprSyntheticOpaqueMVar (mkAppN s.fn (s.args.push ψ)) (← g.getTag)
-  let P ← withLocalDeclD `ψ fTy fun x => mkLambdaFVars #[x] (mkAppN s.fn (s.args.push x))
+    mkFreshExprSyntheticOpaqueMVar (s.stmt ψ) (← g.getTag)
+  let P ← withLocalDeclD `ψ fTy fun x => mkLambdaFVars #[x] (s.stmt x)
   let hs ← mkMemForallOf fTy P ψs goals
   -- the theorem's other arguments, from the types of `h` and `hs`: a statement modulo the
   -- equations names no normalizer, and the theorem takes the registry's, with its faithfulness
@@ -3945,8 +3975,11 @@ def readStepCases (tactic : String) (g : MVarId) : MetaM StepCasesInput := do
       `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases do
     throwError m!"{head}the induction's theorems are not in scope (`Tamalean.Metatheory` has them)"
   let φ := s.formula
-  let Rs ← if underRestrictions.any (s.fn.isConstOf ·) then instantiateMVars s.args.back!
-    else mkListLit (← inferType φ) []
+  let Rs ← match s.restricted? with
+    | some (_, Rs) => pure Rs
+    | none =>
+      if underRestrictions.any (s.fn.isConstOf ·) then instantiateMVars s.args.back!
+      else mkListLit (← inferType φ) []
   if φ.hasFVar || φ.hasExprMVar || Rs.hasFVar || Rs.hasExprMVar then
     throwError m!"{head}the lemma's formula or its restrictions have free variables{indentExpr φ}"
   let sig ← formulaSig φ
@@ -4228,6 +4261,87 @@ private def reuseNoRestrictions : List (Name × Name × Name) :=
    (`Tamalean.Engine.ModuloTheory.Sat, `Tamalean.Engine.ModuloTheory.SatUnder,
       `Tamalean.Engine.ModuloTheory.sat_of_satUnder_nil)]
 
+/-- **The kernel's proof that the restrictions `Rs` of the lemma proved by `h` are among the goal's
+`Rs'`** (`TraceFormula.restrictionsIn Rs Rs' = true`, by `rfl`); where one is not, the error names
+it. -/
+private def restrictionsInProof (tactic : String) (h Rs Rs' ψ : Expr) : MetaM Expr := do
+  let rs ← peelList Rs
+  for r in rs, k in [0:rs.size] do
+    let c ← mkAppM ``List.contains #[Rs', r]
+    unless (← kernelWhnf c).isConstOf ``Bool.true do
+      throwError "{tactic}: the lemma{indentExpr h}\nis proved under the restriction\
+        {indentExpr r}\n({k + 1} of its {rs.size}), which is not among this goal's \
+        restrictions{indentExpr Rs'}\nIt holds only on the traces its restrictions admit, and \
+        this goal ranges over traces that restriction need not admit, so it is not reused here."
+  let sig := (← whnfR (← inferType ψ)).appArg!
+  let inE := mkApp3 (mkConst `Tamalean.Spec.TraceFormula.restrictionsIn) sig Rs Rs'
+  mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq inE (mkConst ``Bool.true))
+
+/-- The statements a lemma of a model with restrictions is reused on, through their bridges, each
+with its number of arguments, the theorem that proves it from the statement under one more
+restriction, and whether that theorem takes the lemma's proof and the containment.  The
+restrictions are in the formula, the last argument (`TraceFormula.restricted`,
+`TraceFormula.admitted`), but for `HoldsNonRedundantUnder`, whose restrictions are the argument
+before it. -/
+private def reuseRestrictedStatements : List (Name × Nat × Name × Bool) :=
+  [(`Tamalean.Spec.TraceFormula.Holds, 5, `Tamalean.Spec.TraceFormula.Holds.reuse_restricted, true),
+   (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, 6,
+     `Tamalean.Spec.TraceFormula.HoldsNonRedundant.reuse_restricted, true),
+   (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 7,
+     `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse_restricted, true),
+   (`Tamalean.Spec.TraceFormula.Sat, 5, `Tamalean.Spec.TraceFormula.Sat.of_admitted_append, false)]
+
+/-- **Reuse the lemma of a model proved by `h : (ψ.restricted Rs).Holds registry` on the goal
+`g`**, as `enterReusedUnder` does with a lemma modulo the equations: the goal's formula, under
+restrictions that contain `Rs`, is replaced by the same formula with `ψ` added to its
+restrictions, as a literal list; the new goal is returned. -/
+private def enterReusedRestricted (tactic : String) (g : MVarId) (h regH Rs ψ : Expr) :
+    MetaM MVarId := g.withContext do
+  let t ← instantiateMVars (← g.getType)
+  let neg := t.isAppOfArity ``Not 1
+  let s ← exposeHead (reuseRestrictedStatements.map (·.1)) (if neg then t.appArg! else t)
+  let some (_, n, thm, takesProof) := reuseRestrictedStatements.find? (s.isAppOf ·.1)
+    | throwError "{tactic}: a lemma of a model proved under restrictions is reused on a \
+        statement whose formula is under restrictions (`(φ.restricted Rs).Holds registry`, its \
+        forms over non-redundant traces, `(φ.admitted Rs).Sat registry`), or the negation of an \
+        all-traces one, and this goal is{indentExpr t}"
+  let args := s.getAppArgs
+  unless args.size == n do throwError "{tactic}: unexpected statement{indentExpr s}"
+  if neg && !s.isAppOf `Tamalean.Spec.TraceFormula.Holds then
+    throwError "{tactic}: a lemma proved under restrictions is reused on the negation of an \
+      all-traces lemma `(φ.restricted Rs).Holds registry` only, and this goal is{indentExpr t}"
+  unless ← isDefEq regH args[2]! do
+    throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
+      is stated over{indentExpr args[2]!}\nA lemma proved under restrictions is reused on a \
+      statement over the same registry."
+  -- the goal's restrictions, and the goal with others in their place
+  let (Rs', withRs) ← if s.isAppOf `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder then
+      pure (args[n - 2]!, fun (l : Expr) => mkAppN s.getAppFn (args.set! (n - 2) l))
+    else do
+      let f ← instantiateMVars args[n - 1]!
+      let head := if s.isAppOf `Tamalean.Spec.TraceFormula.Sat then
+          `Tamalean.Spec.TraceFormula.admitted
+        else `Tamalean.Spec.TraceFormula.restricted
+      unless f.isAppOf head do
+        throwError "{tactic}: the lemma{indentExpr h}\nis proved under restrictions, and the \
+          formula of this goal is under none{indentExpr t}"
+      let fargs := f.getAppArgs
+      pure (fargs[fargs.size - 2]!, fun (l : Expr) =>
+        mkAppN s.getAppFn (args.set! (n - 1) (mkAppN f.getAppFn (fargs.set! (fargs.size - 2) l))))
+  let hin ← restrictionsInProof tactic h Rs Rs' ψ
+  let wrap := fun (e : Expr) => if neg then mkNot e else e
+  let fTy ← inferType ψ
+  let lit ← mkListLit fTy ((← peelList Rs').toList ++ [ψ])
+  let app ← mkAppM ``HAppend.hAppend #[Rs', ← mkListLit fTy [ψ]]
+  let g' ← mkFreshExprSyntheticOpaqueMVar (wrap (withRs lit)) (← g.getTag)
+  let hint ← mkExpectedTypeHint g' (wrap (withRs app))
+  let thm := if neg then `Tamalean.Spec.TraceFormula.not_holds_of_restricted_append else thm
+  let pf ← if takesProof && !neg then mkAppM thm #[h, hin, hint] else mkAppM thm #[hint]
+  unless ← isDefEq (← inferType pf) t do
+    throwError "{tactic}: the statement with the reused lemma does not prove the goal{indentExpr t}"
+  g.assign pf
+  return g'.mvarId!
+
 /-- **Reuse the lemma proved by `h` under restrictions on the goal `g`**: the goal, a statement
 under restrictions (or without them, which is the statement under none) or the negation of an
 all-traces one, is replaced by the same statement with the lemma's formula added to its
@@ -4235,7 +4349,15 @@ restrictions, as a literal list; the new goal is returned.  The goal's restricti
 the lemma's, which the kernel decides; the error names the first that is missing. -/
 partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM MVarId :=
   g.withContext do
-  let hTy ← exposeHead [`Tamalean.Engine.ModuloTheory.HoldsUnder] (← inferType h)
+  let hTy ← exposeHead [`Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Spec.TraceFormula.Holds]
+    (← inferType h)
+  -- a lemma of a model with restrictions, through its bridge
+  if hTy.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 then
+    let f ← instantiateMVars hTy.appArg!
+    if f.isAppOf `Tamalean.Spec.TraceFormula.restricted then
+      let fargs := f.getAppArgs
+      return ← enterReusedRestricted tactic g h (hTy.getArg! 2) fargs[fargs.size - 2]!
+        fargs[fargs.size - 1]!
   -- `@HoldsUnder sig inst registry _ Rs ψ`, `inst` the destructors of `sig`
   unless hTy.isAppOfArity `Tamalean.Engine.ModuloTheory.HoldsUnder 6 do
     throwError "{tactic}: the proof of a lemma under restrictions is not one of \
@@ -4283,20 +4405,8 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
       statement over the same registry: against the textbook attacker, as a `.spthy` lemma is, \
       make it with `ReusableLemma.ofTextbookUnder`."
   let Rs' := args[n - 2]!
-  -- the containment, element by element, for the error
-  let rs ← peelList Rs
-  for r in rs, k in [0:rs.size] do
-    let c ← mkAppM ``List.contains #[Rs', r]
-    unless (← kernelWhnf c).isConstOf ``Bool.true do
-      throwError "{tactic}: the lemma{indentExpr h}\nis proved under the restriction\
-        {indentExpr r}\n({k + 1} of its {rs.size}), which is not among this goal's \
-        restrictions{indentExpr Rs'}\nIt holds only on the traces its restrictions admit, and \
-        this goal ranges over traces that restriction need not admit, so it is not reused here."
+  let hin ← restrictionsInProof tactic h Rs Rs' ψ
   let fTy ← inferType ψ
-  let sig := (← whnfR fTy).appArg!
-  let inE := mkApp3 (mkConst `Tamalean.Spec.TraceFormula.restrictionsIn) sig Rs Rs'
-  let hin ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
-    (← mkEq inE (mkConst ``Bool.true))
   -- the new statement, its restrictions a literal list, ascribed the theorem's `Rs' ++ [ψ]`
   let elems ← peelList Rs'
   let lit ← mkListLit fTy (elems.toList ++ [ψ])
@@ -4322,10 +4432,10 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
   let t ← instantiateMVars (← g.getType)
   -- the registry the lemmas of the clause are stated over: the base of a statement against the
   -- textbook attacker
-  let s ← exposeHead (reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1))
-    (if t.isAppOfArity ``Not 1 then t.appArg! else t)
-  let hs ← if !(reuseUnderStatements.any (s.isAppOf ·.1) ||
-      reuseNoRestrictions.any (s.isAppOf ·.1)) then pure #[]
+  let heads := reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1) ++
+    reuseRestrictedStatements.map (·.1)
+  let s ← exposeHead heads (if t.isAppOfArity ``Not 1 then t.appArg! else t)
+  let hs ← if !heads.any s.isAppOf then pure #[]
     else do
       let reg := s.getArg! 2
       let base := (← textbookRegistryBase? reg).getD reg

@@ -323,9 +323,17 @@ private def underFormula (sig : Expr) (restricted : Bool) (Rs : List Expr) (φ :
   else mkApp3 (mkConst (if restricted then ``TraceFormula.imp else ``TraceFormula.and)) sig
     (conjFormula sig Rs) φ
 
-/-- Unfold the head of a statement until it is one of `underStatements`' (or nothing unfolds). -/
+/-- The statements of one formula over a registry's normalized traces, which a lemma of a model
+with restrictions is through its model's bridge, with its formula under them
+(`TraceFormula.restricted`, `TraceFormula.admitted`). -/
+private def formulaStatements : List Name :=
+  [`Tamalean.Spec.TraceFormula.Holds, `Tamalean.Spec.TraceFormula.Sat,
+   `Tamalean.Spec.TraceFormula.HoldsNonRedundant, `Tamalean.Spec.TraceFormula.SatNonRedundant]
+
+/-- Unfold the head of a statement until it is one of `underStatements`' or `formulaStatements`'
+(or nothing unfolds). -/
 private partial def exposeUnder (e : Expr) : MetaM Expr := do
-  if underStatements.any (e.isAppOf ·.1) then return e
+  if underStatements.any (e.isAppOf ·.1) || formulaStatements.any e.isAppOf then return e
   match ← unfoldDefinition? e with
   | some e' => exposeUnder e'
   | none => return e
@@ -348,6 +356,17 @@ private def underParts? (g : MVarId) : MetaM (Option UnderParts) := do
   let t ← instantiateMVars (← g.getType)
   let (neg, s) := if t.isAppOfArity ``Not 1 then (true, t.appArg!) else (false, t)
   let s ← exposeUnder s
+  -- a statement of one formula, under restrictions: `(φ.restricted Rs).Holds registry`, say
+  if formulaStatements.any s.isAppOf then
+    let f ← instantiateMVars s.appArg!
+    let restricted := f.isAppOf `Tamalean.Spec.TraceFormula.restricted
+    unless restricted || f.isAppOf `Tamalean.Spec.TraceFormula.admitted do return none
+    let args := f.getAppArgs
+    let some Rs ← listElems? args[args.size - 2]!
+      | throwError "the restrictions of this statement are not a list the tactics can read\
+          {indentExpr args[args.size - 2]!}"
+    return some { neg, iff := ← mkAppM ``Iff.refl #[s], stmt := s, restricted, sig := args[0]!,
+                  Rs, φ := args[args.size - 1]! }
   let some (_, thm, restricted) := underStatements.find? (s.isAppOf ·.1) | return none
   let h ← mkConstWithFreshMVarLevels thm
   let (args, _, ty) ← forallMetaTelescopeReducing (← inferType h)
@@ -367,7 +386,9 @@ private def underParts? (g : MVarId) : MetaM (Option UnderParts) := do
 `ModuloTheory.HoldsUnder registry Rs φ` becomes `ModuloTheory.Holds registry (φ.restricted Rs)`
 through `ModuloTheory.holdsUnder_iff`, and so for each statement of `underStatements`, with the
 formula written out over the restrictions, which are its antecedent, or conjuncts (`underFormula`;
-the goal changes by unfolding only).  Every tactic then reads the restrictions as part of the
+the goal changes by unfolding only).  A statement of one formula under restrictions
+(`formulaStatements`, as a lemma of a model with restrictions is through its bridge) has its
+formula written out so.  Every tactic then reads the restrictions as part of the
 lemma: formulas of its seed, and evaluated by the kernel's check of a trace.  Every other goal
 is returned as it is. -/
 def enterRestrictions (g : MVarId) : MetaM MVarId := do
@@ -421,7 +442,7 @@ private partial def destructorNames (φ : Expr) (fuel : Nat := 16) : MetaM (List
 (`TraceFormula.stuckInvariantB`) that the formula `φ`, which is not, fails, for a lemma stated
 against `attacker`: one of the bridge to non-redundant traces (`notBridgeable`), with `false`,
 then a destructor in a term, then a quantifier over public names, with `true`. -/
-private def stuckInvariantFailure (φ : Expr) (attacker : String) : MetaM (String × Bool) := do
+def stuckInvariantFailure (φ : Expr) (attacker : String) : MetaM (String × Bool) := do
   unless ← kernelTrue (← mkAppM ``TraceFormula.bridgeableB #[φ]) do
     return (← notBridgeable φ, false)
   unless ← kernelTrue (← mkAppM ``TraceFormula.constructorOnly #[φ]) do

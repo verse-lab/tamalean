@@ -28,12 +28,12 @@ five axioms (`rtheory_equations`), which prove the same (`dhE_iff`).  `verifyEq_
 `honestRun` is the honest run of the protocol, written out: the steps of the trace `certify`
 builds for `exec` (`Lemmas.lean`), in another order.  The examples below evaluate `exec`'s formula
 on its labels: both commits carry the one normal form of the key, so a formula may spell the key
-as either role computes it.  `ModuloTheory.Sat registry φ` is `TraceFormula.SatE registry.rules
-dhE φ`, which evaluates the formula over `dhE`-classes and consults no normalizer anywhere;
-`witness` (and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
-semantics and transports the result (`ModuloTheory.sat_of_witness`).  The only model-specific
-input of the transport is the faithfulness of the carrier (`registry_faithful`, which the model's
-`LawfulCarrier` instance carries).
+as either role computes it.  The model's statement `model.Sat φ` evaluates the formula over
+`dhE`-classes and consults no normalizer anywhere; `witness` (and `certify`, which closes the goal
+as `witness` does) checks a trace of the registry's attacker in the checker's semantics, and the
+model's bridge carries the result over.  The only model-specific input of the transport is the
+faithfulness of the carrier (`registry_faithful`, which the model's `LawfulCarrier` instance
+carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics; nor is the carrier

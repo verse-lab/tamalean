@@ -512,9 +512,7 @@ theorem ku_logged_twice :
   witness Witness.ofNamed registry [("pub", [.const "A"]), ("pub", [.const "A"])]
 
 /--
-error: certify: the lemma holds against the textbook attacker: the search found a proof of it
-against the registry's attacker, which the bridge from the textbook attacker carries over, so no
-trace violates it
+error: certify: the lemma holds: the search found a proof of it, so no trace violates it
 -/
 #guard_msgs in
 example : ¬ model.Holds (tamarinFormula All A B k #i. Register(A, B, k) @ #i

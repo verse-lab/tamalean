@@ -1225,7 +1225,7 @@ abbrev gotOriginFormula : TraceFormula S :=
   tamarinFormula All x #i. Got(h(x)) @ #i
     ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. KU(x) @ #k & #k < #i)
 
-example : Lemmas.got_origin = ModuloTheory.Holds registry gotOriginFormula := rfl
+example : Lemmas.got_origin = TraceFormula.Holds registry gotOriginFormula := rfl
 
 /-- **`got_origin`, over every trace of the registry's attacker**, by the plan on chains between
 positions, checked by the plan checker with the data of no criteria. -/

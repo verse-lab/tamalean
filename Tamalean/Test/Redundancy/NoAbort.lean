@@ -505,14 +505,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``finish_implies_start
-  for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
+  for c in [``model_holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
       ``criteria] do
     unless consts.contains c do
       throwError "the proof of finish_implies_start does not mention {c}"
   expectSoundForm ``finish_implies_start false true
   let consts ← proofConstants ``finish_implies_start_certify
-  for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
+  for c in [``model_holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
       ``declared] do
     unless consts.contains c do

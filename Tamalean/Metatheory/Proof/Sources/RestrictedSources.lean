@@ -191,6 +191,17 @@ theorem ofHoldsUnderNormalized_holdsOnUnder {Rs : List (TraceFormula Sig)}
     (ofHoldsUnderNormalized h hc).HoldsOn (R.NonRedundantUnder Rs') :=
   holdsOn_of_evalT hc fun _ htr hfu hn => h _ ⟨⟨htr, hfu⟩, hn.2.mono hin⟩
 
+/-- **A lemma of a model proved under its restrictions** (through the model's bridge, its formula
+under them over normalized traces) **holds on the traces of a table under restrictions that contain
+them.** -/
+theorem ofHoldsRestricted_holdsOnUnder {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
+    (h : (ψ.restricted Rs).Holds registry) (hc : (ψ.toNNF true).closed = true)
+    (R : RedundancyCriteria registry) {Rs' : List (TraceFormula Sig)}
+    (hin : TraceFormula.restrictionsIn Rs Rs' = true) :
+    (ofHoldsRestricted h hc).HoldsOn (R.NonRedundantUnder Rs') :=
+  holdsOn_of_evalT hc fun dt htr hfu hn =>
+    (TraceFormula.evalT_restricted _ _ _ _ Rs ψ).mp (h dt htr hfu) (hn.2.mono hin)
+
 /-- **A lemma proved over the admitted traces the criteria `R` keep holds on the traces of a table
 under restrictions that contain its own, for the same criteria.** -/
 theorem ofHoldsNonRedundantUnder_holdsOnUnder {R : RedundancyCriteria registry}

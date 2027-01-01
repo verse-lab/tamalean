@@ -11,10 +11,9 @@ meta import Tamalean.Examples.DHModule.Model
 signed response and Alice's signed confirmation, each relayed by the attacker's `irecv`, `coerce`
 and `isend`.  Alice computes `('g'^~y)^~x` and Bob `('g'^~x)^~y`; the module identifies the two
 (both normalize to `'g'^(~x * ~y)`), so both commits carry the one key and the run satisfies
-`exec`.  `witness` has the kernel replay the run and evaluate the formula on it, transports
-the result to the statement modulo the model's equations (`ModuloTheory.sat_of_witness`), through
-the carrier's faithfulness, and takes it to the textbook attacker by the bridge one way
-(`TextbookAttacker.sat_of_moduloSat`).
+`exec`.  `witness` has the kernel replay the run and evaluate the formula on it, over the
+normalized traces of the registry's attacker, and the model's bridge takes the result to the
+model's statement, modulo the model's equations and against the textbook attacker.
 -/
 
 public section

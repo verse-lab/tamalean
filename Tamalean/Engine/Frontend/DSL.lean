@@ -27,8 +27,8 @@ rule logs and which has no spelling in this DSL.)
 The statement is the property **against the textbook attacker, modulo the model's equations**,
 where `φ` is the surface property reflected as a `TraceFormula`: the model's statement
 `model.Holds φ` (`Tamalean/Spec/Statements.lean`), under its restrictions, as the `.spthy` reader
-states a lemma.  The tactics take it through the model's bridge (`NAME.model_holds_iff`) to
-`ModuloTheory.Holds registry.textbook φ`.
+states a lemma.  The tactics take it through the model's bridge (`NAME.model_holds_iff`) to the
+normalized traces of the model's registry, its split attacker (`TraceFormula.Holds registry φ`).
 
 * **The textbook attacker** is the attacker of the message deduction rules of Tamarin's
   publications: one knowledge fact `K`, and rules that receive and send messages, know public
@@ -37,20 +37,17 @@ states a lemma.  The tactics take it through the model's bridge (`NAME.model_hol
   rules, `Tamalean/Metatheory/Textbook/Registry.lean`).
 * **Modulo the equations**: the semantics quantifies over `E`-classes of traces
   (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does
-  not depend on how the theory is decided.  It needs a `ModuloTheory registry` instance, which
-  names the equations; a model with no instance cannot state a modulo-`E` property at all.  The
-  tactics also need the normalizer (`RegistryCarrier registry`) and the proof that it is faithful
-  to the equations (`LawfulCarrier registry`).
+  not depend on how the theory is decided.  The tactics need the normalizer (`RegistryCarrier
+  registry`) and the proof that it is faithful to the equations (`LawfulCarrier registry`).
 
 The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open_partial`, the
 interactive ones) search and check against the split attacker of the registry, over normal forms,
-and cross the bridge to it themselves, so a proof script works on such a goal as it is:
-`TextbookAttacker.holds_iff` takes the lemma from the textbook attacker to the split attacker's
-normalized traces.  It applies when the model has the bridge's requirements, which the frontend
-declares for every model it generates that meets them (`TextbookRequirements`), and the formula
-is one whose value a stuck term cannot change (`TraceFormula.stuckInvariantB`: no `KU`, every
-time point guarded by an action, closed, no destructor in a term, no quantifier over public
-names).  Where it does not apply, the tactics refuse the lemma and say why.
+and cross the bridge to it themselves, so a proof script works on such a goal as it is: the
+model's bridge takes the lemma from the textbook attacker to the split attacker's normalized
+traces.  The frontend emits it for every model it generates that has its requirements
+(`TextbookRequirements`), and it applies to a formula whose value a stuck term cannot change
+(`TraceFormula.stuckInvariantB`: no `KU`, every time point guarded by an action, closed, no
+destructor in a term, no quantifier over public names).  Where it does not apply, the tactics refuse the lemma and say why.
 
 **A lemma against the textbook attacker mentions the attacker through `K` only.**  `K(t) @ #i` is
 the action of the attacker sending `t`, which the textbook attacker and the split attacker log
@@ -58,10 +55,10 @@ alike.  `KU(t) @ #i` is the action of the split attacker's steps that conclude i
 `KU`, which the textbook attacker does not have, so the bridge takes no lemma that mentions it.
 The tactics refuse such a lemma.  It is stated against the registry's split attacker, over its
 non-redundant traces (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the
-counterpart of Tamarin's reading of it, for `certify`), or over every trace (`ModuloTheory.Holds
-registry (tamarinFormula …)`, for `certify_all_traces`).  These are the two layers the `.spthy`
-reader's clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD` is no action: no rule
-logs it, as in Tamarin, and a formula that names it is an error.
+counterpart of Tamarin's reading of it, for `certify`), or over every normalized trace
+(`TraceFormula.Holds registry (tamarinFormula …)`, for `certify_all_traces`).  These are the two
+layers the `.spthy` reader's clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD`
+is no action: no rule logs it, as in Tamarin, and a formula that names it is an error.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -362,13 +359,12 @@ partial def checkConseqGuarded (scope : Scope) (next : Nat) (stx : Syntax) : Mac
       unless ug.isEmpty do fail binders ug
       for r in rest do checkConseqGuarded scope next r
 
-/-! # Stated against the textbook attacker, modulo the registry's equations
+/-! # Stated against the textbook attacker, modulo the model's equations
 
-The surface grammar, elaborated into a `TraceFormula` and stated as
-`ModuloTheory.Holds registry.textbook φ` — against the attacker that applies every function
-symbol, in the semantics over `E`-classes, in which no normalizer occurs.
-`TextbookAttacker.holds_iff` bridges it to the checker's statement, and the tactic front-ends take
-this shape. -/
+The surface grammar, elaborated into a `TraceFormula` and stated as `model.Holds φ` — against the
+attacker that applies every function symbol, in the semantics over `E`-classes, in which no
+normalizer occurs.  The model's bridge takes it to the checker's statement, and the tactic
+front-ends take this shape. -/
 
 /-! ## Terms and actions, as patterns -/
 

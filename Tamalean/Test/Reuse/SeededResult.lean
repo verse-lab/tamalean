@@ -58,8 +58,8 @@ theorem distinct : Lemmas.distinct := by
 
 /-- `distinct`, ready to be seeded. -/
 def distinctL : ReusableLemma registry :=
-  ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp distinct)
+  ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp distinct)
 
 /--
 error: certify_leaf: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)

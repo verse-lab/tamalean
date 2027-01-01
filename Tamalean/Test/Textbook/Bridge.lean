@@ -359,10 +359,10 @@ example : TextbookAttacker.UnionLaws registry :=
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
 
-/-- **`secret_s` does not hold against the textbook attacker**, by the model's bridge. -/
-theorem secret_s_not_textbook :
-    ¬ ModuloTheory.Holds registry.textbook (formula_of% Lemmas.secret_s) :=
-  fun h => secret_s_attack ((model_holds_iff (by decide +kernel)).mpr h)
+/-- **`secret_s` does not hold on the registry's normalized traces**, by the model's bridge. -/
+theorem secret_s_not_normalized :
+    ¬ TraceFormula.Holds registry (formula_of% Lemmas.secret_s) :=
+  fun h => secret_s_attack ((model_holds_iff (by decide +kernel) (by decide +kernel)).mpr h)
 
 end UnionGap
 
@@ -387,9 +387,9 @@ info: 'Tamalean.Test.Textbook.Bridge.ms_key_secret_textbook' depends on axioms: 
 #print axioms ms_key_secret_textbook
 
 /--
-info: 'Tamalean.Test.Textbook.Bridge.secret_s_not_textbook' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.Bridge.secret_s_not_normalized' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms secret_s_not_textbook
+#print axioms secret_s_not_normalized
 
 end Tamalean.Test.Textbook.Bridge

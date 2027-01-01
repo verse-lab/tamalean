@@ -54,8 +54,8 @@ info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, s
 theorem loop_start : Lemmas.Loop_Start := by
   certify by_induction ranked_by (.tamarinSmart registry)
 
-def loopStart : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp loop_start)
+def loopStart : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_start)
 
 set_option tamalean.certifyStats true in
 /--
@@ -67,8 +67,8 @@ info: certify: census: substituteSlot 16, substitute 13, instantiate 10, solvePr
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
   certify by_induction with [loopStart] ranked_by (.tamarinSmart registry)
 
-def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp loop_success_ord)
+def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp loop_success_ord)
 
 set_option tamalean.certifyStats true in
 /--
@@ -92,8 +92,8 @@ info: certify: census: substituteSlot 65, openExistsFormula 37, substitute 34, i
 theorem helper_loop_and_success : Lemmas.Helper_Loop_and_success := by
   certify by_induction with [loopStart, loopSuccessOrd] ranked_by (.tamarinSmart registry)
 
-def helperLoop : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp helper_loop_and_success)
+def helperLoop : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp helper_loop_and_success)
 
 set_option tamalean.certifyStats true in
 /--
@@ -116,8 +116,8 @@ theorem helper_success_charn : Lemmas.Helper_Success_charn := by
   certify by_induction with [loopStart, loopSuccessOrd, helperLoop]
     ranked_by (.tamarinSmart registry)
 
-def helperSuccess : ReusableLemma registry := ReusableLemma.ofTextbook
-  ((model_holds_iff (by decide +kernel)).mp helper_success_charn)
+def helperSuccess : ReusableLemma registry := ReusableLemma.ofHolds
+  ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp helper_success_charn)
 
 set_option tamalean.certifyStats true in
 /--

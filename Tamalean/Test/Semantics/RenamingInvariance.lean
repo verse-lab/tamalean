@@ -241,8 +241,9 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 open Lean Elab Term Meta in
 /-- `formula_of% l`: the formula of the lemma `l`, a theorem or a statement that unfolds to
 a lemma of a model (`model.Holds φ`, `model.Sat φ`; its formula numbered, by the model's
-`numbering`), or to `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ` (over
-`E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`). -/
+`numbering`), to `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ` (over
+`E`-classes, `TraceFormula.HoldsE` or `TraceFormula.SatE`), or to `TraceFormula.Holds registry φ`
+or `TraceFormula.Sat registry φ`. -/
 elab "formula_of% " l:ident : term => do
   let n ← realizeGlobalConstNoOverloadWithInfo l
   let ci ← getConstInfo n
@@ -250,7 +251,9 @@ elab "formula_of% " l:ident : term => do
   let mut e := if ci.isThm || wasOriginallyTheorem (← getEnv) n then ci.type else mkConst n (ci.levelParams.map mkLevelParam)
   for _ in [0:64] do
     if e.isAppOfArity ``Tamalean.Spec.TraceFormula.HoldsE 4 ||
-        e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 then
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 ||
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.Holds 5 ||
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.Sat 5 then
       return e.appArg!
     if e.isAppOfArity ``Tamalean.Spec.Model.Holds 3 ||
         e.isAppOfArity ``Tamalean.Spec.Model.Sat 3 then

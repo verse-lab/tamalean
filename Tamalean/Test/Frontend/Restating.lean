@@ -191,10 +191,10 @@ tamarin_theory_file "../Spthy/spthy/ku_restated.spthy"
 namespace KURestated
 
 /-- The exists-trace lemma on `KU`, over every trace, under the restriction. -/
-example : Lemmas.learnt = ModuloTheory.SatUnder registry restrictions
+example : Lemmas.learnt = TraceFormula.Sat registry (TraceFormula.admitted restrictions
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
       (.and (.action (.ProtoAction .Sec [.metaVar ⟨0⟩]) ⟨0⟩)
-        (.action (.KU (.metaVar ⟨0⟩)) ⟨1⟩))))) := rfl
+        (.action (.KU (.metaVar ⟨0⟩)) ⟨1⟩)))))) := rfl
 
 /-! The all-traces lemma on `KD`, over the non-redundant traces, under the restriction: with `F`
 for `KD(s) @ #j`, its formula is `T`. -/
@@ -256,7 +256,7 @@ namespace EveryTrace
 
 tamarin_theory_file "../Spthy/spthy/err_exists_ku.spthy" restating [twice]
 
-example : ∃ φ, ExistsKU.Lemmas.twice = ModuloTheory.Sat ExistsKU.registry φ := ⟨_, rfl⟩
+example : ∃ φ, ExistsKU.Lemmas.twice = TraceFormula.Sat ExistsKU.registry φ := ⟨_, rfl⟩
 
 theorem twice : ExistsKU.Lemmas.twice := by
   witness Witness.ofNamed ExistsKU.registry [("pub", [.const "a"]), ("pub", [.const "a"])]
@@ -317,8 +317,8 @@ tamarin_theory_file "../Spthy/spthy/ku_all_traces.spthy" restating [once]
 open KUAllTraces
 
 /--
-error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula mentions `KU`.
-State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
+error: certify: the bridge from the model `Tamalean.Test.Frontend.Restating.Property.KUAllTraces.model` to the traces the tactics refute (`Tamalean.Test.Frontend.Restating.Property.KUAllTraces.model_holds_iff`) does not take this lemma: its formula mentions `KU`.
+State the lemma over the model's split attacker: over its non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
 -/
 #guard_msgs in
 example : model.Holds (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
@@ -331,7 +331,7 @@ error: `KD` is no action: no rule logs it, as in Tamarin, so `KD(t) @ #i` holds 
 example : Prop := model.Holds (tamarinFormula All x #i #j. Sec(x) @ #i & KD(x) @ #j ==> #i = #j)
 
 /-- Written out, the formula from `tamarinFormula` is the lemma the reader restates. -/
-example : Lemmas.once = ModuloTheory.Holds registry
+example : Lemmas.once = TraceFormula.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := rfl
 
 end Property
