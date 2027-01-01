@@ -1814,12 +1814,16 @@ exactly what a model over the module does (§7.3), from its own table (§7.4), b
 and the tables of variants: its table, one theory with a group whose atoms merge, gives it the
 built-in criteria (§8); its table's rules at `henc` and `hdec` give one table of variants each,
 and its ciphertext group's merge gives one at `hadd`; the search splits on them.
-`certify` finds neither the honest tally nor the trace in which the attacker cancels a cast vote by
-posting the ballot `c` and `hneg(c)` (`Tamalean/Examples/HEncGroup`): in both, the search follows
-a chain of the deconstruction at `henc` (`[KD x, KU y] --> [KD henc(x, y)]`), with one more `henc`
-at each step, until the fuel runs out. The exempt slice cuts none of these steps; Tamarin keeps
-only the instances of this rule at which an equation rewrites. The traces are written by hand.
 `Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
+
+`certify` finds neither the honest tally nor the trace in which the attacker cancels a cast vote by
+posting the ballot `c` and `hneg(c)` (`Tamalean/Examples/HEncGroup`): in both, the search derives
+`c` by the deconstruction at `hadd` from a tallier's public key `hpk(~t)` with the key
+`hadd(c, hneg(hpk(~t)))`, and derives that key the same way, with one more `hpk` under `hneg` at
+each step, until the fuel runs out. The criteria rule these steps out, since the merged group
+admits a key at `hadd` only where part of the received term survives, but no pattern of theirs
+reads the key, as xor's `kdUnadmittedKey` does (§8), so the search does not close them. The traces
+are written by hand.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 

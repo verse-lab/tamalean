@@ -6,14 +6,14 @@ meta import Tamalean.Examples.HEncGroup.Model
 /-!
 # The lemmas of `henc_group_tally.spthy`, modulo the builtin
 
-The model has its table's exempt slice of the redundancy criteria.  The exists-trace lemmas are
-proved by traces, and `tally_integrity` over every trace.
+The model has the built-in redundancy criteria from its table's slices.  The exists-trace lemmas
+are proved by traces, and `tally_integrity` over every trace.
 
 Both traces are written by hand and checked by `witness`.  `certify` finds neither.  In both, its
-search follows a chain of the theory's deconstruction at `henc` (`[KD x, KU y] --> [KD henc(x, y)]`)
-from the tallier's public key, with one more `henc` at each step, until the fuel runs out.  The
-exempt slice of the criteria cuts none of these steps.  Tamarin keeps only the instances of this
-rule at which an equation rewrites.
+search derives a cast ballot `c` by the deconstruction at `hadd` from a tallier's public key
+`hpk(~t)` with the key `hadd(c, hneg(hpk(~t)))`, and derives that key the same way, with one more
+`hpk` under `hneg` at each step, until the fuel runs out.  The criteria rule these steps out, as
+each key cancels all of the received term, but no pattern of theirs reads the key.
 
 `tally_integrity` needs no step by hand, as over the monoid.
 -/
