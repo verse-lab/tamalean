@@ -2002,9 +2002,11 @@ of `d_exp_0` are irreducible.
 **Bounded chains of deconstructions** (Tamarin's N12, `maxApplications` in
 `Theory/Tools/IntruderRules.hs`) is not done. Tamarin bounds how many times in a row a
 deconstruction rule from a user's equation applies, where the rule's conclusion unifies with the
-term it takes apart. Subterm-convergent equations, the only ones the frontend reads, give no such
-rule. For other equations nothing bounds these chains here: the search may run longer than
-Tamarin's, and what it proves is unaffected.
+term it takes apart. A subterm-convergent equation, the only kind the frontend reads, gives no such
+rule where its right side is a proper subterm of that term (`sdec(senc(m, k), k) = m`) or has
+another head (`verify(sign(m, sk), m, pk(sk)) = true`). Where the right side is the whole term taken
+apart, as in `f(g(h(x))) = g(h(x))`, Tamarin bounds the chain and Tamalean does not: the search may
+run longer than Tamarin's, and what it proves is unaffected.
 
 **Union elements** (`RedundancyUnion.lean`) follows Tamarin's solver (no numbered condition):
 Tamarin never solves the `KU` of a union by a rule in trace mode, and `insertAction` adds the `KU`
