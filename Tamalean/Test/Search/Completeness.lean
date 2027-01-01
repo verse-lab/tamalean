@@ -3601,6 +3601,7 @@ run_meta do
       ``acceptedMoves_ne_nil_of_linearMove, ``not_mem_metas_of_linearMove_root,
       ``openEq_of_linearMove_root, ``Tamalean.Metatheory.Refutation.Checker.changeVar_extends,
       ``Tamalean.Metatheory.Refutation.Checker.root_extends, ``root_replaced,
+      ``Tamalean.Metatheory.Refutation.Checker.cancel_extends, ``cancel_replaced,
       ``changeVar_decomposition] do
     for ax in ← collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

@@ -369,6 +369,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   (`Checker.checkRootReduction`): `?x·?x = ~a·~a` becomes `?x = ~a`.  Sound on every trace, for
   every carrier and every torsion-free group it records. -/
   | root (l r a b : Sig.GTermPattern) (g : Nat)
+  /-- **Cancel a factor in a commutative ring**: the context has the equation `l = r`, in either
+  orientation, and in a ring the carrier records (`GTheory.rings`), `c` is never zero
+  (`Checker.neverZero`) and `l` and `c·a`, and `r` and `c·b`, are equal modulo the theory,
+  compared as open terms.  One case: the context with the equation replaced by `a = b`, which
+  implies it back (`Checker.checkCancelReduction`): `~b·?y = ~a·~b` becomes `?y = ~a`.  Tamarin
+  finds that solution by unifying the products modulo AC.  Sound on every trace, for every
+  carrier and every ring it records with cancellation. -/
+  | cancel (l r c a b : Sig.GTermPattern)
   /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
   with `t`, in either orientation, and `t` resolves, by the definitions of the context without
   that equation, to an application `f(args)` of a symbol with a table of variants in the carrier

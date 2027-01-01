@@ -8,8 +8,8 @@ public import Tamalean.Metatheory.Search.ReachedSound
 A property of every move the search may take (`rankedMoves`, `acceptedMoves`) is shown here once,
 generator by generator (`rankedMoves_forall`).  Most generators propose only plain moves
 (`Reduction.plain`), which supply no data of their own and mark no construction node.  Five supply
-data of their own: the saturation's instances, the solutions of an equation in a group, the
-linear moves in a group, the splits of equations by variants, and the split of a `KU` before its
+data of their own: the saturation's instances, the solutions of an equation in a group and the
+cancellations in a ring, the linear moves in a group, the splits of equations by variants, and the split of a `KU` before its
 chase.  The walk asks the property of a plain move, and of a move of each of the five, of which
 it knows that its data pass the search's tests and that it marks no construction node
 (`Reduction.Checked`).  A generator added to the search is one case of the walk.
@@ -37,7 +37,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 @[expose, reducible] def Reduction.plain : Reduction Sig → Bool
   | .instantiate _ [] _ => true
   | .instantiate .. => false
-  | .solveFor .. | .changeVar .. | .root .. | .variants .. | .constructionNormal _ => false
+  | .solveFor .. | .changeVar .. | .root .. | .cancel .. | .variants .. | .constructionNormal _ =>
+    false
   | _ => true
 
 /-- **The reduction's data pass the search's tests and it marks no construction node**: what the
@@ -259,21 +260,19 @@ theorem saturationStep?_cases {chainBound : Bool}
       obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
       exact .inr rfl
 
-/-- **The solution of an equation in a group the search takes is one of `groupEquationMoves`**,
-whose term passes the search's tests. -/
+/-- **The solution of an equation in a group or the cancellation the search takes is one of
+`groupEquationMoves` or `ringCancelMoves`**, whose data pass the search's tests. -/
 theorem groupSolveMove?_spec (h : groupSolveMove? registry ctx next = some m) :
-    m.1 ∈ groupEquationMoves registry ctx ∧ Reduction.Checked m.1 := by
+    m.1 ∈ groupEquationMoves registry ctx ++ ringCancelMoves registry ctx ∧
+      Reduction.Checked m.1 := by
   unfold groupSolveMove? at h
   obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
   split at h
-  · split at h
-    · cases h
-    · rename_i hck
-      split at h
-      · split at h
-        · cases h
-        · cases h; exact ⟨hr, by simpa using hck, rfl⟩
-      · cases h
+  · cases h
+  rename_i hck
+  split at h
+  · rw [(replacingMove?_spec h).1]; exact ⟨hr, by simpa using hck, rfl⟩
+  · rw [(replacingMove?_spec h).1]; exact ⟨hr, by simpa using hck, rfl⟩
   · cases h
 
 /-- **A split of an equation by variants is a decomposition, or a split whose sides pass the
@@ -418,7 +417,8 @@ the splits of equations by variants, and the split of a `KU` before its chase. -
 theorem rankedMoves_forall
     (hsat : ∀ cb cap r, saturationMove? registry ctx memo cb next cap = some r →
       Reduction.Checked r → Q r)
-    (hgroup : ∀ r ∈ groupEquationMoves registry ctx, Reduction.Checked r → Q r)
+    (hgroup : ∀ r ∈ groupEquationMoves registry ctx ++ ringCancelMoves registry ctx,
+      Reduction.Checked r → Q r)
     (hlinear : ∀ r ∈ linearMoves registry ctx, Reduction.Checked r → Q r)
     (h : m ∈ rankedMoves registry D ctx memo next) : Q m.1 := by
   have hstep : ∀ cb r, saturationStep? registry ctx memo next cb = some r → Q r := fun _ r hr =>
@@ -484,7 +484,8 @@ of `rankedMoves` (`rankedMoves_forall`). -/
 theorem acceptedMoves_forall
     (hsat : ∀ cb cap r, saturationMove? registry ctx memo cb next cap = some r →
       Reduction.Checked r → Q r)
-    (hgroup : ∀ r ∈ groupEquationMoves registry ctx, Reduction.Checked r → Q r)
+    (hgroup : ∀ r ∈ groupEquationMoves registry ctx ++ ringCancelMoves registry ctx,
+      Reduction.Checked r → Q r)
     (hlinear : ∀ r ∈ linearMoves registry ctx, Reduction.Checked r → Q r)
     (h : m ∈ acceptedMoves registry D ctx memo next) : Q m.1 :=
   rankedMoves_forall hplain hvar hku hsat hgroup hlinear (List.mem_filter.mp h).1
@@ -501,7 +502,8 @@ theorem dataPasses_of_mem_rankedMoves {P : ShapeTest Sig}
       Reduction.Checked r → r.dataPasses P = true)
     (hsat : ∀ cb cap r, saturationMove? registry ctx memo cb next cap = some r →
       Reduction.Checked r → r.dataPasses P = true)
-    (hgroup : ∀ r ∈ groupEquationMoves registry ctx, Reduction.Checked r → r.dataPasses P = true)
+    (hgroup : ∀ r ∈ groupEquationMoves registry ctx ++ ringCancelMoves registry ctx,
+      Reduction.Checked r → r.dataPasses P = true)
     (hlinear : ∀ r ∈ linearMoves registry ctx, Reduction.Checked r → r.dataPasses P = true)
     (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataPasses P = true :=
   rankedMoves_forall (fun _ hr => Reduction.dataPasses_of_plain hr P) hvar hku hsat hgroup hlinear h

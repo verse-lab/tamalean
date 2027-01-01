@@ -947,7 +947,7 @@ may have become `t = t` under a substitution. -/
 def Memo.caseTarget (T : GTheory Sig) (memo : Memo Sig) : Reduction Sig → Bool
   | .variants l r => l != r && memo.caseEquation T l r
   | .irreducibleEq l r _ _ | .solveFor l r _ _ | .splitGroupAtoms l r _ _ | .root l r _ _ _
-  | .splitAtoms l r => memo.caseEquation T l r
+  | .cancel l r _ _ _ | .splitAtoms l r => memo.caseEquation T l r
   | .defVariants x t => memo.caseEquation T (.metaVar x) t
   | .splitEq a b => memo.caseEqs.any fun c => match c with
       | .formula (.atom true (.mEq l r)) =>
@@ -1482,7 +1482,7 @@ def _root_.Tamalean.Engine.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
   | .solveFor _ _ _ t => t.passes P
   | .changeVar _ f s => P.app f 2 && s.passes P
-  | .root _ _ a b _ => a.passes P && b.passes P
+  | .root _ _ a b _ | .cancel _ _ _ a b => a.passes P && b.passes P
   | .variants l r => l.passes P && r.passes P
   | _ => true
 
@@ -4009,22 +4009,88 @@ def groupEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       eqs.flatMap fun (l, r) =>
         if G.headed l || G.headed r then groupSolutions T sorted G l r else []
 
-/-- **The first solution the checker accepts**, with its case: one whose term applies no
-destructor and has every application at its symbol's arity (`Reduction.dataChecked`), and that
-changes the context (the case replaces an equation, so the progress test does not apply).  `next` is the supply of
-`ctx`; the case keeps it at least, whatever metavariable leaves the context with the equation. -/
+/-! ## A common factor of a ring product, cancelled
+
+A product in a commutative ring has no inverse, so `solveFor` does not solve
+`mult(~b, ?y) = mult(~a, ~b)`, whose one solution is `?y = ~a`.  Where a factor common to every
+monomial of both sides is never zero (`Checker.neverZero`: a name, a sorted metavariable), the
+cancellation (`Reduction.cancel`) replaces the equation by the quotients' equation, which says the
+same: `?y = ~a`.  The search reads the candidate factors and the quotients off the sides' normal
+forms, one factor at a time.  Tamarin unifies the two products modulo AC, which gives that
+solution for a monomial (`addEqs`, `lib/theory/src/Theory/Tools/EquationStore.hs`). -/
+
+/-- The factors of the monomials of a ring term, read through its sums and negations. -/
+def ringFactors (R : SymbolRing Sig.toGTermSignature) : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f [x, y] =>
+      if f == R.mul || f == R.add then ringFactors R x ++ ringFactors R y else [.func f [x, y]]
+  | .func f [x] => if f == R.neg then ringFactors R x else [.func f [x]]
+  | .func f [] => if f == R.zero || f == R.one then [] else [.func f []]
+  | p => [p]
+
+/-- **The quotient of a ring term by the factor `c`**: every monomial, read through sums and
+negations, with one copy of `c` removed; `none` where a monomial lacks it.  The zero is its own
+quotient. -/
+def ringQuotient (R : SymbolRing Sig.toGTermSignature) (c : Sig.GTermPattern) :
+    Sig.GTermPattern → Option Sig.GTermPattern
+  | .func f [x, y] =>
+      if .func f [x, y] == c then some (.func R.one [])
+      else if f == R.mul then
+        if x == c then some y else if y == c then some x
+        else ((ringQuotient R c x).map fun x' => .func f [x', y]) <|>
+          (ringQuotient R c y).map fun y' => .func f [x, y']
+      else if f == R.add then do
+        let x' ← ringQuotient R c x
+        let y' ← ringQuotient R c y
+        some (.func f [x', y'])
+      else none
+  | .func f [x] =>
+      if .func f [x] == c then some (.func R.one [])
+      else if f == R.neg then (ringQuotient R c x).map fun x' => .func f [x'] else none
+  | p => if p == c then some (.func R.one [])
+      else if p == .func R.zero [] then some p else none
+
+/-- **The cancellations the search proposes**: for every equation of the context with a side
+headed by the product or the sum of a ring the carrier records, whose sides the open comparison
+does not equate, every factor of its sides' normal forms that is never zero (`Checker.neverZero`)
+and divides both (`ringQuotient`).  None under a carrier without rings. -/
+def ringCancelMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  T.rings.flatMap fun R =>
+    let inRing : Sig.GTermPattern → Bool := fun
+      | .func f _ => f == R.mul || f == R.add
+      | _ => false
+    let eqs := (eqTermList ctx).filter fun (l, r) => (inRing l || inRing r) && !openEq T l r
+    eqs.flatMap fun (l, r) =>
+      let nl := normPat T l
+      let nr := normPat T r
+      ((ringFactors R nl ++ ringFactors R nr).eraseDups.filter (neverZero T ctx R)).filterMap
+        fun c => match ringQuotient R c nl, ringQuotient R c nr with
+          | some a, some b => some (.cancel l r c a b)
+          | _, _ => none
+
+/-- The move `r` with its one case, where the case changes the context (it replaces an equation,
+so the progress test does not apply), pruned where the syntactic closer closes it. -/
+def replacingMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
+    (r : Reduction Sig) :
+    Option (List (Supply × Ctx Sig)) → Option (Reduction Sig × List (Supply × Ctx Sig))
+  | some [c] => if c.2 == ctx then none else some (r, if prunedCase registry c.2 then [] else [c])
+  | _ => none
+
+/-- **The first solution or cancellation the checker accepts**, with its case: one whose data
+apply no destructor and have every application at its symbol's arity (`Reduction.dataChecked`),
+and that changes the context (`replacingMove?`).  `next` is the supply of `ctx`; the case keeps it
+at least, whatever metavariable leaves the context with the equation. -/
 def groupSolveMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (groupEquationMoves registry ctx).findSome? fun r => match r with
+  (groupEquationMoves registry ctx ++ ringCancelMoves registry ctx).findSome? fun r =>
+    -- data that apply a destructor, or a symbol at another arity than its own, are skipped
+    if !r.dataChecked then none else
+    match r with
     | .solveFor l r' x t =>
-        -- a solution that applies a destructor, or a symbol at another arity than its own, is
-        -- skipped (`Reduction.dataChecked`)
-        if !r.dataChecked then none else
-        match checkSolveForReduction registry next ctx l r' x t with
-        | some [c] =>
-            if c.2 == ctx then none
-            else some (r, if prunedCase registry c.2 then [] else [c])
-        | _ => none
+        replacingMove? registry ctx r (checkSolveForReduction registry next ctx l r' x t)
+    | .cancel l r' c a b =>
+        replacingMove? registry ctx r (checkCancelReduction registry next ctx l r' c a b)
     | _ => none
 
 /-! ## Two atoms of an equation in a group, equal or apart

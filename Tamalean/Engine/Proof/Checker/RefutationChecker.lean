@@ -875,6 +875,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .nameTerm c => checkNameTermReduction registry next ctx c
   | .changeVar x f s => checkChangeVarReduction registry next ctx x f s
   | .root l r a b g => checkRootReduction registry next ctx l r a b g
+  | .cancel l r c a b => checkCancelReduction registry next ctx l r c a b
   -- the variants of a definition and of a sorted term, which they replace (`DefVariants.lean`)
   | .defVariants x t => checkDefVariantsReduction registry next ctx x t
   | .sortVariants c => checkSortVariantsReduction registry next ctx c

@@ -967,6 +967,8 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
   groups_sound := groups_sound h
   torsionFree := SymbolNormalizer.torsionFree
   torsionFree_sound := torsionFree_sound h
+  rings := P.rings
+  rings_sound := rings_sound h (topCanon h)
   towerHead := P.towerHead
   towerHead_sound := towerHead_sound
 

@@ -873,6 +873,21 @@ theorem destrTop_groups {G : SymbolGroup TSig} (h : G ∈ R.groups) :
   congr 1
   exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
 
+/-- **The combination keeps the rings of `R`**: their symbols are symbols of `R`'s theory, which
+the combination normalizes as `R` does (`CancelLaw.of_layer`). -/
+theorem destrTop_rings {S : SymbolRing TSig} (h : S ∈ R.rings) :
+    S.CancelLaw (norm (destrTop R D)) ∧ S.inTheory (destrOpaque R D) = true := by
+  obtain ⟨hlaw, hth⟩ := R.rings_sound S h
+  refine ⟨hlaw.of_layer (fun t => destrTop_normal R D hc hd _ (destrTop_idem R D hc hd t))
+      fun f args hf => ?_,
+    SymbolRing.inTheory_mono (fun f hf => by simp [destrOpaque, hf]) hth⟩
+  rw [← destrTop_app R D hc hd (SymbolRing.inTheory_sym hth f hf) _ fun a ha => by
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    exact destrTop_idem R D hc hd b]
+  rw [norm_func, norm_func, List.map_map]
+  congr 1
+  exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
+
 omit hc in
 /-- **The layer keeps the tower heads**: a tower head is a symbol of the theory, so it has no
 destructor rule, and the combined constructor is `R`'s there. -/
@@ -1060,6 +1075,8 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   torsionFree_sound G hG h := by
     simp only [destrTorsionFree, Bool.and_eq_true, Option.isNone_iff_eq_none] at h
     exact destrTop_torsionFree R D hc hd (R.torsionFree_sound G hG h.1.1) h.1.2 h.2
+  rings := R.rings
+  rings_sound := fun _ h => destrTop_rings R D hc hd h
   unions := R.unions
   unions_sound u hu := by
     obtain ⟨hdecl, hin, htop⟩ := R.unions_sound u hu

@@ -29,7 +29,8 @@ shape law says have no such name where the patterns have none:
   after its definitions too, and, over a carrier matched modulo the theory, to parts of their
   normal forms (`dac_of_saturationMove?`, with `MatchModuloShapes.lean`);
 * the solution of an equation in a group, and a linear move, take normal forms of a quotient of
-  the equation's sides (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`);
+  the equation's sides (`dac_of_mem_groupEquationMoves`, `dac_of_mem_linearMoves`), and a
+  cancellation parts of their normal forms (`dac_of_mem_ringCancelMoves`);
 * a split by variants splits the sides of an equation of the context, an application inside
   one or inside the term of a sort condition, or the term of a `KU` it observes or a node reads
   (`dac_of_mem_variantEquationMoves`, `passes_of_mem_occursTargetsOf`,
@@ -394,6 +395,66 @@ theorem dac_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} [RegistryCa
       · cases h
   · cases h
 
+omit [Destructors Sig.toGTermSignature] in
+/-- **A quotient by a factor passes a test of leaves** where the term does: its leaves are the
+term's, and the product's unit has none. -/
+theorem passes_ringQuotient {P : ShapeTest Sig} (hP : ∀ f n, P.app f n = true)
+    {R : SymbolRing Sig.toGTermSignature} {c : Sig.GTermPattern} :
+    ∀ {p q : Sig.GTermPattern}, ringQuotient R c p = some q → p.passes P = true →
+      q.passes P = true := by
+  intro p q h hp
+  fun_induction ringQuotient R c p generalizing q
+  all_goals try simp only [Option.some.injEq, reduceCtorEq] at h
+  all_goals try subst h
+  all_goals try simp only [GTermPattern.passes_func, hP, Bool.true_and, List.all_cons,
+      List.all_nil, Bool.and_true, Bool.and_eq_true, List.length_cons, List.length_nil] at hp ⊢
+  all_goals try exact hp.1
+  all_goals try exact hp.2
+  all_goals try exact hp
+  · rename_i f x y _ _ _ _ ihx ihy
+    cases hx : ringQuotient R c x with
+    | some x' =>
+        simp only [hx, Option.map_some] at h
+        cases h
+        simp [GTermPattern.passes_func, hP, ihx hx hp.1, hp.2]
+    | none =>
+        simp only [hx, Option.map_none] at h
+        obtain ⟨y', hy, rfl⟩ := Option.map_eq_some_iff.mp h
+        simp [GTermPattern.passes_func, hP, ihy hy hp.2, hp.1]
+  · rename_i f x y _ _ _ ihx ihy
+    obtain ⟨x', hx, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨y', hy, h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
+    simp [GTermPattern.passes_func, hP, ihx hx hp.1, ihy hy hp.2]
+  · rename_i f x _ _ ihx
+    obtain ⟨x', hx, rfl⟩ := Option.map_eq_some_iff.mp h
+    simp [GTermPattern.passes_func, hP, ihx hx hp]
+
+/-- **A cancellation has no public name with a prime**, over a carrier with the shape law, on a
+context that passes the scope's tests: its quotients are parts of normal forms of the equation's
+sides (`normPat_kept`), with the product's unit. -/
+theorem dac_of_mem_ringCancelMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {r : Reduction Sig} (hlaw : registry.theory.ShapeLaw)
+    (hd : Passes ShapeTest.scope ctx) (h : r ∈ ringCancelMoves registry ctx) :
+    r.dataPasses (.concrete GTerm.unprimed) = true := by
+  unfold ringCancelMoves at h
+  obtain ⟨R, -, h⟩ := List.mem_flatMap.mp h
+  obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
+  have he := hd.kept _ (eq_mem_of_mem_eqTermList (List.mem_filter.mp hlr).1)
+  simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+    Bool.and_eq_true] at he
+  have hn : ∀ p : Sig.GTermPattern, p.passes ShapeTest.kept = true →
+      (normPat registry.theory p).passes (.concrete GTerm.unprimed) = true := fun p hp =>
+    unprimed_of_kept (normPat_kept hlaw hp)
+  obtain ⟨c, -, h⟩ := List.mem_filterMap.mp h
+  split at h
+  · rename_i a b ha hb
+    cases h
+    simp only [Reduction.dataPasses, Bool.and_eq_true]
+    exact ⟨passes_ringQuotient (fun _ _ => rfl) ha (hn _ he.1),
+      passes_ringQuotient (fun _ _ => rfl) hb (hn _ he.2)⟩
+  · cases h
+
 /-! ## The data of the linear moves in a group -/
 
 section LinearShapes
@@ -634,7 +695,8 @@ theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier
     m.1.dataPasses (.concrete GTerm.unprimed) = true := by
   refine dataPasses_of_mem_rankedMoves (fun _ hr _ => dac_of_mem_variantEquationMoves hd.unprimed hr)
     (fun t _ ht hk _ => ?_) (fun _ _ _ hr _ => dac_of_saturationMove? hlaw hd hr)
-    (fun _ hr _ => dac_of_mem_groupEquationMoves hlaw hd hr)
+    (fun _ hr _ => (List.mem_append.mp hr).elim (dac_of_mem_groupEquationMoves hlaw hd)
+      (dac_of_mem_ringCancelMoves hlaw hd))
     (fun _ hr _ => dac_of_mem_linearMoves hlaw hd hr) (List.mem_filter.mp h).1
   have : t.passes (.concrete GTerm.unprimed) = true := ht.elim
     (fun ⟨_, h⟩ => passes_of_mem_openPremises hd.unprimed h)

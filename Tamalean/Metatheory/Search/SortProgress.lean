@@ -609,7 +609,7 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     · simp only [hhead, ↓reduceIte]
       exact hsols
   unfold groupSolveMove? at hnone
-  have h := List.findSome?_eq_none_iff.mp hnone _ hmem
+  have h := List.findSome?_eq_none_iff.mp hnone _ (List.mem_append_left _ hmem)
   simp only at h
   have hdc : (Reduction.solveFor a b y t).dataChecked = true := by
     obtain ⟨hco, hwf⟩ := normPat_constructorOnly_wellFormed (T := registry.theory) hL
@@ -632,7 +632,7 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     · rfl
     · exact absurd (List.contains_iff_mem.mp hc) hsol'
   simp only [hdc, Bool.not_true, Bool.false_eq_true, ↓reduceIte, checkSolveForReduction,
-    hcont, hexab, hck, Bool.not_false, Bool.and_self] at h
+    hcont, hexab, hck, Bool.not_false, Bool.and_self, replacingMove?] at h
   split at h
   · rename_i heq
     obtain ⟨s, hs, hsm⟩ := toNormal_eqTerm_metaVar_metas registry.theory y t

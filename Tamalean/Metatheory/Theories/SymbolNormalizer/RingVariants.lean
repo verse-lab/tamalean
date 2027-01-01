@@ -113,6 +113,17 @@ private theorem den_norm_mult (s t : GTerm TSig) :
   exact (congrArg _ (hR.mult _ _)).trans
     (ExpRing.den_rmul (ring_isPoly ht hR s) (ring_isPoly ht hR t))
 
+/-- **A factor whose normal form is not zero cancels**: integer polynomials have no zero
+divisors. -/
+theorem ring_cancel {c s t : GTerm TSig} (hc : norm P.top c ≠ .func z [])
+    (hst : norm P.top (.func f [c, s]) = norm P.top (.func f [c, t])) :
+    norm P.top s = norm P.top t := by
+  have h0 : ExpRing.den (ringSyms hd har) (norm P.top c) ≠ 0 := fun h0 =>
+    hc (ExpRing.den_injective (ring_isPoly ht hR c) ExpRing.isPoly_zero
+      (by rw [h0, ExpRing.den_zero]))
+  refine ring_norm_eq ht hR (mul_left_cancel₀ h0 ?_)
+  rw [← den_norm_mult ht hR, ← den_norm_mult ht hR, hst]
+
 omit ht in
 private theorem den_norm_add (s t : GTerm TSig) :
     ExpRing.den (ringSyms hd har) (norm P.top (.func a [s, t])) =
@@ -458,5 +469,23 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.va
     exact ⟨(ringTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
         (SymbolVariants.normalClosed_of_topCanon ht _), ringTable_coverIn h ht hl _ hV, hin,
       ringTable_rewrites h ht hl hV⟩
+
+include h ht in
+/-- **The table's rings have cancellation** (`RTheory.rings`, for `SymbolNormalizer.rings`): the
+zero is kept, and a factor that is not zero cancels (`ring_cancel`). -/
+theorem rings_sound : ∀ S ∈ SymbolNormalizer.rings P,
+    S.CancelLaw (norm P.top) ∧ S.inTheory P.isOpaque = true := by
+  intro S hS
+  obtain ⟨⟨f, k⟩, hm, he⟩ := List.mem_filterMap.mp hS
+  cases k
+  case ring a ng z o =>
+    cases he
+    have hl := lookup_of_mem hm
+    obtain ⟨hd, har, hR⟩ := ring_ops h hl
+    obtain ⟨ha, -, -⟩ := h.symbols f _ hl
+    obtain ⟨-, hz, -⟩ := h.symbols a _ ha
+    refine ⟨⟨by rw [norm_func]; exact hR.zero, fun c s t hc hst => ring_cancel ht hR hc hst⟩, ?_⟩
+    simp [SymbolRing.inTheory, isOpaque_of_lookup hl, isOpaque_of_lookup hz]
+  all_goals simp at he
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer

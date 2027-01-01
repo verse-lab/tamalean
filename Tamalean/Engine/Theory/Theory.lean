@@ -310,6 +310,13 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree normTerm := by
     intro _ _ h
     simp at h
+  /-- **The commutative rings at symbols.**  The rings the carrier has cancellation for
+  (`SymbolRing.CancelLaw`): a factor whose normal form is not zero cancels from both sides of an
+  equation (`Reduction.cancel`).  Defaults to none, which asks the carrier for nothing. -/
+  rings : List (SymbolRing Sig.toGTermSignature) := []
+  rings_sound : ∀ R ∈ rings, R.CancelLaw normTerm := by
+    intro R h
+    cases h
   /-- **The commutative symbols.**  The symbols at which the carrier normalizes an application
   to two arguments as the one to the same arguments swapped (Diffie–Hellman's `mult`, xor's
   `⊕`).  At such a symbol the attacker's deconstruction rule at the second argument does what

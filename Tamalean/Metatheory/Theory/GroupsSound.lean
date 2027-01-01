@@ -177,4 +177,36 @@ theorem inTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (hmono : ∀ f, o₁ f 
 
 end SymbolGroup
 
+namespace SymbolRing
+
+variable {R : SymbolRing TSig}
+
+/-- **A layer keeps cancellation**: `n₂`'s normal forms are normal forms of `n₁`, and `n₂`
+normalizes an application of the product or the zero as `n₁` does on `n₂`'s normal forms of the
+arguments. -/
+theorem CancelLaw.of_layer {n₁ n₂ : GTerm TSig → GTerm TSig} (h : R.CancelLaw n₁)
+    (hnorm : ∀ t, n₁ (n₂ t) = n₂ t)
+    (happ : ∀ f args, (f = R.mul ∨ f = R.zero) →
+      n₂ (.func f args) = n₁ (.func f (args.map n₂))) : R.CancelLaw n₂ where
+  zero := by rw [happ _ [] (.inr rfl)]; exact h.zero
+  cancel c a b hc hab := by
+    rw [happ _ _ (.inl rfl), happ _ _ (.inl rfl)] at hab
+    have := h.cancel _ _ _ (by rw [hnorm]; exact hc) hab
+    rwa [hnorm, hnorm] at this
+
+/-- The product and the zero are symbols of the theory. -/
+theorem inTheory_sym {isOpaque : TSig.FunSym → Bool} (h : R.inTheory isOpaque = true) :
+    ∀ f, (f = R.mul ∨ f = R.zero) → isOpaque f = false := by
+  simp only [inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
+  rintro f (rfl | rfl)
+  · exact h.1
+  · exact h.2
+
+theorem inTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (hmono : ∀ f, o₁ f = false → o₂ f = false)
+    (h : R.inTheory o₁ = true) : R.inTheory o₂ = true := by
+  simp only [inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h ⊢
+  exact ⟨hmono _ h.1, hmono _ h.2⟩
+
+end SymbolRing
+
 end Tamalean.Engine

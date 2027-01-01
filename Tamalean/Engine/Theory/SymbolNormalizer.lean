@@ -567,6 +567,12 @@ def groups : List (SymbolGroup TSig) :=
     | .ac u (some .cancel) => if P.lookup u matches some .kept then some ⟨e.1, none, u, []⟩ else none
     | _ => none
 
+/-- **The rings**: one per entry of a commutative ring's product. -/
+def rings : List (SymbolRing TSig) :=
+  P.entries.filterMap fun e => match e.2 with
+    | .ring a n z o => some ⟨e.1, a, n, z, o⟩
+    | _ => none
+
 /-- **The torsion-free groups**: those with an inverse and without a merge. -/
 @[noinline] def torsionFree (G : SymbolGroup TSig) : Bool := G.hasInverse && G.keyed.isEmpty
 

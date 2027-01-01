@@ -426,26 +426,16 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) [RegistryCarrier regist
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr.symm }
 
-/-- **`root` replaces an equation of a torsion-free group by its root**: the root implies the
-equation back by the group's law (`SymbolGroup.Law.pow_unit`), and its sides pass the shape tests
-of the scope where the reduction's data do (`Reduction.dataPasses`). -/
-theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {next : Supply} {ctx : Ctx Sig}
-    {l r a b : Sig.GTermPattern} {g : Nat} {cases : List (Supply × Ctx Sig)}
-    (hd : (Reduction.root l r a b g).dataPasses ShapeTest.scope = true)
-    (h : checkRootReduction registry next ctx l r a b g = some cases) :
-    ∀ c ∈ cases, Replaced registry ctx c.2 := by
-  obtain ⟨rfl, -, n, rfl, G, hG, -, hcmp⟩ := checkRootReduction_cases h
-  have hlaw := (registry.theory.groups_sound G hG).1
-  have hcg : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
-  -- the root implies the equation it replaces
-  have hback : ∀ θ : Sig.TermValuation,
+/-- **An equation replaced by one that implies it back**, whose sides pass the shape tests of
+the scope: the case of `root` and of `cancel`. -/
+theorem equation_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig} {l r a b : Sig.GTermPattern}
+    (hd : (a.passes ShapeTest.scope && b.passes ShapeTest.scope) = true)
+    (hback : ∀ θ : Sig.TermValuation,
       registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ) →
-      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ) := fun θ hab =>
-    hlaw.eq_of_div_eq_unit hcg
-      ((hcmp θ).trans (hlaw.pow_unit hcg (hlaw.div_eq_unit hcg hab) (n + 1)))
-  intro c hc
-  rw [List.mem_singleton.mp hc]
+      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ)) :
+    Replaced registry ctx (next.case registry.theory [Constraint.eqTerm a b]
+      (ctx.filter (fun c => !isEquationOf l r c))).2 := by
   refine ⟨[Constraint.eqTerm a b].map (Constraint.toNormal registry.theory),
     fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_,
       Ctx.normal_map_toNormal _ _⟩
@@ -458,7 +448,7 @@ theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     added := fun c hc => by rw [List.mem_singleton.mp hc]; exact .inl rfl
     shape := fun _ c hc => by
       rw [List.mem_singleton.mp hc, Constraint.passes_eqTerm]
-      simpa [Reduction.dataPasses] using hd
+      exact hd
     solves := fun θ hθ a' b' hab => by
       cases hk : isEquationOf l r (Constraint.formula (.atom true (.mEq a' b')))
       · exact hθ a' b' (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hab, by simp [hk]⟩))
@@ -472,6 +462,37 @@ theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       rcases isEquationOf_cases (hkeep d hk) with rfl | rfl
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr.symm }
+
+/-- **`root` replaces an equation of a torsion-free group by its root**: the root implies the
+equation back by the group's law (`SymbolGroup.Law.pow_unit`), and its sides pass the shape tests
+of the scope where the reduction's data do (`Reduction.dataPasses`). -/
+theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
+    {l r a b : Sig.GTermPattern} {g : Nat} {cases : List (Supply × Ctx Sig)}
+    (hd : (Reduction.root l r a b g).dataPasses ShapeTest.scope = true)
+    (h : checkRootReduction registry next ctx l r a b g = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  obtain ⟨rfl, -, n, rfl, G, hG, -, hcmp⟩ := checkRootReduction_cases h
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hcg : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  exact equation_replaced registry hd fun θ hab => hlaw.eq_of_div_eq_unit hcg
+    ((hcmp θ).trans (hlaw.pow_unit hcg (hlaw.div_eq_unit hcg hab) (n + 1)))
+
+/-- **`cancel` replaces an equation by the quotients' equation**, which implies it back by
+congruence, and whose sides pass the shape tests of the scope where the reduction's data do. -/
+theorem cancel_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
+    {l r c a b : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hd : (Reduction.cancel l r c a b).dataPasses ShapeTest.scope = true)
+    (h : checkCancelReduction registry next ctx l r c a b = some cases) :
+    ∀ d ∈ cases, Replaced registry ctx d.2 := by
+  obtain ⟨rfl, -, R, -, -, hcmp⟩ := checkCancelReduction_cases h
+  intro d hd'
+  rw [List.mem_singleton.mp hd']
+  exact equation_replaced registry hd fun θ hab => (hcmp θ).1.trans
+    ((registry.theory.normFunc_congr _ _ _ (by simp [hab])).trans (hcmp θ).2.symm)
 
 /-- The arguments of an application that passes a test pass it. -/
 theorem args_passes_of_func {P : ShapeTest Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
@@ -831,6 +852,9 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | root l r a b g =>
       have h' : checkRootReduction registry next ctx l r a b g = some cases := h
       exact fun c hc => .inr (.inr (root_replaced registry hr h' c hc))
+  | cancel l r c a b =>
+      have h' : checkCancelReduction registry next ctx l r c a b = some cases := h
+      exact fun d hd => .inr (.inr (cancel_replaced registry hr h' d hd))
   | changeVar x f s =>
       have h' : checkChangeVarReduction registry next ctx x f s = some cases := h
       exact d (changeVar_decomposition registry hr h')

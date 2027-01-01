@@ -33,8 +33,20 @@ until one metavariable has coefficient `±1`, or one is left; and then by a root
   coefficients the metavariable's does not divide, `?x·?x = ~a`, has no root: the divisibility
   test closes it (`atomConflict`).
 
+A product in a commutative ring has no inverse, so `solveFor` does not solve `c·?y = c·~a`; but
+where `c` is never zero, the ring's cancellation (`SymbolRing.CancelLaw`) gives `?y = ~a`.
+
+* `Reduction.cancel l r c a b` (`checkCancelReduction`) **replaces the equation** `l = r` by
+  `a = b`, where `l` and `c·a`, and `r` and `c·b`, are equal modulo the theory as open patterns,
+  in a ring the carrier records (`GTheory.rings`), and `c` is never zero (`neverZero`): a name, a
+  metavariable the context sorts, or an application whose head the carrier keeps (`headKept`),
+  other than the zero.  Each is a normal form that is not the zero under every valuation that
+  realizes the context.  From `~b·?y = ~a·~b`, with `c = ~b`, `a = ?y` and `b = ~a`, the case is
+  `?y = ~a`.
+
 Each case says what the context says, of a valuation extended at `?k`: the naming and the change
-of variables add a definition of a new metavariable, and the root an equivalent equation.
+of variables add a definition of a new metavariable, and the root and the cancellation an
+equivalent equation.
 Nothing here is about Diffie–Hellman: the groups are the carrier's records, and xor's sums are a
 group too, in which every coefficient is `0` or `1`, so that only the naming applies; xor's group
 is not torsion-free.
@@ -88,6 +100,28 @@ def checkRootReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   if decide (0 < g) && ctx.any (isEquationOf l r) && T.groups.any (fun G =>
       T.torsionFree G && openEq T (G.divP l r) (G.powP (G.divP a b) g)) then
     some [next.case T [Constraint.eqTerm a b] (ctx.filter (fun c => !isEquationOf l r c))]
+  else none
+
+/-- **A factor that is never zero** in the ring `R`, where the context holds: a name, a
+metavariable the context sorts (`atomMetas`), or an application whose head the carrier keeps
+(`headKept`) other than the zero. -/
+def neverZero (T : GTheory Sig) (ctx : Ctx Sig) (R : SymbolRing Sig.toGTermSignature) :
+    Sig.GTermPattern → Bool
+  | .fresh _ | .const _ => true
+  | .metaVar m => (atomMetas ctx).contains m
+  | .func f args => headKept T f args && f != R.zero
+
+/-- **The `cancel l r c a b` reduction**: the context has the equation `l = r` (in either
+orientation), and in a ring the carrier records, `c` is never zero and `l` and `c·a`, and `r` and
+`c·b`, are equal modulo the theory.  One case: the context with the equation replaced by
+`a = b`. -/
+def checkCancelReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig) (l r c a b : Sig.GTermPattern) :
+    Option (List (Supply × Ctx Sig)) :=
+  let T := registry.theory
+  if ctx.any (isEquationOf l r) && T.rings.any (fun R => neverZero T ctx R c &&
+      openEq T l (.func R.mul [c, a]) && openEq T r (.func R.mul [c, b])) then
+    some [next.case T [Constraint.eqTerm a b] (ctx.filter (fun d => !isEquationOf l r d))]
   else none
 
 end Tamalean.Engine.Refutation.Checker

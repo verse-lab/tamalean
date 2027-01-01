@@ -199,4 +199,34 @@ def inTheory (isOpaque : TSig.FunSym → Bool) (G : SymbolGroup TSig) : Bool :=
 
 end SymbolGroup
 
+/-- **A commutative ring at symbols**: its product, its sum with the sum's inverse and unit (the
+ring's zero), and the product's unit.  Diffie–Hellman's additive exponents are one. -/
+structure SymbolRing (TSig : GTermSignature) where
+  /-- the product, binary -/
+  mul : TSig.FunSym
+  /-- the sum, binary -/
+  add : TSig.FunSym
+  /-- the sum's inverse, unary -/
+  neg : TSig.FunSym
+  /-- the zero, without arguments -/
+  zero : TSig.FunSym
+  /-- the product's unit, without arguments -/
+  one : TSig.FunSym
+
+namespace SymbolRing
+
+/-- **Cancellation**, for the normalizer `nrm`: the zero is a normal form, and a factor that is
+not zero cancels, `c·a = c·b` giving `a = b`, up to `nrm`.  A ring whose normal forms denote
+the elements of an integral domain has it: there `c·(a - b) = 0` gives `a = b`. -/
+structure CancelLaw (nrm : GTerm TSig → GTerm TSig) (R : SymbolRing TSig) : Prop where
+  zero : nrm (.func R.zero []) = .func R.zero []
+  cancel : ∀ c a b, nrm c ≠ .func R.zero [] →
+    nrm (.func R.mul [c, a]) = nrm (.func R.mul [c, b]) → nrm a = nrm b
+
+/-- The product and the zero are symbols of the theory (`isOpaque` is `false` at each). -/
+def inTheory (isOpaque : TSig.FunSym → Bool) (R : SymbolRing TSig) : Bool :=
+  !isOpaque R.mul && !isOpaque R.zero
+
+end SymbolRing
+
 end Tamalean.Engine

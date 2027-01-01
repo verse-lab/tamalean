@@ -1161,6 +1161,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .root l r a b g => do
       return mkAppN (mkConst ``Reduction.root)
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc a, ← patE sc b, natE g]
+  | .cancel l r c a b => do
+      return mkAppN (mkConst ``Reduction.cancel)
+        #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc c, ← patE sc a, ← patE sc b]
   | .defVariants x t => do
       return mkAppN (mkConst ``Reduction.defVariants) #[sc.sig, termIdE x, ← patE sc t]
   | .sortVariants fresh t => do
