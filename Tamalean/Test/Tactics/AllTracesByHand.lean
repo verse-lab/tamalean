@@ -237,7 +237,7 @@ import all Tamalean.Engine.Theory.XorNormalize
 /-!
 # Hand proofs over every trace
 
-A lemma over every trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`) is
+A lemma over every trace (`TraceFormula.Holds registry φ`, `TraceFormula.Holds registry φ`) is
 entered by `refute_enter` over the traces the model's redundancy criteria keep, through the bridge,
 where it applies.  Where it does not (the model declares no criteria, or the formula mentions
 `KU`, has an unguarded time point or is not closed), `refute_enter` enters it over every trace,
@@ -328,13 +328,13 @@ info: Applicable steps:
 #guard_msgs in
 /-- The attacker who knows `⟨'1', x⟩` knows `x`, or `x` is a responder's nonce: entered, then
 `refute`. -/
-theorem paired_ku_by_hand : ModuloTheory.Holds registry pairedKU := by
+theorem paired_ku_by_hand : TraceFormula.Holds registry pairedKU := by
   refute_enter
   steps?
   refute
 
 /-- The same lemma is proved by `certify_all_traces`. -/
-theorem paired_ku : ModuloTheory.Holds registry pairedKU := by
+theorem paired_ku : TraceFormula.Holds registry pairedKU := by
   certify_all_traces
 
 /-! ## `all_traces` -/
@@ -366,7 +366,7 @@ example : ModuloTheory.HoldsNonRedundant registry (tamarinFormula All I R n #i.
 
 /-! ## Lemmas seeded over every trace
 
-`secrecyKU` holds on every trace (`ReusableLemma.ofModuloHolds`, from `certify_all_traces`):
+`secrecyKU` holds on every trace (`ReusableLemma.ofHolds`, from `certify_all_traces`):
 `reuse` and `certify_leaf … with` seed it into a leaf over every trace.  `secrecyKUNonRedundant`
 holds only on the traces the model's criteria keep (`ReusableLemma.ofHoldsNonRedundant`): it is
 refused, by `reuse` and `with` as anywhere, and by `reuse_nonredundant` and `with_nonredundant`,
@@ -393,7 +393,7 @@ error: reuse: the lemma
   secrecyKUNonRedundant
 is seeded as one that holds on the traces the criteria keep, and this goal is refuted over every
 trace (`refute_enter` entered it so): it takes a lemma that holds on every trace, seeded with
-`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofTextbook`).
+`with` or `reuse` (`ofHolds`).
 -/
 #guard_msgs (drop info, error) in
 example : nonceSecrecyProperty := by
@@ -406,7 +406,7 @@ error: reuse: the lemma
   secrecyKUNonRedundant
 is seeded as one that holds on the traces the criteria keep, and this goal is refuted over every
 trace (`refute_enter` entered it so): it takes a lemma that holds on every trace, seeded with
-`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofTextbook`).
+`with` or `reuse` (`ofHolds`).
 -/
 #guard_msgs (drop info, error) in
 example : nonceSecrecyProperty := by
@@ -467,22 +467,22 @@ info: Applicable steps:
 -/
 #guard_msgs in
 /-- By the steps: the second's simplification closes the leaf. -/
-theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
+theorem half_key_once : TraceFormula.Holds Dh.registry halfKeyOnce := by
   refute_enter all_traces
   steps?
   origin OUT_BOB #0
   origin OUT_BOB #1 -- the other sending step: one nonce, so one step
 
 /-- `certify_all_traces` proves it too. -/
-theorem half_key_once_certified : ModuloTheory.Holds Dh.registry halfKeyOnce := by
+theorem half_key_once_certified : TraceFormula.Holds Dh.registry halfKeyOnce := by
   certify_all_traces
 
 /-- `ni_agreement_init` against the registry's attacker, by `certify`, through the bridge. -/
-theorem ni_agreement_init : ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+theorem ni_agreement_init : TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   certify
 
 /-- It holds on every trace, ready to be seeded. -/
-def niAgreementInit : ReusableLemma Dh.registry := ReusableLemma.ofModuloHolds ni_agreement_init
+def niAgreementInit : ReusableLemma Dh.registry := ReusableLemma.ofHolds ni_agreement_init
 
 /--
 info: refute_enter: entered over every trace (`all_traces`): the step tactics work with the data of
@@ -499,7 +499,7 @@ info: Applicable steps:
 end there; the leaf is closed by the lemma itself, which holds on every trace (`certify` proves
 it through the bridge, below), seeded with `with`. -/
 theorem ni_agreement_init_all_traces :
-    ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+    TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   refute_enter all_traces
   steps?
   certify_leaf with [niAgreementInit]

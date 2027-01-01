@@ -308,7 +308,7 @@ error: the seed of the lemma:
           (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.B [GTerm.metaVar { val := 0 }]) { val := 1 })))]
 -/
 #guard_msgs in
-example : ModuloTheory.Holds SeedShapes.registry
+example : TraceFormula.Holds SeedShapes.registry
     (tamarinFormula All a #i. A(a) @ #i ==> not (Ex #j. B(a) @ #j)) := by
   seed_of_lemma all
 

@@ -41,11 +41,11 @@ namespace Tamalean.Test.Tactics.GrindLeavesDH
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH Tamalean.Test.Frontend
 
 /-- `ni_agreement_init`, against the registry's attacker. -/
-theorem niAgreementInit : ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+theorem niAgreementInit : TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   certify
 
 /-- `ni_agreement_resp`, against the registry's attacker. -/
-theorem niAgreementResp : ModuloTheory.Holds Dh.registry DHModel.niAgreementRespFormula := by
+theorem niAgreementResp : TraceFormula.Holds Dh.registry DHModel.niAgreementRespFormula := by
   certify
 
 /--

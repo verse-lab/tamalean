@@ -12,23 +12,18 @@ public meta import Tamalean.Engine.Search.WitnessDiagnosis
 
 `witness w` proves
 
-* an exists-trace lemma: `ModuloTheory.Sat registry φ`,
-  `TraceFormula.SatE (registry.rules) E φ` with `E` the registry's equations, or the checker's
-  `TraceFormula.Sat registry φ`, by a witness that satisfies `φ`;
-* the negation of an all-traces lemma: `¬ ModuloTheory.Holds registry φ`,
-  `¬ TraceFormula.HoldsE …` or `¬ TraceFormula.Holds registry φ`, by a witness that violates
-  `φ`: an attack;
+* an exists-trace lemma: `TraceFormula.Sat registry φ`, by a witness that satisfies `φ`;
+* the negation of an all-traces lemma: `¬ TraceFormula.Holds registry φ`, by a witness that
+  violates `φ`: an attack;
 
 and their named abbreviations, which it unfolds.  The witness `w : List (Witness.StepD Sig)`
 lists the trace's steps: a rule (by its index in the registry, or by name through
 `Witness.ofNamed`) and the values of its parameters.
 
-The registry is any registry.  For a lemma the frontend states (a `model.Holds φ`, a lemma the
-`.spthy` reader read) it is the model's textbook registry, `registry.textbook`.  There the trace is
-one of the textbook attacker, or else one of the registry's split attacker (a witness written
-against the registry, `Witness.ofNamed registry …`), which the bridge one way takes to the textbook
-attacker (`textbookLift?`: for a model with the bridge's requirements and a formula without `KU`,
-with its time points guarded, and closed).
+The registry is any registry.  A lemma of a model (`model.Sat φ`, the negation of `model.Holds
+φ`, a lemma the `.spthy` reader read) is taken to the model's registry, its split attacker, by the
+model's bridge first, and the trace is one of the registry's attacker (`Witness.ofNamed registry
+…`).
 
 The proof is `Witness.sat_of_check` (or one of its corollaries) applied to `Eq.refl true`, whose
 type `Witness.check registry φ w = true` makes the kernel, and only the kernel, evaluate the check:
@@ -58,9 +53,8 @@ open Lean Meta Elab Tactic Tamalean.Engine
 
 /-- The goals `witness` proves. -/
 structure WitnessGoal where
-  /-- The registry, and its `ModuloTheory` instance for a statement modulo the equations. -/
+  /-- The registry. -/
   registry : Expr
-  inst? : Option Expr
   /-- The formula: the lemma's for `Sat`, the lemma's negation for `¬ Holds`. -/
   formula : Expr
   /-- The goal is `¬ Holds`: the witness is an attack. -/
@@ -77,50 +71,26 @@ partial def exposeAt (heads : List Name) (e : Expr) : MetaM Expr := do
   | some e' => exposeAt heads e'
   | none => return e
 
-/-- The registry `rules` are the rules of, with its `ModuloTheory` instance, provided the
-equations `E` are its equations. -/
-private def registryOfRules? (rules E : Expr) : MetaM (Option (Expr × Expr)) := do
-  let rules ← whnfR rules
-  unless rules.isAppOfArity ``GRuleRegistry.rules 3 do return none
-  let registry := rules.getAppArgs[2]!
-  let some inst ← synthInstance? (← mkAppM ``ModuloTheory #[registry]) | return none
-  let eqs ← mkAppOptM ``ModuloTheory.equations #[none, none, some registry, some inst]
-  unless ← isDefEq E eqs do return none
-  return some (registry, inst)
-
-private def satHeads : List Name :=
-  [`Tamalean.Engine.ModuloTheory.Sat, `Tamalean.Spec.TraceFormula.SatE,
-    `Tamalean.Spec.TraceFormula.Sat]
-
-private def holdsHeads : List Name :=
-  [`Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
-    `Tamalean.Spec.TraceFormula.Holds]
-
-/-- Read an exists-trace statement, or an all-traces one, at the head of `e`. -/
-private def readLemma? (heads : List Name) (e : Expr) : MetaM (Option (Expr × Option Expr × Expr)) := do
-  let e ← exposeAt heads e
+/-- Read an exists-trace statement (`TraceFormula.Sat`), or an all-traces one
+(`TraceFormula.Holds`), at the head of `e`: its registry and its formula. -/
+private def readLemma? (head : Name) (e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let e ← exposeAt [head] e
   let args := e.getAppArgs
-  -- the registry's statements take the signature's destructors (`Destructors`) after it; the
-  -- statement modulo equations (`heads[1]`, the specification's) takes none
-  if e.isAppOfArity heads[0]! 5 then
-    return some (args[2]!, some args[3]!, args[4]!)
-  if e.isAppOfArity heads[1]! 4 then
-    return (← registryOfRules? args[1]! args[2]!).map fun (r, i) => (r, some i, args[3]!)
-  if e.isAppOfArity heads[2]! 5 then
-    return some (args[2]!, none, args[4]!)
+  -- after the signature, its destructors (`Destructors`), then the registry
+  if e.isAppOfArity head 5 then return some (args[2]!, args[4]!)
   return none
 
 /-- **The goal, if `witness` proves it**: an exists-trace lemma, or the negation of an
 all-traces lemma. -/
 def witnessGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
-  let t ← exposeAt (``Not :: satHeads) t
+  let t ← exposeAt [``Not, `Tamalean.Spec.TraceFormula.Sat] t
   if t.isAppOfArity ``Not 1 then
-    let some (registry, inst?, φ) ← readLemma? holdsHeads t.appArg! | return none
+    let some (registry, φ) ← readLemma? `Tamalean.Spec.TraceFormula.Holds t.appArg! | return none
     let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
-    return some { registry, inst?, formula := mkApp2 (mkConst ``TraceFormula.neg) sig φ,
+    return some { registry, formula := mkApp2 (mkConst ``TraceFormula.neg) sig φ,
                   attack := true }
-  let some (registry, inst?, φ) ← readLemma? satHeads t | return none
-  return some { registry, inst?, formula := φ, attack := false }
+  let some (registry, φ) ← readLemma? `Tamalean.Spec.TraceFormula.Sat t | return none
+  return some { registry, formula := φ, attack := false }
 
 private def satNonRedundantHeads : List Name :=
   [`Tamalean.Engine.ModuloTheory.SatNonRedundant, `Tamalean.Spec.TraceFormula.SatNonRedundant]
@@ -154,10 +124,10 @@ def nonRedundantGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
   if t.isAppOfArity ``Not 1 then
     let some (registry, R, φ) ← readNonRedundant? holdsNonRedundantHeads t.appArg! | return none
     let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
-    return some { registry, inst? := none, formula := mkApp2 (mkConst ``TraceFormula.neg) sig φ,
+    return some { registry, formula := mkApp2 (mkConst ``TraceFormula.neg) sig φ,
                   attack := true, criteria? := some R }
   let some (registry, R, φ) ← readNonRedundant? satNonRedundantHeads t | return none
-  return some { registry, inst? := none, formula := φ, attack := false, criteria? := some R }
+  return some { registry, formula := φ, attack := false, criteria? := some R }
 
 /-- Proofs by `rfl` of the first `n` premises of `ty`, each an equation whose sides are
 definitionally equal and mention no earlier binder; `none` where one is not. -/
@@ -240,8 +210,8 @@ def keptBy (sig registry R φ : Expr) : MetaM KeptBy := do
           built-in criteria on a model without theory symbols alone \
           (`Builtin.nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
           any criteria keep apply, which needs no such proof: {whyBridge}.\n\
-          Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
-          `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \
+          Over every trace a trace suffices (`TraceFormula.Sat registry φ`, \
+          `¬ TraceFormula.Holds registry φ`); or prove in Lean that the criteria keep the trace \
           (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`)."
 
 /-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`**:
@@ -293,24 +263,12 @@ def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Un
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let C ← Refutation.Checker.carrierE goal.registry
   let D ← Refutation.Checker.destructorsE goal.registry
-  let pf ← match goal.inst? with
-    | some inst =>
-      -- the normalizer's faithfulness to the equations, which instance search finds
-      let F ← synthInstance
-        (← Refutation.Checker.mkAppMI `Tamalean.Engine.LawfulCarrier #[goal.registry])
-      pure <| if goal.attack then
-          mkAppN (mkConst `Tamalean.Engine.ModuloTheory.not_holds_of_witness)
-            #[sig, D, goal.registry, C, inst, F, goal.formula.appArg!, w, hchk]
-        else
-          mkAppN (mkConst `Tamalean.Engine.ModuloTheory.sat_of_witness)
-            #[sig, D, goal.registry, C, inst, F, goal.formula, w, hchk]
-    | none =>
-      pure <| if goal.attack then
-          mkAppN (mkConst `Tamalean.Metatheory.Witness.not_holds_of_check)
-            #[sig, D, goal.registry, C, goal.formula.appArg!, w, hchk]
-        else
-          mkAppN (mkConst `Tamalean.Metatheory.Witness.sat_of_check)
-            #[sig, D, goal.registry, C, goal.formula, w, hchk]
+  let pf := if goal.attack then
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.not_holds_of_check)
+        #[sig, D, goal.registry, C, goal.formula.appArg!, w, hchk]
+    else
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.sat_of_check)
+        #[sig, D, goal.registry, C, goal.formula, w, hchk]
   g.assign pf
 
 /-- **Why the trace `w` is no witness of `goal`**, or no attack on it: the witness check,
@@ -323,57 +281,6 @@ def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
     evalString (mkAppN (mkConst ``diagnose) #[sig, D, goal.registry, C, goal.formula, w])
   catch _ => pure ""
 
-/-- Why a goal against the textbook attacker is not taken to the registry's split attacker by the
-one-way bridge: the model has no requirements for it, or the formula is not bridgeable. -/
-inductive TextbookLiftObstacle where
-  | requirements (why : String)
-  | formula (why : String)
-
-/-- A goal against the textbook attacker taken to the registry's split attacker: the goal there,
-its statement, and the proof of the first from a proof of the second. -/
-abbrev TextbookLift := WitnessGoal × Expr × (Expr → MetaM Expr)
-
-/-- **The one-way bridge for a goal against the textbook attacker**: for a goal over
-`registry.textbook`, the same goal over `registry` (its statement and the goal that reads it) and
-the proof of the first from a proof of the second (`TextbookAttacker.sat_of_moduloSat`,
-`TextbookAttacker.not_holds_of_not_moduloHolds`, and over normalized traces `satNormalized_of_sat`,
-`not_holdsNormalized_of_not_holds`).  The bridge asks the model's requirements
-(`TextbookRequirements`) and a bridgeable formula (no `KU`, time points guarded, closed); without
-them, why not.  `none` for any other goal. -/
-def textbookLift? (goal : WitnessGoal) :
-    MetaM (Option (Except TextbookLiftObstacle TextbookLift)) := do
-  let some base ← Refutation.Checker.textbookRegistryBase? goal.registry | return none
-  let φ := if goal.attack then goal.formula.appArg! else goal.formula
-  if (← Refutation.Checker.textbookRequirements? base).isNone then
-    return some (.error (.requirements (← Refutation.Checker.missingTextbookRequirements base)))
-  let hb ← match ← Refutation.Checker.bridgeableProof? φ with
-    | .ok hb => pure hb
-    | .error why => return some (.error (.formula why))
-  let inst? ← goal.inst?.mapM fun _ => do
-    synthInstance (← mkAppM `Tamalean.Engine.ModuloTheory #[base])
-  let (stmt, lift) ← match inst?.isSome, goal.attack with
-    | true, false => pure (← mkAppM `Tamalean.Engine.ModuloTheory.Sat #[base, φ],
-        `Tamalean.Metatheory.TextbookAttacker.sat_of_moduloSat)
-    | true, true => pure (mkNot (← mkAppM `Tamalean.Engine.ModuloTheory.Holds #[base, φ]),
-        `Tamalean.Metatheory.TextbookAttacker.not_holds_of_not_moduloHolds)
-    | false, false => pure (← mkAppM `Tamalean.Spec.TraceFormula.Sat #[base, φ],
-        `Tamalean.Metatheory.TextbookAttacker.satNormalized_of_sat)
-    | false, true => pure (mkNot (← mkAppM `Tamalean.Spec.TraceFormula.Holds #[base, φ]),
-        `Tamalean.Metatheory.TextbookAttacker.not_holdsNormalized_of_not_holds)
-  return some (.ok ({ goal with registry := base, inst? }, stmt, fun m => mkAppM lift #[hb, m]))
-
-/-- **Close the goal `g` against the textbook attacker by the one-way bridge**, applied to a new
-goal, the statement `stmt` over the registry, which it returns. -/
-def assignTextbookLift (tactic : String) (g : MVarId) (stmt : Expr) (lift : Expr → MetaM Expr) :
-    MetaM MVarId := do
-  let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
-  let pf ← lift m
-  unless ← isDefEq (← g.getType) (← inferType pf) do
-    throwError "{tactic}: the goal against the textbook attacker is not the statement the \
-      bridge proves{indentExpr (← inferType pf)}"
-  g.assign pf
-  return m.mvarId!
-
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
   let g ← Refutation.Checker.enterRestrictions (← getMainGoal)
@@ -381,8 +288,8 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
   g.withContext do
     let t ← instantiateMVars (← g.getType)
     let some goal ← witnessGoal? t
-      | throwError "witness: the goal is neither an exists-trace lemma (`ModuloTheory.Sat`, \
-          `TraceFormula.Sat`) nor the negation of an all-traces lemma (`¬ ModuloTheory.Holds`, \
+      | throwError "witness: the goal is neither an exists-trace lemma (`model.Sat`, \
+          `TraceFormula.Sat`) nor the negation of an all-traces lemma (`¬ model.Holds`, \
           `¬ TraceFormula.Holds`){indentExpr t}"
     let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
     let stepTy ← mkAppM ``List #[mkApp (mkConst ``StepD) sig]
@@ -395,29 +302,9 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
     -- the same check, compiled, only for the error message
     let report ← witnessReport goal sig w
     let noun := if goal.attack then "the trace is no attack" else "the trace is no witness"
-    if report.isEmpty then
-      closeWithWitness g goal sig w
-      replaceMainGoal []
-      return
-    -- against the textbook attacker, a trace of the registry's split attacker, through the
-    -- one-way bridge
-    match ← textbookLift? goal with
-    | none => throwError "witness: {noun}: {report}"
-    | some (.error o) =>
-        let why := match o with
-          | .requirements why | .formula why => why
-        throwError "witness: {noun} of the textbook attacker: {report}\nA trace of the \
-          registry's split attacker is taken to the textbook attacker only for a model with the \
-          requirements of the bridge and a formula without `KU`, with its time points guarded, \
-          and closed: {why}"
-    | some (.ok (lifted, stmt, lift)) =>
-        let report' ← witnessReport lifted sig w
-        unless report'.isEmpty do
-          throwError "witness: {noun}: {report'}\nRead as a trace of the textbook attacker \
-            instead of one of the registry's split attacker, it is none either: {report}"
-        let m ← assignTextbookLift "witness" g stmt lift
-        closeWithWitness m lifted sig w
-        replaceMainGoal []
+    unless report.isEmpty do throwError "witness: {noun}: {report}"
+    closeWithWitness g goal sig w
+    replaceMainGoal []
 
 /-- `witness w` — prove an exists-trace lemma (`Sat`) by a trace that satisfies it, or refute an
 all-traces lemma (`¬ Holds`) by a trace that violates it.  `w : List (Witness.StepD Sig)` lists

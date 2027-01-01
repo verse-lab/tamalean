@@ -51,11 +51,8 @@ the tactics read already (`PropertyStatement`'s, and those of the exists-trace a
 lemmas), which are no lemma of a model. -/
 private def stopHeads : List Name :=
   [``Not, `Tamalean.Spec.Model.Holds, `Tamalean.Spec.Model.Sat,
-    `Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Engine.ModuloTheory.Sat,
-    `Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Engine.ModuloTheory.SatUnder,
-    `Tamalean.Engine.ModuloTheory.HoldsNonRedundant, `Tamalean.Spec.TraceFormula.HoldsE,
-    `Tamalean.Spec.TraceFormula.SatE, `Tamalean.Spec.TraceFormula.Holds,
-    `Tamalean.Spec.TraceFormula.HoldsNonRedundant]
+    `Tamalean.Engine.ModuloTheory.HoldsNonRedundant, `Tamalean.Spec.TraceFormula.Holds,
+    `Tamalean.Spec.TraceFormula.Sat, `Tamalean.Spec.TraceFormula.HoldsNonRedundant]
 
 /-- Unfold the head of `e` until it is one of `stopHeads`, nothing unfolds, or after `fuel`
 unfoldings: a lemma is a few definitions above its statement (`NAME.Lemmas.l`, a definition of the

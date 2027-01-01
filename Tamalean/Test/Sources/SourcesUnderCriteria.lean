@@ -576,7 +576,7 @@ What stops a proof that slipped through is the statement of `checkTree_sound`, w
 trace takes `∀ g ∈ S, g.ExtendsOn registry fun _ => True`. -/
 
 /-- **Over every trace the lemma is false**: the kernel checks the trace. -/
-theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
+theorem sent_hc_fails : ¬ TraceFormula.Holds registry sentHc := by
   witness Witness.ofNamed registry
     [("Publish", []), ("irecv", [hc]), ("coerce", [hc]), ("isend", [hc])]
 
@@ -584,7 +584,7 @@ theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
 trace, and fails: the lemma is false over every trace. -/
 example : True := by
   fail_if_success
-    have : ModuloTheory.Holds registry sentHc := by
+    have : TraceFormula.Holds registry sentHc := by
       certify_all_traces
   trivial
 
@@ -597,7 +597,7 @@ trace (`CertifiedGraphSources`): a case these sources leave out may be the one a
 takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry sentHc := by
+example : TraceFormula.Holds registry sentHc := by
   certify_all_traces using [hcByConstruction]
 
 -- Of an appended list, the message names the part certified only under the criteria.
@@ -610,7 +610,7 @@ trace (`CertifiedGraphSources`): a case these sources leave out may be the one a
 takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry sentHc := by
+example : TraceFormula.Holds registry sentHc := by
   certify_all_traces using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
 
 /-! ### By hand over every trace
@@ -629,7 +629,7 @@ that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
 takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs (drop info, error) in
-example : ModuloTheory.Holds registry sentHc := by
+example : TraceFormula.Holds registry sentHc := by
   refute_enter all_traces
   certify_leaf using [hcByConstruction]
 
@@ -642,14 +642,14 @@ is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
 takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs (drop info, error) in
-example : ModuloTheory.Holds registry sentHc := by
+example : TraceFormula.Holds registry sentHc := by
   refute_enter all_traces
   chase using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
 
 /-- With the model's sources, over every trace, the steps do not prove it. -/
 example : True := by
   fail_if_success
-    have : ModuloTheory.Holds registry sentHc := by
+    have : TraceFormula.Holds registry sentHc := by
       refute_enter all_traces
       certify_leaf
   trivial

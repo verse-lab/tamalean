@@ -253,7 +253,7 @@ example : knownFirst.bridgeableB = false := by decide
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.certifyStats true in
-theorem known_late : ¬ ModuloTheory.Holds registry knownFirst := by
+theorem known_late : ¬ TraceFormula.Holds registry knownFirst := by
   certify
 
 end Declared

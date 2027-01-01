@@ -409,12 +409,12 @@ trace: [tamalean.step] chase Msg: case-split the sources of Msg(?0), then:
 -/
 #guard_msgs in
 set_option trace.tamalean.step true in
-example : ModuloTheory.Holds registry gotKey := by
+example : TraceFormula.Holds registry gotKey := by
   refute_enter
   origin Got
   chase Msg
 
-example : ModuloTheory.Holds registry gotKey := by
+example : TraceFormula.Holds registry gotKey := by
   certify
 
 end Proofs
@@ -446,7 +446,7 @@ info: certify: plan of 156 nodes, 53 leaves, all by a reflected closer: clashEqu
 info: certify: census: substituteSlot 120, substitute 118, freshUnique 50, solveAction 18, nodeEq 16, splitEq 16, edgeUnique 13, kuUnique 9, solveFor 8, consumerCollide 4, kdBeforeKu 4, variants 4, splitAtoms 3, decomposeFormula 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 42 substitute steps right after a source case or table entry; 31 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
 set_option tamalean.certifySubstitution false in
@@ -454,7 +454,7 @@ set_option tamalean.certifySubstitution false in
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #63` — case-split the sources of Out(?57)
 -/
 #guard_msgs (substring := true) in
-example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+example : TraceFormula.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
 end EndToEnd

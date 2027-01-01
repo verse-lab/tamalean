@@ -583,7 +583,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify
 
@@ -612,7 +612,7 @@ the search stopped here, at the first leaf with no move left: no plan closes the
 the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search
 over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬
-ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces
+TraceFormula.Holds registry φ`), or on the lemma stated over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
@@ -626,7 +626,7 @@ constraints: #0 ≠ #1
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify_all_traces
 

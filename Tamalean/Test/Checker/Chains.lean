@@ -1454,8 +1454,8 @@ run_meta do
     throwError "the proof of got_origin does not take the plan checker over every trace"
   if ← takesSound ``ChainOrigin.got_origin false then
     throwError "the proof of got_origin takes the plan checker over non-redundant traces"
-  if consts.contains ``ModuloTheory.holds_iff_holdsNonRedundant then
-    throwError "the proof of got_origin mentions ModuloTheory.holds_iff_holdsNonRedundant"
+  if consts.contains ``RedundancyCriteria.holds_iff then
+    throwError "the proof of got_origin mentions RedundancyCriteria.holds_iff"
 
 -- Lean's axioms only.
 run_meta do

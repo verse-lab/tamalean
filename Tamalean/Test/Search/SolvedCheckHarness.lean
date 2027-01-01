@@ -246,7 +246,7 @@ elab_rules : tactic
     Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_table"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
-      | .holds (some registry) φ | .holdsNormalized registry φ
+      | .holdsNormalized registry φ
       | .holdsNonRedundant registry _ φ => pure (registry, φ)
       | _ => throwError "solved_table: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
@@ -328,7 +328,7 @@ elab_rules : tactic
     Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_summary"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
-      | .holds (some registry) φ | .holdsNormalized registry φ
+      | .holdsNormalized registry φ
       | .holdsNonRedundant registry _ φ => pure (registry, φ)
       | _ => throwError "solved_summary: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
@@ -375,7 +375,7 @@ elab_rules : tactic
     Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_sweep"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
-      | .holds (some registry) φ | .holdsNormalized registry φ
+      | .holdsNormalized registry φ
       | .holdsNonRedundant registry _ φ => pure (registry, φ)
       | _ => throwError "solved_sweep: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!

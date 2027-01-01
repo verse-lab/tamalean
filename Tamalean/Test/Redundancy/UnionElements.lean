@@ -333,7 +333,7 @@ example : Lemmas.element_before_union = ModuloTheory.HoldsNonRedundant registry 
   rfl
 
 /-- **Over every trace the lemma is false**: the attacker coerces the union he received. -/
-theorem element_before_union_every_trace : ¬ ModuloTheory.Holds registry elementFormula := by
+theorem element_before_union_every_trace : ¬ TraceFormula.Holds registry elementFormula := by
   witness Traces.coerced
 
 /-- **Over the model's non-redundant traces it holds**: Tamarin's reading, and `certify` proves
@@ -525,7 +525,7 @@ example : Lemmas.part_before_union = ModuloTheory.HoldsNonRedundant registry par
 
 /-- The instance is false over every trace. -/
 theorem part_before_union_instance_every_trace :
-    ¬ ModuloTheory.Holds registry instanceFormula := by
+    ¬ TraceFormula.Holds registry instanceFormula := by
   witness Traces.built
 
 def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
@@ -551,10 +551,9 @@ private theorem instance_of_part {dt : GDetailedTrace S}
   exact ⟨k₁, by convert h₁ using 1; decide +kernel, h₂⟩
 
 /-- **The lemma is false**, over every trace… -/
-theorem part_before_union_every_trace : ¬ ModuloTheory.Holds registry partFormula := fun h =>
+theorem part_before_union_every_trace : ¬ TraceFormula.Holds registry partFormula := fun h =>
   part_before_union_instance_every_trace
-    ((ModuloTheory.holds_iff registry _).mpr fun dt htr hfu =>
-      instance_of_part ((ModuloTheory.holds_iff registry _).mp h dt htr hfu))
+    (fun dt htr hfu => instance_of_part (h dt htr hfu))
 
 /-- …and over the non-redundant ones: the file's lemma. -/
 theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>

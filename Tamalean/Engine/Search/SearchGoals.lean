@@ -1032,7 +1032,7 @@ note is static: it runs no search, so it says nothing of whether `certify` finds
 @[no_expose] def noTraceNote : String :=
   "note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a \
 search over non-redundant traces, and has the kernel check it: run it on the negated goal \
-(`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces \
+(`¬ TraceFormula.Holds registry φ`), or on the lemma stated over non-redundant traces \
 (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every \
 trace."
 

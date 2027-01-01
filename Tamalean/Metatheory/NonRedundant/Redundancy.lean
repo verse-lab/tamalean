@@ -39,21 +39,17 @@ bridgeable lemma over non-redundant traces, where the checker can use what the c
 (`RedundancyChecker`), and `certify_all_traces` proves a lemma over every trace without them.
 Soundness never depends on which criteria a model declares.
 
-The three readings of a trace formula, each over its own set of traces (the *layers*):
+The two readings of a trace formula over normalized traces, each over its own set of traces:
 
-1. **every trace, modulo the equations**: `ModuloTheory.Holds registry φ` (`TraceFormula.HoldsE`),
-   over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinFormula`
-   or read from a `.spthy` file states this of the model's textbook registry, whose attacker
-   applies every function symbol, and a bridge of its own takes it to the registry
-   (`Tamalean/Metatheory/Textbook/Layers.lean`).
-2. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with,
-   equivalent to the first for every formula (`ModuloTheory.holds_iff`).
-3. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
+1. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with.
+   A lemma of a model (`model.Holds φ`, over `E`-classes, with no normalizer in the statement) is
+   one of these through its model's bridge (`SplitAttacker.holds_iff_normalized`).
+2. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
    normalized traces the criteria keep.  `ModuloTheory.HoldsNonRedundant`/`SatNonRedundant` state
    it over the model's own criteria.
 
-A statement of the third kind is written by hand.  For a formula that is not bridgeable (one that
-mentions `KU`, say) the readings can differ: the third is Tamarin's, and the one `certify` proves,
+A statement of the second kind is written by hand.  For a formula that is not bridgeable (one that
+mentions `KU`, say) the readings can differ: the second is Tamarin's, and the one `certify` proves,
 which refuses such a lemma stated over every trace; over every trace it is proved by
 `certify_all_traces`.
 -/
@@ -378,54 +374,6 @@ abbrev SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (φ : TraceFormula Sig) : Prop :=
   TraceFormula.SatNonRedundant registry H.criteria φ
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
-    [LawfulCarrier registry] [H : HasRedundancyCriteria registry]
-  {φ : TraceFormula Sig}
-
-/-- A property of every trace is a property of every non-redundant trace. -/
-theorem holdsNonRedundant_of_holds (h : Holds registry φ) : HoldsNonRedundant registry φ :=
-  TraceFormula.holdsNonRedundant_of_holds ((holds_iff registry φ).mp h)
-
-/-- A non-redundant witness is a witness. -/
-theorem sat_of_satNonRedundant (h : SatNonRedundant registry φ) : Sat registry φ :=
-  (sat_iff registry φ).mpr (TraceFormula.sat_of_satNonRedundant h)
-
-/-- An attack on the non-redundant traces is an attack. -/
-theorem not_holds_of_not_holdsNonRedundant (h : ¬ HoldsNonRedundant registry φ) :
-    ¬ Holds registry φ :=
-  fun hh => h (holdsNonRedundant_of_holds hh)
-
-/-- **The bridge, from the statement of a lemma**: a bridgeable lemma over every trace holds
-exactly when its formula holds on every trace the model's criteria keep, whatever they are.  The
-tactics rewrite a bridgeable lemma with it before refuting it over non-redundant traces. -/
-theorem holds_iff_holdsNonRedundant (hb : φ.bridgeableB = true) :
-    Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
-  (holds_iff registry φ).trans (H.criteria.holds_iff hb)
-
-/-- **The bridge for witnesses, from the statement of a lemma**: a bridgeable exists-trace lemma
-holds exactly when some trace the model's criteria keep satisfies its formula. -/
-theorem sat_iff_satNonRedundant (hb : φ.bridgeableB = true) :
-    Sat registry φ ↔ φ.SatNonRedundant registry H.criteria :=
-  (sat_iff registry φ).trans (H.criteria.sat_iff hb)
-
-/-- **The bridge for attacks, from the statement of a lemma**: a bridgeable lemma fails exactly
-when its formula fails on some trace the model's criteria keep. -/
-theorem not_holds_iff_not_holdsNonRedundant (hb : φ.bridgeableB = true) :
-    ¬ Holds registry φ ↔ ¬ φ.HoldsNonRedundant registry H.criteria :=
-  not_congr (holds_iff_holdsNonRedundant hb)
-
-/-- **The bridge, from the statement of a lemma**, for a bridgeable formula and a model whose
-criteria every valid trace meets: `holds_iff_holdsNonRedundant`, whose proof needs no invariance
-argument here.
-
-The side condition `_hb` is not needed while every valid trace meets the criteria.  It is part of
-the statement because the bridge for criteria in general needs it: whoever applies the bridge
-establishes it, here as there. -/
-theorem holds_iff_holdsNonRedundant_of_nonRedundant (_hb : φ.bridgeableB = true)
-    (h : ∀ dt, registry.ValidTrace dt → H.criteria.NonRedundant dt) :
-    Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
-  (holds_iff registry φ).trans (H.criteria.holds_iff_of_nonRedundant h)
 
 end ModuloTheory
 

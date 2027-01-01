@@ -138,12 +138,12 @@ from them, and a fourth, of what `certify` gets, from the third:
   over the traces the criteria keep is the entry's certificate (`TableScope.checkedOn`,
   `SeedsCertified`), and that every other graph source be certified over those traces
   (`LemmaScope.sourcesCertified`).  For a lemma whose bridges the kernel decides
-  (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file states it, over every
-  trace against the textbook attacker.  What is left are the kernel's decisions and the model's
-  declarations: its facts about its rules (`MergeFacts`), the requirements of the built-in criteria
-  (`DeductionOrder.Requirements`, `DeductionOrder.FreshRequirements`), of fresh names and of
-  deconstruction before construction, and those of the bridge from the textbook attacker
-  (`TextbookRequirements`), which the frontend declares.
+  (`TraceFormula.stuckInvariantB`), the lemma then holds on every normalized trace of the
+  registry, which the model's bridge takes to the lemma as the `.spthy` file states it.  What is
+  left are the kernel's decisions and the model's declarations: its facts about its rules
+  (`MergeFacts`), and the requirements of the built-in criteria (`DeductionOrder.Requirements`,
+  `DeductionOrder.FreshRequirements`), of fresh names and of deconstruction before construction,
+  which the frontend declares.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -9938,8 +9938,8 @@ model's `DefaultHeuristic`, which the plan checker and the scope do not read,
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
 search from the seed of `φ` in normal form answers `certify` is
 
-* a plan, which hands no leaf to Lean's context, and then `φ` holds against the textbook
-  attacker, as a `.spthy` lemma states it (`ModuloTheory.Holds` over `GRuleRegistry.textbook`);
+* a plan, which hands no leaf to Lean's context, and then `φ` holds on the registry's normalized
+  traces, the statement the model's bridge takes to the model's (`model_holds_iff`);
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
   (`Wanted.accepts`), so that `φ` is false;
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with.
@@ -9950,12 +9950,11 @@ proofs of its seeds (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a
 scope asks to be certified over the traces the built-in criteria keep
 (`LemmaScope.sourcesCertified`).  The built-in criteria's evidence is sound by the model's facts
 about its rules (`Builtin.evidence_sound`: `MergeFacts`).  The lemma's formula over the traces the
-criteria keep is the lemma against the textbook attacker (`TextbookAttacker.holds_iff_nonRedundant`,
-with the model's `TextbookRequirements`).  The registry's evidence is the checks' own record, which
+criteria keep is the lemma over every trace (`RedundancyCriteria.holds_iff`).  The registry's
+evidence is the checks' own record, which
 a model's is (`RegistryEvidence.ofSplit_eq_ofChecks`, emitted as `<registry>Evidence_eq`). -/
 theorem certify_proves_lemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
-    [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (hm : MergeFacts registry) {table premiseTable : List (SourceEntry Sig)}
@@ -9969,7 +9968,7 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [RegistryCarrier reg
         ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
         fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
         (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧ d.leaves = [] ∧
-        ModuloTheory.Holds registry.textbook φ) ∨
+        φ.Holds registry) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic)
@@ -10015,8 +10014,8 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [RegistryCarrier reg
       (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
       hsrc (CriteriaData.withHypotheses_self _).symm
       fuel raise builtinCriteria noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
-  · exact .inl ⟨d, hc, hl,
-      (TextbookAttacker.holds_iff_nonRedundant (Builtin.criteria registry heads R F) hφ).mpr hh⟩
+  · exact .inl ⟨d, hc, hl, ((Builtin.criteria registry heads R F).holds_iff
+      (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).mpr hh⟩
   · exact .inr (.inl ht)
   · exact .inr (.inr hfu)
 

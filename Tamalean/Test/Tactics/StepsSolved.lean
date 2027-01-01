@@ -52,8 +52,8 @@ info: Applicable steps:
   [apply] chase -- case split on #2 ≮ #0: #2 = #0, or #0 < #2 — closes this goal
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry trichotomyFormula := by
-  rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
+example : TraceFormula.Holds registry trichotomyFormula := by
+  rw [RedundancyCriteria.holds_iff_none]
   refute_enter
   steps?
   chase

@@ -294,11 +294,11 @@ import all Tamalean.Metatheory.Theories.Xor.Theory
 
 `model.Holds` and the `.spthy` reader state a lemma against the textbook attacker, the
 attacker of the message deduction rules of Tamarin's publications, which applies every function
-symbol, destructors included (`ModuloTheory.Holds registry.textbook φ`, and `ModuloTheory.Sat`
-over the same registry for an exists-trace lemma).  A lemma on `KU` or `KD` is the exception: the
+symbol, destructors included, modulo the model's equations (`model.Holds φ`, `model.Sat φ`).  A
+lemma on `KU` or `KD` is the exception: the
 reader states it on the layer a clause of the command names, and the tactics refuse it
 (`Tamalean.Test.Frontend.Restating`).  The tactics search and check against the registry's
-attacker, and take a lemma there through the bridge (`TextbookAttacker.holds_iff`), or refuse it.
+attacker, and take a lemma there through the model's bridge (`model_holds_iff`), or refuse it.
 `Tactics.lean` checks the tactics on statements written out, their refusals among them; this file
 checks what the frontend states, and what follows for the lemmas of the examples:
 
@@ -312,7 +312,8 @@ checks what the frontend states, and what follows for the lemmas of the examples
   knows a message it is another lemma, and false, by an attack: `certify` finds it for the four
   such lemmas of MinimalPSK and for `chain_origin.spthy`'s `got_origin`, and `witness` checks one
   written by hand for `dh.spthy`'s sources lemma `types`;
-* a lemma proved against the textbook attacker, reused (`ReusableLemma.ofTextbook`);
+* a lemma proved against the textbook attacker, reused through the model's bridge
+  (`ReusableLemma.ofHolds`);
 * the case studies: every lemma of `dh.spthy` and of `LAK06.spthy` but the sources lemma `types`
   is stated against the textbook attacker;
 * the axioms.
@@ -643,12 +644,6 @@ info: 'Tamalean.Test.Reuse.Lemmas.secrecy_K' depends on axioms: [propext, Classi
 -/
 #guard_msgs in
 #print axioms Tamalean.Test.Reuse.Lemmas.secrecy_K
-
-/--
-info: 'Tamalean.Engine.ReusableLemma.ofTextbook_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms ReusableLemma.ofTextbook_holds
 
 /--
 info: 'Tamalean.Examples.DH.Proofs.forward_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound]

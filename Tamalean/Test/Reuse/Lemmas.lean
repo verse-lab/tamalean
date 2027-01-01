@@ -17,11 +17,12 @@ the protocol moves are done.
 
 A reusable lemma has to hold on every valid trace of the registry's attacker
 (`ReusableLemma.Holds`), over whose traces the tactics search.  A lemma proved against the
-textbook attacker, as `model.Holds` states it, holds there (`ReusableLemma.ofTextbook`).  The
+textbook attacker, as `model.Holds` states it, holds there through the model's bridge
+(`ReusableLemma.ofHolds`).  The
 lemmas on `KU` below are what this file is about: `KU` is the action of the steps that conclude
 the attacker's knowledge fact, which neither the bridge from the textbook attacker nor the bridge
 to non-redundant traces takes.  They are therefore stated explicitly against the registry's attacker
-(`ModuloTheory.Holds registry (tamarinFormula …)`), proved over every trace, by
+(`TraceFormula.Holds registry (tamarinFormula …)`), proved over every trace, by
 `certify_all_traces`, and then seeded into proofs that `certify` makes over non-redundant
 traces.  `secrecy_K` is `secrecy_KU` restated over `K`, the action of the attacker sending a
 message: a lemma against the textbook attacker, which `certify` proves through the bridges.  The
@@ -150,7 +151,7 @@ theorem leak_needs_reveal_interactive :
 Tamarin's `secrecy_KU` reuse lemma, stated on the knowledge action `KU`, and so against the
 registry's attacker, over every trace. -/
 theorem secrecy_KU :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All A B s #i #j. Secret(A, B, s) @ #i & KU(s) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
@@ -169,7 +170,7 @@ theorem secrecy_K :
 
 /-- `secrecy_KU`, ready to be seeded. -/
 def secrecyKU : ReusableLemma registry :=
-  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU)
+  ReusableLemma.ofHolds (show TraceFormula.Holds registry _ from secrecy_KU)
 
 /-- An initiator's nonce is known to the attacker only after a reveal of the initiator's key:
 the reveal is ordered before the knowledge action `KU(n) @ #j`.  The origin of the action
@@ -182,7 +183,7 @@ responder claim as secret a name the attacker knew before any reveal.
 On `KU`, so against the registry's attacker, as `secrecy_KU`; `secrecy_K_ordered`
 (`Tamalean/Test/Textbook/Frontend.lean`) is its restatement over `K`. -/
 theorem secrecy_KU_ordered :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex #r. Reveal(I) @ #r & #r < #j) := by
   certify_all_traces
@@ -269,7 +270,7 @@ error: reuse: the lemma
 holds only on the traces some redundancy criteria keep
 -/
 #guard_msgs (substring := true) in
-example : ModuloTheory.Holds registry (tamarinFormula
+example : TraceFormula.Holds registry (tamarinFormula
     All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j
       ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces with [secrecyKUNonRedundant]
@@ -320,7 +321,7 @@ received message first, into other sessions, and failed. -/
 /-- `secrecy_KU_ordered` over any honest agent of the session, as `secrecy_KU` states it, and
 against the registry's attacker as both are. -/
 theorem secrecy_KU_ordered_honest :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j) := by
   certify_all_traces with [secrecyKU]
@@ -347,14 +348,14 @@ On `KU`, so against the registry's attacker.  Over `K` it would say that the att
 key, which is false (`first_message_KU_over_K_false`,
 `Tamalean/Test/Textbook/Frontend.lean`). -/
 theorem first_message_KU :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(k) @ #j)) := by
   certify_all_traces
 
 /-- `first_message_KU`, ready to be seeded. -/
 def firstMessageKU : ReusableLemma registry :=
-  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from first_message_KU)
+  ReusableLemma.ofHolds (show TraceFormula.Holds registry _ from first_message_KU)
 
 /-- Non-injective agreement for the responder, with `first_message_KU` seeded. -/
 theorem noninjective_agreement_B_by_reuse :

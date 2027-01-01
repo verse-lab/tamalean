@@ -426,13 +426,10 @@ def searchCriteria : MetaM Expr := do
 /-- The constructors that make a lemma from its proof under restrictions
 (`RestrictedReuse.lean`), each with its number of arguments and the position of the proof. -/
 private def restrictedConstructors : List (Name × Nat × Nat) :=
-  [(`Tamalean.Engine.ReusableLemma.ofHoldsUnder, 10, 8),
-   (`Tamalean.Engine.ReusableLemma.ofTextbookUnder, 10, 8),
-   (`Tamalean.Engine.ReusableLemma.ofHoldsRestricted, 8, 6)]
+  [(`Tamalean.Engine.ReusableLemma.ofHoldsRestricted, 8, 6)]
 
 /-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at most
-`fuel` times, `ReusableLemma.ofHoldsUnder h` or `ofTextbookUnder h`, the proof `h` of
-`ModuloTheory.HoldsUnder registry Rs ψ`, or `ofHoldsRestricted h`, the proof `h` of
+`fuel` times, `ReusableLemma.ofHoldsRestricted h`, the proof `h` of
 `(ψ.restricted Rs).Holds registry`; `none` for any other lemma. -/
 partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
   let e ← instantiateMVars e
@@ -488,46 +485,30 @@ def theoremProving? (p : Expr) : MetaM (Option Name) := do
 statement, the theorem that proves it (`theoremProving?`), as the term of a reusable lemma: an
 all-traces lemma of a model through its bridge by `ReusableLemma.ofHolds`, which the tactics seed,
 and one of a model with restrictions by `ReusableLemma.ofHoldsRestricted`, which `certify` adds to
-the goal's restrictions (and a lemma against the textbook attacker by `ofTextbook` and
-`ofTextbookUnder`); the list of those terms.  A statement no theorem proves is an error that
+the goal's restrictions; the list of those terms.  A statement no theorem proves is an error that
 names it, and so is one of another form. -/
 def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax) := do
   let listProp := mkApp (mkConst ``List [.zero]) (mkSort .zero)
   let some ps ← (try some <$> withoutRecover (elabTermEnsuringType stx listProp)
       catch _ => pure none) | return none
-  let holds := `Tamalean.Engine.ModuloTheory.Holds
-  let holdsUnder := `Tamalean.Engine.ModuloTheory.HoldsUnder
   let elems ← (← peelList ps).mapM fun p => do
     let p ← instantiateMVars p
     let some n ← theoremProving? p
       | throwError "{clause}: no theorem proves the statement{indentExpr p}\nwhich the clause \
           lists: prove it above this proof."
-    -- a lemma of a model, through its bridge: the statement over the textbook registry
+    -- a lemma of a model, through its bridge: its formula over the registry's normalized traces,
+    -- under the model's restrictions if it has any
     let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof clause (mkConst n)
-    let pfStx : Term ← if pf.isConstOf n then pure (mkCIdent n)
-      else Lean.Elab.Term.exprToSyntax pf
-    let normalized := `Tamalean.Spec.TraceFormula.Holds
-    let s ← exposeHead [holds, holdsUnder, normalized] (← inferType pf)
-    let textbook ← if s.getAppNumArgs < 2 then pure false
-      else pure (← textbookRegistryBase? (s.getArg! 2)).isSome
+    let s ← exposeHead [`Tamalean.Spec.TraceFormula.Holds] (← inferType pf)
+    unless !(pf.isConstOf n) && s.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 do
+      throwError "{clause}: the statement{indentExpr p}\nproved by `{n}`, is no all-traces \
+        lemma of a model (`model.Holds φ`), the form a list of statements takes: list a reusable \
+        lemma of `{n}` instead (`ReusableLemma`)."
+    let pfStx ← Lean.Elab.Term.exprToSyntax pf
     -- the proof library's names, which this module does not import, as global identifiers
-    if !(pf.isConstOf n) && s.isAppOfArity normalized 5 then
-      -- a lemma of a model, through its bridge: its formula, under the model's restrictions if it
-      -- has any
-      if (← instantiateMVars s.appArg!).isAppOf `Tamalean.Spec.TraceFormula.restricted then
-        `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHoldsRestricted) $pfStx)
-      else `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHolds) $pfStx)
-    else if textbook && s.isAppOfArity holdsUnder 6 then
-      `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofTextbookUnder) $pfStx)
-    else if textbook && s.isAppOfArity holds 5 then
-      `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofTextbook)
-          (show $(mkCIdent holds) ($(mkCIdent `Tamalean.Engine.GRuleRegistry.textbook) _) _
-            from $pfStx))
-    else throwError "{clause}: the statement{indentExpr p}\nproved by `{n}`, is neither an \
-      all-traces lemma of a model (`model.Holds φ`), nor one against the textbook attacker \
-      (`ModuloTheory.Holds registry.textbook φ`), nor one under restrictions \
-      (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the forms a list of statements takes: \
-      list a reusable lemma of `{n}` instead (`ReusableLemma`)."
+    if (← instantiateMVars s.appArg!).isAppOf `Tamalean.Spec.TraceFormula.restricted then
+      `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHoldsRestricted) $pfStx)
+    else `($(mkCIdent `Tamalean.Engine.ReusableLemma.ofHolds) $pfStx)
   return some (← `([$elems,*]))
 
 /-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
@@ -640,9 +621,7 @@ def normalizeLeafGoal (g : MVarId) : MetaM MVarId := g.withContext do
 /-- The constructors that make a lemma from its proof, each with its certificate, which takes the
 same arguments. -/
 private def lemmaConstructors : List (Name × Name) :=
-  [(`Tamalean.Engine.ReusableLemma.ofHolds, `Tamalean.Engine.ReusableLemma.ofHolds_holds),
-    (`Tamalean.Engine.ReusableLemma.ofModuloHolds, `Tamalean.Engine.ReusableLemma.ofModuloHolds_holds),
-    (`Tamalean.Engine.ReusableLemma.ofTextbook, `Tamalean.Engine.ReusableLemma.ofTextbook_holds)]
+  [(`Tamalean.Engine.ReusableLemma.ofHolds, `Tamalean.Engine.ReusableLemma.ofHolds_holds)]
 
 /-- A proof that the lemma `e` holds, from an instance of `CertifiedLemma` or from the constructor
 it is made by (`lemmaConstructors`), unfolding its definition at most `fuel` times. -/
@@ -692,8 +671,8 @@ def lemmaCertificate (L : Expr) : MetaM Expr := do
         by its theorem (`source_table with [thm]`); `certify_all_traces`, which refutes over \
         every trace, cannot use it, nor can a goal `refute_enter` entered over every trace."
     throwError "reuse: no certificate for the lemma{indentExpr L}\n\
-      Make it with `ReusableLemma.ofTextbook` from its proof against the textbook attacker \
-      (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
+      Make it with `ReusableLemma.ofHolds` from its proof over the registry's normalized traces \
+      (which a lemma of a model gives through its bridge, `model_holds_iff`), or register \
       `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
   -- the certificate of the unfolded lemma, stated for `L`
   mkExpectedTypeHint pf (← mkAppM `Tamalean.Engine.ReusableLemma.Holds #[L])
@@ -713,8 +692,7 @@ def lemmaCertificateOn (R L : Expr) : MetaM Expr := do
         want
     throwError "reuse: the lemma{indentExpr L}\nis seeded as one that holds on the traces the \
       criteria keep, and this goal is refuted over every trace (`refute_enter` entered it so): \
-      it takes a lemma that holds on every trace, seeded with `with` or `reuse` (`ofHolds`, \
-      `ofModuloHolds`, `ofTextbook`)."
+      it takes a lemma that holds on every trace, seeded with `with` or `reuse` (`ofHolds`)."
   let pf ← match ← lemmaCertificateOn? NR L 8 with
     | some pf => pure pf
     | none => match ← lemmaCertificate? L 8 with
@@ -3246,26 +3224,13 @@ def noNonRedundantTraceSatisfies : String :=
   "no non-redundant trace satisfies the formula: the search found a proof of its negation over \
     non-redundant traces"
 
-/-- No trace of the textbook attacker violates the lemma, which the goal negates. -/
-def lemmaHoldsAgainstTextbook : String :=
-  "the lemma holds against the textbook attacker: the search found a proof of it against the \
-    registry's attacker, which the bridge from the textbook attacker carries over, so no trace \
-    violates it"
-
-/-- No trace of the textbook attacker satisfies the formula. -/
-def noTextbookTraceSatisfies : String :=
-  "no trace of the textbook attacker satisfies the formula: the search found a proof of its \
-    negation against the registry's attacker, which the bridge from the textbook attacker \
-    carries over"
-
 /-- The fixed parts of a reported attack message as the subsequent parts vary, e.g., stating
 how the attack got checked and the actual attack trace. -/
 def attacks : List String := [lemmaFalse, lemmaFalseOverNonRedundant]
 
 /-- The messages that no trace satisfies the goal, which have no part that varies. -/
 def noTraces : List String :=
-  [lemmaHolds, noTraceSatisfies, lemmaHoldsOverNonRedundant, noNonRedundantTraceSatisfies,
-    lemmaHoldsAgainstTextbook, noTextbookTraceSatisfies]
+  [lemmaHolds, noTraceSatisfies, lemmaHoldsOverNonRedundant, noNonRedundantTraceSatisfies]
 
 end Verdicts
 
@@ -3525,35 +3490,6 @@ def certifyLeafCore (usingStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     usingStx? fuel lemmasStx? (nrLemmasStx? := nrLemmasStx?)
 
-/-- **A goal a trace proves against the textbook attacker, from the same goal against the
-registry's attacker**: for a goal over `registry.textbook`, the main goal is closed by the one-way
-bridge (`TextbookAttacker.sat_of_moduloSat`, `TextbookAttacker.not_holds_of_not_moduloHolds`, and
-over normalized traces `satNormalized_of_sat`, `not_holdsNormalized_of_not_holds`), applied to a new
-main goal, the same statement over `registry`.  The bridge asks the model's requirements
-(`TextbookRequirements`) and a bridgeable formula (no `KU`, time points guarded, closed); without
-them the goal is refused here, before any search.  Returns the goal that new one is, and
-`registry`; any other goal is left as it is, with `none`. -/
-def liftTextbookWitness (goal : Witness.Tactic.WitnessGoal) :
-    TacticM (Witness.Tactic.WitnessGoal × Option Expr) := do
-  let g ← getMainGoal
-  g.withContext do
-    let what := if goal.attack then "an attack" else "a witness"
-    match ← Witness.Tactic.textbookLift? goal with
-    | none => return (goal, none)
-    | some (.error (.requirements why)) =>
-        throwError "certify: this goal is stated against the textbook attacker \
-          (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
-          attacker only for a model with the requirements of the bridge: {why}"
-    | some (.error (.formula why)) =>
-        throwError "certify: this goal is stated against the textbook attacker \
-          (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
-          attacker only for a formula without `KU`, with its time points guarded, and closed: \
-          {why}.  A trace of the textbook attacker can be supplied with `witness w`."
-    | some (.ok (lifted, stmt, lift)) =>
-        let m ← Witness.Tactic.assignTextbookLift "certify" g stmt lift
-        replaceMainGoal [m]
-        return (lifted, some lifted.registry)
-
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
 lemma, over every trace or over non-redundant traces.  The trace is built from the search for a
@@ -3586,12 +3522,6 @@ still may, and the report says that, and that a trace can be supplied with `witn
 search gives no trace, the report says why: the search ran out of fuel, or the trace of the first
 leaf it stopped at for want of a move fails, and why.
 
-**Against the textbook attacker** (`registry.textbook`) the goal is proved from the same goal
-against the registry's attacker, by the bridge one way, which asks a bridgeable formula
-(`liftTextbookWitness`).  Where the search proves that no trace of the registry's attacker will
-do, that says nothing about the textbook attacker unless the bridge both ways applies to the
-formula (`textbookBridge?`), and the report says which.
-
 The search runs over the goal's registry, a model with ground equations included, as Tamarin
 searches one theory with all of its equations: its sources are the model's own (its table with its
 criteria, `source_table`). -/
@@ -3599,9 +3529,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none)
     (nrLemmasStx? : Option Syntax := none) (name : String := "this lemma")
     (logged? : Option (IO.Ref (Array String)) := none) : TacticM Unit := do
-  -- a goal against the textbook attacker is proved from the same goal against the registry's,
-  -- through the one-way bridge
-  let (goal, textbook) ← liftTextbookWitness goal
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
   let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
@@ -3689,11 +3616,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           | some (.failure msg) => pure (some (.error msg))
     finally saved.restore
   if let some w ← warning.get then logScopeWarning sc w
-  -- against the textbook attacker: whether the bridge from it takes the formula
-  let textbookObstacle? : Option (Option TextbookObstacle) ← textbook.mapM fun base => do
-    match ← textbookBridge? base lemmaφ with
-    | .ok _ => pure none
-    | .error o => pure (some o)
   match outcome with
   | none =>
       if goal.criteria?.isSome then
@@ -3703,22 +3625,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       let obstacle? ← match ← bridge? goal.registry lemmaφ with
         | .error (.formula why) => pure (some why)
         | _ => pure none
-      -- against the textbook attacker, where the bridge from it applies too
-      if let some textbookObs? := textbookObstacle? then
-        match textbookObs? with
-        | none =>
-            if goal.attack then throwError "certify: {Verdicts.lemmaHoldsAgainstTextbook}"
-            else throwError "certify: {Verdicts.noTextbookTraceSatisfies}"
-        | some o =>
-            let (noTrace, proved) := if obstacle?.isSome
-              then ("no non-redundant trace", " over non-redundant traces") else ("no trace", "")
-            let (what, does) := if goal.attack then ("a proof of it", "violate the lemma")
-              else ("a proof of its negation", "satisfy the formula")
-            throwError "certify: {noTrace} of the registry's attacker can {does}: the search \
-              found {what}{proved}.  That says nothing about the textbook attacker, which \
-              applies destructors too: the bridge from it does not apply ({o.why}), so a trace \
-              in which the attacker applies a destructor may still {does}.  A trace can be \
-              supplied with `witness w`."
       match obstacle?, goal.attack with
       | none, true => throwError "certify: {Verdicts.lemmaHolds}"
       | none, false => throwError "certify: {Verdicts.noTraceSatisfies}"
@@ -3734,15 +3640,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             trace may still satisfy the formula.  A trace can be supplied with `witness w`."
   | some (.error msg) =>
       let searchedFor := if goal.attack then "the lemma" else "the formula's negation"
-      let fullNote := match textbookObstacle? with
-        | some (some o) =>
-            let what := if goal.attack then "an attack" else "a witness"
-            s!"The search ran against the registry's attacker, and the bridge from the textbook \
-              attacker does not apply ({o.why}): a trace in which the attacker applies a \
-              destructor may still be {what}.\n"
-        | _ => ""
       throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
-        gave no trace.  Its report:\n{msg}\n{fullNote}\
+        gave no trace.  Its report:\n{msg}\n\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text)) =>
       if mode.byKernel && tamalean.certifyStats.get (← getOptions) then
@@ -3802,13 +3701,8 @@ and the theorem that proves it from the statements of formulas that imply its fo
 (`ModuloTheory.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundantUnder`) are read as the
 statements they abbreviate. -/
 private def allTracesStatements : List (Name × Nat × Name) :=
-  [(`Tamalean.Engine.ModuloTheory.Holds, 5,
-      `Tamalean.Metatheory.Refutation.Induction.moduloHolds_of_implies),
-    (`Tamalean.Engine.ModuloTheory.HoldsUnder, 6,
-      `Tamalean.Metatheory.Refutation.Induction.moduloHoldsUnder_of_implies),
-    (`Tamalean.Spec.TraceFormula.Holds, 5, `Tamalean.Metatheory.Refutation.Induction.holds_of_implies),
-    (`Tamalean.Spec.TraceFormula.HoldsUnder, 6,
-      `Tamalean.Metatheory.Refutation.Induction.holdsUnder_of_implies),
+  [(`Tamalean.Spec.TraceFormula.Holds, 5,
+      `Tamalean.Metatheory.Refutation.Induction.holds_of_implies),
     (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, 6,
       `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_implies),
     (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 7,
@@ -3901,8 +3795,7 @@ private def provedByTrace (t : Expr) : MetaM Bool := do
 /-- The statements under restrictions among `allTracesStatements`: their restrictions are the
 argument before the formula. -/
 private def underRestrictions : List Name :=
-  [`Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Spec.TraceFormula.HoldsUnder,
-    `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder]
+  [`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder]
 
 /-- **What the induction reads of a lemma** (`readStepCases`): the signature, the restrictions
 (the empty list for a statement without them), the formula, and the number of its conjuncts, which
@@ -3969,8 +3862,8 @@ def readStepCases (tactic : String) (g : MVarId) : MetaM StepCasesInput := do
         exists-trace lemma or the negation of a lemma, which a trace proves: use `{tactic}` \
         without `by_induction`"
     throwError m!"{head}this goal is not an all-traces lemma the tactics read \
-      (`ModuloTheory.Holds registry φ`, `ModuloTheory.HoldsNonRedundant registry φ`, under \
-      restrictions or not, or the checker's statements)"
+      (`model.Holds φ`, `TraceFormula.Holds registry φ`, `ModuloTheory.HoldsNonRedundant registry \
+      φ`, under restrictions or not, or the checker's statements)"
   unless (← getEnv).contains
       `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases do
     throwError m!"{head}the induction's theorems are not in scope (`Tamalean.Metatheory` has them)"
@@ -4232,34 +4125,13 @@ def byPartsSearched (tactic : String) (prepare : TacticM (Option PreparedSearch)
 /-! ## Lemmas proved under restrictions
 
 A lemma proved under the restrictions `Rs` is reused on a statement under restrictions `Rs'` that
-contain `Rs` by adding its formula `ψ` to them (`ModuloTheory.HoldsUnder.reuse` and its
+contain `Rs` by adding its formula `ψ` to them (`TraceFormula.Holds.reuse_restricted` and its
 counterparts, `RestrictedReuse.lean`): the statement under `Rs' ++ [ψ]` is the same statement.
 `certify` and `certify_all_traces` do it on the statement as it is written, before they enter it,
-for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofTextbookUnder`, and
-for the statements under restrictions of a list of statements, such as `NAME.Lemmas.l.reused`.
+for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsRestricted`, and for the lemmas
+of a model with restrictions of a list of statements, such as `NAME.Lemmas.l.reused`.
 The kernel decides the containment (`TraceFormula.restrictionsIn`); where it fails, the error
 names the helper's restriction that is not among the goal's. -/
-
-/-- The statements under restrictions a lemma proved under restrictions is reused on, each with
-its number of arguments (its restrictions are the one before the formula), the theorem that
-proves it from the statement under one more restriction, and whether that theorem takes the
-lemma's proof and the containment: an exists-trace lemma needs neither, since a trace that more
-restrictions admit is admitted by fewer. -/
-private def reuseUnderStatements : List (Name × Nat × Name × Bool) :=
-  [(`Tamalean.Engine.ModuloTheory.HoldsUnder, 6, `Tamalean.Engine.ModuloTheory.HoldsUnder.reuse, true),
-   (`Tamalean.Spec.TraceFormula.HoldsUnder, 6,
-     `Tamalean.Spec.TraceFormula.HoldsUnder.reuse, true),
-   (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 7,
-     `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse, true),
-   (`Tamalean.Engine.ModuloTheory.SatUnder, 6, `Tamalean.Engine.ModuloTheory.satUnder_of_append, false)]
-
-/-- The statements without restrictions that are the statement under none, with the statement under
-restrictions and the theorem from it. -/
-private def reuseNoRestrictions : List (Name × Name × Name) :=
-  [(`Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Engine.ModuloTheory.HoldsUnder,
-      `Tamalean.Engine.ModuloTheory.holds_of_holdsUnder_nil),
-   (`Tamalean.Engine.ModuloTheory.Sat, `Tamalean.Engine.ModuloTheory.SatUnder,
-      `Tamalean.Engine.ModuloTheory.sat_of_satUnder_nil)]
 
 /-- **The kernel's proof that the restrictions `Rs` of the lemma proved by `h` are among the goal's
 `Rs'`** (`TraceFormula.restrictionsIn Rs Rs' = true`, by `rfl`); where one is not, the error names
@@ -4291,10 +4163,8 @@ private def reuseRestrictedStatements : List (Name × Nat × Name × Bool) :=
      `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse_restricted, true),
    (`Tamalean.Spec.TraceFormula.Sat, 5, `Tamalean.Spec.TraceFormula.Sat.of_admitted_append, false)]
 
-/-- **Reuse the lemma of a model proved by `h : (ψ.restricted Rs).Holds registry` on the goal
-`g`**, as `enterReusedUnder` does with a lemma modulo the equations: the goal's formula, under
-restrictions that contain `Rs`, is replaced by the same formula with `ψ` added to its
-restrictions, as a literal list; the new goal is returned. -/
+/-- **Reuse the lemma of a model proved by `h : (ψ.restricted Rs).Holds registry`, of formula `ψ`
+under the restrictions `Rs`, on the goal `g`** (`enterReusedUnder`). -/
 private def enterReusedRestricted (tactic : String) (g : MVarId) (h regH Rs ψ : Expr) :
     MetaM MVarId := g.withContext do
   let t ← instantiateMVars (← g.getType)
@@ -4342,85 +4212,20 @@ private def enterReusedRestricted (tactic : String) (g : MVarId) (h regH Rs ψ :
   g.assign pf
   return g'.mvarId!
 
-/-- **Reuse the lemma proved by `h` under restrictions on the goal `g`**: the goal, a statement
-under restrictions (or without them, which is the statement under none) or the negation of an
-all-traces one, is replaced by the same statement with the lemma's formula added to its
-restrictions, as a literal list; the new goal is returned.  The goal's restrictions must contain
-the lemma's, which the kernel decides; the error names the first that is missing. -/
-partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM MVarId :=
-  g.withContext do
-  let hTy ← exposeHead [`Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Spec.TraceFormula.Holds]
-    (← inferType h)
-  -- a lemma of a model with restrictions, through its bridge
-  if hTy.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 then
-    let f ← instantiateMVars hTy.appArg!
-    if f.isAppOf `Tamalean.Spec.TraceFormula.restricted then
-      let fargs := f.getAppArgs
-      return ← enterReusedRestricted tactic g h (hTy.getArg! 2) fargs[fargs.size - 2]!
-        fargs[fargs.size - 1]!
-  -- `@HoldsUnder sig inst registry _ Rs ψ`, `inst` the destructors of `sig`
-  unless hTy.isAppOfArity `Tamalean.Engine.ModuloTheory.HoldsUnder 6 do
+/-- **Reuse the lemma proved by `h : (ψ.restricted Rs).Holds registry` on the goal `g`**: the goal,
+a statement whose formula is under restrictions or the negation of an all-traces one, is replaced
+by the same statement with the lemma's formula added to its restrictions, as a literal list; the
+new goal is returned.  The goal's restrictions must contain the lemma's, which the kernel decides;
+the error names the first that is missing. -/
+def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM MVarId := g.withContext do
+  let hTy ← exposeHead [`Tamalean.Spec.TraceFormula.Holds] (← inferType h)
+  let f ← instantiateMVars hTy.appArg!
+  unless hTy.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 &&
+      f.isAppOf `Tamalean.Spec.TraceFormula.restricted do
     throwError "{tactic}: the proof of a lemma under restrictions is not one of \
-      `ModuloTheory.HoldsUnder registry Rs ψ`{indentExpr hTy}"
-  let regH := hTy.getArg! 2
-  let Rs := hTy.getArg! 4
-  let ψ := hTy.getArg! 5
-  let t ← instantiateMVars (← g.getType)
-  let neg := t.isAppOfArity ``Not 1
-  let heads := reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1)
-  let s ← exposeHead heads (if neg then t.appArg! else t)
-  let tag ← g.getTag
-  let wrap := fun (e : Expr) => if neg then mkNot e else e
-  -- a statement without restrictions: the statement under none
-  if let some (_, under, thm) := reuseNoRestrictions.find? (s.isAppOf ·.1) then
-    let args := s.getAppArgs
-    unless args.size == 5 do throwError "{tactic}: unexpected statement{indentExpr s}"
-    let nil ← mkListLit (← inferType ψ) []
-    let stmt := mkAppN (← mkConstWithFreshMVarLevels under)
-      #[args[0]!, args[1]!, args[2]!, args[3]!, nil, args[4]!]
-    let g' ← mkFreshExprSyntheticOpaqueMVar (wrap stmt) tag
-    let thm := if neg then `Tamalean.Engine.ModuloTheory.not_holds_of_not_holdsUnder_nil else thm
-    if neg && !s.isAppOf `Tamalean.Engine.ModuloTheory.Holds then
-      throwError "{tactic}: a lemma proved under restrictions is reused on an all-traces or \
-        exists-trace statement, or the negation of an all-traces one, and this goal is\
-        {indentExpr t}"
-    g.assign (← mkAppM thm #[g'])
-    return ← enterReusedUnder tactic g'.mvarId! h
-  let some (_, n, thm, takesProof) := reuseUnderStatements.find? (s.isAppOf ·.1)
-    | throwError "{tactic}: a lemma proved under restrictions is reused on a statement under \
-        restrictions (`ModuloTheory.HoldsUnder registry Rs φ`, `ModuloTheory.SatUnder`, \
-        `TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`, or the statements \
-        without restrictions `ModuloTheory.Holds` and `ModuloTheory.Sat`), and this goal is\
-        {indentExpr t}"
-  let args := s.getAppArgs
-  unless args.size == n do throwError "{tactic}: unexpected statement{indentExpr s}"
-  if neg && !s.isAppOf `Tamalean.Engine.ModuloTheory.HoldsUnder then
-    throwError "{tactic}: a lemma proved under restrictions is reused on the negation of an \
-      all-traces lemma `ModuloTheory.HoldsUnder registry Rs φ` only, and this goal is\
-      {indentExpr t}"
-  let registry := args[2]!
-  unless ← isDefEq regH registry do
-    throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
-      is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
-      statement over the same registry: against the textbook attacker, as a `.spthy` lemma is, \
-      make it with `ReusableLemma.ofTextbookUnder`."
-  let Rs' := args[n - 2]!
-  let hin ← restrictionsInProof tactic h Rs Rs' ψ
-  let fTy ← inferType ψ
-  -- the new statement, its restrictions a literal list, ascribed the theorem's `Rs' ++ [ψ]`
-  let elems ← peelList Rs'
-  let lit ← mkListLit fTy (elems.toList ++ [ψ])
-  let app ← mkAppM ``HAppend.hAppend #[Rs', ← mkListLit fTy [ψ]]
-  let stmtLit := mkAppN s.getAppFn (args.set! (n - 2) lit)
-  let stmtApp := mkAppN s.getAppFn (args.set! (n - 2) app)
-  let g' ← mkFreshExprSyntheticOpaqueMVar (wrap stmtLit) tag
-  let hint ← mkExpectedTypeHint g' (wrap stmtApp)
-  let thm := if neg then `Tamalean.Engine.ModuloTheory.not_holdsUnder_of_append else thm
-  let pf ← if takesProof && !neg then mkAppM thm #[h, hin, hint] else mkAppM thm #[hint]
-  unless ← isDefEq (← inferType pf) t do
-    throwError "{tactic}: the statement with the reused lemma does not prove the goal{indentExpr t}"
-  g.assign pf
-  return g'.mvarId!
+      `(ψ.restricted Rs).Holds registry`{indentExpr hTy}"
+  let fargs := f.getAppArgs
+  enterReusedRestricted tactic g h (hTy.getArg! 2) fargs[fargs.size - 2]! fargs[fargs.size - 1]!
 
 /-- **Reuse the lemmas proved under restrictions on the statement**, before `tactic` enters it:
 those of the `with` clause (a statement of a list of statements proved under restrictions among
@@ -4430,16 +4235,13 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
   if lemmasStx?.isNone then return
   let g ← getMainGoal
   let t ← instantiateMVars (← g.getType)
-  -- the registry the lemmas of the clause are stated over: the base of a statement against the
-  -- textbook attacker
-  let heads := reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1) ++
-    reuseRestrictedStatements.map (·.1)
+  -- the registry the lemmas of the clause are stated over
+  let heads := reuseRestrictedStatements.map (·.1)
   let s ← exposeHead heads (if t.isAppOfArity ``Not 1 then t.appArg! else t)
   let hs ← if !heads.any s.isAppOf then pure #[]
     else do
-      let reg := s.getArg! 2
-      let base := (← textbookRegistryBase? reg).getD reg
-      let all? ← try some <$> g.withContext (elabLemmasAll base lemmasStx?) catch _ => pure none
+      let all? ← try some <$> g.withContext (elabLemmasAll (s.getArg! 2) lemmasStx?)
+        catch _ => pure none
       match all? with
       | some all => pure (← splitRestricted all).2
       | none => pure #[]
@@ -4518,7 +4320,7 @@ private def certifyPartBody (usingStx? : Option Syntax) (fuel : Nat := 26)
   -- the lemma's formula, under its restrictions, whose conditions of the completeness statements
   -- are checked before the search (`ScopeCheck`)
   let formula? : Option Expr ← match ← readStatement t with
-    | .holds _ φ | .holdsNormalized _ φ | .holdsNonRedundant _ _ φ => do
+    | .holdsNormalized _ φ | .holdsNonRedundant _ _ φ => do
         let φ ← instantiateMVars φ
         pure (if φ.hasFVar || φ.hasExprMVar then none else some φ)
     | _ => pure none
@@ -4533,7 +4335,7 @@ private def certifyPartBody (usingStx? : Option Syntax) (fuel : Nat := 26)
   -- where no trace is asked for over other criteria, why, for a report at a solved leaf
   let mut noAttackNote : List String := []
   let attack? : Option (Expr × AttackOver) ← match ← readStatement t with
-    | .holds (some registry) φ | .holdsNormalized registry φ =>
+    | .holdsNormalized registry φ =>
         pure ((← negE registry φ).map fun (_, ψ) => (ψ, .everyTrace))
     | .holdsNonRedundant registry R φ =>
         match ← negE registry φ with
@@ -4600,7 +4402,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
       p.run
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
-every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
+every trace**: a lemma of a model (`model.Holds φ`), or `TraceFormula.Holds registry φ` over
 normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan,
 with an explicit leaf for every case, with the data of no criteria, through
 `checkTree_sound`, each leaf closed as `certify` closes it: the proof
@@ -4630,7 +4432,7 @@ def certifyAllTracesPart (usingStx? : Option Syntax) (fuel : Nat := 26)
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   let refuse : String → TacticM Unit := fun what => throwError "certify_all_traces: this \
-    tactic proves an all-traces lemma over every trace (`ModuloTheory.Holds registry φ`, \
+    tactic proves an all-traces lemma over every trace (`model.Holds φ`, \
     `TraceFormula.Holds registry φ`) and nothing else, and this goal is {what}"
   if let some goal ← Witness.Tactic.witnessGoal? t then
     refuse (if goal.attack then "the negation of a lemma, which a trace proves: use `certify`"
@@ -4638,7 +4440,7 @@ def certifyAllTracesPart (usingStx? : Option Syntax) (fuel : Nat := 26)
   if (← Witness.Tactic.nonRedundantGoal? t).isSome then
     refuse "stated over non-redundant traces: use `certify`"
   match ← readStatement t with
-  | .holds (some _) _ | .holdsNormalized .. => pure ()
+  | .holdsNormalized .. => pure ()
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
   | _ => refuse "neither"
   let search := fun (hypotheses : Nat) =>
@@ -4669,7 +4471,7 @@ fuel bound (default 26),
 `using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
 `with lemmas` (for the tactics that seed lemmas, none without the clause; a lemma
-proved under restrictions among them, `ReusableLemma.ofHoldsUnder`/`ofTextbookUnder`, is
+proved under restrictions among them, `ReusableLemma.ofHoldsRestricted`, is
 added to the restrictions of `certify`'s and `certify_all_traces`'s statement instead,
 `enterReusedLemmas`, and refused by the tactics on a refutation already entered), then
 `with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
@@ -4771,8 +4573,8 @@ criteria keep, and the kernel checks it there, with an explicit leaf for every c
 by the reflected closer of the search's test that closes it, on the constraints the search names;
 a leaf only a test of a theory with a table of variants or a group closes is closed in Lean's
 context, by `omega` and `grind` with the theory's lemma set.  A lemma
-stated over every trace is taken there through the bridge, and one stated against the textbook
-attacker (`model.Holds φ`) through the bridge to the registry's attacker first.  Where
+stated over every trace is taken there through the bridge, and a lemma of a model (`model.Holds
+φ`) through the model's bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
 equality with a guarded time point guards, or is not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with
@@ -4820,7 +4622,7 @@ hypotheses of all of them, each refuted by its own search, which ranks the step 
 model's heuristic as Tamarin ranks it by its own, with nothing of its own for the hypotheses
 (`Heuristic.forInduction`) unless a `ranked_by` clause says otherwise; the step
 cases' searches run at once, as the conjuncts' do.  A statement
-over every trace, over non-redundant traces, under restrictions or against the textbook attacker is
+over every trace, over non-redundant traces, under restrictions or of a model is
 entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of
 a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
 goal the induction does not take (an exists-trace lemma, the negation of a lemma, a conjunct
@@ -4832,7 +4634,7 @@ with the theorem that proves it: `with NAME.Lemmas.l.reused`, the list of the `[
 `.spthy` file has before its lemma `l`, reuses what Tamarin reuses in the proof of `l`.  A
 statement no theorem proves yet is an error that names it.  The two kinds of list join by `++`
 (`with NAME.Lemmas.l.reused ++ [L]`).  A lemma proved under restrictions
-(`ReusableLemma.ofTextbookUnder h`, `ofHoldsUnder h`, or a statement under restrictions) is added
+(`ReusableLemma.ofHoldsRestricted h`, or a lemma of a model with restrictions) is added
 to the goal's restrictions, which must contain its own (the kernel decides it, and the error names
 a restriction that is missing). -/
 syntax (name := certifyStx)
@@ -4846,7 +4648,7 @@ syntax (name := certifyLeafStx)
     (" with_nonredundant " term)? : tactic
 
 /-- `certify_all_traces [by_induction] [fuel] [using S] [with lemmas]` — prove an all-traces
-lemma over every trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the
+lemma over every trace (`model.Holds φ`, `TraceFormula.Holds registry φ`): the
 search runs without redundancy criteria, and the kernel checks its plan with `checkLeafPlan` and
 the data of no criteria, each leaf closed as `certify` closes it.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it

@@ -2035,7 +2035,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
             s!"def Restrictions.{ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
           unless φ matches .tt do kept := kept.push (ctorId r.name)
         emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
-            those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
+            those of the model on which they all hold (`Model.Traces`), and its \
             lemmas are stated over them. -/\n" ++
           s!"def modelRestrictions : List (TraceFormula modelSig) :=\n  \
             [{", ".intercalate (kept.toList.map (s!"ModelRestrictions.{·}"))}]")

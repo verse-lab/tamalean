@@ -362,14 +362,14 @@ registry's attacker and proved over every trace, as `secrecy_KU` is
 (`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the textbook
 attacker, reused the same way (`secrecy_K_eq`, `Tamalean/Test/Textbook/Frontend.lean`). -/
 theorem secrecy_KU_eq :
-    ModuloTheory.Holds registry (tamarinFormula
+    TraceFormula.Holds registry (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
 
 /-- `secrecy_KU_eq`, ready to be seeded. -/
 def secrecyKUEq : ReusableLemma registry :=
-  ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU_eq)
+  ReusableLemma.ofHolds (show TraceFormula.Holds registry _ from secrecy_KU_eq)
 
 /-- Seeded, the lemma's guard matches once the branch's `K(s)` is logged as `KU(s)`, and its
 filter holds.  (Without it the search proves the corollary too, with the model's source tables:

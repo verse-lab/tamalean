@@ -30,7 +30,7 @@ attacker's `d_union` does over `KD`, and the model meets the union laws too
 (`TextbookAttacker.UnionRequirements`).
 Lemmas proved on the bridge's internal step with a construction rule for every destructor
 (`GRuleRegistry.withDestructorConstructions`) then hold against the textbook attacker, and the
-other way round (`ModuloTheory.holds_textbook_iff`).
+other way round (`TraceFormula.holds_textbook_iff`), over normalized traces.
 -/
 
 @[expose] public section
@@ -57,25 +57,28 @@ theorem noUnions : TextbookAttacker.UnionLaws registry := Or.inl (by decide +ker
 /-- **Nonce secrecy holds against the textbook attacker**, from the lemma against the split attacker
 with destructor constructions. -/
 theorem nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) :=
-  (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr nonce_secrecy_full
+    TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB ok) noUnions
+    LawfulCarrier.normalizing (by decide)).mpr nonce_secrecy_full
 
 /-- Injective agreement for the initiator, against the textbook attacker. -/
 theorem injective_agreement_A_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.injective_agreement_A) :=
-  (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr injective_agreement_A_full
+    TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.injective_agreement_A) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB ok) noUnions
+    LawfulCarrier.normalizing (by decide)).mpr injective_agreement_A_full
 
 /-- **Straight from the registry's attacker**, the one the prover searches: the textbook bridge
-followed by the way back from the registry with destructor constructions. -/
-example : ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) ↔
-    ModuloTheory.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
-  ModuloTheory.holds_textbook_iff_registry ok noUnions requirements (by decide)
+followed by the way back from the registry with destructor constructions, over normalized
+traces. -/
+example : TraceFormula.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) ↔
+    TraceFormula.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
+  TextbookAttacker.holdsNormalized_iff (by decide)
 
 /-- **An exists-trace lemma**: a witness against the registry's attacker gives one against the
 textbook attacker. -/
-example (h : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
-    ModuloTheory.Sat registry.textbook (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  (ModuloTheory.sat_textbook_iff_registry ok noUnions requirements (by decide)).mpr h
+example (h : TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
+    TraceFormula.Sat registry.textbook (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
+  (TextbookAttacker.satNormalized_iff (by decide)).mpr h
 
 /-- **A formula with a `KU` action is outside the bridge, and has to be**: `Ex #i. KU('a') @ #i` has
 a witness against the split attacker with destructor constructions (its `pub` step) and none against
@@ -83,9 +86,9 @@ the textbook attacker. -/
 example : (TextbookAttacker.kuFormula (Sig := protocolSig) "a").bridgeableB = false := by
   decide +kernel
 
-example : ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula "a") ↔
-    ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
-  ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) noUnions "a"
+example : ¬ (TraceFormula.Sat registry.textbook (TextbookAttacker.kuFormula "a") ↔
+    TraceFormula.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
+  TextbookAttacker.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) noUnions "a"
 
 /-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split the
 frontend proves of every model, the kernel's check agreeing, and its registry with destructor
@@ -121,8 +124,9 @@ theorem spthyOk : TextbookAttacker.okB registry (ModuloTheory.equations registry
 
 /-- `minimal.spthy`'s `nonce_secrecy`, against the textbook attacker. -/
 theorem spthy_nonce_secrecy_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% Lemmas.nonce_secrecy) :=
-  (ModuloTheory.holds_textbook_iff spthyOk (Or.inl (by decide +kernel)) (by decide)).mpr
+    TraceFormula.Holds registry.textbook (formula_of% Lemmas.nonce_secrecy) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB spthyOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     spthy_nonce_secrecy_full
 
 end Spthy
@@ -141,8 +145,9 @@ theorem sigOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) 
 
 /-- Each key is generated once, against the textbook attacker. -/
 theorem key_unique_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% key_unique) :=
-  (ModuloTheory.holds_textbook_iff sigOk (Or.inl (by decide +kernel)) (by decide)).mpr
+    TraceFormula.Holds registry.textbook (formula_of% key_unique) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB sigOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     key_unique_full
 
 end Ground
@@ -168,9 +173,10 @@ theorem dhOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) =
 
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the textbook attacker.** -/
 theorem dh_ni_agreement_init_textbook :
-    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.textbook
+    TraceFormula.Holds Tamalean.Examples.DH.Dh.registry.textbook
       (formula_of% Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full) :=
-  (ModuloTheory.holds_textbook_iff dhOk (Or.inl (by decide +kernel)) (by decide)).mpr
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB dhOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full
 
 end DH
@@ -192,9 +198,10 @@ theorem lakOk : TextbookAttacker.okB Tamalean.Examples.Xor.LAK06.registry
 
 /-- **LAK06's `noninjectiveagreementTAG` holds against the textbook attacker.** -/
 theorem lak_agreementTAG_textbook :
-    ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.textbook
+    TraceFormula.Holds Tamalean.Examples.Xor.LAK06.registry.textbook
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
-  (ModuloTheory.holds_textbook_iff lakOk (Or.inl (by decide +kernel)) (by decide)).mpr
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB lakOk) (Or.inl (by decide +kernel))
+    LawfulCarrier.normalizing (by decide)).mpr
     Tamalean.Test.Textbook.DestructorConstructions.Xor.lak_noninjectiveagreementTAG_full
 
 end Xor
@@ -241,8 +248,9 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
 /-- **The key is secret against the textbook attacker**, from the lemma against the split attacker
 with destructor constructions. -/
 theorem ms_key_secret_textbook :
-    ModuloTheory.Holds registry.textbook (formula_of% key_secret) :=
-  (ModuloTheory.holds_textbook_iff msOk (Or.inr ⟨_, msUnion⟩) (by decide)).mpr ms_key_secret_full
+    TraceFormula.Holds registry.textbook (formula_of% key_secret) :=
+  (TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB msOk) (Or.inr ⟨_, msUnion⟩)
+    LawfulCarrier.normalizing (by decide)).mpr ms_key_secret_full
 
 end Multiset
 

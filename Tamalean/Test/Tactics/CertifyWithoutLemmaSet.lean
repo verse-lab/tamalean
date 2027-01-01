@@ -46,7 +46,7 @@ info: certify: census: solveAction 3, decomposeFormula 2, substitute 2, freshUni
 /-- `ni_agreement_init` against the registry's attacker, by `certify`, with the lemma set that
 states nothing: every leaf by a reflected closer. -/
 theorem niAgreementInit_noLemmaSet :
-    ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+    TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   certify
 
 /--

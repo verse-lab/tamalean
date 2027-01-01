@@ -117,7 +117,7 @@ info: certify: census: ; 0 substitute steps right after a source case or table e
 -/
 #guard_msgs in
 theorem revealed_every :
-    ModuloTheory.Holds registry
+    TraceFormula.Holds registry
       (tamarinFormula All A #i. RevLtk(A) @ #i ==> Ex #j. RevLtk(A) @ #j) := by
   set_option tamalean.certifyStats true in
   certify

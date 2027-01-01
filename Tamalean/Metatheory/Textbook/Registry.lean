@@ -61,12 +61,13 @@ to it (`ModuloTheory.attackerRules`), as their equations say what an application
 without a union brings none.
 
 **The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
-equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces over
-normal forms (`KU` and `KD`, the registry's own attacker, the one the prover searches), and below
-those the non-redundant traces.  The bridge from this layer to the middle one
-(`ModuloTheory.holds_textbook_iff_registry`, `Bridge.lean`) passes through the split attacker with a
-construction rule for every destructor (`GRuleRegistry.withDestructorConstructions`, the registry
-with destructor constructions in the names of the code) modulo the equations, as an internal step.
+equations (`model.Holds φ`: the textbook registry's rules are the model's).  Below it are the split
+attacker's traces over normal forms (`KU` and `KD`, the registry's own attacker, the one the prover
+searches), and below those the non-redundant traces.  The bridge from this layer to the middle one
+(`SplitAttacker.holds_iff_normalized`, through `TextbookAttacker.holdsNormalized_iff`) passes
+through the split attacker with a construction rule for every destructor
+(`GRuleRegistry.withDestructorConstructions`, the registry with destructor constructions in the
+names of the code), as an internal step.
 
 **The textbook registry** of a registry, `registry.textbook`, has the registry's protocol rules (the
 rules of role `protocol`) after these rules, over the registry's theory; its statements are about

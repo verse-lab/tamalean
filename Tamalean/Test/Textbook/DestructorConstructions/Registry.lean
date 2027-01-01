@@ -78,7 +78,7 @@ example : ModuloTheory.equations registry.withDestructorConstructions =
 
 /-- `executable` against the registry's attacker, by the trace `certify` builds. -/
 theorem executable_registry :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+    TraceFormula.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
 /-- **`executable` holds against the split attacker with destructor constructions**: the trace
@@ -86,9 +86,9 @@ theorem executable_registry :
 inclusion is applied by hand here; on the lemma stated against the textbook attacker, `certify`
 applies the bridge from it one way itself (`CertifiedProofs.executable`). -/
 theorem executable_full :
-    ModuloTheory.Sat registry.withDestructorConstructions
+    TraceFormula.Sat registry.withDestructorConstructions
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  ModuloTheory.sat_withDestructorConstructions_of_sat executable_registry
+  TraceFormula.sat_withDestructorConstructions_of_sat executable_registry
 
 end MinimalPSK
 
@@ -136,7 +136,7 @@ def stuckTrace : List (Witness.StepD protocolSig) :=
 /-- **The split attacker with destructor constructions sends a stuck term**: a trace of the registry
 with destructor constructions receives `sdec('a', 'b')`, kernel-checked. -/
 theorem receivesStuck_full :
-    ModuloTheory.Sat registry.withDestructorConstructions receivesStuck := by
+    TraceFormula.Sat registry.withDestructorConstructions receivesStuck := by
   witness stuckTrace
 
 /-- The registry has no `ku_sdec`, so against its attacker the same steps are no trace. -/
@@ -145,7 +145,7 @@ example : registry.rules.findIdx (·.name == "ku_sdec") = registry.rules.length 
 
 example : True := by
   fail_if_success
-    have : ModuloTheory.Sat registry receivesStuck := by
+    have : TraceFormula.Sat registry receivesStuck := by
       witness (Witness.ofNamed registry
         [("pub", [a]), ("pub", [b]), ("ku_sdec", [a, b]), ("isend", [stuck]),
          ("Receive", [stuck])])
@@ -162,17 +162,17 @@ def sendA : List (Witness.StepD protocolSig) :=
   Witness.ofNamed registry [("pub", [a]), ("isend", [a]), ("Receive", [a])]
 
 /-- An attack on the registry. -/
-theorem receives : ¬ ModuloTheory.Holds registry neverReceives := by
+theorem receives : ¬ TraceFormula.Holds registry neverReceives := by
   witness sendA
 
 /-- **The attack lifts** to the registry with destructor constructions, through the inclusion. -/
-example : ¬ ModuloTheory.Holds registry.withDestructorConstructions neverReceives :=
-  ModuloTheory.not_holds_withDestructorConstructions_of_not_holds receives
+example : ¬ TraceFormula.Holds registry.withDestructorConstructions neverReceives :=
+  TraceFormula.not_holds_withDestructorConstructions_of_not_holds receives
 
 /-- The same witness, unchanged, is an attack on the registry with destructor constructions: its
 steps name rules by their index in the registry, which the registry with destructor constructions
 keeps. -/
-example : ¬ ModuloTheory.Holds registry.withDestructorConstructions neverReceives := by
+example : ¬ TraceFormula.Holds registry.withDestructorConstructions neverReceives := by
   witness sendA
 
 end StuckTerm

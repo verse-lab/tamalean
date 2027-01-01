@@ -9,20 +9,16 @@ Tamarin's restrictions filter the traces of a theory: every lemma is stated over
 satisfy every restriction, and an exists-trace lemma asks for such a trace ("Restrictions specify
 restrictions on the set of traces considered, i.e., they filter the set of traces of a protocol",
 Tamarin's manual).  A restriction is a closed trace formula, and the traces a model admits under
-the restrictions `Rs` are its valid traces on which every formula of `Rs` holds:
-`ModuloTheory.AdmittedTraces registry Rs` over `E`-classes, `GRuleRegistry.AdmittedTraces
-registry Rs` over normalized traces.  A refinement proof shows that the traces of an
-implementation are among them.
+the restrictions `Rs` are its valid traces on which every formula of `Rs` holds
+(`GRuleRegistry.AdmittedTraces registry Rs`, over normalized traces).  A refinement proof shows that
+the traces of an implementation are among them.
 
-The statements under restrictions are stated over these traces, in the forms the statements
-without restrictions have (the layers of `Redundancy.lean`):
-
-1. every trace, modulo the equations: `ModuloTheory.HoldsUnder registry Rs φ` and
-   `ModuloTheory.SatUnder registry Rs ψ`, which a `.spthy` lemma becomes in a theory with
-   restrictions;
-2. every normalized trace: `TraceFormula.HoldsUnder`, `TraceFormula.SatUnder`;
-3. every non-redundant trace: `TraceFormula.HoldsNonRedundantUnder`/`SatNonRedundantUnder`, and
-   `ModuloTheory.HoldsNonRedundantUnder`/`SatNonRedundantUnder` over the model's criteria.
+A lemma of a model with restrictions is, through its model's bridge, its formula under them over
+normalized traces (`(φ.restricted Rs).Holds registry`, `(ψ.admitted Rs).Sat registry`, below).
+Over the traces some criteria keep, the statements under restrictions are
+`TraceFormula.HoldsNonRedundantUnder`/`SatNonRedundantUnder`, and
+`ModuloTheory.HoldsNonRedundantUnder`/`SatNonRedundantUnder` over the model's criteria, which a
+`.spthy` lemma on `KU` restated over non-redundant traces becomes.
 
 The valid traces themselves (`GRuleRegistry.ValidTrace`) do not change: a restriction with an
 existential ("every `A` is followed by a `B`") does not hold of every prefix of a trace it holds
@@ -30,13 +26,13 @@ of, and the elimination of redundant steps removes steps, so the admitted traces
 under either, which every argument about valid traces relies on.
 
 **The formula method.**  A statement under restrictions is the statement of one formula without
-them: `HoldsUnder registry Rs φ ↔ Holds registry (φ.restricted Rs)`, where `φ.restricted Rs` is
-`Rs`'s conjunction implying `φ`, and `SatUnder registry Rs ψ ↔ Sat registry (ψ.admitted Rs)`,
-with the conjunction of `Rs` and `ψ`; one theorem for each form (`holdsUnder_iff`,
-`satUnder_iff`, …).  The tactics prove a statement under restrictions by rewriting it with them:
-the restrictions become formulas of the seed, which the search saturates like the lemma's own
-universals, and the kernel's check of a trace evaluates them on it, so a counterexample or a
-witness the tactics report is an admitted trace.
+them: `HoldsNonRedundantUnder registry R Rs φ ↔ (φ.restricted Rs).HoldsNonRedundant registry R`,
+where `φ.restricted Rs` is `Rs`'s conjunction implying `φ`, and the same for the exists-trace form,
+with `ψ.admitted Rs`, the conjunction of `Rs` and `ψ` (`holdsNonRedundantUnder_iff`,
+`satNonRedundantUnder_iff`).  The tactics prove a statement under restrictions as the statement of
+that formula: the restrictions become formulas of the seed, which the search saturates like the
+lemma's own universals, and the kernel's check of a trace evaluates them on it, so a
+counterexample or a witness the tactics report is an admitted trace.
 
 **Reuse.**  A lemma proved under restrictions is reused on a lemma whose restrictions contain its
 own, as one more restriction of it (`RestrictedReuse.lean`).
@@ -150,50 +146,6 @@ def GRuleRegistry.AdmittedTraces (registry : GRuleRegistry Sig) [RegistryCarrier
   registry.ValidTrace dt ∧
     ∀ r ∈ Rs, r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
-namespace ModuloTheory
-
-variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
-
-/-- **The traces the registry admits under the restrictions `Rs`, modulo its equations**: its
-valid traces over `E`-classes (the traces `ModuloTheory.Holds` quantifies over) on which every
-restriction holds. -/
-def AdmittedTraces (Rs : List (TraceFormula Sig)) (dt : QTrace Sig) : Prop :=
-  QTraces registry.rules (equations registry) dt ∧ dt.FreshUniqueE (equations registry) ∧
-    ∀ r ∈ Rs, r.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-
-/-- **The all-traces statement under restrictions, modulo the registry's equations**: every
-trace the restrictions `Rs` admit satisfies `φ`.  A `.spthy` lemma of a theory with restrictions
-states this of the model's textbook registry. -/
-def HoldsUnder (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Prop :=
-  ∀ dt, AdmittedTraces registry Rs dt →
-    φ.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-
-/-- **The exists-trace statement under restrictions, modulo the registry's equations**: some trace
-the restrictions `Rs` admit satisfies `ψ`. -/
-def SatUnder (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) : Prop :=
-  ∃ dt, AdmittedTraces registry Rs dt ∧
-    ψ.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-
-variable {registry}
-
-/-- **The formula method**: `φ` holds on every admitted trace exactly when `φ.restricted Rs` holds
-on every trace.  The tactics rewrite with it. -/
-theorem holdsUnder_iff (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) :
-    HoldsUnder registry Rs φ ↔ Holds registry (φ.restricted Rs) := by
-  simp only [HoldsUnder, AdmittedTraces, Holds, TraceFormula.HoldsE,
-    TraceFormula.evalE_restricted]
-  exact ⟨fun h dt hq hf hr => h dt ⟨hq, hf, hr⟩, fun h dt ⟨hq, hf, hr⟩ => h dt hq hf hr⟩
-
-/-- **The formula method for witnesses**: an admitted trace satisfies `ψ` exactly when some trace
-satisfies `ψ.admitted Rs`. -/
-theorem satUnder_iff (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
-    SatUnder registry Rs ψ ↔ Sat registry (ψ.admitted Rs) := by
-  simp only [SatUnder, AdmittedTraces, Sat, TraceFormula.SatE, TraceFormula.evalE_admitted]
-  exact ⟨fun ⟨dt, ⟨hq, hf, hr⟩, hψ⟩ => ⟨dt, hq, hf, hr, hψ⟩,
-    fun ⟨dt, hq, hf, hr, hψ⟩ => ⟨dt, ⟨hq, hf, hr⟩, hψ⟩⟩
-
-end ModuloTheory
-
 end Tamalean.Engine
 
 namespace Tamalean.Metatheory
@@ -210,20 +162,6 @@ namespace Tamalean.Spec
 open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- `all-traces φ` over the normalized traces the restrictions `Rs` admit. -/
-def TraceFormula.HoldsUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (Rs : List (TraceFormula Sig))
-    (φ : TraceFormula Sig) : Prop :=
-  ∀ dt, registry.AdmittedTraces Rs dt →
-    φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-
-/-- `exists-trace ψ` over the normalized traces the restrictions `Rs` admit. -/
-def TraceFormula.SatUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (Rs : List (TraceFormula Sig))
-    (ψ : TraceFormula Sig) : Prop :=
-  ∃ dt, registry.AdmittedTraces Rs dt ∧
-    ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `all-traces φ` over the admitted traces the criteria `R` keep. -/
 def TraceFormula.HoldsNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -243,17 +181,6 @@ section Normalized
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {R : RedundancyCriteria registry}
   (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig)
-
-theorem TraceFormula.holdsUnder_iff :
-    φ.HoldsUnder registry Rs ↔ (φ.restricted Rs).Holds registry := by
-  simp only [HoldsUnder, GRuleRegistry.AdmittedTraces, Holds, evalT_restricted]
-  exact ⟨fun h dt hd hf hr => h dt ⟨⟨hd, hf⟩, hr⟩, fun h dt ⟨⟨hd, hf⟩, hr⟩ => h dt hd hf hr⟩
-
-theorem TraceFormula.satUnder_iff :
-    φ.SatUnder registry Rs ↔ (φ.admitted Rs).Sat registry := by
-  simp only [SatUnder, GRuleRegistry.AdmittedTraces, Sat, evalT_admitted]
-  exact ⟨fun ⟨dt, ⟨⟨hd, hf⟩, hr⟩, hφ⟩ => ⟨dt, hd, hf, hr, hφ⟩,
-    fun ⟨dt, hd, hf, hr, hφ⟩ => ⟨dt, ⟨⟨hd, hf⟩, hr⟩, hφ⟩⟩
 
 theorem TraceFormula.holdsNonRedundantUnder_iff :
     φ.HoldsNonRedundantUnder registry R Rs ↔ (φ.restricted Rs).HoldsNonRedundant registry R := by

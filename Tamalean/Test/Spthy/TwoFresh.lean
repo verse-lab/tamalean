@@ -116,7 +116,7 @@ info: certify: plan of 6 nodes, 2 leaves, all by a reflected closer: freshTwiceC
 info: certify: census: solveAction 3, openExistsAction 1; 0 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All k #i. Secret(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 

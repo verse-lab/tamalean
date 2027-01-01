@@ -78,7 +78,7 @@ info: certify: census: substitute 5, solveAction 3, substituteSlot 3, freshUniqu
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open SigAccept in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Accepted(m, true()) @ #i ==> Ex k #j. Signed(m, k) @ #j) := by
   certify
 
@@ -276,14 +276,14 @@ info: certify: census: kuImplicit 1, solveAction 1, solvePremise 1, variants 1; 
 #guard_msgs in
 set_option tamalean.certifyStats true in
 open SigAccept in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All z #i. Accepted(z, z) @ #i ==> z = true()) := by
   certify
 
 /-! ## An attack with a junk signature -/
 
 open SigAccept in
-example : ¬ ModuloTheory.Holds registry
+example : ¬ TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 
@@ -314,13 +314,13 @@ attack trace (10 steps; ~n is a fresh name, $c a public name):
 -/
 #guard_msgs in
 open SigInject in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 
 -- Its negation, by the trace that `certify` builds over the model with the equation.
 open SigInject in
-example : ¬ ModuloTheory.Holds registry
+example : ¬ TraceFormula.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 

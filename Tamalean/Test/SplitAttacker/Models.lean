@@ -120,10 +120,6 @@ instance : LawfulCarrier registry :=
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
-example {φ : TraceFormula protocolSig} (hφ : (φ.toNNF true).closed = true) :
-    model.Holds φ ↔ ModuloTheory.Holds registry.textbook φ :=
-  SplitAttacker.holds_iff_of_nil model rfl hφ
-
 example : Prop := SplitAttacker.Holds imgs model.protocolRules .tt
 
 /-! ## A model with another attacker -/

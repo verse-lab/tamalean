@@ -89,12 +89,12 @@ end Formulas
 
 /-- **`alice_key_secrecy`**, modulo all of the model's equations, by plan search over the graph
 sources. -/
-theorem alice_key_secrecy : ModuloTheory.Holds Dh.registry aliceKeySecrecyFormula := by
+theorem alice_key_secrecy : TraceFormula.Holds Dh.registry aliceKeySecrecyFormula := by
   certify
 
 /-- `alice_key_secrecy`, ready to be seeded. -/
 def aliceKeySecrecy : ReusableLemma Dh.registry :=
-  ReusableLemma.ofModuloHolds alice_key_secrecy
+  ReusableLemma.ofHolds alice_key_secrecy
 
 section TwoEntries
 
@@ -396,12 +396,12 @@ constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
+example : TraceFormula.Holds Dh.registry bobKeySecrecyFormula := by
   certify
 
 /-- **`bob_key_secrecy`**, modulo all of the model's equations, from `alice_key_secrecy`: its guard
 meets Bob's key only modulo the theory. -/
-theorem bob_key_secrecy : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
+theorem bob_key_secrecy : TraceFormula.Holds Dh.registry bobKeySecrecyFormula := by
   certify with [aliceKeySecrecy]
 
 end TwoEntries
@@ -410,11 +410,11 @@ end TwoEntries
 
 /-- **`key_secrecy`**, modulo all of the model's equations, by plan search over the graph
 sources. -/
-theorem key_secrecy : ModuloTheory.Holds Dh.registry keySecrecyFormula := by
+theorem key_secrecy : TraceFormula.Holds Dh.registry keySecrecyFormula := by
   certify
 
 /-- `key_secrecy`, ready to be seeded. -/
-def keySecrecy : ReusableLemma Dh.registry := ReusableLemma.ofModuloHolds key_secrecy
+def keySecrecy : ReusableLemma Dh.registry := ReusableLemma.ofHolds key_secrecy
 
 /--
 warning: certify: the lemma `key_secrecy_commuted` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
@@ -424,7 +424,7 @@ So `certify` may end without a verdict on it.  Any verdict it gives is still che
 #guard_msgs (warning) in
 /-- **`key_secrecy_commuted`**, modulo all of the model's equations, from `key_secrecy`: its guard
 matches only modulo the theory. -/
-theorem key_secrecy_commuted : ModuloTheory.Holds Dh.registry keySecrecyCommutedFormula := by
+theorem key_secrecy_commuted : TraceFormula.Holds Dh.registry keySecrecyCommutedFormula := by
   certify with [keySecrecy]
 
 #print axioms alice_key_secrecy

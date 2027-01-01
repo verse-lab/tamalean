@@ -26,8 +26,9 @@ tactics build does.
 
 On the data `certify` builds for a model (`builtinData`), whose criteria keep prefixes, in any order
 of the moves and with each step case's induction hypotheses marked, plans for every step case prove
-the lemma as the `.spthy` file states it, against the textbook attacker on every trace the
-restrictions admit (`certify_proves_lemma_cases`), as `certify_proves_lemma` says of `certify`.
+the lemma under its restrictions on the registry's normalized traces, which the model's bridge
+takes to the lemma as the `.spthy` file states it (`certify_proves_lemma_cases`), as
+`certify_proves_lemma` says of `certify`.
 -/
 
 public section
@@ -291,9 +292,8 @@ bridges to the registry's attacker the kernel decides on the lemma under its res
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel:
 
 * where the search answers `certify` a plan that hands no leaf to Lean's context for every step
-  case, `φ` holds under `Rs` as the `.spthy` file states it: against the textbook attacker, on
-  every trace the restrictions admit (`ModuloTheory.HoldsUnder` over `GRuleRegistry.textbook`;
-  with no restriction, this is `ModuloTheory.Holds` of `φ` itself, `ModuloTheory.holdsUnder_iff`);
+  case, `φ` holds under `Rs` on the registry's normalized traces (`(φ.restricted Rs).Holds
+  registry`), the statement the model's bridge takes to the model's (`model_holds_iff`);
 * and what the search answers `certify` for each step case is such a plan, an attack whose trace
   violates `φ` under `Rs`, or a failure only where the search ran out of fuel at every leaf it
   failed with.
@@ -301,12 +301,9 @@ bridges to the registry's attacker the kernel decides on the lemma under its res
 From `certify_never_stuck_cases`: the built-in criteria keep the prefixes of the traces they keep
 (`RedundancyCriteria.PrefixClosed`), their evidence is sound by the model's facts about its rules
 (`Builtin.evidence_sound`: `MergeFacts`), and the lemma over the traces they keep is the lemma
-over every trace (`RedundancyCriteria.holds_iff`) and against the textbook attacker
-(`TextbookAttacker.holdsUnder_iff`, with the model's `TextbookRequirements`), as in
-`certify_proves_lemma`. -/
+over every trace (`RedundancyCriteria.holds_iff`), as in `certify_proves_lemma`. -/
 theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
-    [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry B.deduction.deduction}
     (hm : MergeFacts registry) {table premiseTable : List (SourceEntry Sig)}
@@ -327,7 +324,7 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [RegistryCarri
           ((certifyCase ctx lemmas).toNormal registry.theory) raise
         (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = []) →
-      ModuloTheory.HoldsUnder registry.textbook Rs φ) ∧
+      (φ.restricted Rs).Holds registry) ∧
     ∀ ctx ∈ stepCases Rs φ,
       (∃ d, certifyData registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
@@ -382,10 +379,7 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [RegistryCarri
     (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
     hsrc rfl heuristic hypotheses fuel raise builtinCriteria noun probablyFalse
   refine ⟨fun h => ?_, hcases⟩
-  have hb : (φ.restricted Rs).bridgeableB = true := by
-    simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
-    exact hφ.1.1
-  exact (TextbookAttacker.holdsUnder_iff Rs hφ).mpr
-    (((Builtin.criteria registry heads B F).holds_iff hb).mpr (hplans h))
+  exact ((Builtin.criteria registry heads B F).holds_iff
+    (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).mpr (hplans h)
 
 end Tamalean.Metatheory.Refutation.Search

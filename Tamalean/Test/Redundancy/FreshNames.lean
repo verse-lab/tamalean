@@ -552,8 +552,7 @@ example : ModuloTheory.HoldsNonRedundant registry kuHc := by
 
 /-- **Over every trace the lemma is false**: on the concrete trace, the attacker logs `KU(h('c'))`
 at `#2`, and `KU('c')` nowhere. -/
-theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
-  rw [ModuloTheory.holds_iff registry kuHc]
+theorem ku_h_c_fails : ¬ TraceFormula.Holds registry kuHc := by
   intro h
   have hφ := h dt dt_valid.1 dt_valid.2
   have hku : ∀ k (hk : k < dt.length),
