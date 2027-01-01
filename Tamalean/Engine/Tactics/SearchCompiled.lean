@@ -25,7 +25,10 @@ forbidden patterns, a table's guards, a ranking.
 arguments hold at a position of function type: a field of a structure, an element of a list or an
 option, an argument a native function closes over.  `walkValue` reads them off the arguments'
 types, reducing a value as far as needed to see its constructor, and unfolding only declarations
-no precompiled library provides (`reduceTracking`).  A function that ends as a lambda is code of
+no precompiled library provides (`reduceTracking`), a match of theirs once its discriminants are
+reduced.  Where Lean reduces a value itself (a match's discriminant, what a recursive definition's
+unfolding matches on), the walk reduces it first, so that its fields stay credited to the code
+that built them.  A function that ends as a lambda is code of
 the declaration it was unfolded from, which is interpreted; one that ends as an application of a
 native function is native code, and its arguments are read in turn.  A model's signature is
 reported apart (`signatureTypes`): a model the frontend generates declares its symbols as
@@ -248,6 +251,18 @@ partial def reduceTracking (e : Lean.Expr) (origin : Option Name) (fuel : Nat :=
   let args := e.getAppArgs
   -- a marked argument that became the head: its code is its origin's
   if let some (f', o) := readOrigin? f then return ← reduceTracking (mkAppN f' args) o (fuel - 1)
+  -- `a` reduced here, marked as the code that built it, and so are its fields: where Lean reduces
+  -- a value itself (a match's discriminant, what a recursive definition's unfolding matches on),
+  -- what it reads off it would otherwise be credited to the code that reads it
+  let marked (a : Lean.Expr) : MetaM Lean.Expr := do
+    let (a', o) ← reduceTracking a origin (fuel - 1)
+    let fields := match a'.getAppFn with
+      | .const k _ => match env.find? k with
+        | some (.ctorInfo ci) => a'.getAppArgs.mapIdx fun j x =>
+            if j < ci.numParams then x else withOrigin o x
+        | _ => a'.getAppArgs
+      | _ => a'.getAppArgs
+    return withOrigin o (mkAppN a'.getAppFn fields)
   match f with
   | Lean.Expr.proj S i s =>
       let (s', o) ← reduceTracking s origin (fuel - 1)
@@ -264,10 +279,25 @@ partial def reduceTracking (e : Lean.Expr) (origin : Option Name) (fuel : Nat :=
           return ← reduceTracking p origin (fuel - 1)
       if (env.find? c).any ConstantInfo.isCtor || !unfoldable env c then return (e, origin)
       -- the arguments keep the origin of the code that wrote them (`withOrigin`)
-      let e₀ := mkAppN f (args.map (withOrigin origin))
+      let mut args₀ := args.map (withOrigin origin)
+      if hasSmartUnfoldingDecl env c then
+        for i in [:args₀.size] do
+          let ty ← whnf (← inferType args₀[i]!)
+          unless ty.isForall || ty.isSort || (← isProp ty) do
+            args₀ := args₀.set! i (← marked args₀[i]!)
+      let e₀ := mkAppN f args₀
       match ← withTransparency .all (unfoldDefinition? e₀) with
       | some e' => reduceTracking e' (if isNative env c then origin else some c) (fuel - 1)
-      | none => return (e, origin)
+      | none =>
+          -- a match of code that is not native, once its discriminants are reduced
+          let some info ← getMatcherInfo? c | return (e, origin)
+          if isNative env c || args.size < info.arity then return (e, origin)
+          let mut args' := args
+          for i in [info.getFirstDiscrPos:info.getFirstDiscrPos + info.numDiscrs] do
+            args' := args'.set! i (← marked args[i]!)
+          let e' ← withConfig (fun c => { c with proj := .no }) (Meta.whnfCore (mkAppN f args'))
+          if e'.getAppFn.isConstOf c then return (e, origin)
+          reduceTracking e' origin (fuel - 1)
   | _ => return (e, origin)
 
 /-- What `walkValue` finds the search may call interpreted: a function a declaration's
