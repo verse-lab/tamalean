@@ -137,10 +137,10 @@ structure RTheory (TSig : GTermSignature) where
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree (norm top) := by
     intro _ _ h
     simp at h
-  /-- the commutative rings at symbols the theory has cancellation for (`GTheory.rings`), over
-  symbols of the theory -/
+  /-- the commutative rings at symbols the theory has cancellation for (`GTheory.rings`), whose
+  product is a symbol of the theory -/
   rings : List (SymbolRing TSig) := []
-  rings_sound : ∀ R ∈ rings, R.CancelLaw (norm top) ∧ R.inTheory isOpaque = true := by
+  rings_sound : ∀ R ∈ rings, R.CancelLaw (norm top) ∧ isOpaque R.mul = false := by
     intro R h
     cases h
   /-- the unions: symbols the theory declares associative-commutative, of the theory, at which it

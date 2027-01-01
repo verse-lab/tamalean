@@ -349,13 +349,13 @@ theorem groups_left {G : SymbolGroup TSig} (h : G ∈ R₁.groups) :
 
 /-- **The union keeps the left component's rings.** -/
 theorem rings_left {S : SymbolRing TSig} (h : S ∈ R₁.rings) :
-    S.CancelLaw (norm (joinTop R₁ R₂)) ∧ S.inTheory (joinOpaque R₁ R₂) = true := by
+    S.CancelLaw (norm (joinTop R₁ R₂)) ∧ joinOpaque R₁ R₂ S.mul = false := by
   obtain ⟨hlaw, hth⟩ := R₁.rings_sound S h
   have htop := topCanon hd hc₁ hc₂
   have hidem := norm_idempotent_of_topCanon htop
-  refine ⟨hlaw.of_layer (fun t => normal_left hd htop _ (hidem t)) fun f args hf => ?_,
-    SymbolRing.inTheory_mono (fun f hf => by simp [joinOpaque, hf]) hth⟩
-  rw [← app_eq_left hd hc₁ hc₂ (SymbolRing.inTheory_sym hth f hf) _ fun a ha => by
+  refine ⟨hlaw.of_layer (fun t => normal_left hd htop _ (hidem t)) fun args => ?_,
+    by simp [joinOpaque, hth]⟩
+  rw [← app_eq_left hd hc₁ hc₂ hth _ fun a ha => by
     obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
     exact hidem b]
   rw [norm_func, norm_func, List.map_map]

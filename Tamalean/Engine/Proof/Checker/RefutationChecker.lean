@@ -870,8 +870,8 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .solveFor l r x t => checkSolveForReduction registry next ctx l r x t
   -- two atoms of an equation in a group, equal or apart (`GroupAtoms.lean`)
   | .splitGroupAtoms l r u v => checkSplitGroupAtomsReduction registry next ctx l r u v
-  -- the naming of a sorted group term, a change of variables and a root in a group
-  -- (`GroupMoves.lean`)
+  -- the naming of a sorted group term, a change of variables and a root in a group, and a
+  -- cancellation in a ring (`GroupMoves.lean`)
   | .nameTerm c => checkNameTermReduction registry next ctx c
   | .changeVar x f s => checkChangeVarReduction registry next ctx x f s
   | .root l r a b g => checkRootReduction registry next ctx l r a b g

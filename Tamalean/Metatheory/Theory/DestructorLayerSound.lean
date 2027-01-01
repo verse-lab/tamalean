@@ -873,15 +873,14 @@ theorem destrTop_groups {G : SymbolGroup TSig} (h : G ∈ R.groups) :
   congr 1
   exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
 
-/-- **The combination keeps the rings of `R`**: their symbols are symbols of `R`'s theory, which
+/-- **The combination keeps the rings of `R`**: their product is a symbol of `R`'s theory, which
 the combination normalizes as `R` does (`CancelLaw.of_layer`). -/
 theorem destrTop_rings {S : SymbolRing TSig} (h : S ∈ R.rings) :
-    S.CancelLaw (norm (destrTop R D)) ∧ S.inTheory (destrOpaque R D) = true := by
+    S.CancelLaw (norm (destrTop R D)) ∧ destrOpaque R D S.mul = false := by
   obtain ⟨hlaw, hth⟩ := R.rings_sound S h
   refine ⟨hlaw.of_layer (fun t => destrTop_normal R D hc hd _ (destrTop_idem R D hc hd t))
-      fun f args hf => ?_,
-    SymbolRing.inTheory_mono (fun f hf => by simp [destrOpaque, hf]) hth⟩
-  rw [← destrTop_app R D hc hd (SymbolRing.inTheory_sym hth f hf) _ fun a ha => by
+      fun args => ?_, by simp [destrOpaque, hth]⟩
+  rw [← destrTop_app R D hc hd hth _ fun a ha => by
     obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
     exact destrTop_idem R D hc hd b]
   rw [norm_func, norm_func, List.map_map]

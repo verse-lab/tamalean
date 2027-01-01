@@ -4,7 +4,7 @@ public import Tamalean.Engine.Proof.Checker.DefVariants
 public import Tamalean.Engine.Proof.Checker.SolveFor
 
 /-!
-# The naming of a sorted group term, and linear moves in a group
+# The naming of a sorted group term, linear moves in a group, and ring cancellation
 
 A sort condition on a group term has no closer and no move that decides it: `isFresh(?x·?y)` is
 met where `?x·?y` is a fresh name, which modulo Diffie–Hellman it can be.
@@ -38,11 +38,9 @@ where `c` is never zero, the ring's cancellation (`SymbolRing.CancelLaw`) gives 
 
 * `Reduction.cancel l r c a b` (`checkCancelReduction`) **replaces the equation** `l = r` by
   `a = b`, where `l` and `c·a`, and `r` and `c·b`, are equal modulo the theory as open patterns,
-  in a ring the carrier records (`GTheory.rings`), and `c` is never zero (`neverZero`): a name, a
-  metavariable the context sorts, or an application whose head the carrier keeps (`headKept`),
-  other than the zero.  Each is a normal form that is not the zero under every valuation that
-  realizes the context.  From `~b·?y = ~a·~b`, with `c = ~b`, `a = ?y` and `b = ~a`, the case is
-  `?y = ~a`.
+  in a ring the carrier records (`GTheory.rings`), and `c` is never zero (`neverZero`): it has a
+  normal form that is not the zero under every valuation that realizes the context.  From
+  `~b·?y = ~a·~b`, with `c = ~b`, `a = ?y` and `b = ~a`, the case is `?y = ~a`.
 
 Each case says what the context says, of a valuation extended at `?k`: the naming and the change
 of variables add a definition of a new metavariable, and the root and the cancellation an
@@ -102,14 +100,21 @@ def checkRootReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     some [next.case T [Constraint.eqTerm a b] (ctx.filter (fun c => !isEquationOf l r c))]
   else none
 
-/-- **A factor that is never zero** in the ring `R`, where the context holds: a name, a
-metavariable the context sorts (`atomMetas`), or an application whose head the carrier keeps
-(`headKept`) other than the zero. -/
-def neverZero (T : GTheory Sig) (ctx : Ctx Sig) (R : SymbolRing Sig.toGTermSignature) :
-    Sig.GTermPattern → Bool
-  | .fresh _ | .const _ => true
-  | .metaVar m => (atomMetas ctx).contains m
-  | .func f args => headKept T f args && f != R.zero
+/-- **A factor that is never zero** in the ring `R`, where the context holds: the head test of the
+sorted-clash closer (`mayBeHeaded`), with the metavariables the context sorts as atoms, finds that
+no normal form of `c` is headed by the zero, of `c` itself or of `c` after the context's
+definitions (as `sortedClash` reads them).  It accepts a name, a sorted metavariable, an
+application whose head the carrier keeps (`headKept`) other than the zero, an application whose
+table of variants has no case with a result headed by the zero (`exp('g', ?y)`, `~a·~b`), and a
+term the definitions make one of these.  It refuses an unsorted metavariable (`?z·?x = ?z·?y`
+holds at `?z = DH_zero`) and, over `diffie-hellman-additive`, every sum, whose symbol has no
+table: `~1 + ?4` is zero at `?4 = neg(~1)`, but `~1 + ~2` is never zero. -/
+def neverZero (T : GTheory Sig) (ctx : Ctx Sig) (R : SymbolRing Sig.toGTermSignature)
+    (c : Sig.GTermPattern) : Bool :=
+  !mayBeHeaded T (atomMetas ctx) R.zero c ||
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    !mayBeHeaded T (closeUnderDefs defs n (atomMetas ctx)) R.zero (resolveN defs n c)
 
 /-- **The `cancel l r c a b` reduction**: the context has the equation `l = r` (in either
 orientation), and in a ring the carrier records, `c` is never zero and `l` and `c·a`, and `r` and

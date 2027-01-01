@@ -9,10 +9,10 @@ A property of every move the search may take (`rankedMoves`, `acceptedMoves`) is
 generator by generator (`rankedMoves_forall`).  Most generators propose only plain moves
 (`Reduction.plain`), which supply no data of their own and mark no construction node.  Five supply
 data of their own: the saturation's instances, the solutions of an equation in a group and the
-cancellations in a ring, the linear moves in a group, the splits of equations by variants, and the split of a `KU` before its
-chase.  The walk asks the property of a plain move, and of a move of each of the five, of which
-it knows that its data pass the search's tests and that it marks no construction node
-(`Reduction.Checked`).  A generator added to the search is one case of the walk.
+cancellations in a ring, the linear moves in a group, the splits of equations by variants, and
+the split of a `KU` before its chase.  The walk asks the property of a plain move, and of a move
+of each of the five, of which it knows that its data pass the search's tests and that it marks no
+construction node (`Reduction.Checked`).  A generator added to the search is one case of the walk.
 -/
 
 public section
@@ -412,8 +412,9 @@ theorem laterTierMoves_forall (h : r ∈ laterTierMoves registry D ctx memo next
 /-- **A property of every move `rankedMoves` offers**, from the property of every plain move
 (`Reduction.plain`) and of every move of the five generators that supply data of their own, which
 the walk knows to pass the search's tests and to mark no construction node (`Reduction.Checked`):
-the saturation's instances, the solutions of an equation in a group, the linear moves in a group,
-the splits of equations by variants, and the split of a `KU` before its chase. -/
+the saturation's instances, the solutions of an equation in a group and the cancellations in a
+ring, the linear moves in a group, the splits of equations by variants, and the split of a `KU`
+before its chase. -/
 theorem rankedMoves_forall
     (hsat : ∀ cb cap r, saturationMove? registry ctx memo cb next cap = some r →
       Reduction.Checked r → Q r)

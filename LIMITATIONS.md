@@ -169,7 +169,8 @@ differs from Tamarin's:
 
 **Unification modulo Diffie–Hellman and xor: first steps only.** Checked reductions, not a
 unification algorithm, solve an equation with an application of a symbol that has a variant table,
-or an equation in a group the carrier records (`Engine/Proof/Checker/SolveFor.lean`). The frontend
+or an equation in a group the carrier records (`Engine/Proof/Checker/SolveFor.lean`), and cancel a
+factor in a ring it records (`Engine/Proof/Checker/GroupMoves.lean`). The frontend
 records a variant table for `exp` only, and two groups: the Diffie–Hellman exponents (`mult`,
 `inv`, `one`) and the xor sums (`⊕`, `zero`). Multiset union, with no inverses and no unit, is no
 group, and its equations are not solved so. An equation at a union the carrier records
@@ -192,7 +193,7 @@ theories (`RTheory.join`) keep them: multiset union, and the `comb` of `Tamalean
 | `nameTerm` | a sort condition on a group term moves onto a new metavariable, which `solveFor` then solves | `isFresh(?x·?y)` gives `isFresh(?k)`, `?y = ?k·?x⁻¹` |
 | `changeVar` | in a torsion-free group (`GTheory.torsionFree`), a step of Euclid's algorithm on two unsorted variables' coefficients: `?x = ?k·?y^(-q)` at a new `?k`, which every value of `?x` meets at `?k = ?x·?y^q` | `?x·?x·?y·?y·?y = ~a` gives `?k·?k·?y = ~a`, which `solveFor` solves |
 | `root` | in a torsion-free group, where `l·r⁻¹` is `(?x·b⁻¹)^g`: `l = r` becomes `?x = b`, since `z^g = 1` only for `z = 1` | `?x·?x = ~a·~a` gives `?x = ~a` |
-| `cancel` | in a commutative ring the carrier records (`GTheory.rings`: a table's ring entry, as the exponents of `diffie-hellman-additive`), a factor of every monomial of both sides that is never zero (a name, a sorted metavariable, or an application whose head the carrier keeps) cancels, one factor at a time: `c·a = c·b` becomes `a = b` (`SymbolRing.CancelLaw`: normal forms denote integer polynomials, which have no zero divisors). A factor that may be zero stays: `?z·?x = ?z·?y` holds for `?z = zero` | `~b·?y = ~a·~b` gives `?y = ~a` |
+| `cancel` | in a commutative ring the carrier records (`GTheory.rings`: a table's ring entry, as the exponents of `diffie-hellman-additive`), a factor of every monomial of both sides that is never zero (`Checker.neverZero`) cancels, one factor at a time: `c·a = c·b` becomes `a = b` (`SymbolRing.CancelLaw`: normal forms denote integer polynomials, which have no zero divisors). A factor that may be zero stays: `?z·?x = ?z·?y` holds for `?z = DH_zero` | `~b·?y = ~a·~b` gives `?y = ~a` |
 
 Limits:
 
@@ -211,6 +212,10 @@ Limits:
   `?x·?x·~b = ~a` with `isFresh(~a)` has one (`~a = ~b`, `?x = one`), and the search stops there
   (`Tamalean/Test/Checker/GroupMoves.lean`). No trace is built from a leaf with an open exponent
   equation.
+- In a ring, the search cancels only a factor of every monomial of both sides
+  (`Search.ringCancelMoves`): it does not factor polynomials, so `(~1 + ~2)·?0 = (~1 + ~2)·?3`,
+  whose one solution is `?0 = ?3`, has no move, and the checker's test does not read sums
+  (`Checker.neverZero`; `Tamalean/Test/Checker/RingCancel.lean`).
 - A table's group whose product merges atoms of one key, by a linear merge into `g`
   (`hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` of
   `Tamalean/Test/Theories/HEncGroup.lean`), is recorded with `g` keyed (`SymbolGroup.keyed`), and
