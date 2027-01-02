@@ -8,14 +8,14 @@ import Tamalean.Metatheory.Search.RegistryFacts
 # Blocks under an invariant
 
 A theory's closures, one per symbol, are proved once for two invariants on the run, as a `Mode`:
-normal deduction, for `ClosureGap` (`Mode.plain`), and what the first pass of deconstruction
-before construction keeps, for `OrderGap` (`ModeKept.lean`).
+normal deduction (`Mode.plain`), and what the first pass of deconstruction before construction
+keeps (`ModeKept.lean`).
 
 A mode says which blocks extend a run (`Ext`) and gives the steps the closures take: `KU` of a
 known term, a normal construction, a deconstruction at the first position of a term it may
 conclude (`CanKD`), and the construction from public names of a term the mode does not
-deconstruct to (`Free`).  `Mode.Closes` is the closure under the mode; under `Mode.plain` it is
-`Closes`.  Both modes build from public names (`Mode.BuildsPublic`).
+deconstruct to (`Free`).  `Mode.Closes` is the closure under the mode.  Both modes build from public
+names (`Mode.BuildsPublic`).
 -/
 
 @[expose] public section
@@ -35,6 +35,42 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Runs
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
+
+/-- The state after a transition. -/
+theorem transition_eq_next {s t : GState Sig} {st : GStep Sig}
+    (h : GTransition registry s st t) :
+    t = ⟨s.linear - filterLinear st.premise + filterLinear st.conclusion,
+      s.persistent ∪ filterPersistent st.conclusion⟩ := by
+  cases h
+  simp only [Multiset.add_sub_cancel_right]
+
+/-- **Runs are deterministic**: a run from a state ends in one state. -/
+theorem steps_functional {s : GState Sig} :
+    ∀ {dt : GDetailedTrace Sig} {t t' : GState Sig},
+      GSteps registry s dt t → GSteps registry s dt t' → t = t' := by
+  intro dt
+  induction dt using List.reverseRecOn with
+  | nil => intro t t' h h'; rw [h.nil_inv, h'.nil_inv]
+  | append_singleton dt st ih =>
+      intro t t' h h'
+      obtain ⟨u, hu, hut⟩ := h.snoc_inv
+      obtain ⟨u', hu', hut'⟩ := h'.snoc_inv
+      obtain rfl := ih hu hu'
+      rw [transition_eq_next hut, transition_eq_next hut']
+
+/-- A run split in two: its first part runs to some state, from which the second runs. -/
+theorem steps_split {s : GState Sig} (dt₁ : GDetailedTrace Sig) :
+    ∀ {dt₂ : GDetailedTrace Sig} {u : GState Sig}, GSteps registry s (dt₁ ++ dt₂) u →
+      ∃ m, GSteps registry s dt₁ m ∧ GSteps registry m dt₂ u := by
+  intro dt₂
+  induction dt₂ using List.reverseRecOn with
+  | nil => intro u h; exact ⟨u, by simpa using h, .refl u⟩
+  | append_singleton dt₂ st ih =>
+      intro u h
+      rw [← List.append_assoc] at h
+      obtain ⟨v, hv, hvu⟩ := h.snoc_inv
+      obtain ⟨m, hm, hmv⟩ := ih hv
+      exact ⟨m, hm, .ext hmv hvu⟩
 
 /-- A longer run knows what its prefix concluded. -/
 theorem knownIn_append {pre : GDetailedTrace Sig} {u : Sig.GTerm} (suf : GDetailedTrace Sig)
@@ -105,14 +141,6 @@ theorem kd_mem_of_step {acc : GDetailedTrace Sig} {t : GState Sig}
     simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
     exact ⟨st, hst, h⟩)
 
-/-- A known `KD u` was concluded by a step of the run. -/
-theorem step_of_kd_mem {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
-    (h : GFact.KD u ∈ t.persistent) : ∃ st ∈ acc, GFact.KD u ∈ st.conclusion := by
-  have h₀ := (kd_mem_iff hacc).mp h
-  simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq] at h₀
-  exact h₀
-
 /-- **A step that concludes nothing the run concluded** keeps a run that derives nothing
 twice. -/
 theorem derivedOnce_snoc {acc : GDetailedTrace Sig} {st : GStep Sig} (honce : DerivedOnce acc)
@@ -154,6 +182,23 @@ theorem deconstructionStep_conclusion {g : Sig.FunSym} {hgd : Sig.isDestructor g
   show f = GFact.KD (registry.theory.normTerm
     (.func g (constructionArgs (argVal args) g))) ↔ _
   rw [constructionArgs_argVal hlen]
+
+/-- The value of a list of arguments at a position below its length. -/
+theorem argVal_lt {args : List Sig.GTerm} {k : Nat} (hk : k < args.length) :
+    argVal args ⟨k⟩ = args[k] := by
+  simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
+
+variable (registry D) in
+/-- **The first argument may be read as `KD`**: a step of `acc` concluded `KD` of it, its
+deconstruction is admitted, and no step of `acc` that it may not follow concluded it. -/
+def UsableKD (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) : Prop :=
+  0 < Sig.funArity g ∧ kdConcludedIn acc (argVal args ⟨0⟩) = true ∧
+    D.admits g 0 (registry.theory.normTerm (argVal args ⟨0⟩))
+      (((List.range (Sig.funArity g)).erase 0).map fun k =>
+        registry.theory.normTerm (argVal args ⟨k⟩)) = true ∧
+    ∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+        GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion
 
 end Runs
 
@@ -230,8 +275,6 @@ variable {M : Mode registry D D₀} {acc blk b₂ : GDetailedTrace Sig} {t t' t�
 theorem Ext.trans (h₁ : M.Ext acc t blk t') (h₂ : M.Ext (acc ++ blk) t' b₂ t₂) :
     M.Ext acc t (blk ++ b₂) t₂ :=
   M.trans h₁ h₂
-
-theorem Ext.run (h : M.Ext acc t blk t') : GSteps registry t blk t' := M.run h
 
 theorem Ext.le (h : M.Ext acc t blk t') : t.Le t' := M.le h
 
@@ -340,9 +383,8 @@ theorem closes_of_normal (hN : D₀.normalApp g args = true) : M.Closes acc t g 
 /-- **An application with a first argument an admitted deconstruction may read closes**: `KU` of
 each argument, then the deconstruction, or, for a `Free` application, its construction from
 public names. -/
-theorem closes_of_usable (hU : UsableKD registry D₀ acc g args 0) : M.Closes acc t g args := by
+theorem closes_of_usable (hU : UsableKD registry D₀ acc g args) : M.Closes acc t g args := by
   obtain ⟨hi, hkd, hadm, hnf⟩ := hU
-  have hiL : 0 < args.length := hlen ▸ hi
   obtain ⟨b₁, t₁, he₁, hKU, hs₁⟩ := toKUAll hacc hnd args fun v hv => (hargs v hv).2
   have hacc₁ := he₁.steps hacc
   by_cases hk : Known t₁ (registry.theory.normTerm (.func g args))
@@ -356,7 +398,7 @@ theorem closes_of_usable (hU : UsableKD registry D₀ acc g args 0) : M.Closes a
     (he₁.le.2 ((kd_mem_iff hacc).mpr hkd)) hadm
     (fun p hp hpg a ha hr => by
       rcases List.mem_append.mp ha with ha | ha
-      · exact hnf rfl p hp hpg a ha hr
+      · exact hnf p hp hpg a ha hr
       · exact absurd ⟨p, (M.agrees.notFollows p (.inr (hpg ▸ hg))).mpr hp, hr⟩ (hs₁ a ha))
     (M.canKD hacc₁ he₁.criterion hk hF)
   exact ⟨_, t₂, he₁.trans he₂, .inr hKD⟩
@@ -391,7 +433,7 @@ theorem readLastAt (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms p
   · simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
     exact ⟨st, hst, by simpa [argVal] using hKD⟩
   · simpa [har, hr2, argVal, hcn, hrn] using hadm (Bool.eq_false_iff.mpr hN)
-  · intro _ p hp hpg a ha hr hKDa
+  · intro p hp hpg a ha hr hKDa
     simp only [argVal_lt (show 0 < [c, r].length by simp), List.getElem_cons_zero, hcn] at hKDa
     obtain rfl := kd_unique hsplit hacc honce ha hst hKDa hKD
     exact hng p hp hpg hr
@@ -450,11 +492,6 @@ def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
     exact ⟨_, t', he, rfl, hres, fun f => deconstructionStep_conclusion hlen⟩
   free _ _ _ _ _ h := h.elim
   canKD _ _ _ _ := trivial
-
-/-- **Normal deduction as a mode**, for the requirements: the theory's tests are the run's. -/
-def Requirements.plain {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf) :
-    Mode registry C.tests C.tests :=
-  Mode.plain C.normal.ok C.normal.split (.refl _) C.landsOff
 
 /-- **The mode builds from public names** every normal form without a fresh name that has a
 construction, after every run from the initial state that keeps its invariant. -/

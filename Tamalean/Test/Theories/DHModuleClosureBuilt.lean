@@ -82,12 +82,15 @@ theorem freshFacts : FreshFacts registry requirements.tests :=
 theorem multComm : theorySymbols.toRing.mult ∈ registry.theory.commutative := by decide +kernel
 
 /-- Normal deduction builds from public names. -/
-theorem plain : requirements.plain.BuildsPublic :=
+theorem plain : (Mode.plain requirements.normal.ok requirements.normal.split (.refl _)
+    requirements.landsOff : Mode registry requirements.tests requirements.tests).BuildsPublic :=
   Mode.plain_buildsPublic freshFacts
 
 /-- What the first pass keeps builds from public names, with fresh names or without. -/
 example (fresh : Bool) (hF : fresh = true → FreshFacts registry requirements.tests) :
-    (requirements.kept [head] fresh hF).BuildsPublic :=
+    (Mode.kept requirements.normal.ok requirements.normal.split (.refl _) requirements.landsOff
+      requirements.notFollowsOk (fun _ hg => requirements.normal.not_argwise hg) [head] fresh hF :
+      Mode registry requirements.tests requirements.tests).BuildsPublic :=
   Mode.kept_buildsPublic freshFacts
 
 /-- Under normal deduction, a block makes known a normal form all of whose monomials are
@@ -98,8 +101,9 @@ example {acc : GDetailedTrace protocolSig} {t : GState protocolSig}
     (hm : ∀ e ∈ monomials theorySymbols.toRing c,
       Multiplied registry.theory theorySymbols.toRing t e) :
     ∃ blk t', Extends registry requirements.tests acc t blk t' ∧ Known t' c :=
-  closes_of_multiplied requirements.toLocal ringCarrier.ring (ringSyms registryTheoryCriteriaOk)
-    multComm requirements.toLocal.sameConstructions_tests plain hacc hnd hc hm
+  closes_of_multiplied requirements.toLocal fullCarrier.toRing
+    (ringSyms registryTheoryCriteriaOk) multComm requirements.toLocal.sameConstructions_tests plain
+    hacc hnd hc hm
 
 /-- Both modes over the refusing tests build from public names. -/
 example : (refusingPlain registryTheoryCriteriaOk).BuildsPublic :=

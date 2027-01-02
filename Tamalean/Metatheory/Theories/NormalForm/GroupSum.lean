@@ -5,7 +5,7 @@ import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Search.RegistryFacts
 
 /-!
-# The closure's core at `add`
+# The closure at `add`
 
 The closure at `add` is proved for a **signed list** of known normal forms, whose target is the
 normal form of the sum of their signed bags (`sval`), by induction on a lexicographic measure.
@@ -31,8 +31,7 @@ that is no atom (`rmeasure`).
   that with the positive atoms, which are elements. A list of atoms is built so too
   (`atomsCloses`).
 
-The closure holds under any mode (`Mode`), with no base: normal deduction for `ClosureGap`
-(`Requirements.closureCoreSwap_of_others`) and what the first pass keeps for `OrderGap`.
+The closure holds under any mode (`Mode`).
 -/
 
 @[expose] public section
@@ -1428,53 +1427,5 @@ theorem addCloses {M : Mode registry D C.tests} : M.ClosesAt S.add := by
   exact ⟨blk, t', he, by rwa [normTerm_add_eq_sval hmod hp.1 hq.1]⟩
 
 end Local
-
-namespace Requirements
-
-open Tamalean.Engine.Theories.Xor (encode)
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : GroupSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
-  (C : Requirements registry nf)
-  (hmod : GroupNormal registry.theory S)
-  (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
-    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
-
-include hmod hsyms hns in
-/-- **The core at `add`, `neg` and `zero`** from the core at the other symbols. -/
-theorem closureCoreSwap_of_others
-    (hcore : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero) :
-    ClosureCoreSwap registry C.tests := by
-  refine C.closureCoreSwap_of_at hmod hsyms hns ?_
-  intro acc g args hg
-  by_cases hga : g = S.add
-  · subst hga
-    obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
-      (g := S.add) (args := args)
-      (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-        args.length = Sig.funArity S.add ∧
-        ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
-      (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-        C.toLocal.addCloses hmod hsyms hns (M := C.plain) hacc hnd honce hlen hargs)
-    exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
-  · exact hcore acc g args ⟨hga, hg⟩
-
-include hmod hsyms hns in
-/-- **The criteria are a sound optimization, modulo `ClosureGap`'s core at the symbols other than
-`add`, `neg` and `zero`, and `OrderGap`'s core.** -/
-theorem holds_iff_cores_add (heads : List (TransparentHead registry))
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero)
-    (h₂ : OrderCore registry C.tests heads) (h₃ : FreshNames.Construction registry)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry
-      (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod hsyms hns h₁)))
-        (orderGap_of_core C.normal rfl
-          C.notFollowsOk
-          (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
-  C.holds_iff _ _ h₃ hb
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NormalForm

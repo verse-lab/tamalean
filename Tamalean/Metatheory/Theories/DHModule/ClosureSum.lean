@@ -55,7 +55,7 @@ over tests with the criteria's constructions, whatever the tests admit. -/
 theorem builtCloses {M : Mode registry D D₀} (hpub : M.BuildsPublic) {g : Sig.FunSym}
     (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : M.ClosesAt g := by
   obtain ⟨L, hd, hT⟩ := h.carrier
-  have hr := h.fullCarrier.toRing.ring
+  have hr := h.fullCarrier.toRing
   have hcomm : S.toRing.mult ∈ registry.theory.commutative := by
     rw [hT]
     exact mult_mem_commutative L hd
@@ -65,7 +65,7 @@ theorem builtCloses {M : Mode registry D D₀} (hpub : M.BuildsPublic) {g : Sig.
     (monomials_norm_ring hr (sum_invariant h hacc) hg hlen hargs)
 
 include h hring hD in
-/-- **The closures at `add`, `neg` and `mult` under normal deduction**, the closure gap's mode. -/
+/-- **The closures at `add`, `neg` and `mult` under normal deduction** (`Mode.plain`). -/
 theorem builtCloses_plain (hF : FreshFacts registry D)
     {hok : NormalConstruction.okB registry D₀.inT = true}
     {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
@@ -75,8 +75,8 @@ theorem builtCloses_plain (hF : FreshFacts registry D)
   builtCloses h C hring hD (Mode.plain_buildsPublic hF) hg
 
 include h hring hD in
-/-- **The closures at `add`, `neg` and `mult` under what the first pass keeps**, the order gap's
-mode, with fresh names or without. -/
+/-- **The closures at `add`, `neg` and `mult` under what the first pass keeps** (`Mode.kept`), with
+fresh names or without. -/
 theorem builtCloses_kept (hF : FreshFacts registry D)
     {hok : NormalConstruction.okB registry D₀.inT = true}
     {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}

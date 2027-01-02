@@ -15,8 +15,8 @@ module by the closures.  The requirements are the generic ones (`NormalForm.Requ
 are the closures at `add`, `neg` and `zero`, an abelian group's (`NormalForm/GroupNeg.lean`,
 `GroupSum.lean`), and at `mult`, a commutative ring's (`NormalForm/RingProduct.lean`).  What is
 about the module is the closures at `exp` and `gmult` (`ClosureExp.lean`), the carrier facts, and
-the carrier's construction laws (`Construction.lean`), from which the criteria are sound with no
-gap left (`DeductionRequirements.holds_iff_module`, `OrderKept.lean`).
+the carrier's construction laws (`Construction.lean`), from which the module enables the criteria
+(`DHModule.criteria`).
 -/
 
 @[expose] public section
@@ -33,7 +33,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 `add`, `mult`, `exp` and `gmult` after itself, `neg` after `add` and after itself, `mult` after
 `add`, and `exp` after `gmult`.  Where `d_add_0` concludes `KD(y + k)`, `-(y + k)` is `-y + -k` and
 `(y + k)·m` is `y·m + k·m`; where `d_neg_0` concludes `KD(-y)`, `-(-y)` is `y`, which the run knows
-(the cores at `neg` and `mult`, `NormalForm.Local.negCloses` and `prodCloses`).  Where
+(the closures at `neg` and `mult`, `NormalForm.Local.negCloses` and `prodCloses`).  Where
 `d_gmult_0` concludes `KD(y·k)`, `(y·k)^z` is `y^z · k^z`: `d_exp_0` on `y`, then `d_gmult_0` with
 the key `k^z` (the closure at `exp`, `expCloses`).  Tamarin has the same kind of pair across
 symbols: `demap` does not follow `dpmult` (`forbiddenEdge`, `Theory/Constraint/Solver/Goals.hs`). -/
