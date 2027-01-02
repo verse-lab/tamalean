@@ -8,12 +8,14 @@ public import Tamalean.Metatheory.Theories.TheoryCriteria
 # The criteria over the module from its closures
 
 The closure at each of the module's symbols with arguments is proved once for any mode
-(`DeductionLocal.closesAt`), and its constants are their own normal forms, so the module has
-the closures the generic criteria take (`NormalForm.Requirements.Closures`).  Under what the first
-pass keeps, both cases of `OrderGap`'s core need no more: a premise known only as `KU` is one known
+(`DeductionLocal.closesAt`), and its constants are their own normal forms, so the module has the
+closures the generic criteria take (`NormalForm.Local.Closures`), for every run's tests that
+agree with its own at its eight symbols and land off its layer elsewhere.  They give its closures
+in local form (`DeductionLocal.localClosure`, `DeductionLocal.localOrderClosure`), which compose
+with other theories'.  Under what the first pass keeps, a premise known only as `KU` is one known
 term among others, and one known as `KD` from a `d_g_0` is replaced by its parts (`parts`,
-`mparts`, `eparts`).  `DeductionRequirements.holds_iff_module` is soundness, for a theory whose
-symbols are the module's, with no gap left.
+`mparts`, `eparts`).  For a theory whose symbols are the module's,
+`DeductionRequirements.holds_iff_module` is soundness with no gap left.
 -/
 
 @[expose] public section
@@ -30,6 +32,12 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- The module's eight symbols. -/
 def modSymbols (S : Symbols Sig.toGTermSignature) : List Sig.FunSym :=
   [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
+
+omit [Destructors Sig.toGTermSignature] in
+/-- They are the symbols of `ModSym`. -/
+theorem mem_modSymbols {S : Symbols Sig.toGTermSignature} {g : Sig.FunSym} :
+    g ∈ modSymbols S ↔ ModSym S g := by
+  simp [modSymbols, ModSym, RingSym, or_assoc]
 
 namespace DeductionLocal
 
@@ -68,6 +76,52 @@ theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Si
   · exact absurd hnar (by omega)
   · exact hgm hacc hnd honce hlen hargs
 
+include hmod hring hgrp in
+/-- **The closures at the module's symbols**, under any mode, for a theory whose symbols are the
+module's. -/
+theorem closures (hsymsT : ∀ g, C.inT g = true → ModSym S g) : C.Closures where
+  closes _ hg hpos _ _ := C.closesAt hmod hring hgrp (hsymsT _ hg) hpos
+  const g hg h0 := by
+    obtain ⟨har, hnar, hzar⟩ := DeductionRequirements.arities S
+    obtain ⟨hxar, hneu, hgar⟩ := DeductionRequirements.arities_exp S
+    obtain ⟨hmar, honear⟩ := DeductionRequirements.arities_mult S
+    rcases hsymsT g hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl <;> try omega
+    · exact hmod.toRing.toModule.group.normTerm_zero
+    · exact hmod.normTerm_one
+    · exact hmod.normTerm_neutral
+
+variable {C} in
+include hmod in
+/-- The closures, where the theory's symbols are the module's eight. -/
+theorem closures_of (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : C.Closures :=
+  C.closures hmod (fun f hf => (hsyms f).2 (.inl hf))
+    ⟨(hsyms _).2 (.inr (.inl rfl)), (hsyms _).2 (.inr (.inr (.inl rfl))),
+      (hsyms _).2 (.inr (.inr (.inr rfl)))⟩ fun g hg => (hsyms g).1 hg
+
+/-- The pairs that do not follow are of the module's symbols. -/
+theorem notFollowsIn (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : C.tests.NotFollowsIn := by
+  intro p hp
+  suffices h : ModSym S p.1 ∧ ModSym S p.2 from ⟨(hsyms _).2 h.1, (hsyms _).2 h.2⟩
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨h1, h2⟩ := TheoryDeduction.mem_notItself.mp hp
+    rw [h2]
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h1
+    rcases h1 with h | h | h | h <;> rw [h] <;> simp [ModSym, RingSym]
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl <;> simp [ModSym, RingSym]
+
+/-- **Additive Diffie–Hellman's closure of normal deduction, locally**: at a registry whose
+carrier computes the module and whose theory's symbols are the module's eight, with normal
+construction's check at them.  It composes with other theories' (`LocalClosure.union`). -/
+def localClosure (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : LocalClosure registry C.tests :=
+  (closures_of hmod hsyms).localClosure
+
+/-- **Additive Diffie–Hellman's closure of deconstruction before construction, locally**, under
+the same hypotheses. -/
+def localOrderClosure (heads : List (TransparentHead registry))
+    (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : LocalOrderClosure registry C.tests heads :=
+  (closures_of hmod hsyms).localOrderClosure heads
+
 end DeductionLocal
 
 namespace DeductionRequirements
@@ -80,28 +134,12 @@ variable (hmod : FullCarrier registry.theory S)
   (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
     C.normal.inT S.gmult = true)
 
-include hmod hring hgrp in
-/-- **The closures at the module's symbols**, under both modes, for a theory whose symbols are
-the module's. -/
-theorem closures (heads : List (TransparentHead registry))
-    (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g) : C.Closures heads where
-  plain _ hg hpos := DeductionLocal.closesAt C.toLocal hmod hring hgrp (hsymsT _ hg) hpos
-  kept _ _ _ hg hpos := DeductionLocal.closesAt C.toLocal hmod hring hgrp (hsymsT _ hg) hpos
-  const g hg h0 := by
-    obtain ⟨har, hnar, hzar⟩ := arities S
-    obtain ⟨hxar, hneu, hgar⟩ := arities_exp S
-    obtain ⟨hmar, honear⟩ := arities_mult S
-    rcases hsymsT g hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl <;> try omega
-    · exact hmod.toRing.toModule.group.normTerm_zero
-    · exact hmod.normTerm_one
-    · exact hmod.normTerm_neutral
-
 /-- **The criteria over the module** for a theory whose symbols are the module's, with no gap
 left: the generic criteria from the module's closures. -/
 def moduleCriteria (heads : List (TransparentHead registry))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)
     (h₃ : FreshNames.Construction registry) : RedundancyCriteria registry :=
-  C.closuresCriteria heads (C.closures hmod hring hgrp heads hsymsT) h₃
+  C.closuresCriteria heads (DeductionLocal.closures C.toLocal hmod hring hgrp hsymsT) h₃
 
 /-- **The criteria are a sound optimization** for a theory whose symbols are the module's. -/
 theorem holds_iff_module (heads : List (TransparentHead registry))
@@ -120,17 +158,14 @@ theorem inT_iff (h : C.symbolsOkB = true) (g : Sig.FunSym) :
   have hg := List.all_eq_true.mp (show Sig.funSymbols.all _ = true from h) g
     (GTermSignature.funSymbols_complete _ g)
   rw [beq_iff_eq] at hg
-  rw [hg, decide_eq_true_iff]
-  simp [modSymbols, ModSym, RingSym, or_assoc]
+  rw [hg, decide_eq_true_iff, mem_modSymbols]
 
 /-- **Deconstruction before construction's requirements** at a model whose theory's symbols are
 the module's, which the kernel decides (`symbolsOkB`), from the module's closures. -/
 def orderOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true) :
     DeductionOrder.Requirements registry heads :=
-  let cl := C.closures hmod (fun f hf => (C.inT_iff h f).2 (.inl hf))
-    ⟨(C.inT_iff h _).2 (.inr (.inl rfl)), (C.inT_iff h _).2 (.inr (.inr (.inl rfl))),
-      (C.inT_iff h _).2 (.inr (.inr (.inr rfl)))⟩ heads (fun g hg => (C.inT_iff h g).1 hg)
-  C.order heads (theoryClosure cl.closureGap) (orderClosure cl.orderGap)
+  let cl := DeductionLocal.closures_of (C := C.toLocal) hmod (C.inT_iff h)
+  C.order heads (C.theoryClosureOf cl) (C.orderClosureOf heads cl)
 
 /-- **The criteria the module enables** there, with fresh names' evidence `h₃`. -/
 def enabledOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
