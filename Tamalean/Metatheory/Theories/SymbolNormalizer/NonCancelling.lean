@@ -961,7 +961,7 @@ theorem onLayer_eq_headIn (t : Sig.GTerm) :
 /-- **A carrier that normalizes a table's symbols by the table**: at a symbol of `P`, an
 application to normal arguments is normalized by `P.top`, and a normal form is canonical for
 `P.top`.  The carrier of a model over `P` is one (`TableCarrier.withDestructors`), and so is that
-of a model over a table `P` is a part of (`TableCarrier.part`). -/
+of a model over a larger table (`TableCarrier.of_hasEntries`). -/
 structure TableCarrier (T : GTheory Sig) (P : SymbolNormalizer Sig.toGTermSignature) : Prop where
   normTerm_layer : ∀ {f : Sig.FunSym}, P.isOpaque f = false → ∀ {args : List Sig.GTerm},
     (∀ a ∈ args, T.normTerm a = a) → T.normTerm (.func f args) = P.top f args

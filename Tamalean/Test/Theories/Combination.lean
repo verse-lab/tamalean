@@ -1,25 +1,18 @@
 module
 
-public import Tamalean.Metatheory.Theory.JoinSound
-public import Tamalean.Metatheory.Theory.ACComposable
-public import Tamalean.Metatheory.Theories.Xor.Composable
-public import Tamalean.Metatheory.Theories.DHGroup.Composable
-public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
-public import Tamalean.Metatheory.Theory.JoinLaws
+public import Tamalean.Metatheory.Theories.Builtins
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 public import Tamalean.Metatheory.Theory.FreshSubstSound
-public import Tamalean.Metatheory.Theories.Builtins
-public import Tamalean.Metatheory.Theories.Xor.Atoms
-public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Metatheory.Theories.Builtins
 
 /-!
-# Unions of builtin theories, checked against Tamarin
+# Unions of theories, checked against Tamarin
 
-Three of Tamarin's builtins: xor, multiset union and Diffie–Hellman, as rewrite theories
-(`Xor.rtheory`, the AC engine's `RTheory.ofAC (acSpec₁ mun)`, `DHGroup.rtheory`).  Each pair is combined
-by the one generic construction `joinTop` (`Engine/Theory/Join.lean`), with its certificate from
-the generic `Join.isNormalizingFor` (`Metatheory/Theory/JoinSound.lean`).  The three together, with a
-destructor equation on top, form one rewrite theory (`R3`).
+Three of Tamarin's builtins, xor, multiset union and Diffie–Hellman, united by the one union of
+theories (`NormalizedEquationalTheory.Union`): each pair, and the three together, which with a
+destructor equation on top form one rewrite theory (`R3`).  Diffie–Hellman and xor unite in the
+same way with additively homomorphic encryption, whose sum of ciphertexts merges.  A union is
+written by its theories' symbols, checked to be distinct; its normalizer, its laws and its
+certificate are the general instance's.
 
 The expected normal forms come from Maude 3.5.1, reducing in the module Tamarin 1.12.0 generates
 for `builtins: diffie-hellman, xor, multiset` (`ppTheory`, `lib/term/src/Term/Maude/Parser.hs`,
@@ -35,13 +28,16 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.Combination
 
-open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Theories Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories (NormalizedEquationalTheory)
+open Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 
-/-- xor, multiset union, the five Diffie–Hellman symbols, a hash, a pair and symmetric
-encryption. -/
+/-- xor, multiset union, the five Diffie–Hellman symbols, a hash, a pair, symmetric encryption and
+the nine symbols of additively homomorphic encryption. -/
 inductive CFun where
   | xor | zero | mun | exp | mult | inv | one | neutral | h | pair | senc | sdec
+  | henc | hdec | hpk | hadd | hneg | hzero | padd | pneg | pzero
   deriving DecidableEq
 
 def sig : GTermSignature where
@@ -49,41 +45,41 @@ def sig : GTermSignature where
   funArity := fun
     | .xor => 2 | .zero => 0 | .mun => 2 | .exp => 2 | .mult => 2 | .inv => 1 | .one => 0
     | .neutral => 0 | .h => 1 | .pair => 2 | .senc => 2 | .sdec => 2
+    | .henc => 2 | .hdec => 2 | .hpk => 1 | .hadd => 2 | .hneg => 1 | .hzero => 0
+    | .padd => 2 | .pneg => 1 | .pzero => 0
   funName := fun
     | .xor => "xor" | .zero => "zero" | .mun => "mun" | .exp => "exp" | .mult => "mult"
     | .inv => "inv" | .one => "one" | .neutral => "DH_neutral" | .h => "h" | .pair => "pair"
     | .senc => "senc" | .sdec => "sdec"
-  funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec]
+    | .henc => "henc" | .hdec => "hdec" | .hpk => "hpk" | .hadd => "hadd" | .hneg => "hneg"
+    | .hzero => "hzero" | .padd => "padd" | .pneg => "pneg" | .pzero => "pzero"
+  funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec,
+    .henc, .hdec, .hpk, .hadd, .hneg, .hzero, .padd, .pneg, .pzero]
 
 /-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
 destructors from an instance, which a model gets from its layer of destructor equations. -/
 instance : Destructors sig := .none _
 
-def dh : Tamalean.Engine.Theories.DHGroup.Symbols sig :=
+/-! ## The theories and their unions -/
+
+def dh : DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide, by decide⟩
+def xo : Xor.Symbols sig := ⟨CFun.xor, CFun.zero, rfl⟩
+def mu : Multiset.Symbols sig := ⟨CFun.mun, rfl⟩
+def he : AdditiveHomomorphicEncryption.Symbols sig :=
+  ⟨CFun.henc, CFun.hdec, CFun.hpk, CFun.hadd, CFun.hneg, CFun.hzero, CFun.padd, CFun.pneg,
+    CFun.pzero, by decide, by decide⟩
 
-/-! ## The three components, as they are today -/
+def XM : Union Xor.Symbols Multiset.Symbols sig := ⟨xo, mu, by decide⟩
+def DX : Union DHGroup.Symbols Xor.Symbols sig := ⟨dh, xo, by decide⟩
+def DM : Union DHGroup.Symbols Multiset.Symbols sig := ⟨dh, mu, by decide⟩
 
-abbrev X : RTheory sig := Tamalean.Metatheory.Theories.Xor.rtheory (TSig := sig) CFun.xor CFun.zero
-abbrev M : RTheory sig := RTheory.ofAC (AC.acSpec₁ (TSig := sig) CFun.mun)
-abbrev D : RTheory sig := Tamalean.Metatheory.Theories.DHGroup.rtheory dh
+/-- Diffie–Hellman, xor and multiset union. -/
+def DXM : Union DHGroup.Symbols (Union Xor.Symbols Multiset.Symbols) sig := ⟨dh, XM, by decide⟩
 
-theorem X_composable : X.Composable := Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _
-theorem M_composable : M.Composable := AC.ofAC_composable _
-theorem D_composable : D.Composable := Tamalean.Metatheory.Theories.DHGroup.rtheory_composable dh
-
-/-! ## The pairs: disjointness by evaluation, certificates from the generic theorem -/
-
-theorem XM_disjoint : X.Disjoint M := by intro f; cases f <;> decide
-theorem DX_disjoint : D.Disjoint X := by intro f; cases f <;> decide
-theorem DM_disjoint : D.Disjoint M := by intro f; cases f <;> decide
-
-theorem XM_normalizing : IsNormalizingFor (X.equations ++ M.equations) (norm (joinTop X M)) :=
-  Join.isNormalizingFor XM_disjoint X_composable M_composable
-theorem DX_normalizing : IsNormalizingFor (D.equations ++ X.equations) (norm (joinTop D X)) :=
-  Join.isNormalizingFor DX_disjoint D_composable X_composable
-theorem DM_normalizing : IsNormalizingFor (D.equations ++ M.equations) (norm (joinTop D M)) :=
-  Join.isNormalizingFor DM_disjoint D_composable M_composable
+/-- Diffie–Hellman, xor and additively homomorphic encryption. -/
+def DXH : Union (Union DHGroup.Symbols Xor.Symbols) AdditiveHomomorphicEncryption.Symbols sig :=
+  ⟨DX, he, by decide⟩
 
 /-! ## Terms -/
 
@@ -104,9 +100,19 @@ def one : T := .func CFun.one []
 def neutral : T := .func CFun.neutral []
 def h (s : T) : T := .func CFun.h [s]
 
-abbrev nXM : T → T := norm (joinTop X M)
-abbrev nDX : T → T := norm (joinTop D X)
-abbrev nDM : T → T := norm (joinTop D M)
+def henc (s k : T) : T := .func CFun.henc [s, k]
+def hdec (s k : T) : T := .func CFun.hdec [s, k]
+def hpk (s : T) : T := .func CFun.hpk [s]
+def hadd (s t : T) : T := .func CFun.hadd [s, t]
+def hneg (s : T) : T := .func CFun.hneg [s]
+def hzero : T := .func CFun.hzero []
+def padd (s t : T) : T := .func CFun.padd [s, t]
+def pneg (s : T) : T := .func CFun.pneg [s]
+
+abbrev nXM : T → T := (rtheory XM).rNorm
+abbrev nDX : T → T := (rtheory DX).rNorm
+abbrev nDM : T → T := (rtheory DM).rNorm
+abbrev nDXH : T → T := (rtheory DXH).rNorm
 
 /-! ## Mixed terms of two theories normalize as in Tamarin
 
@@ -142,52 +148,76 @@ example : nDM (mun (mun a b) (exp (mun a b) one)) = nDM (mun (mun a a) (mun b b)
   decide +kernel
 example : nDM (exp (mun a b) (mult c (inv c))) = nDM (mun a b) := by decide +kernel
 
+/-! ## A theory whose sum merges, next to Diffie–Hellman and xor
+
+Maude reduces here in the same module with the encryption's rules added: each group's as
+Diffie–Hellman's, the merge and the negation of ciphertexts, `henc(pzero, k) = hzero`, and
+decryption. -/
+
+/-- Maude 3.5.1: `red hdec(hadd(henc(exp(h(f(1)), one), hpk(f(3))), henc(xor(f(2), f(2)),
+hpk(f(3)))), f(3))` gives `padd(zero, h(f(1)))`.  The merge adds plaintexts of the two other
+theories. -/
+example : nDXH (hdec (hadd (henc (exp (h a) one) (hpk c)) (henc (xor b b) (hpk c))) c) =
+    nDXH (padd zero (h a)) := by decide +kernel
+
+/-- Maude 3.5.1, the same module: `red hadd(henc(f(1), mult(f(2), f(3))), henc(pneg(f(1)),
+mult(f(3), f(2))))` gives `hzero`.  The keys are equal modulo Diffie–Hellman's AC. -/
+example : nDXH (hadd (henc a (mult b c)) (henc (pneg a) (mult c b))) = hzero := by decide +kernel
+
+/-- Maude 3.5.1, the same module: `red xor(hdec(hadd(henc(f(1), hpk(f(3))), henc(f(2),
+hpk(f(3)))), f(3)), padd(f(2), f(1)))` gives `zero`.  The merged plaintext cancels under xor. -/
+example : nDXH (xor (hdec (hadd (henc a (hpk c)) (henc b (hpk c))) c) (padd b a)) = zero := by
+  decide +kernel
+
+/-- Maude 3.5.1, the same module: `red hneg(henc(exp(f(1), one), f(2)))` gives
+`henc(pneg(f(1)), f(2))`.  The merge negates a ciphertext in its plaintext. -/
+example : nDXH (hneg (henc (exp a one) b)) = henc (pneg a) b := by decide +kernel
+
 /-! ## No cancellation across theories -/
 
 example : nXM (xor (mun a b) (mun a c)) ≠ zero := by decide +kernel
 example : nDX (mult (xor a b) (inv (xor a c))) ≠ one := by decide +kernel
 example : nDM (mun (exp a b) (exp a c)) ≠ nDM (exp a (mult b c)) := by decide +kernel
+/-- xor's `zero` is no unit of the plaintexts' sum. -/
+example : nDXH (hadd (henc a c) (henc zero c)) ≠ henc a c := by decide +kernel
 
 /-! ## On a component's own terms, the union normalizes as the component -/
 
-example : nXM (xor a (xor b a)) = norm X.top (xor a (xor b a)) := by decide +kernel
-example : nXM (mun (mun c a) b) = norm M.top (mun (mun c a) b) := by decide +kernel
-example : nDX (exp (exp g a) (mult b (inv a))) = norm D.top (exp (exp g a) (mult b (inv a))) := by
+example : nXM (xor a (xor b a)) = (rtheory xo).rNorm (xor a (xor b a)) := by decide +kernel
+example : nXM (mun (mun c a) b) = (rtheory mu).rNorm (mun (mun c a) b) := by decide +kernel
+example : nDX (exp (exp g a) (mult b (inv a))) =
+    (rtheory dh).rNorm (exp (exp g a) (mult b (inv a))) := by decide +kernel
+example : nDX (xor (h a) (xor zero (h a))) = (rtheory xo).rNorm (xor (h a) (xor zero (h a))) := by
   decide +kernel
-example : nDX (xor (h a) (xor zero (h a))) = norm X.top (xor (h a) (xor zero (h a))) := by
-  decide +kernel
-example : nDM (exp (exp g a) b) = norm D.top (exp (exp g a) b) := by decide +kernel
+example : nDM (exp (exp g a) b) = (rtheory dh).rNorm (exp (exp g a) b) := by decide +kernel
 
 /-! ## Equalities modulo the union, through the generic certificate -/
 
+/-- **A theory's normal form decides its equations**, a union's as any other's. -/
+theorem normalizing {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+    (S : Symbols sig) : IsNormalizingFor (EquationalTheory.equations S) (rtheory S).rNorm :=
+  isNormalizingFor (Theories.SymbolNormalizer.cert (laws S))
+
 /-- `x ⊕ x = 0` at an `x` that is itself a collapsed exponentiation. -/
 theorem xor_of_collapsed :
-    EquationalEq (D.equations ++ X.equations) (xor (exp (h a) one) (h a)) zero :=
-  (DX_normalizing _ _).mpr (by decide +kernel)
+    EquationalEq (EquationalTheory.equations dh ++ EquationalTheory.equations xo)
+      (xor (exp (h a) one) (h a)) zero :=
+  (normalizing DX _ _).mpr (by decide +kernel)
 
 /-- Two different multisets do not cancel under xor. -/
 theorem not_mun_xor :
-    ¬ EquationalEq (X.equations ++ M.equations) (xor (mun a b) (mun a c)) zero :=
-  fun hE => absurd ((XM_normalizing _ _).mp hE) (by decide +kernel)
+    ¬ EquationalEq (EquationalTheory.equations xo ++ EquationalTheory.equations mu)
+      (xor (mun a b) (mun a c)) zero :=
+  fun hE => absurd ((normalizing XM _ _).mp hE) (by decide +kernel)
 
 /-! ## Three builtins and a destructor equation
 
-The union is itself a composable rewrite theory (`Join.join_composable`), so it iterates, and the model's destructor layer goes on
-top of it as on a single builtin. -/
-
-abbrev XM : RTheory sig := RTheory.join X M XM_disjoint X_composable M_composable
-
-theorem XM_composable : XM.Composable :=
-  Join.join_composable XM_disjoint X_composable M_composable
-
-theorem D_XM_disjoint : D.Disjoint XM := by intro f; cases f <;> decide
-
-/-- Diffie–Hellman, xor and multiset union. -/
-abbrev DXM : RTheory sig := RTheory.join D XM D_XM_disjoint D_composable XM_composable
+The union is itself a theory, so it unites with a third (`DXM`), and the model's destructor layer
+goes on top of it as on a single builtin. -/
 
 /-- The union keeps multiset union's union (`RTheory.unions`), at which its carrier splits
 equations. -/
-example : XM.unions = [.mun] ∧ DXM.unions = [.mun] := ⟨rfl, rfl⟩
+example : (rtheory XM).unions = [.mun] ∧ (rtheory DXM).unions = [.mun] := ⟨rfl, rfl⟩
 
 def sdecRule : GRewriteRule sig :=
   { head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
@@ -199,23 +229,24 @@ def sdecRule : GRewriteRule sig :=
   heads_nodup := by decide
   args_freshFree := by decide
 
-theorem Dsenc_disjoint : Dsenc.DisjointFrom DXM := ⟨by decide, by decide, by decide⟩
+theorem Dsenc_disjoint : Dsenc.DisjointFrom (rtheory DXM) := ⟨by decide, by decide, by decide⟩
 
 /-- **The model's theory** for `builtins: diffie-hellman, xor, multiset, symmetric-encryption`. -/
 abbrev R3 : RTheory sig :=
-  RTheory.withDestructors DXM Dsenc
-    (Join.join_composable D_XM_disjoint D_composable XM_composable) Dsenc_disjoint
+  RTheory.withDestructors (rtheory DXM) Dsenc (composable DXM) Dsenc_disjoint
 
 /-- **Its certificate**: the generic one of a rewrite theory, nothing per combination. -/
 theorem R3_normalizing : IsNormalizingFor R3.equations R3.rNorm := R3.rNorm_isNormalizingFor
 
 /-- The model's equations are the three builtins' and the destructor equation. -/
-example : ∀ e, e ∈ R3.equations ↔
-    e ∈ D.equations ∨ e ∈ X.equations ∨ e ∈ M.equations ∨ e ∈ Dsenc.equations := by
+example : ∀ e, e ∈ R3.equations ↔ (e ∈ EquationalTheory.equations dh ∨
+    e ∈ EquationalTheory.equations xo ∨ e ∈ EquationalTheory.equations mu) ∨
+      e ∈ Dsenc.equations := by
   intro e
-  simp only [RTheory.equations, R3, DXM, XM, RTheory.withDestructors, RTheory.join,
-    acJoin, AC.ACSpec.equations, List.flatMap_append, List.mem_append]
-  tauto
+  rw [show R3.equations = (rtheory DXM).equations ++ Dsenc.equations from
+    (List.append_assoc ..).symm, List.mem_append, rtheory_equations, Union.mem_equations,
+    Union.mem_equations]
+  rfl
 
 def senc (s t : T) : T := .func CFun.senc [s, t]
 def sdec (s t : T) : T := .func CFun.sdec [s, t]
@@ -252,33 +283,22 @@ theorem sdec_across : EquationalEq R3.equations
     (sdec (senc m (xor (exp (h c) one) (mun a b))) (xor (mun b a) (h c))) m :=
   (R3_normalizing _ _).mpr (by decide +kernel)
 
-/-! ## The swap's theory law of the three-builtin model, from each theory's law
+/-! ## The swap's theory law of the three-builtin model
 
-Each theory states its law once, in local form, next to the theory (`RTheory.ofAC_swapAtEach`),
-or has it as a composable theory (xor and Diffie–Hellman, `RTheory.Composable.swapAtEach`).  The
-union carries it (`Join.swapAtEach`), and so does the destructor layer
-(`RTheory.withDestructors_swap`, `RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
-
-theorem DXM_composable : DXM.Composable :=
-  Join.join_composable D_XM_disjoint D_composable XM_composable
-
-theorem DXM_swapAtEach : DXM.SwapAtEach :=
-  Join.swapAtEach D_XM_disjoint D_composable XM_composable
-    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable dh).swapAtEach
-    (Join.swapAtEach XM_disjoint X_composable M_composable
-      (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
-      (RTheory.ofAC_swapAtEach _))
+Every theory has it in local form (`swapAtEach`), a union as any other, and the destructor layer
+keeps it (`RTheory.withDestructors_swap`, `RTheory.withDestructors_unionAt`).  Nothing below is
+proved per symbol. -/
 
 /-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
 (the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
-theorem R3_swap_theory (f : CFun) (hf : DXM.isOpaque f = false) (β : T → T)
-    (hβ : ∀ g, DXM.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β))
+theorem R3_swap_theory (f : CFun) (hf : (rtheory DXM).isOpaque f = false) (β : T → T)
+    (hβ : ∀ g, (rtheory DXM).isOpaque g = false → ∀ args,
+      β (.func g args) = .func g (args.map β))
     (args : List T) (hargs : ∀ a ∈ args, R3.rNorm a = a) :
     R3.rNorm (β (R3.rNorm (.func f args))) = R3.rNorm (.func f (args.map β)) := by
-  rcases DXM_swapAtEach f hf with h | h
-  · exact RTheory.withDestructors_swap DXM Dsenc DXM_composable Dsenc_disjoint h β hβ args
-      hargs
-  · exact (RTheory.withDestructors_unionAt _ _ DXM_composable Dsenc_disjoint h).swap_theory
+  rcases swapAtEach DXM f hf with h | h
+  · exact RTheory.withDestructors_swap _ Dsenc (composable DXM) Dsenc_disjoint h β hβ args hargs
+  · exact (RTheory.withDestructors_unionAt _ _ (composable DXM) Dsenc_disjoint h).swap_theory
       (hβ f hf) args hargs
 
 /-! An instance: `β₀` puts `b ⊕ c` for the name `a`.  A renaming of names commutes with every
@@ -301,80 +321,34 @@ example : R3.rNorm (β₀ (R3.rNorm (xor a (mun b (xor a c))))) =
     R3.rNorm (xor b (xor c (mun b b))) := by
   decide +kernel
 
-/-! ## The layer-atom law of the three-builtin model, from each theory's
+/-! ## The layer-atom law of the three-builtin model
 
 Normal construction and the origin of the attacker's knowledge read it for the model's theory
 symbols (`GTheory.LayerAtomsLaw`). -/
 
-theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top :=
-  Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed
-    (Tamalean.Metatheory.Theories.Xor.laws _ _)
-theorem D_layer : LayerAtomsClosed (fun f => !D.isOpaque f) D.top :=
-  Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed dh
-theorem M_layer : LayerAtomsClosed (fun f => !M.isOpaque f) M.top := AC.ofAC_layerAtomsClosed _
+theorem R3_layer : LayerAtomsClosed (fun f => !(rtheory DXM).isOpaque f) R3.top :=
+  destrTop_layerAtomsClosed _ Dsenc Dsenc_disjoint (layerAtomsClosed DXM)
 
-theorem R3_layer : LayerAtomsClosed (fun f => !DXM.isOpaque f) R3.top :=
-  destrTop_layerAtomsClosed DXM Dsenc Dsenc_disjoint
-    (Join.layerAtomsClosed D_XM_disjoint D_layer
-      (Join.layerAtomsClosed XM_disjoint X_layer M_layer))
-
-/-! ## The swap's law of a union's carrier, for any protocol signature
-
-The carrier of any layered theory whose symbols all have the law in local form meets the swap's law
-and `DestructorNormal` (`GTheory.swapLaw_withDestructors`,
-`GTheory.destructorNormal_of_swapAtEach`).  The examples below only instantiate the generic
-theorems. -/
+/-! ## Any two theories, at any protocol signature -/
 
 section Generic
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {S₁ S₂ : GTermSignature → Type} [NormalizedEquationalTheory S₁] [NormalizedEquationalTheory S₂]
 
-/-- xor with multiset union, under any destructor layer, at any protocol signature where their
-symbols are disjoint constructors: the carrier reads its destructor equations. -/
-example (xr zr mun : Sig.FunSym)
-    (hd : (Tamalean.Metatheory.Theories.Xor.rtheory xr zr).Disjoint (RTheory.ofAC (AC.acSpec₁ mun)))
-    (D : DestructorRules Sig.toGTermSignature)
-    (hD : D.DisjointFrom (RTheory.join _ _ hd (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)
-      (AC.ofAC_composable _)))
-    (hRd : ∀ f, Sig.isDestructor f = true → (RTheory.join _ _ hd
-      (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr) (AC.ofAC_composable _)).isOpaque f
-        = true)
+/-- Two theories under any destructor layer, where their symbols are constructors: the carrier
+reads its destructor equations. -/
+example (S : Union S₁ S₂ Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hD : D.DisjointFrom (rtheory S))
+    (hRd : ∀ f, Sig.isDestructor f = true → (rtheory S).isOpaque f = true)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors _ D
-      (Join.join_composable hd (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)
-        (AC.ofAC_composable _)) hD)).DestructorNormal D :=
-  GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd
-    (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
-      (RTheory.ofAC_swapAtEach _))
+    (carrier S D hD).DestructorNormal D :=
+  GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd (swapAtEach S)
 
-open Tamalean.Metatheory.Theories (NormalizedEquationalTheory) in
-/-- The module of group elements with xor: the module's law, from its composability, composes like
-the others. -/
-example (S : Tamalean.Engine.Theories.DHModule.Symbols Sig.toGTermSignature)
-    (xr zr : Sig.FunSym)
-    (hd : (NormalizedEquationalTheory.rtheory S).Disjoint
-      (Tamalean.Metatheory.Theories.Xor.rtheory xr zr)) :
-    (RTheory.join _ _ hd (NormalizedEquationalTheory.composable S)
-      (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)).SwapAtEach :=
-  Join.swapAtEach hd _ _ (NormalizedEquationalTheory.composable S).swapAtEach
-    (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
+/-- The module of group elements with xor has the swap's laws. -/
+example (S : Union DHModule.Symbols Xor.Symbols Sig.toGTermSignature) : (rtheory S).SwapAtEach :=
+  swapAtEach S
 
 end Generic
-
-/-! ## xor and multiset union as tables -/
-
-open Tamalean.Metatheory.Theories in
-/-- United as tables, xor and multiset union have their laws from each table's check: the pair
-needs only its symbols distinct. -/
-example : NormalizedEquationalTheory.Union Tamalean.Engine.Theories.Xor.Symbols
-    Tamalean.Engine.Theories.Multiset.Symbols sig where
-  left := ⟨.xor, .zero, rfl⟩
-  right := ⟨.mun, rfl⟩
-  nodup := by decide
-
-open Tamalean.Metatheory.Theories in
-example : NormalizedEquationalTheory (NormalizedEquationalTheory.Union
-    Tamalean.Engine.Theories.Xor.Symbols Tamalean.Engine.Theories.Multiset.Symbols) :=
-  inferInstance
 
 end Tamalean.Test.Theories.Combination

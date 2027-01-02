@@ -250,6 +250,22 @@ theorem patInTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (h : ∀ f, o₁ f =
       exact ⟨h f hp.1, patInTheoryList_iff.mpr fun q hq =>
         ih q hq (patInTheoryList_iff.mp hp.2 q hq)⟩
 
+/-- **Two normalizers that agree at a theory's symbols normalize its patterns alike**, at values
+they normalize alike. -/
+theorem norm_eval_congr {nm nm' : NormConstructor TSig} {isOpaque : TSig.FunSym → Bool}
+    (h : ∀ f, isOpaque f = false → nm f = nm' f) {σ : TermValuation TSig}
+    (hσ : ∀ x, norm nm (σ x) = norm nm' (σ x)) (p : GTermPattern TSig) :
+    patInTheory isOpaque p = true → norm nm (p.eval σ) = norm nm' (p.eval σ) := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar x => intro _; exact hσ x
+  | fresh _ | const _ => intro hp; simp [patInTheory] at hp
+  | func f args ih =>
+      intro hp
+      simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hp
+      rw [GTermPattern.eval_func, norm_func, norm_func, h f hp.1, List.map_map, List.map_map]
+      exact congrArg _ (List.map_congr_left fun q hq =>
+        ih q hq (patInTheoryList_iff.mp hp.2 q hq))
+
 theorem patConstructorList_iff {isOpaque hasRule : TSig.FunSym → Bool} :
     ∀ {ps : List (GTermPattern TSig)},
       patConstructorList isOpaque hasRule ps = true ↔
@@ -558,21 +574,11 @@ theorem destrTop_idem (t : GTerm TSig) :
 omit hc in
 /-- On a pattern over theory symbols, evaluated at combination-canonical values, the
 combination normalizes exactly as `R` does. -/
-theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop R D) (τ x)) :
-    ∀ {p : GTermPattern TSig}, patInTheory R.isOpaque p = true →
-      norm (destrTop R D) (p.eval τ) = norm R.top (p.eval τ)
-  | .metaVar x, _ => by
-      simp only [GTermPattern.eval_metaVar]
-      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D hd (hτ x))]
-  | .fresh _, h | .const _, h => by simp [patInTheory] at h
-  | .func f ps, h => by
-      simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
-      obtain ⟨hf, hps⟩ := h
-      simp only [GTermPattern.eval_func, norm_func, List.map_map, Function.comp_def]
-      rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hf)]
-      congr 1
-      exact List.map_congr_left fun p hp =>
-        norm_c_eq_norm_r hτ (patInTheoryList_iff.mp hps p hp)
+theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop R D) (τ x))
+    {p : GTermPattern TSig} :
+    patInTheory R.isOpaque p = true → norm (destrTop R D) (p.eval τ) = norm R.top (p.eval τ) :=
+  norm_eval_congr (fun _ hf => funext (destrTop_of_none R D (ruleFor_of_inTheory R D hd hf)))
+    (fun x => by rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D hd (hτ x))]) p
 
 /-- On a constructor pattern, evaluated at combination-canonical values, the combination
 is the identity. -/

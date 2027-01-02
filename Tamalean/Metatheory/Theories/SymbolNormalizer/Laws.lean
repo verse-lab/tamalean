@@ -22,6 +22,7 @@ and these facts (`LawfulSymbolNormalizer`), each with its meaning:
   has a group as its sum, a kept unit, five distinct symbols at a ring's arities, and the ring's
   equations among the theory's; a rule at the root equals the application it rewrites, returns a
   normal form on normal arguments, and brings in no layer atom that is not one of an argument's;
+  and a merge builds its results from the theory's symbols (`MergeInTheory`);
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived
@@ -54,6 +55,10 @@ abbrev acMerge (u : TSig.FunSym) (m : Option (MergeForm TSig)) : Merge TSig :=
 abbrev groupNeg (u : TSig.FunSym) (m : Option (MergeForm TSig)) : GTerm TSig → Option (GTerm TSig) :=
   (m.map (·.neg (SymbolNorm.invOf P.lookup) P.baseTop u)).getD fun _ => none
 
+/-- **A merge builds its results from the theory's symbols**: those of its equation's right side. -/
+abbrev MergeInTheory (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Prop :=
+  ∀ e ∈ m.bind (·.equation f u), patInTheory P.isOpaque e.2 = true
+
 /-- A normal atom of the group `mult`, `inv`, `one`. -/
 abbrev GroupAtom (nm : NormConstructor TSig) (mult inv one : TSig.FunSym) (v : GTerm TSig) : Prop :=
   Canon nm v ∧ DHGroup.IsGAtom mult inv one v
@@ -72,17 +77,18 @@ structure RootLaws (f : TSig.FunSym) (r : List (GTerm TSig) → Option (GTerm TS
 def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .kept => True
   | .ac u m =>
-      -- the unit is a symbol of the theory whose constant normalization leaves alone, with the
-      -- unit law among the equations
-      (P.top u [] = .func u [] ∧ layer P u = true) ∧ ACU.unitEq f u ∈ E ∧
+      -- the unit is a symbol of the theory whose constant normalization leaves alone
+      (P.top u [] = .func u [] ∧ layer P u = true) ∧
+      -- the unit law is among the equations, and the merge builds from the theory's symbols
+      (ACU.unitEq f u ∈ E ∧ MergeInTheory P f u m) ∧
       -- the merge has its laws on normal atoms
       MergeLaws (acMerge P u m) E f u (layer P) (CanonAtom P.top f u)
   | .acOnly => True
   | .group i u m =>
-      -- its inverse and unit are the table's, its equations among the theory's, and its merge
-      -- and the merge's negation have their laws on normal group atoms
+      -- its inverse and unit are the table's, its equations among the theory's, its merge builds
+      -- from the theory's symbols, and it and its negation have their laws on normal group atoms
       P.lookup i = some (.inverse f u) ∧ P.lookup u = some .kept ∧
-        (∀ e ∈ SymbolNorm.groupEquations f i u, e ∈ E) ∧
+        ((∀ e ∈ SymbolNorm.groupEquations f i u, e ∈ E) ∧ MergeInTheory P f u m) ∧
         MergeLaws (acMerge P u m) E f u (layer P) (GroupAtom P.top f i u) ∧
         NegLaws (acMerge P u m) (groupNeg P u m) E f i u (layer P) (GroupAtom P.top f i u)
   | .inverse m u => ∃ mg, P.lookup m = some (.group f u mg)

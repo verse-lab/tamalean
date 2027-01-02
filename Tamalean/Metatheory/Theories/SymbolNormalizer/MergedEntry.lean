@@ -251,7 +251,7 @@ theorem mergedCarrier_withDestructors :
   have hcan : ∀ {t : Sig.GTerm}, T.normTerm t = t → Canon P.top t := fun {t} ht => by
     have := canon_c_to_r (rtheory P E rules hL) D hd (canon_norm (destrTop_topCanon _ D hc hd) t)
     rwa [show norm (destrTop (rtheory P E rules hL) D) t = t from ht] at this
-  obtain ⟨-, -, hgeq, hMl, hNl⟩ := hL.symbols op _ hop
+  obtain ⟨-, -, ⟨hgeq, -⟩, hMl, hNl⟩ := hL.symbols op _ hop
   change MergeLaws M E op u (layer P) (GroupAtom P.top op i u) at hMl
   have hm : ∀ a b, P.top op [a, b] = M.gmul neg op i u a b := top_groupM hop
   have hiv : ∀ a, P.top i [a] = M.ginv neg op i u a := top_inverseM hinv hop
