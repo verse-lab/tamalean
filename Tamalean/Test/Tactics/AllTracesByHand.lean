@@ -257,8 +257,7 @@ criteria only are refused).  What is checked here, each proof kernel-checked:
   non-redundant traces;
 * `dh.spthy`'s model against the registry's attacker: the entry, the steps `steps?` lists, a
   leaf that a step's simplification closes modulo the Diffie–Hellman theory, and a lemma
-  proved under the criteria through the bridge, seeded with `with` where its own search over every
-  trace does not end;
+  proved under the criteria through the bridge, seeded with `with`;
 * lemmas seeded into a leaf over every trace: those that hold on every trace (`reuse`,
   `certify_leaf … with`), and the refusal of those that hold only on the traces some criteria keep;
 * the axioms.
@@ -433,9 +432,7 @@ end Minimal
 
 /-! ## Diffie–Hellman, against the registry's attacker
 
-Over every trace no search finishes on the lemmas of `dh.spthy` (a chain of deconstructions
-through `d_exp` from a received `pk(~k)` has no end there, which the criteria's normal deduction
-cuts).  The lemma below needs no deconstruction: Bob sends his half-key `'g'^~y` from one step
+The lemma below needs no deconstruction: Bob sends his half-key `'g'^~y` from one step
 only.  Two steps that send it have equal half-keys; modulo the theory, `'g'^~y₁ = 'g'^~y₂` makes
 the two nonces one, and the two steps consume one `Fr` fact, so they are one step.  The search's
 closers do not decide the leaf where the two half-keys are equated; the simplification of the step
@@ -495,9 +492,9 @@ info: Applicable steps:
   [apply] origin Commit -- the step that emitted Commit($I, $R, pair(?0, pair(?1, ?2)))
 -/
 #guard_msgs in
-/-- `ni_agreement_init` over every trace: the entry and the steps it offers.  Its search does not
-end there; the leaf is closed by the lemma itself, which holds on every trace (`certify` proves
-it through the bridge, below), seeded with `with`. -/
+/-- `ni_agreement_init` over every trace: the entry and the steps it offers.  The leaf is closed by
+the lemma itself, which holds on every trace (`certify` proves it through the bridge, above),
+seeded with `with`. -/
 theorem ni_agreement_init_all_traces :
     TraceFormula.Holds Dh.registry DHModel.niAgreementInitFormula := by
   refute_enter all_traces
