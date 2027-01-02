@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
+public import Tamalean.Metatheory.Theories.Xor.DeductionPatterns
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
 
 /-!

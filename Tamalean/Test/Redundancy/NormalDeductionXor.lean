@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Test.Redundancy.NormalConstruction
-meta import Tamalean.Metatheory.Theories.Xor.NormalDeduction
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Test.Redundancy.NormalConstruction
 import Tamalean.Metatheory.Theories
 meta import Tamalean.Metatheory.Theories
@@ -13,15 +13,14 @@ meta import Tamalean.Metatheory.Theories
 Every valid trace of a model over xor has a counterpart whose steps at the theory's symbols are
 Tamarin's: constructions at `⊕` in normal form, xor deconstructions whose key shares a summand
 with the received sum, which keeps one, and no xor deconstruction after another
-(`Xor.DeductionRequirements.eliminate`, with `eliminate_valid`, `eliminate_criterion`,
-`kuFreeLabels_eliminate`).  Such a model has the criterion among its redundancy criteria
+(`NormalDeduction.eliminate_valid`, `eliminate_criterion`, `kuFreeLabels_eliminate`, with the
+slice's requirements).  Such a model has the criterion among its redundancy criteria
 (`Builtin.deductionCriteria`), right after normal construction.  What is checked here, by the
 kernel:
 
 * **the tests of the criterion** on terms: which sums are normal applications, which keys a
   deconstruction is admitted with;
-* **xor's requirements** at the model, which the kernel decides but for the carrier's laws, and
-  the criterion among the model's criteria, from the slice of xor's table part (`Names`);
+* **the criterion among the model's criteria**, from the slice of xor's table part (`Names`);
 * **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
   and the criterion, on
   - two xor deconstructions in a row, the second on what the first concluded (`Names.twice`):
@@ -73,12 +72,6 @@ open XorNames
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
-
-/-- **xor's requirements at the model**, each decided by the kernel but for the carrier's laws:
-normal construction's, the two symbols, and the rules that read `KD`. -/
-abbrev requirements : DeductionRequirements registry Fun.xor Fun.zero :=
-  ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
-    by decide +kernel⟩
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
@@ -147,60 +140,54 @@ example : (registry.replayFrom initialState twice).isSome = true ∧
     (registry.replayFrom initialState unadmitted).isSome = true ∧
     (registry.replayFrom initialState extra).isSome = true := by decide +kernel
 
-example : ¬ normalDeduction requirements.tests twice ∧
-    ¬ normalDeduction requirements.tests unadmitted ∧
-    ¬ normalDeduction requirements.tests extra := by
+example : ¬ normalDeduction registrySlices.tests twice ∧
+    ¬ normalDeduction registrySlices.tests unadmitted ∧
+    ¬ normalDeduction registrySlices.tests extra := by
   decide +kernel
+
+/-- **The elimination with xor's block** (`closureBlock`).  The kernel evaluates it, but not the
+criteria's elimination, which reads the block that their closure chooses. -/
+def eliminate (dt : GDetailedTrace S) : GDetailedTrace S :=
+  NormalDeduction.eliminateWith registry registrySlices.tests.inT
+    (closureBlock registry (xr := Fun.xor) (zr := Fun.zero) ⟨by decide, by decide⟩) dt
 
 /-- **Both keys from the received terms.**  The first deconstruction stays: it reads a received
 sum, and its key shares `~b` with it.  The second reads what the first concluded; its
 counterpart rebuilds `~a` from the leaves of `~a⊕~c` and `~c`, the received `~a⊕~b`, `~b⊕~c` and
 `~c`: `d_xor_0(~b⊕~c, ~c)` concludes `~b`, and `d_xor_0(~a⊕~b, ~b)` concludes `~a`. -/
-example : names (requirements.eliminate twice) =
+example : names (eliminate twice) =
     ["fr", "fr", "fr", "Leak", "irecv", "irecv", "irecv", "coerce", "d_xor_0", "coerce",
       "d_xor_0", "coerce", "d_xor_0", "coerce", "isend"] := by decide +kernel
 
-example : (registry.replayFrom initialState (requirements.eliminate twice)).isSome = true ∧
-    (requirements.eliminate twice).kuFreeLabels = twice.kuFreeLabels ∧
-    normalDeduction requirements.tests (requirements.eliminate twice) := by decide +kernel
+example : (registry.replayFrom initialState (eliminate twice)).isSome = true ∧
+    (eliminate twice).kuFreeLabels = twice.kuFreeLabels ∧
+    normalDeduction registrySlices.tests (eliminate twice) := by decide +kernel
 
 /-- **A deconstruction of the received sum instead**: `d_xor_0(~b⊕~c, ~c)` concludes `~b`, after
 a `coerce` of `~c`.  The `coerce` of `~b⊕~c` goes: nothing reads it as `KU` now. -/
-example : names (requirements.eliminate unadmitted) =
+example : names (eliminate unadmitted) =
     ["fr", "fr", "fr", "Leak", "irecv", "irecv", "irecv", "coerce", "d_xor_0"] := by
   decide +kernel
 
-example : (registry.replayFrom initialState (requirements.eliminate unadmitted)).isSome = true ∧
-    normalDeduction requirements.tests (requirements.eliminate unadmitted) := by decide +kernel
+example : (registry.replayFrom initialState (eliminate unadmitted)).isSome = true ∧
+    normalDeduction registrySlices.tests (eliminate unadmitted) := by decide +kernel
 
 /-- **What cancels is deconstructed, or built as `zero`**: `~a⊕~c` by `d_xor_0(~a⊕~b, ~b⊕~c)`,
 after a `coerce` of the key, `zero` by `ku_zero`; the deconstruction at the second argument
 concludes what is known, and the `coerce` of `~a⊕~b` goes. -/
-example : names (requirements.eliminate extra) =
+example : names (eliminate extra) =
     ["fr", "fr", "fr", "Leak", "irecv", "irecv", "irecv", "coerce", "d_xor_0", "ku_zero"] := by
   decide +kernel
 
-example : (registry.replayFrom initialState (requirements.eliminate extra)).isSome = true ∧
-    (requirements.eliminate extra).kuFreeLabels = extra.kuFreeLabels ∧
-    normalDeduction requirements.tests (requirements.eliminate extra) := by decide +kernel
+example : (registry.replayFrom initialState (eliminate extra)).isSome = true ∧
+    (eliminate extra).kuFreeLabels = extra.kuFreeLabels ∧
+    normalDeduction registrySlices.tests (eliminate extra) := by decide +kernel
 
 /-! ### The theorems on a trace -/
 
 theorem twice_valid : registry.ValidTrace twice :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
-
-/-- The counterpart is a valid trace that meets the criterion, and normal construction's, with
-the labels of the original: the attacker sends `~a` in both. -/
-example : registry.ValidTrace (requirements.eliminate twice) ∧
-    normalDeduction requirements.tests (requirements.eliminate twice) ∧
-    normalConstructionCriterion requirements.normal.inT (requirements.eliminate twice) ∧
-    (requirements.eliminate twice).kuFreeLabels = twice.kuFreeLabels :=
-  have hv := requirements.eliminate_valid twice_valid
-  ⟨hv, requirements.eliminate_criterion twice_valid,
-    requirements.normalConstruction_of_normalDeduction hv.1
-      (requirements.eliminate_criterion twice_valid),
-    requirements.kuFreeLabels_eliminate twice_valid⟩
 
 /-! ### The criterion among the model's criteria -/
 
@@ -400,7 +387,7 @@ example : closing (keyCtx (mv 7) (mv 7) []) = ["kdUnadmittedKey", "kdFresh"] := 
 /-- **Equal summands cancel**: `~a ⊕ ~b` with `~a ⊕ ~a ⊕ ~b`, which is `~b`, is admitted.  The
 context's reading of a node already cancels them where it takes the term's normal form; the test
 itself does not rely on that. -/
-example : unadmittedKey Fun.xor Fun.zero Names.requirements.normal.inT registry.theory
+example : unadmittedKey Fun.xor Fun.zero registryNormalConstruction.inT registry.theory
     (fun q => [mv 1, mv 2].contains q) [(mv 1, mv 2)] (xorP (mv 1) (mv 2))
     (xorP (xorP (mv 1) (mv 1)) (mv 2)) = false := by decide +kernel
 
@@ -521,16 +508,12 @@ end Pad
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.closure,
+  for thm in [``Tamalean.Metatheory.Theories.Xor.Local.localClosure,
       ``Tamalean.Metatheory.Theories.Xor.Local.leaves_spec,
       ``Tamalean.Metatheory.Theories.Xor.Local.sumBlock_spec,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.requirements,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.patterns,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_valid,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_criterion,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.kuFreeLabels_eliminate,
+      ``Tamalean.Metatheory.Theories.Xor.PatternLocal.patterns,
       ``Tamalean.Metatheory.Theories.Xor.CancelCarrier.normal_xor_acCanon,
-      ``Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors,
+      ``Tamalean.Metatheory.Theories.SymbolNormalizer.cancelCarrier_withDestructors,
       ``XorNames.registryTheoryCriteriaOk, ``XorHash.registryTheoryCriteriaOk,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,
       ``Chains.name_secret, ``Pad.secret] do

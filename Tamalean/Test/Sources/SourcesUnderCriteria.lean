@@ -246,7 +246,6 @@ import all Tamalean.Metatheory.Theories.Xor.Exposure
 import all Tamalean.Metatheory.Theories.Xor.FreshSubterm
 import all Tamalean.Metatheory.Theories.Xor.LeafAttr
 import all Tamalean.Metatheory.Theories.Xor.Leaves
-import all Tamalean.Metatheory.Theories.Xor.NormalDeduction
 import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Metatheory.Theories.Xor.NormalizeSpec
 import all Tamalean.Metatheory.Theories.Xor.Theory

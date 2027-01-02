@@ -634,13 +634,6 @@ def parts (P : SymbolNormalizer TSig) : List (TablePart TSig) :=
     (if ex.isEmpty then [] else [⟨ex, some .exempt⟩])
   all.map fun p => if p.okB P then p else { p with kind := none }
 
-theorem parts_ok (P : SymbolNormalizer TSig) : ∀ p ∈ parts P, p.okB P = true := by
-  intro p hp
-  obtain ⟨q, -, rfl⟩ := List.mem_map.mp hp
-  split
-  · assumption
-  · rfl
-
 /-! ## Renaming a part -/
 
 section RenamePart

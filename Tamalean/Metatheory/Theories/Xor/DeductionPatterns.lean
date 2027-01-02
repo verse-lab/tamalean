@@ -12,7 +12,7 @@ import Tamalean.Metatheory.Normalized.NodeNormalSound
 The forbidden patterns of normal deduction (`RedundancyDeductionCriteria.lean`) close a context
 in which a step at a symbol of xor is one the criterion excludes.  They are generic in a theory's
 tests on the patterns of a context (`NormalDeduction.PatternTests`); these are xor's
-(`DeductionRequirements.patterns`):
+(`PatternLocal.patterns`):
 
 * **the rules without an admitted instance** (`neverAdmits`): the deconstruction rule at the
   second argument of `⊕`, which Tamarin does not have;
@@ -528,23 +528,5 @@ def patterns : NormalDeduction.PatternTests registry (localTests xr zr) where
   more := [C.unadmittedKeyPattern]
 
 end PatternLocal
-
-namespace DeductionRequirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
-  (C : DeductionRequirements registry xr zr)
-
-include C in
-/-- What xor's tests on patterns read, for a registry over xor. -/
-theorem toPatternLocal : PatternLocal registry xr zr C.normal.inT :=
-  { C.toLocal with roots := C.normal.roots, xor_in := C.ok.xor, zero_in := C.ok.zero }
-
-/-- **The tests of normal deduction under xor on the patterns of a context.** -/
-def patterns : NormalDeduction.PatternTests registry C.tests :=
-  let P := (PatternLocal.patterns (C := C.toPatternLocal))
-  ⟨P.never, P.unadmitted, P.cancels, P.cancelsTo, P.never_sound, P.unadmitted_sound,
-    P.cancels_sound, P.cancelsTo_sound, P.more.map (·.weaken fun _ => C.agrees.normalSteps)⟩
-
-end DeductionRequirements
 
 end Tamalean.Metatheory.Theories.Xor

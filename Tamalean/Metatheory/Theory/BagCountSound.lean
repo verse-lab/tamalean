@@ -120,18 +120,6 @@ theorem cancelPairs_nodup {l : List (GTerm TSig)} (h : Sorted l) : (cancelPairs 
   rw [count_cancelPairs x h]
   omega
 
-/-- A list without duplicates has no equal pair to cancel. -/
-theorem cancelPairs_of_nodup : ∀ {l : List (GTerm TSig)}, l.Nodup → cancelPairs l = l := by
-  intro l
-  induction l using cancelPairs_induction with
-  | nil => intro _; rfl
-  | single x => intro _; rfl
-  | step x y rest _ ih₂ =>
-      intro hn
-      rw [cancelPairs_cons_cons]
-      have hxy : x ≠ y := fun h => (List.nodup_cons.mp hn).1 (by simp [h])
-      rw [ite_eq_right hxy, ih₂ (List.nodup_cons.mp hn).2]
-
 /-! ## The parity normal form of an arbitrary list -/
 
 theorem perm_insertAll_nil (l : List (GTerm TSig)) : (insertAll l []).Perm l := by
@@ -152,10 +140,5 @@ theorem mem_of_mem_parity {x : GTerm TSig} {l : List (GTerm TSig)} (h : x ∈ pa
     x ∈ l := by
   have := mem_insertAll.mp (mem_of_mem_cancelPairs h)
   simpa using this
-
-/-- A sorted duplicate-free list is its own parity normal form. -/
-theorem parity_of_sorted_nodup {l : List (GTerm TSig)} (hs : Sorted l) (hn : l.Nodup) :
-    parity l = l := by
-  rw [parity, insertAll_of_sorted hs, cancelPairs_of_nodup hn]
 
 end Tamalean.Metatheory.Sorted

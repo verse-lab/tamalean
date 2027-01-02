@@ -12,7 +12,6 @@ public import Tamalean.Metatheory.Theories.Xor.Leaves
 public import Tamalean.Metatheory.Theories.Xor.Deduction
 public import Tamalean.Metatheory.Theories.Xor.DeductionClosure
 public import Tamalean.Metatheory.Theories.Xor.DeductionPatterns
-public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
 public import Tamalean.Metatheory.Theories.Xor.DeductionOrder
 public import Tamalean.Metatheory.Theories.Xor.FreshNames
 public import Tamalean.Metatheory.Theories.Xor.Slice

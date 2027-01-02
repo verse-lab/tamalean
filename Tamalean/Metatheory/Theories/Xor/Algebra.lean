@@ -94,17 +94,6 @@ theorem xorTop_xr (a b : GTerm TSig) :
     xorTop xr zr xr [a, b] = encode xr zr (parity (xflat xr zr a ++ xflat xr zr b)) := by
   simp [xorTop]
 
-/-- Away from a binary `xr` node, `xorTop` is `GTerm.func`. -/
-theorem xorTop_id (f : TSig.FunSym) (args : List (GTerm TSig))
-    (h : ¬ (f = xr ∧ args.length = 2)) : xorTop xr zr f args = .func f args := by
-  match args with
-  | [] => rfl
-  | [_] => rfl
-  | [a, b] =>
-      have hf : f ≠ xr := fun hf => h ⟨hf, rfl⟩
-      simp [xorTop, hf]
-  | _ :: _ :: _ :: _ => rfl
-
 theorem norm_xr (s t : GTerm TSig) :
     norm (xorTop xr zr) (.func xr [s, t]) =
       xorTop xr zr xr [norm (xorTop xr zr) s, norm (xorTop xr zr) t] := by
@@ -196,70 +185,6 @@ theorem encode_xflat : ∀ t : GTerm TSig, Canon xr zr t → encode xr zr (xflat
         fun u hu => isAtom_of_mem_xflat (t := .func xr [a, b])
           (by rw [xflat_xr]; exact mem_of_mem_parity hu)
       rw [heq, xflat_encode hmem]
-
-/-- **The fixed-point criterion**: the encoding of a canonical atom list is canonical. -/
-theorem canon_encode : ∀ {l : List (GTerm TSig)}, CanonAtoms xr zr l →
-    Canon xr zr (encode xr zr l)
-  | [], _ => by
-      show Canon xr zr (.func zr [])
-      rw [canon_func]
-      exact ⟨by simp, rfl⟩
-  | c :: cs, h => by
-      have key : ∀ m : List (GTerm TSig), CanonAtoms xr zr (c :: m) →
-          Canon xr zr (Spine.rebuild xr c m) := by
-        intro m
-        induction m using Spine.snocRec with
-        | nil => intro hm; exact (hm.2.2 c (by simp)).1
-        | snoc m a ih =>
-            intro hm
-            have hs := (sorted_append_one (l := c :: m) (a := a)).mp hm.1
-            have hsub : (c :: m).Sublist (c :: (m ++ [a])) := by
-              exact (List.sublist_append_left m [a]).cons_cons c
-            have hR : CanonAtoms xr zr (c :: m) :=
-              ⟨hs.1, hm.2.1.sublist hsub, fun u hu => hm.2.2 u (hsub.subset hu)⟩
-            have hca := hm.2.2 a (by simp)
-            rw [Spine.rebuild_append_one, canon_func]
-            refine ⟨?_, ?_⟩
-            · intro q hq
-              rcases List.mem_cons.mp hq with h' | h'
-              · rw [h']; exact ih hR
-              · rw [List.mem_singleton.mp h']; exact hca.1
-            · rw [xorTop_xr]
-              have hx : xflat xr zr (Spine.rebuild xr c m) = c :: m :=
-                xflat_encode (l := c :: m) (fun u hu => (hR.2.2 u hu).2)
-              rw [hx, xflat_atom hca.2, List.cons_append,
-                parity_of_sorted_nodup hm.1 hm.2.1, ← Spine.rebuild_append_one]
-              rfl
-      exact key cs h
-
-/-- `xorTop` on canonical arguments is canonical. -/
-theorem canon_xorTop (f : TSig.FunSym) (args : List (GTerm TSig))
-    (hc : ∀ a ∈ args, Canon xr zr a) : Canon xr zr (xorTop xr zr f args) := by
-  by_cases h : f = xr ∧ args.length = 2
-  · obtain ⟨hfx, hl⟩ := h
-    subst f
-    match args, hl, hc with
-    | [a, b], _, hc =>
-        rw [xorTop_xr]
-        refine canon_encode (canonAtoms_parity ?_)
-        intro u hu
-        rcases List.mem_append.mp hu with h' | h'
-        · exact (canon_xflat a (hc a (by simp))).2.2 u h'
-        · exact (canon_xflat b (hc b (by simp))).2.2 u h'
-  · rw [xorTop_id f args h, canon_func]
-    exact ⟨hc, xorTop_id f args h⟩
-
-/-- Every normal form is canonical. -/
-theorem canon_norm (t : GTerm TSig) : Canon xr zr (norm (xorTop xr zr) t) := by
-  induction t using GTerm.inductionOn with
-  | fresh n => exact trivial
-  | const s => exact trivial
-  | func f args ih =>
-      rw [norm_func]
-      refine canon_xorTop f _ ?_
-      intro a ha
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ha
-      exact ih q hq
 
 /-! ## §4  Parity counts -/
 
