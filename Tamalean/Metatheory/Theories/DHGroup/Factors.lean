@@ -592,9 +592,10 @@ structure FactorCarrier (T : GTheory Sig) (S : Symbols Sig.toGTermSignature) : P
   acCanon : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ S.mult) t
 
 /-- **The carrier of a rewrite theory over the DH group has the law** when its normalizing
-constructor does. -/
+constructor does and `mult` is its only AC symbol. -/
 theorem OverDH.factorCarrier {R : RTheory Sig.toGTermSignature}
-    {S : Symbols Sig.toGTermSignature} (h : OverDH R S) (hc : AFactorsClosed S R.top) :
+    {S : Symbols Sig.toGTermSignature} (h : OverDH R S) (hac : R.ac = AC.acSpec₁ S.mult)
+    (hc : AFactorsClosed S R.top) :
     FactorCarrier (GTheory.ofRTheory (Sig := Sig) R) S where
   dh := h.dhCarrier
   closed f args u hf hu := by
@@ -605,7 +606,7 @@ theorem OverDH.factorCarrier {R : RTheory Sig.toGTermSignature}
     exact ⟨a, ha, hu⟩
   acCanon t := by
     show AC.acNorm R.ac t = _
-    rw [h.ac]
+    rw [hac]
 
 /-- **Tamarin's full DH theory with a model's equations** has the law: the carrier of a model over
 `diffie-hellman`, with or without ground equations. -/
@@ -614,7 +615,7 @@ theorem FactorCarrier.withDestructors (S : Symbols Sig.toGTermSignature)
     (hd : D.DisjointFrom (rtheory S)) :
     FactorCarrier (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (rtheory S) D hc hd))
       S :=
-  ((rtheory_overDH S).withDestructors D hc hd).factorCarrier
+  ((rtheory_overDH S).withDestructors D hc hd).factorCarrier rfl
     ((rtheory_afactorsClosed S).withDestructors hd ((rtheory_overDH S).inTheory _ (.inl rfl)))
 
 namespace DHCarrier
