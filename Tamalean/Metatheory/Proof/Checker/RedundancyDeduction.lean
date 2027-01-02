@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
 public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Metatheory.NonRedundant.Known
+public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
@@ -1114,6 +1115,29 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   unadmitted_sound _ h := absurd h Bool.false_ne_true
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
+
+/-- **At `g`, an admitted deconstruction reads a term headed by a symbol of `heads g`**, where the
+term is normal. -/
+def HeadLaw (T : GTheory Sig) (D₀ : TheoryDeduction Sig) (heads : Sig.FunSym → List Sig.FunSym) :
+    Prop :=
+  ∀ g t keys, T.normTerm t = t → D₀.admits g 0 t keys = true →
+    ∃ h args, t = .func h args ∧ h ∈ heads g
+
+/-- **No instance of a pattern `wrongHead` accepts at `heads g` is admitted at `g`**, under a
+theory's `HeadLaw`, with the metavariables in `atoms` standing for atoms. -/
+theorem wrongHead_sound {T : GTheory Sig} {D₀ : TheoryDeduction Sig}
+    {heads : Sig.FunSym → List Sig.FunSym} (law : HeadLaw T D₀ heads) {g : Sig.FunSym}
+    {atoms : List TermMetaId} {tv : Sig.TermValuation} {p : Sig.GTermPattern}
+    (hat : ∀ m ∈ atoms, Refutation.Checker.IsAtomNorm T (tv m))
+    (h : Refutation.Checker.wrongHead T (heads g) atoms p = true) :
+    ∀ keys, D₀.admits g 0 (T.normTerm (p.eval tv)) keys = false := by
+  intro keys
+  rw [Bool.eq_false_iff]
+  intro hadm
+  obtain ⟨f, args, heq, hf⟩ := law g _ keys (T.normTerm_idempotent _) hadm
+  have hm := List.all_eq_true.mp h f hf
+  rw [Bool.not_eq_true'] at hm
+  exact Refutation.Checker.mayBeHeaded_sound T hat f p hm args heq
 
 /-- **At `g`, an admitted deconstruction rewrites its application**: where the tests admit the
 deconstruction at position `i` that reads `t` with the keys `keys`, the application of `g` to its
