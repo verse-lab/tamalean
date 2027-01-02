@@ -38,7 +38,8 @@ instance AdditiveHomomorphicEncryption.normalized :
 open Spec.Theories.AdditiveHomomorphicEncryption in
 /-- **Additively homomorphic encryption's table parts**: it has no criteria package of its own,
 and its table is one theory whose entries are no primitives of it (`hdec`'s, `hadd`'s and
-`hneg`'s), so a model over it gets the exempt slice. -/
+`hneg`'s), so at a model its table's criteria take its group whose atoms merge
+(`TableCriteria.mergeOf`) and that group's slices, or the exempt slice where their check fails. -/
 instance AdditiveHomomorphicEncryption.tableParts :
     TableParts Spec.Theories.AdditiveHomomorphicEncryption.theory where
   parts := [⟨[henc.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, hzero.sym, padd.sym, pneg.sym,

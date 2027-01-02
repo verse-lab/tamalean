@@ -3,7 +3,6 @@ module
 public import Tamalean.Engine.Theory.XorShapes
 public import Tamalean.Metatheory.Theories.Xor.Leaves
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
-import Tamalean.Metatheory.Theories.Xor.Bag
 
 /-!
 # Normal deduction under xor: the tests, and the normal forms they read
@@ -132,18 +131,6 @@ structure CancelCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
   canon : ∀ t, Canon xr zr (T.normTerm t)
   acAt : ∃ A : AC.ACSpec Sig.toGTermSignature,
     (∀ t, T.acCanon t = AC.acNorm A t) ∧ A.declFor xr = some ⟨xr⟩
-
-/-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
-among them for `builtins: xor, signing`) is one. -/
-theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory xr zr).Composable)
-    (hd : D.DisjointFrom (rtheory xr zr)) :
-    CancelCarrier (GTheory.ofRTheory (Sig := Sig)
-      (RTheory.withDestructors (rtheory xr zr) D hc hd)) xr zr where
-  xor := xorCarrier_withDestructors xr zr D hc hd
-  canon t := Bag.canon_Nm xr zr D hd t
-  acAt := ⟨AC.acSpec₁ xr, fun _ => by rw [acSpec_eq xr zr]; rfl, by
-    rw [AC.declFor_acSpec₁]; simp⟩
 
 namespace CancelCarrier
 
@@ -276,29 +263,13 @@ end CancelCarrier
 /-! ## A normal application lies on the theory's layer -/
 
 /-- **What the criterion asks of the theory symbols** `inT` of a registry over xor at `xr`,
-`zr`: they are the two symbols, with their arities.  Decided by the kernel. -/
-def symbolsOkB (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) : Bool :=
-  decide (Sig.funArity xr = 2) && decide (Sig.funArity zr = 0) && inT xr && inT zr &&
-    Sig.funSymbols.all fun g => !inT g || decide (g = xr) || decide (g = zr)
-
-/-- `symbolsOkB`, as facts. -/
+`zr`: they are the two symbols, with their arities. -/
 structure SymbolsOk (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) : Prop where
   arity_xor : Sig.funArity xr = 2
   arity_zero : Sig.funArity zr = 0
   xor : inT xr = true
   zero : inT zr = true
   only : ∀ g, inT g = true → g = xr ∨ g = zr
-
-theorem symbolsOk_of {xr zr : Sig.FunSym} {inT : Sig.FunSym → Bool}
-    (h : symbolsOkB xr zr inT = true) : SymbolsOk xr zr inT := by
-  simp only [symbolsOkB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true,
-    Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨h1, h2, h3, h4, fun g hg => ?_⟩
-  rcases h5 g (Sig.funSymbols_complete g) with (h | h) | h
-  · rw [hg] at h; cases h
-  · exact .inl h
-  · exact .inr h
 
 namespace SymbolsOk
 

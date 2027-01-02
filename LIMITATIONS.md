@@ -1921,12 +1921,13 @@ merges, deconstruction before construction and fresh names (`Builtin.nonRedundan
 
 The frontend decides the requirements once per model, in the kernel. **A model that fails one gets
 a front-end error** naming the requirement and the rules that fail it, and is declared without
-criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, as
-`refute_enter` and the step tactics do by hand. The
-usual cause is a Diffie-Hellman rule that fails the multiplication restriction (below). A model
-with a rule that takes a variable of a conclusion from no subterm a premise keeps (where fresh names
-would be unsound) fails only fresh names' check: it keeps the criteria up to deconstruction at the
-first argument of a commutative symbol, with an info.
+criteria; a model over a theory with table parts (additively homomorphic encryption, a theory the
+model supplies with table parts) gets an info instead, and no criteria: `certify` refuses its
+lemmas, and `certify_all_traces` proves them over every trace, as `refute_enter` and the step
+tactics do by hand. The usual cause is a Diffie-Hellman rule that fails the multiplication
+restriction (below). A model with a rule that takes a variable of a conclusion from no subterm a
+premise keeps (where fresh names would be unsound) fails only fresh names' check: it keeps the
+criteria up to deconstruction at the first argument of a commutative symbol, with an info.
 
 **Multiset union is the one exception.** Deconstruction before construction is not proved under a
 union, so such a model keeps its own criteria (`Builtin.unionCriteria`): pairing, the merges, one
@@ -2011,11 +2012,12 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   deconstruction, or a destruction whose walk down its carrier is closed. The restriction is
   needed: after `Out(~a*~b)` and `Out(~b)` the attacker learns `~a` only by deconstructing the
   product (`Tamalean/Test/Redundancy/NormalDeduction.lean`).
-- *xor* (`Metatheory/Theories/Xor/NormalDeduction.lean`): `d_xor_0` steps are Tamarin's two xor
+- *xor* (`Metatheory/Theories/Xor/Slice.lean`): `d_xor_0` steps are Tamarin's two xor
   deconstruction rules in normal form (`[KD(x⊕y), KU(y)] --> [KD(x)]`,
-  `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.DeductionRequirements`): normal
-  construction's, the carrier's laws (proved with destructor and ground equations), the symbols `⊕`
-  and `zero`, and covered readers of `KD`. Nothing is asked of the protocol's rules.
+  `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.PatternLocal.ofCheck`, with
+  `Slice.Facts`): normal construction's, the carrier's laws (proved with destructor and ground
+  equations), the symbols `⊕` and `zero`, and covered readers of `KD`. Nothing is asked of the
+  protocol's rules.
 - *diffie-hellman-additive* (`Metatheory/Theories/NormalForm/`, `Metatheory/Theories/DHModule/`):
   normal constructions are Tamarin's normal-form condition N1, the application is its own normal
   form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`

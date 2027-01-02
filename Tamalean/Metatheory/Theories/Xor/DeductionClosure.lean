@@ -41,10 +41,9 @@ another induction (its Lemma 3); this one reads the run instead.
 The closure is proved locally (`Local.localClosure`): from what it reads of a registry at xor's
 two symbols (`Local`), for any tests that agree with xor's there and whose other steps land off
 xor's layer, so that it is xor's slice next to other theories.  A construction at another symbol
-that concluded a known term then concluded an atom.  `DeductionRequirements registry xr zr` is
-what a registry over xor alone must satisfy, and `closure` the result.  The blocks are data,
-which the kernel evaluates in the criterion's elimination; the recursions take their fuel from
-the run's length and the leaves' number.
+that concluded a known term then concluded an atom.  The blocks are data, which the kernel
+evaluates in the criterion's elimination; the recursions take their fuel from the run's length and
+the leaves' number.
 -/
 
 @[expose] public section
@@ -59,20 +58,6 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff concluded_of_mem)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- **What normal deduction needs of a registry over xor at `xr`, `zr`**:
-
-* normal construction's requirements (`normal`), whose Boolean part the kernel decides;
-* the carrier's normal forms as normal deduction reads them (`carrier`: `CancelCarrier`);
-* the theory symbols are `⊕` and `zero`, with their arities (`symbols`, decided by the kernel);
-* every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
-  symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
-structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (xr zr : Sig.FunSym) : Type where
-  normal : NormalConstruction.Requirements registry
-  carrier : CancelCarrier registry.theory xr zr
-  symbols : symbolsOkB xr zr normal.inT = true
-  readers : registry.rules.all (NormalDeduction.readerOkB registry normal.inT) = true
 
 /-- **The two symbols of xor are constructors**: what the attacker's steps at them need, to be
 steps of the default attacker's rules. -/
@@ -929,87 +914,5 @@ def localClosure : LocalClosure registry (localTests xr zr) where
   exists_block := ⟨_, C.closureBlock_localSpec⟩
 
 end Local
-
-namespace DeductionRequirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
-  (C : DeductionRequirements registry xr zr)
-
-/-- The theory's tests, for the registry's theory symbols. -/
-abbrev tests : TheoryDeduction Sig := deduction xr zr C.normal.inT
-
-theorem ok : SymbolsOk xr zr C.normal.inT := symbolsOk_of C.symbols
-
-include C in
-theorem xor_constructor : Sig.isDestructor xr = false := C.normal.not_destructor C.ok.xor
-include C in
-theorem zero_constructor : Sig.isDestructor zr = false := C.normal.not_destructor C.ok.zero
-
-include C in
-/-- The two symbols are constructors. -/
-theorem constructors : Constructors xr zr := ⟨C.xor_constructor, C.zero_constructor⟩
-
-include C in
-/-- **What xor's closures read**, from a registry over xor. -/
-theorem toLocal : Local registry xr zr where
-  carrier := C.carrier
-  split := C.normal.split
-  payload := C.normal.payload
-  coerce := C.normal.coerce_mem
-  constructors := C.constructors
-  arity_xor := C.ok.arity_xor
-  arity_zero := C.ok.arity_zero
-  kdXor := C.normal.kdTheory_mem C.ok.xor C.xor_constructor (by rw [C.ok.arity_xor]; decide)
-  argwise := C.normal.not_argwise C.ok.xor
-
-/-- `xorSymbols` is the registry's theory symbols. -/
-theorem inT_eq (g : Sig.FunSym) : C.normal.inT g = xorSymbols xr zr g := by
-  cases h : C.normal.inT g with
-  | true => rcases C.ok.only g h with rfl | rfl <;> simp [xorSymbols]
-  | false =>
-      have hx : g ≠ xr := by
-        rintro rfl
-        rw [C.ok.xor] at h
-        cases h
-      have hz : g ≠ zr := by
-        rintro rfl
-        rw [C.ok.zero] at h
-        cases h
-      simp [xorSymbols, hx, hz]
-
-/-- The registry's tests agree with xor's local ones. -/
-theorem agrees : C.tests.AgreesOn (localTests xr zr) where
-  inT g h := by
-    show C.normal.inT g = true
-    rw [C.inT_eq]
-    exact h
-  normalApp _ _ := rfl
-  admits _ _ := rfl
-  notFollows _ _ := Iff.rfl
-
-/-- The registry's tests land off xor's layer elsewhere: the other constructors keep their roots
-off it. -/
-theorem landsOff : C.tests.LandsOff registry.theory (localTests xr zr) := by
-  intro g hgd hgX args _ _ _
-  have hgT : C.normal.inT g = false := by rw [C.inT_eq]; exact hgX
-  have h := (C.normal.roots g hgd hgT args).1
-  have hlay : ∀ t : Sig.GTerm, onLayer C.normal.inT t = onLayer (xorSymbols xr zr) t := by
-    intro t; cases t <;> simp [onLayer, C.inT_eq]
-  change onLayer (xorSymbols xr zr) _ = false
-  rw [← hlay]
-  exact h
-
-/-- `closureBlock` closes the known terms under the symbols of xor. -/
-theorem closureBlock_spec :
-    TheoryClosure.Spec registry C.tests (closureBlock registry C.constructors) :=
-  fun {_ _ g _} hacc hnd hdo hg hlen hargs hnot =>
-    Local.closureBlock_localSpec C.toLocal C.agrees C.landsOff hacc hnd hdo
-      (show xorSymbols xr zr g = true by rw [← C.inT_eq]; exact hg) hlen hargs hnot
-
-/-- **The closure of the known terms under the symbols of xor.** -/
-def closure : TheoryClosure registry C.tests where
-  exists_block := ⟨_, C.closureBlock_spec⟩
-
-end DeductionRequirements
 
 end Tamalean.Metatheory.Theories.Xor

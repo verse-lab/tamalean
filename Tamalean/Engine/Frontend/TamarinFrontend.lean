@@ -129,8 +129,8 @@ Surface conventions:
   from the module's layer-atom law.  It gets the criteria the module states it enables
   (`TheoryCriteria`, from the module's closures), with the module's check, which the kernel
   decides here (`emitTheoryCriteria`), so `certify` proves its lemmas over the traces they keep;
-  where the check fails, its table's exempt slice (`emitTableCriteria`; its theory
-  passes none of the kernel's checks, as its table parts proved once say, `TableParts`); no source
+  where only fresh names' check fails, those up to the commutative criterion, with an info; where
+  another check fails, an error names it (`criteriaError`); no source
   table (the chains of the theory's deconstructions do not end over every trace); no tables of
   variants at the module's symbols (the carrier records none, so the search compares normal forms
   once they are closed); and no facts for the leaf tactics.
@@ -164,7 +164,8 @@ Surface conventions:
   declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s,
   proved once with `T` (a `TableParts T` instance); where `T` states none, the frontend gives an
   error that prints them.  A `T` that states the criteria it enables (a `TheoryCriteria T`
-  instance) gets them first, as the module does.  It gets no source
+  instance) gets them instead, as the module does; where their check fails, an error names it.
+  It gets no source
   table, and the tables of variants `T`'s rewrite theory records (for a theory described per
   symbol, at the symbols its table rewrites at the root by rules and at its sums with a unit and no
   group, `SymbolNormalizer.variants`), without the theorems about them that completeness reads
