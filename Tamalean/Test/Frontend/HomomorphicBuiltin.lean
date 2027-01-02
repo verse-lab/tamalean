@@ -74,9 +74,9 @@ example : (AttackerRules.kdTheoryRules protocolSig builtinSymbols).map (·.rule.
 example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) =
     [registry_exposureGraphSource] ++ registry_headSources := rfl
 
-/-! The bridge from the textbook attacker, with the theory's law of the swap of stuck terms and
-normal construction's requirements, declared for the bridge alone, since the model's criteria (its
-table's exempt slice) do not bring them. -/
+/-! The bridge from the textbook attacker, with the theory's law of the swap of stuck terms,
+declared for the bridge alone, and normal construction's requirements, which come with the model's
+criteria (its table's slices). -/
 
 example : TextbookRequirements registry := inferInstance
 
