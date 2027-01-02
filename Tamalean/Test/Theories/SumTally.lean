@@ -11,7 +11,7 @@ public import Tamalean.Metatheory.Theories.Exempt
 `SumTally` has the sum and tag of `MSum` (`SymbolNormalizerNonCancelling.lean`), which cancel at
 most to an argument, and the seven symbols of the homomorphic tally (`Examples/HEncMonoid`), whose
 `hdec` extracts a plaintext, as one table: the union of the two tables
-(`SymbolNormalizer.union`).  The model's carrier is that of the union, and each table's laws
+(`TheoryList`).  The model's carrier is that of the union, and each table's laws
 hold there for its own symbols: the sum's layer-atom law and its normal forms off its layer only as
 an argument (`sum_layer`, `sum_offLayer`), the tally's layer-atom law (`tally_layer`).  A model over
 it (`Test/Redundancy/Slices.lean`) takes the sum's slice and the tally's exempt one.
@@ -108,17 +108,15 @@ instance impl : TheoryImpl theory Symbols where
 
 variable (S : Symbols TSig)
 
-theorem nodup :
-    (((MSum.perSymbol S.sum).entries ++ (HEnc.perSymbol S.tally).entries).map (·.1)).Nodup :=
-  S.distinct
+/-- The two theories, as one. -/
+def both : TheoryList TSig := ⟨[.of S.sum, ⟨_, _, _, HEnc.laws S.tally⟩], S.distinct⟩
 
 /-- **The normalizer**: the union of the two tables. -/
-def perSymbol : SymbolNormalizer TSig :=
-  SymbolNormalizer.union (MSum.perSymbol S.sum) (HEnc.perSymbol S.tally) (nodup S)
+def perSymbol : SymbolNormalizer TSig := (both S).table
 
 /-- …with its laws from theirs. -/
 theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) :=
-  union_laws (nodup S) (MSum.laws S.sum) (HEnc.laws S.tally)
+  (both S).laws
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
@@ -157,7 +155,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 theorem sum_carrier : TableCarrier (NormalizedEquationalTheory.carrier S D hd)
     (MSum.perSymbol S.sum) :=
   (NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (MSum.laws S.sum)
-    (hasEntries_union_left (nodup S))
+    ((both S).hasEntries (.head _))
 
 /-- **The sum's layer-atom law**, in the carrier of a model over the union. -/
 theorem sum_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inSum S) :=
@@ -172,7 +170,7 @@ theorem sum_offLayer : (NormalizedEquationalTheory.carrier S D hd).OffLayerArgum
 /-- **The tally's layer-atom law**, in the carrier of a model over the union. -/
 theorem tally_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inTally S) :=
   ((NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (HEnc.laws S.tally)
-    (hasEntries_union_right (nodup S))).layerAtomsLaw (HEnc.laws S.tally)
+    ((both S).hasEntries (.tail _ (.head _)))).layerAtomsLaw (HEnc.laws S.tally)
 
 end Model
 

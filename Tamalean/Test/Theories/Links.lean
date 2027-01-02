@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.SplitAttacker.Bridge
 public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Builtins
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 public import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
@@ -15,7 +16,8 @@ lawful carrier of the model's equations (`SplitAttacker.isNormalizingFor_equatio
 `NormalizedEquationalTheory.equationalEq_builtin_equations`).
 
 Diffie–Hellman and xor together, next to pairing, are two base theories, linked one by one
-(`SplitAttacker.equationalEq_baseEquations_of_forall₂`).
+(`SplitAttacker.equationalEq_baseEquations_of_forall₂`); their list (`TheoryList`) is the one theory
+whose normalizer is the model's (`TheoryList.equationalEq_equations`).
 -/
 
 @[expose] public section
@@ -168,8 +170,17 @@ namespace DHXor
 def theories : List Theory :=
   [Theories.Pairing.theory, Theories.DHGroup.theory, Theories.Xor.theory]
 abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
+@[reducible] def model : DYModel FASig.none := { theories, protocolRules := [] }
 abbrev interp : Interpretation theories Sig := .embed theories FASig.none
 abbrev imgs : List (SplitAttacker.TheoryImage Sig) := SplitAttacker.images interp
+
+instance destructors : DestructorRules Sig.toGTermSignature where
+  rules := pairing theories (by simp [theories])
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
+
+theorem wellKinded : SplitAttacker.wellKinded imgs = true := by decide +kernel
 
 abbrev dhSymbols : Engine.Theories.DHGroup.Symbols Sig.toGTermSignature :=
   TheoryImpl.symbolsIn (T := Theories.DHGroup.theory) (interp.map (by simp [theories]))
@@ -184,6 +195,29 @@ example (s t : Sig.GTerm) : EquationalEq (SplitAttacker.baseEquations imgs) s t 
     (Ts := [Theories.DHGroup.theory, Theories.Xor.theory]) rfl
     (.cons (fun _ => TheoryImpl.equations_symbolsIn _)
       (.cons (fun _ => TheoryImpl.equations_symbolsIn _) .nil)) s t
+
+/-- The two theories as one. -/
+def theorySymbols : Theories.TheoryList Sig.toGTermSignature :=
+  ⟨[.of dhSymbols, .of xorSymbols], by decide⟩
+
+def rtheory : RTheory Sig.toGTermSignature :=
+  RTheory.withDestructors (Theories.NormalizedEquationalTheory.rtheory theorySymbols) destructors
+    (Theories.NormalizedEquationalTheory.composable theorySymbols) ⟨by decide, by decide, by decide⟩
+
+abbrev registry : GRuleRegistry Sig := SplitAttacker.registry imgs model.protocolRules
+
+instance : ModuloTheory registry :=
+  inferInstanceAs (ModuloTheory (SplitAttacker.registry imgs model.protocolRules))
+instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
+instance : LawfulCarrier registry :=
+  LawfulCarrier.ofCarrier registry _ rfl
+    (SplitAttacker.isNormalizingFor_equations imgs wellKinded
+      (Theories.TheoryList.equationalEq_equations interp
+        (Ts := [Theories.DHGroup.theory, Theories.Xor.theory]) rfl theorySymbols
+        (.cons (fun _ => TheoryImpl.equations_symbolsIn _)
+          (.cons (fun _ => TheoryImpl.equations_symbolsIn _) .nil)))
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
+    (fun _ => rfl) (fun _ => rfl)
 
 end DHXor
 
