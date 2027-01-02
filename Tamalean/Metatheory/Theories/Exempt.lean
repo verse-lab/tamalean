@@ -177,8 +177,8 @@ normal form.  The route reads, of the steps before, that a construction at anoth
 concludes a term off the layer: a normal application of the other theories, which land off it,
 or one of no theory. -/
 def localClosure : LocalClosure registry (tests registry.theory inE) where
-  exists_block := ⟨block registry inE, by
-    intro D hD hl acc t g args hacc hnd _ hg hlen hargs hnot
+  exists_block {D} hD hl := ⟨block registry inE, by
+    intro acc t g args hacc hnd _ hg hlen hargs hnot
     have hco := (NormalConstruction.okB_parts hok).1
     have hgd := NormalConstruction.okB_not_destructor hok hg
     obtain ⟨_, _, _, hs⟩ := hsplit

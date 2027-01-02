@@ -110,11 +110,11 @@ def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈
     (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
     (hoff : registry.theory.OffLayerArgument inT) :
     LocalClosure registry (deduction registry.theory inT) where
-  exists_block := ⟨fun acc g args =>
+  exists_block {D} hD _ := ⟨fun acc g args =>
       if hg : Sig.isDestructor g = false then
         args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
       else [], by
-    intro D hD _ acc t g args hacc hnd' _ hg hlen hargs hnot
+    intro acc t g args hacc hnd' _ hg hlen hargs hnot
     dsimp only
     cases hon : onLayer inT (registry.theory.normTerm (.func g args)) with
     | false =>
@@ -143,8 +143,8 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     LocalOrderClosure registry (deduction T inT) heads where
   unfollowed := false
   unfollowed_of _ h := absurd h List.not_mem_nil
-  exists_block := ⟨fun _ _ _ => [], by
-    intro D hD _ _ _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
+  exists_block hD _ _ _ := ⟨fun _ _ _ => [], by
+    intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg] at h
     exact absurd h Bool.false_ne_true⟩

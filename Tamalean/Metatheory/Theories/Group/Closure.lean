@@ -844,10 +844,10 @@ include C in
 that agree with the tests at their symbols and land off their layer elsewhere, with a closure
 `rest` at the tests' other symbols. -/
 def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure registry D₀ where
-  exists_block := ⟨fun acc g args =>
+  exists_block hD hl := ⟨fun acc g args =>
       if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
       else rest.block acc g args, by
-    intro D hD hl acc t g args hacc hcrit _ hgT hlen hargs _
+    intro acc t g args hacc hcrit _ hgT hlen hargs _
     exact C.closureAt_spec rest hD hl hacc hcrit hgT hlen hargs⟩
 
 end Local
