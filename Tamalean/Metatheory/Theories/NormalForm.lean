@@ -4,6 +4,7 @@ public import Tamalean.Metatheory.Theories.NormalForm.Deduction
 public import Tamalean.Metatheory.Theories.NormalForm.Mode
 public import Tamalean.Metatheory.Theories.NormalForm.ModeKept
 public import Tamalean.Metatheory.Theories.NormalForm.Closures
+public import Tamalean.Metatheory.Theories.NormalForm.FirstKnown
 public import Tamalean.Metatheory.Theories.NormalForm.Group
 public import Tamalean.Metatheory.Theories.NormalForm.GroupSum
 public import Tamalean.Metatheory.Theories.NormalForm.RingProduct

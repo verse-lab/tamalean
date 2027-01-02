@@ -160,6 +160,27 @@ structure SameConstructions (D : TheoryDeduction Sig) : Prop where
 theorem sameConstructions_tests : C.SameConstructions C.tests :=
   ⟨fun _ h => h, fun _ _ => rfl⟩
 
+/-- **Tests that admit the theory's deconstructions at the symbols of `G`**: they have its
+constructions, no other normal application, and admit at a symbol of `G` the deconstruction that
+reads a first argument on the layer, of an application that is not normal.  A closure asks this at
+the symbols where it deconstructs, so it also holds over tests that refuse others. -/
+structure AdmitsAt (G : Sig.FunSym → Prop) (D : TheoryDeduction Sig) : Prop
+    extends C.SameConstructions D where
+  normal : ∀ {g args}, D.inT g = true → D.normalApp g args = true →
+    NormalForm.normalApp registry.theory g args = true
+  admits : ∀ {g c r}, G g → onLayer C.inT c = true → D.normalApp g (c :: r) = false →
+    D.admits g 0 c r = true
+
+/-- The theory's tests admit its deconstructions. -/
+theorem admitsAt_tests (G : Sig.FunSym → Prop) : C.AdmitsAt G C.tests :=
+  ⟨C.sameConstructions_tests, fun _ h => h, fun _ hon hN => C.admits_of_onLayer hon hN⟩
+
+variable {C} in
+/-- Tests that admit them at a set of symbols admit them at a smaller one. -/
+theorem AdmitsAt.mono {G G' : Sig.FunSym → Prop} {D : TheoryDeduction Sig} (hD : C.AdmitsAt G D)
+    (h : ∀ g, G' g → G g) : C.AdmitsAt G' D :=
+  { hD with admits := fun hg => hD.admits (h _ hg) }
+
 variable {C} in
 /-- An application that is its own normal form is normal for tests with the theory's
 constructions. -/

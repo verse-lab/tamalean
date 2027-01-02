@@ -106,10 +106,7 @@ theorem Multiplied.builds {t : GState Sig} {e : Sig.GTerm →₀ ℕ}
   | zero =>
       refine ⟨.func S.one [], h.normTerm_one, ?_, expo_one, fun hacc hnd _ => ?_⟩
       · exact DHGroup.isGAtom_func (by simp) (by simp) fun h' => S.zero_ne_one h'.1.symm
-      · obtain ⟨blk, t'', he', hk⟩ := Mode.closes_of_normal (M := M) (args := []) hacc hnd
-          (hD.inT _ hone) (by simp [honear]) (by simp)
-          (hD.normalApp_of_normal hone h.normTerm_one)
-        exact ⟨blk, t'', he', by rwa [h.normTerm_one] at hk⟩
+      · exact C.constCloses hone honear hD hacc hnd h.normTerm_one
   | known hn ha hk =>
       exact ⟨_, hn, ha, rfl, fun _ hnd hsub => ⟨[], _, M.refl hnd _, hk.mono hsub⟩⟩
   | atom hn ha hf hc =>
@@ -138,8 +135,10 @@ theorem Multiplied.builds {t : GState Sig} {e : Sig.GTerm →₀ ℕ}
       · obtain ⟨blk₁, t₁, he₁, hk₁⟩ := Mode.knowAll hnd [m₁, m₂] fun x hx {blk t₁} he => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl
-          · exact hb₁ (he.steps hacc) he.criterion fun _ hf => he.le.2 (hsub hf)
-          · exact hb₂ (he.steps hacc) he.criterion fun _ hf => he.le.2 (hsub hf)
+          · obtain ⟨_, _, h, hk⟩ := hb₁ (he.steps hacc) he.criterion fun _ hf => he.le.2 (hsub hf)
+            exact ⟨_, _, he.trans h, h.le, hk⟩
+          · obtain ⟨_, _, h, hk⟩ := hb₂ (he.steps hacc) he.criterion fun _ hf => he.le.2 (hsub hf)
+            exact ⟨_, _, he.trans h, h.le, hk⟩
         obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.closes_of_normal (M := M) (args := [m₁, m₂])
           (he₁.steps hacc) he₁.criterion (hD.inT _ hmult) (by simp [hmar])
           (fun a ha => ⟨by
@@ -169,7 +168,8 @@ theorem closes_of_multiplied {acc : GDetailedTrace Sig} {t : GState Sig}
     obtain ⟨hn, ha, hmem⟩ := hL e heL
     obtain ⟨m, hmn, hma, hme, hb⟩ := (hm _ hmem).builds C h hring hcomm hD hpub
     rw [← eq_of_expo h hmn hn hma ha hme]
-    exact hb (he.steps hacc) he.criterion he.le.2
+    obtain ⟨_, _, h, hk⟩ := hb (he.steps hacc) he.criterion he.le.2
+    exact ⟨_, _, he.trans h, h.le, hk⟩
   -- their sum
   obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.atomsCloses h.toGroup hsyms hD (he₁.steps hacc)
     he₁.criterion L fun e he => ⟨(hL e he).1, hk₁ _ (List.mem_map_of_mem he), (hL e he).2.1⟩

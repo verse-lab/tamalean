@@ -23,7 +23,6 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Engine.Theories.DHModule
-open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -53,9 +52,11 @@ theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Si
   have hsyms : C.inT S.add = true ∧ C.inT S.neg = true ∧ C.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hgroup := hmod.toRing.toGroup
-  have hns := fun p hp => (notFollows_start S p hp).1
-  have hadd : M.ClosesAt S.add := C.addCloses hgroup hsyms hns
-  have hneg : M.ClosesAt S.neg := C.negClosesAt hgroup hsyms hns
+  have hns := notFollows_start S
+  have hadd : M.ClosesAt S.add :=
+    C.addCloses hgroup hsyms (C.admitsAt_tests _) fun p hp => (hns p hp).1
+  have hneg : M.ClosesAt S.neg :=
+    C.negClosesAt hgroup hsyms (C.admitsAt_tests _) fun p hp => (hns p hp).1
   have hmult : M.ClosesAt S.mult := C.multCloses hmod.toRing hring hadd hneg
   obtain ⟨-, -, hzer⟩ := S.arity
   obtain ⟨-, hnar, -⟩ := S.arity_exp
@@ -67,9 +68,11 @@ theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Si
   · exact absurd hzer (by omega)
   · exact hmult hacc hnd honce hlen hargs
   · exact absurd honear (by omega)
-  · exact C.expCloses hmod hring hgrp hadd hmult hacc hnd honce hlen hargs
+  · exact C.expCloses hmod hring hgrp (C.admitsAt_tests _) (fun p hp => (hns p hp).2.2) hadd hmult
+      hacc hnd honce hlen hargs
   · exact absurd hnar (by omega)
-  · exact C.gmultCloses hmod hring hgrp hadd hmult hacc hnd honce hlen hargs
+  · exact C.gmultCloses hmod hring hgrp (C.admitsAt_tests _) (fun p hp => (hns p hp).2.2) hadd hmult
+      hacc hnd honce hlen hargs
 
 include hmod in
 /-- **The module's closures**, under any mode, where the theory's symbols are the module's eight. -/
