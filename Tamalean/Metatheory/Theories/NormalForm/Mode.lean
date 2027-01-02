@@ -271,21 +271,6 @@ theorem normalApp_of_construction {acc : GDetailedTrace Sig} {t : GState Sig}
   have h := ((M.deduction hnd).1 st hst).1 g (M.agrees.inT g hg) hr
   rwa [hacc.step_theory st hst, M.agrees.normalApp g hg] at h
 
-/-- **A block for each state the run ends in, under hypotheses `H` on it, is a block for the
-run.** -/
-theorem exists_block_of {acc : GDetailedTrace Sig} {g : Sig.FunSym} {args : List Sig.GTerm}
-    {H : GState Sig → Prop}
-    (h : ∀ t, GSteps registry initialState acc t → H t → M.Closes acc t g args) :
-    ∃ blk, ∀ t, GSteps registry initialState acc t → H t →
-      ∃ t', M.Ext acc t blk t' ∧ Known t' (registry.theory.normTerm (.func g args)) := by
-  by_cases hex : ∃ t, GSteps registry initialState acc t ∧ H t
-  · obtain ⟨t, ht, hH⟩ := hex
-    obtain ⟨blk, t', he, hk⟩ := h t ht hH
-    refine ⟨blk, fun t₁ ht₁ _ => ?_⟩
-    obtain rfl := steps_functional ht ht₁
-    exact ⟨t', he, hk⟩
-  · exact ⟨[], fun t ht hH => absurd ⟨t, ht, hH⟩ hex⟩
-
 /-- A known application closes with no block. -/
 theorem closes_of_known {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
     {args : List Sig.GTerm} (hnd : M.Inv acc)

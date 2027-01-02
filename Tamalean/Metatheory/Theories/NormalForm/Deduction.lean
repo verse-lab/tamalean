@@ -718,6 +718,10 @@ theorem admits_of_onLayer {g : Sig.FunSym} {c : Sig.GTerm} {r : List Sig.GTerm}
   have hN' : normalApp registry.theory g (c :: r) = false := by simpa [deduction] using hN
   simp [deduction, admits, argsAt, hon, hN']
 
+/-- A normal application at a symbol of the theory lands on its layer. -/
+theorem normalOnLayer : C.tests.NormalOnLayer registry.theory :=
+  fun _ _ hg _ _ h => onLayer_of_normalApp hg h
+
 /-- **Tests with the theory's constructions**: they have its symbols, with its test of normal
 applications; what they admit may differ. -/
 structure SameConstructions (D : TheoryDeduction Sig) : Prop where
@@ -771,7 +775,7 @@ def toLocal : Local registry nf := âŸ¨C.normal.inT, C.normal.split, C.normal.okâ
 
 /-- The theory's tests land off its layer outside its symbols. -/
 theorem landsOff : C.tests.LandsOff registry.theory C.tests :=
-  .self fun g hgd hgT args => (C.normal.roots g hgd hgT args).1
+  .self C.normal.roots.offLayer
 
 /-- The pairs that do not follow are of theory symbols with an argument. -/
 theorem notFollowsOk : NotFollowsOk C.tests := fun p hp => by
@@ -790,7 +794,7 @@ def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Require
   roots := C.normal.roots
   readers := C.readers
   notFollows := C.notFollows
-  onLayer _ _ hg _ _ h := onLayer_of_normalApp hg h
+  onLayer := C.toLocal.normalOnLayer
   closure := tc
   commutative _ hg _ t keys := admits_one_comm hg t keys
   patterns := patterns registry C.normal nf
