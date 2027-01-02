@@ -25,6 +25,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.OverParts
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.MergedEntry
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.RingActionEntry
 public import Tamalean.Metatheory.Theories.ExtractingOver
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.ExtractingGroup
 public import Tamalean.Metatheory.Theories.Xor

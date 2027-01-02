@@ -178,9 +178,9 @@ end SumGroup
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
 `hadd`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling,
-cancelling, group, extracting): its entries at `hadd`, `padd`, `pneg` cancel beyond an argument,
-it is not xor's cancelling entry nor a group without a merge, and none of its rules extracts an
-argument.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the
+cancelling, group, ring action, extracting): its entries at `hadd`, `padd`, `pneg` cancel beyond
+an argument, it is not xor's cancelling entry nor a group without a merge, and none of its rules
+extracts an argument.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the
 model's criteria stop at deconstruction at the first argument of a commutative symbol
 (`Slice.deductionCriteria`); the other theories keep their slices.
 -/

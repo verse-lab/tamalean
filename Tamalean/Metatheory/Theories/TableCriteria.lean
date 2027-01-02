@@ -357,7 +357,7 @@ def partB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
         NormalConstruction.okB registry
           (layer (restrict (NormalizedEquationalTheory.table S) p.sel)) &&
         rootsB M (inTable (S := S))
-  | some .exempt => exempt
+  | some .exempt | some (.ringAction ..) => exempt
   | some (.merged op i u C h hi e n j o) =>
       whole && (mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩ || exempt)
   | none => whole && exempt
@@ -375,7 +375,8 @@ def partTests (whole : Bool) (p : TablePart Sig.toGTermSignature) : TheoryDeduct
       let m : Merge Sig := ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩
       if mergeB M m then m.tests registry S
       else Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
-  | some .exempt | none => Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
+  | some .exempt | some (.ringAction ..) | none =>
+      Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
 
 variable (heads : List (TransparentHead registry))
   (hc : CommutativeDeconstruction.Requirements registry)
@@ -422,6 +423,12 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
         (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
         (fun _ h => layer_mono hasEntries_restrict h) (roots M (by simp_all [partB])) heads
   | some .exempt =>
+      exemptSlice M heads hc whole p (by simp_all [partB]) (by simp_all [partB]) (by
+        unfold lawSymbols
+        split
+        · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
+        · exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk (by simp)))
+  | some (.ringAction ..) =>
       exemptSlice M heads hc whole p (by simp_all [partB]) (by simp_all [partB]) (by
         unfold lawSymbols
         split
@@ -502,7 +509,7 @@ def testsFrom (whole : Bool) (acc : TheoryDeduction Sig) :
 def exemptPart (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
   match p.kind with
   | some .nonCancelling | some (.cancelling ..) | some (.group ..) | some (.extracting ..) => false
-  | some .exempt | none => true
+  | some .exempt | some (.ringAction ..) | none => true
   | some (.merged op i u C h hi e n j o) =>
       !(whole && mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩)
 
@@ -516,6 +523,7 @@ theorem partSlice_order (whole : Bool) (p : TablePart Sig.toGTermSignature)
   · rfl
   · rfl
   · rfl
+  · simp [exemptPart, hk] at hx
   · simp [exemptPart, hk] at hx
   · rename_i op i u C g gi ge n j o
     dsimp only

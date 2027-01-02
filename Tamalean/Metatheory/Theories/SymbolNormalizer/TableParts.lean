@@ -20,6 +20,86 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine Tamalean.Metatheory
 
+/-! ## A ring acting on a group merged over its powers -/
+
+section RingAction
+
+variable {TSig : GTermSignature}
+
+/-- **The symbols of a ring acting at `e`**, as `kindOf` proposes them to `ringActionAtB`:
+`[a, n, z, m, o, e, nt, g]`, read off `e`'s entry. -/
+def ringActionSyms? (P : SymbolNormalizer TSig) (e : TSig.FunSym) : Option (List TSig.FunSym) :=
+  match P.lookup e with
+  | some (.root (.action (.ring a n z m o) nt (some g))) => some [a, n, z, m, o, e, nt, g]
+  | _ => none
+
+/-- **A part at `syms` that is a ring acting on a group merged over its powers**, decided of the
+table alone: the ring's sum at `a` (a group without a merge, with `n` and `z`), its product at `m`
+with the unit `o`, its action at `e` with the absorbing base `nt` distributing over `g`, and `g`
+associative and commutative with the unit `nt` and the merge linear in `e`'s exponent over `a`,
+with the unit `o`; the eight distinct, with additive Diffie–Hellman's arities, and exactly the
+part's symbols. -/
+def ringActionAtB (P : SymbolNormalizer TSig) (syms : List TSig.FunSym)
+    (a n z m o e nt g : TSig.FunSym) : Bool :=
+  let xs := [a, n, z, m, o, e, nt, g]
+  (match P.lookup e with
+    | some (.root (.action (.ring a' n' z' m' o') nt' (some g'))) =>
+        decide (a' = a) && decide (n' = n) && decide (z' = z) && decide (m' = m) &&
+          decide (o' = o) && decide (nt' = nt) && decide (g' = g)
+    | _ => false) &&
+  (match P.lookup g with
+    | some (.ac nt' (some (.linear e' k i a' (some o')))) =>
+        decide (nt' = nt) && decide (e' = e) && decide (k = 2) && decide (i = 1) &&
+          decide (a' = a) && decide (o' = o)
+    | _ => false) &&
+  (match P.lookup m with
+    | some (.ring a' n' z' o') =>
+        decide (a' = a) && decide (n' = n) && decide (z' = z) && decide (o' = o)
+    | _ => false) &&
+  P.groupAtB a n z && keptAt P o && keptAt P nt && decide xs.Nodup &&
+  decide (xs.map TSig.funArity = [2, 1, 0, 2, 0, 2, 0, 2]) &&
+  xs.all syms.contains && syms.all xs.contains
+
+variable {P : SymbolNormalizer TSig} {syms : List TSig.FunSym} {a n z m o e nt g : TSig.FunSym}
+
+/-- What the check proves: the eight entries, the symbols distinct with their arities, and the
+part's symbols the eight. -/
+theorem ringActionAt_of_check (h : ringActionAtB P syms a n z m o e nt g = true) :
+    P.lookup a = some (.group n z none) ∧ P.lookup n = some (.inverse a z) ∧
+    P.lookup z = some .kept ∧ P.lookup m = some (.ring a n z o) ∧ P.lookup o = some .kept ∧
+    P.lookup e = some (.root (.action (.ring a n z m o) nt (some g))) ∧
+    P.lookup nt = some .kept ∧ P.lookup g = some (.ac nt (some (.linear e 2 1 a (some o)))) ∧
+    [a, n, z, m, o, e, nt, g].Nodup ∧
+    [a, n, z, m, o, e, nt, g].map TSig.funArity = [2, 1, 0, 2, 0, 2, 0, 2] ∧
+    ∀ f, syms.contains f = true ↔ f ∈ [a, n, z, m, o, e, nt, g] := by
+  unfold ringActionAtB at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨he, hg⟩, hm⟩, hgr⟩, ho⟩, hnt⟩, hnd⟩, har⟩, hs₁⟩, hs₂⟩ := h
+  obtain ⟨g₁, g₂, g₃⟩ := groupAt_of_check hgr
+  refine ⟨g₁, g₂, g₃, ?_, lookup_of_keptAt ho, ?_, lookup_of_keptAt hnt, ?_, hnd, har,
+    fun f => ⟨fun hf => by simpa using hs₂ f (by simpa using hf),
+      fun hf => hs₁ f hf⟩⟩
+  · split at hm
+    · next hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+        obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hm
+        exact hl
+    · cases hm
+  · split at he
+    · next hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at he
+        obtain ⟨⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := he
+        exact hl
+    · cases he
+  · split at hg
+    · next hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hg
+        obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := hg
+        exact hl
+    · cases hg
+
+end RingAction
+
 /-! ## Renaming a table -/
 
 section Rename
@@ -685,6 +765,31 @@ theorem mergedOkB_rename (P : SymbolNormalizer T₁) (syms : List T₁.FunSym)
       | none => rfl
       | some r => obtain ⟨ps, qs, qs', x⟩ := r; exact overAtB_rename hρ hA P ..
 
+include hA in
+/-- **The ring action's check keeps a renaming of the table.** -/
+theorem ringActionAtB_rename (P : SymbolNormalizer T₁) (syms : List T₁.FunSym)
+    (a n z m o e nt g : T₁.FunSym) :
+    ringActionAtB (rename ρ hρ P) (syms.map ρ) (ρ a) (ρ n) (ρ z) (ρ m) (ρ o) (ρ e) (ρ nt) (ρ g) =
+      ringActionAtB P syms a n z m o e nt g := by
+  have hl : [ρ a, ρ n, ρ z, ρ m, ρ o, ρ e, ρ nt, ρ g] = [a, n, z, m, o, e, nt, g].map ρ := rfl
+  have hc : ∀ f, (syms.map ρ).contains (ρ f) = syms.contains f := fun f => by simp [hρ.eq_iff]
+  have hc' : ∀ f, ([a, n, z, m, o, e, nt, g].map ρ).contains (ρ f) =
+      [a, n, z, m, o, e, nt, g].contains f := fun f => by simp [hρ.eq_iff]
+  simp only [ringActionAtB, lookup_rename hρ, keptAt_rename hρ, groupAtB_rename hρ, hl,
+    List.nodup_map_iff hρ, List.map_map, Function.comp_def, hA, List.all_map, hc, hc']
+  congr 1
+  congr 1
+  congr 1
+  congr 1
+  congr 1
+  congr 1
+  congr 1
+  congr 1
+  · congr 1
+    · lookup_cases P.lookup e
+    · lookup_cases P.lookup g
+  · lookup_cases P.lookup m
+
 end Invariance
 
 /-! ## A table's parts -/
@@ -693,7 +798,8 @@ end Invariance
 it is xor's cancelling entry at `op` with unit `u`, an abelian group at `op`, `i` and `u`, its rule
 at `d` extracts, its entries are primitives of it and nothing more (`exempt`), or it is a group at
 `op`, `i`, `u` whose atoms `C` (arity `n`, position `j`) merge over the group at `h`, `hi`, `e`,
-with the rule that extracts over it at `over` where it has one (`mergedOkB`). -/
+with the rule that extracts over it at `over` where it has one (`mergedOkB`), or a ring at `a`,
+`n`, `z`, `m`, `o` acting at `e` on a group at `g` merged over its powers (`ringActionAtB`). -/
 inductive PartKind (F : Type) where
   | nonCancelling
   | cancelling (op u : F)
@@ -701,6 +807,7 @@ inductive PartKind (F : Type) where
   | extracting (d : F)
   | exempt
   | merged (op i u C h hi e : F) (n j : Nat) (over : Option F)
+  | ringAction (a n z m o e nt g : F)
 
 /-- **A theory of a table**: its symbols, and the check it passes, `none` where its entries are no
 primitives of it and it is no group whose atoms merge. -/
@@ -726,6 +833,7 @@ def okB (P : SymbolNormalizer TSig) (p : TablePart TSig) : Bool :=
     | .cancelling op u => cancelAtB P op u
     | .group op i u => P.groupAtB op i u
     | .extracting d => extractingB (restrict P p.sel) d
+    | .ringAction a n z m o e nt g => ringActionAtB P p.syms a n z m o e nt g
     | .exempt | .merged .. => true
 
 variable {P : SymbolNormalizer TSig} {p : TablePart TSig} (h : p.okB P = true)
@@ -750,6 +858,11 @@ theorem groupAt {op i u} (hk : p.kind = some (.group op i u)) : P.groupAtB op i 
 
 theorem extracting {d} (hk : p.kind = some (.extracting d)) :
     extractingB (restrict P p.sel) d = true := by
+  simp only [okB, hk, Bool.and_eq_true] at h
+  exact h.2
+
+theorem ringActionAt {a n z m o e nt g} (hk : p.kind = some (.ringAction a n z m o e nt g)) :
+    ringActionAtB P p.syms a n z m o e nt g = true := by
   simp only [okB, hk, Bool.and_eq_true] at h
   exact h.2
 
@@ -784,7 +897,7 @@ def mergedKind (P : SymbolNormalizer TSig) (g : List TSig.FunSym) : Option (Part
   | _ => merged
 
 /-- **The first check a theory of the table at the symbols `g` passes**, in the order
-non-cancelling, cancelling, group, extracting; `exempt` where its entries are primitives of it but
+non-cancelling, cancelling, group, ring action, extracting; `exempt` where its entries are primitives of it but
 it passes none; where they are not, a group whose atoms merge (`mergedKind`), else `none`. -/
 def kindOf (P : SymbolNormalizer TSig) (g : List TSig.FunSym) : Option (PartKind TSig.FunSym) :=
   let sel := fun f => g.contains f
@@ -798,11 +911,17 @@ def kindOf (P : SymbolNormalizer TSig) (g : List TSig.FunSym) : Option (PartKind
       | [a, b, c] => [(a, b, c), (a, c, b), (b, a, c), (b, c, a), (c, a, b), (c, b, a)].find?
           fun (op, i, u) => P.groupAtB op i u
       | _ => none
-    match cancel, group, g.find? (extractingB (restrict P sel)) with
-    | some (op, u), _, _ => some (.cancelling op u)
-    | none, some (op, i, u), _ => some (.group op i u)
-    | none, none, some d => some (.extracting d)
-    | none, none, none => some .exempt
+    let ring := g.findSome? fun e => match ringActionSyms? P e with
+      | some [a, n, z, m, o, e, nt, g'] =>
+          if ringActionAtB P g a n z m o e nt g' then some (.ringAction a n z m o e nt g')
+          else none
+      | _ => none
+    match cancel, group, ring, g.find? (extractingB (restrict P sel)) with
+    | some (op, u), _, _, _ => some (.cancelling op u)
+    | none, some (op, i, u), _, _ => some (.group op i u)
+    | none, none, some k, _ => some k
+    | none, none, none, some d => some (.extracting d)
+    | none, none, none, none => some .exempt
 
 /-- **The table's parts**, each with the check it passes: the non-cancelling theories as one
 part, then the others in order, then those that pass none as one exempt part.  A part whose check
@@ -832,6 +951,8 @@ def PartKind.rename : PartKind T₁.FunSym → PartKind T₂.FunSym
   | .exempt => .exempt
   | .merged op i u C h hi e n j over =>
       .merged (ρ op) (ρ i) (ρ u) (ρ C) (ρ h) (ρ hi) (ρ e) n j (over.map ρ)
+  | .ringAction a n z m o e nt g =>
+      .ringAction (ρ a) (ρ n) (ρ z) (ρ m) (ρ o) (ρ e) (ρ nt) (ρ g)
 
 /-- A part with its symbols renamed. -/
 def TablePart.rename (p : TablePart T₁) : TablePart T₂ :=
@@ -859,7 +980,7 @@ theorem okB_rename (P : SymbolNormalizer T₁) (p : TablePart T₁) :
       (simp only [TablePart.okB, TablePart.rename, Option.map_some, PartKind.rename]
        delta TablePart.sel
        simp only [hp, hr, nonCancellingB_rename hρ hA, cancelAtB_rename hρ, groupAtB_rename hρ,
-         extractingB_rename hρ hA])
+         extractingB_rename hρ hA, ringActionAtB_rename hρ hA])
 
 end RenamePart
 
