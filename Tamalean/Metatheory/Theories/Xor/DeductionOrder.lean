@@ -27,10 +27,8 @@ of `x` and of `k` read off the new run, and then derives its `KU`:
   after its `KU`; and with the flag of fresh names, a sum without a fresh name is built from
   public names instead (`constructKU`), so that the run concludes no `KD` of such a term.
 
-The block is proved locally (`Local.localOrderClosure`), as normal deduction's closure is.
-`DeductionRequirements.order` assembles the requirements of the criterion from those of normal
-deduction, of the commutative criterion and the check that the carrier's commutative symbols are
-xor's (`⊕`), which the kernel decides.
+The block is proved locally (`Local.localOrderClosure`), as normal deduction's closure is; xor's
+slice carries it (`Xor.slice`).
 -/
 
 @[expose] public section
@@ -478,39 +476,5 @@ def localOrderClosure : LocalOrderClosure registry (localTests xr zr) heads wher
   exists_block := ⟨_, C.orderBlock_localSpec heads⟩
 
 end Local
-
-namespace DeductionRequirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
-  (C : DeductionRequirements registry xr zr) (heads : List (TransparentHead registry))
-
-/-- **What xor supplies for deconstruction before construction**, for a registry over xor. -/
-def orderClosure : DeductionOrder.OrderClosure registry C.tests heads where
-  unfollowed := true
-  exists_block := ⟨orderBlock registry heads C.constructors,
-    fun {_ _ _ _ g _} hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk => by
-    have hgX : xorSymbols xr zr g = true := by rw [← C.inT_eq]; exact hg
-    refine Local.orderBlock_localSpec C.toLocal heads C.agrees C.landsOff
-      C.requirements.notFollows_spec (fun g h => C.normal.not_argwise h) hF hacc hk
-      honce hth hgX hi hrule hadm hkeys ?_ hnk
-    rcases hprem with h | ⟨hs, hgs, h⟩ | ⟨-, h, -⟩
-    · exact .inl h
-    · obtain ⟨p, hp, hpg⟩ := hgs
-      exact .inr ⟨hs, ⟨p, (C.agrees.notFollows p (.inr (hpg ▸ hgX))).mp hp, hpg⟩, h⟩
-    · cases h⟩
-
-/-- **The requirements of deconstruction before construction for a registry over xor**: those
-of normal deduction, those of the commutative criterion, the check that the carrier's
-commutative symbols are xor's, which the kernel decides, and xor's block (`orderClosure`), for
-the transparent heads `heads`. -/
-def order (hc : CommutativeDeconstruction.Requirements registry)
-    (hcomm : registry.theory.commutative.all C.normal.inT = true) :
-    DeductionOrder.Requirements registry heads where
-  deduction := C.requirements
-  commutative := hc
-  commutativeTheory := hcomm
-  closure := C.orderClosure heads
-
-end DeductionRequirements
 
 end Tamalean.Metatheory.Theories.Xor

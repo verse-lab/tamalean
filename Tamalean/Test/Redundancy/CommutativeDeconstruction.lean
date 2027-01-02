@@ -82,9 +82,6 @@ namespace XorCase
 
 open XorPairs
 
-/-- Normal deduction's requirements, as the theory gives them to the model. -/
-abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -96,8 +93,8 @@ example : registry.theory.commutative = [Fun.xor] := by decide +kernel
 deconstruction before construction with fresh names on top… -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction requirements.tests dt ∧
+      normalConstructionCriterion registrySlices.tests.inT dt ∧
+        normalDeduction registrySlices.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧

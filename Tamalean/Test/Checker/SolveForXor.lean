@@ -107,18 +107,18 @@ example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
     [(Signed.Fun.xor, none, Signed.Fun.zero)] := by decide +kernel
 
 /-! The model with the ground equation has, over its own carrier, what the model without it has:
-the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
-any layer of equations (`Xor.deductionCarrier_withDestructors`,
-`Xor.constructionLaws_withDestructors`); its source table under them, registered as its graph
-sources; and xor's lemma set for Lean's context (`Xor.xorCarrier_withDestructors`). -/
+the built-in criteria, normal deduction over xor among them, from the slice of xor's table part,
+whose carrier facts hold for xor with any layer of equations
+(`SymbolNormalizer.cancelCarrier_withDestructors`); its source table under them, registered as its
+graph sources; and xor's lemma set for Lean's context (`Xor.xorCarrier_withDestructors`). -/
 
 /-- The built-in criteria, with normal deduction over xor. -/
 example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
     Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
       Signed.registryDeductionFresh := rfl
 
-example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry Signed.Fun.xor Signed.Fun.zero :=
-  (Tamalean.Metatheory.Theories.Xor.requirements Signed.registryTheoryCriteriaOk)
+/-- A construction at `⊕` in normal form is its own normal form up to the order of its summands. -/
+example : Signed.registrySlices.irreducibleACAt = [Signed.Fun.xor] := rfl
 
 /-- Print a table: per entry its goal and one line per case. -/
 private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)

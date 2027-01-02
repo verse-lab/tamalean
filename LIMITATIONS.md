@@ -1933,7 +1933,8 @@ so in an info. The criteria, eager splitting and default sources per model:
 | Model (with or without ground equations) | criteria | eager splitting | default sources (§2) |
 |---|---|---|---|
 | no equational builtin | the set; up to the commutative criterion if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
-| Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman); up to the commutative criterion if one takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
+| Diffie-Hellman | the set; error if a rule fails the multiplication restriction; up to the commutative criterion if one takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
+| xor | the set, from its table's slice; up to the commutative criterion if a rule takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
 | the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
 | additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |

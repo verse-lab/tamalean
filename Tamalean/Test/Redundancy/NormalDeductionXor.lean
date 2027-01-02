@@ -20,8 +20,8 @@ kernel:
 
 * **the tests of the criterion** on terms: which sums are normal applications, which keys a
   deconstruction is admitted with;
-* **the requirements**, which xor gives the model where the kernel confirms its check
-  (`Xor.requirements`), and the criterion among the model's criteria (`Names`);
+* **xor's requirements** at the model, which the kernel decides but for the carrier's laws, and
+  the criterion among the model's criteria, from the slice of xor's table part (`Names`);
 * **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
   and the criterion, on
   - two xor deconstructions in a row, the second on what the first concluded (`Names.twice`):
@@ -74,14 +74,11 @@ open XorNames
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 
+/-- **xor's requirements at the model**, each decided by the kernel but for the carrier's laws:
+normal construction's, the two symbols, and the rules that read `KD`. -/
 abbrev requirements : DeductionRequirements registry Fun.xor Fun.zero :=
-  Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
-/-- **The requirements**, as the theory gives them, each decided by the kernel but for the
-carrier's laws: normal construction's, the two symbols, and the rules that read `KD`. -/
-example : requirements =
-    ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
-      by decide +kernel⟩ := rfl
+  ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
+    by decide +kernel⟩
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def a : Term := .fresh 0
@@ -214,8 +211,8 @@ it, no coerced pair, the merges, no step of the deconstruction rule at the secon
 `⊕`, and deconstruction before construction with fresh names (`DeductionOrderXor.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction requirements.tests dt ∧
+      normalConstructionCriterion registrySlices.tests.inT dt ∧
+        normalDeduction registrySlices.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead])

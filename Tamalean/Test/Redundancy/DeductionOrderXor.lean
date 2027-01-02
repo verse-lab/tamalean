@@ -17,7 +17,7 @@ top of its criteria, with fresh names in the same criterion, as a model over Dif
 (`Builtin.criteria`): no step concludes `KD t` after a step concluding `KU t`,
 and a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is a pair or
 an application of a symbol outside the carrier's gate, as a sum is.  Its first pass answers a `d_xor_0` that reads a sum the attacker built first by xor's block
-(`Xor.DeductionRequirements.orderClosure`, `FreshNamesXor.lean`); its second turns a construction
+(`Xor.Local.localOrderClosure`, `FreshNamesXor.lean`); its second turns a construction
 of a term deconstructed before into a `coerce`.  What is checked here, by the kernel:
 
 * **the requirements**, which the frontend emits (`registryDeductionOrder`), and the checker's
@@ -63,26 +63,21 @@ namespace Order
 
 open XorOrder
 
-/-- Normal deduction's requirements, as the theory gives them to the model. -/
-abbrev requirements := Tamalean.Metatheory.Theories.Xor.requirements registryTheoryCriteriaOk
-
 abbrev S := protocolSig
 abbrev Term := S.GTerm
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev transparent := transparentTerm registry [registryPairingHead]
 
-/-- **The requirements**, as the theory gives them: normal deduction's, the commutative
-criterion's, and that the carrier's commutative symbols are xor's, which the kernel decides. -/
-example : registryDeductionOrder =
-    requirements.order [registryPairingHead] ⟨by decide +kernel⟩ (by decide +kernel) :=
-  rfl
+/-- **The requirements**, from the slice of xor's table part: normal deduction's tests are the
+slice's. -/
+example : registryDeductionOrder.deduction.deduction = registrySlices.tests := rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
 before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
-        normalDeduction requirements.tests dt ∧
+      normalConstructionCriterion registrySlices.tests.inT dt ∧
+        normalDeduction registrySlices.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
@@ -116,7 +111,7 @@ def rebuilt : GDetailedTrace S := registry.traceOf
 the checker orders the two steps and adds no `coerce`, so the criterion asks for none; N6, the
 criterion at the gate of every symbol, does. -/
 example : (registry.replayFrom initialState rebuilt).isSome = true ∧
-    normalDeduction requirements.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
+    normalDeduction registrySlices.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
     registry.theory.argwise Fun.xor = false ∧
     DeconstructionFirst transparent registry.theory.argwise rebuilt ∧
     ¬ DeconstructionFirst transparent (fun _ => true) rebuilt := by decide +kernel
@@ -195,8 +190,7 @@ run_meta do
       ``Tamalean.Metatheory.DeductionOrder.freshStep,
       ``Tamalean.Metatheory.Builtin.criteria,
       ``Tamalean.Metatheory.Builtin.evidence_sound,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.orderClosure,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.order,
+      ``Tamalean.Metatheory.Theories.Xor.Local.localOrderClosure,
       ``XorOrder.registryDeductionOrder, ``XorOrder.registryDeductionFresh,
       ``XorWrapped.registryDeductionOrder,
       ``Tamalean.Examples.Xor.LAK06.registryDeductionOrder,

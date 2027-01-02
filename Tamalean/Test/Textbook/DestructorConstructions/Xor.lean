@@ -113,9 +113,9 @@ end Xor
 `builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor,
 and xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
 (`GTheory.destructorNormal_addGround_of_swapAtEach`).  The model signs a sum, and accepts a
-message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor with
-any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
-`Xor.constructionLaws_withDestructors`), so the model has the built-in criteria, its source table
+message with the outcome of its signature check.  The carrier facts of xor's slice hold for xor
+with any layer of equations, the ground one among them
+(`SymbolNormalizer.cancelCarrier_withDestructors`), so the model has the built-in criteria, its source table
 and xor's lemma set for Lean's context.  One lemma is proved over every trace (`certify_all_traces`)
 and lifted to the split attacker with destructor constructions by hand; one by `certify` over the
 model's non-redundant traces, with its criteria (`xs_accepted_signed`); `Tactics.lean` proves a
