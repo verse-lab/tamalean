@@ -213,9 +213,8 @@ include hok hsplit in
 def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     LocalOrderClosure registry (S.tests.union (atTests registry.theory d)) heads where
   unfollowed := o.unfollowed
-  unfollowed_of p hp := by
-    simp only [TheoryDeduction.union, atTests, List.append_nil] at hp
-    exact o.unfollowed_of p hp
+  unfollowed_in g h := by
+    simp [TheoryDeduction.union, TheoryDeduction.unionInT, o.unfollowed_in g h]
   exists_block hD hl hsing harg := by
     have hs₁ : S.tests.NotFollowsIn := fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩
     have hs₂ : (atTests registry.theory d).NotFollowsIn := fun _ h => absurd h List.not_mem_nil
@@ -228,9 +227,9 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     unfold overOrderBlock
     by_cases h1 : S.tests.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
-      have hcase₁ := hcase.imp_right fun ⟨hsg, ⟨p, hp, hpg⟩, hk'⟩ =>
-        (⟨hsg, ⟨p, (hAS.notFollows p (.inr (hpg ▸ h1))).mp hp, hpg⟩, hk'⟩ :
-          o.unfollowed = true ∧ (∃ p ∈ S.tests.notFollows, p.2 = g) ∧ _)
+      have hcase₁ := hcase.imp_right fun ⟨⟨p, hp, hpg, hu⟩, hk'⟩ =>
+        (⟨⟨p, (hAS.notFollows p (.inr (hpg ▸ h1))).mp hp, hpg, hu⟩, hk'⟩ :
+          (∃ p ∈ S.tests.notFollows, p.2 = g ∧ o.unfollowed p.1 = true) ∧ _)
       exact o.spec hDS hlS hsing harg hF hacc hk hdo hth h1 hi hrule hadm hkeys hcase₁ hnot
     have hn : (theoryDeconstruction? S.tests.inT st.lawfulRule.rule).isSome = false := by
       cases hd' : theoryDeconstruction? S.tests.inT st.lawfulRule.rule with
@@ -244,10 +243,9 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     have hgd := L.eq_d hg (by simpa using h1)
     subst hgd
     have hA := L.atD hs₁ hD
-    obtain ⟨hku, -⟩ | ⟨-, hs, -⟩ := hcase
+    obtain ⟨hku, -⟩ | ⟨⟨p, hp, hpg, -⟩, -⟩ := hcase
     swap
-    · simp only [TheoryDeduction.union, atTests, List.append_nil] at hs
-      obtain ⟨p, hp, hpg⟩ := hs
+    · simp only [TheoryDeduction.union, atTests, List.append_nil] at hp
       exact absurd (hs₁ p hp).2 (by rw [hpg, L.notB]; exact Bool.false_ne_true)
     have h := hadm g idx (hD.inT g hg) hi hrule
     rw [hA.admits, hth] at h
@@ -272,7 +270,7 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
         obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hv
         exact .inl (hkeys k (hmem hk').1 (hmem hk').2))
       (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire
-    exact ⟨t', gr.mono fun h => absurd h Bool.false_ne_true, hx⟩
+    exact ⟨t', gr.mono fun _ h => absurd h Bool.false_ne_true, hx⟩
 
 end Over
 
@@ -457,11 +455,11 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
       have g₂ := Grows.of_extends g₁.kept e₂ fun st hst => by
         rw [List.mem_singleton.mp hst]
         exact DeductionOrder.construction_plain (g := g) rfl
-      exact ⟨t₂, (g₁.trans g₂).toBy false, hres⟩
+      exact ⟨t₂, (g₁.trans g₂).toBy constFalse, hres⟩
     · rw [ite_eq_right hon]
       have hm := hoff g hg args (fun a ha => (hargs a ha).1) (by simpa using hon)
       obtain ⟨t', g', hKU⟩ := Extracting.kuOf_grows hco hsg hna hF hacc hk (hargs _ hm).2
-      exact ⟨t', g'.toBy false, hKU⟩⟩
+      exact ⟨t', g'.toBy constFalse, hKU⟩⟩
 
 /-- `runClosure`, from normal construction's check of the symbols, as `slice` takes it. -/
 def checkedRunClosure (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)

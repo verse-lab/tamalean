@@ -110,7 +110,6 @@ pass**: its specification reads a theory symbol. -/
     [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry TheoryDeduction.empty heads where
-  unfollowed := false
   exists_block := ⟨fun _ _ _ => [], fun _ _ _ _ _ hg => absurd hg (by simp)⟩
 
 end Tamalean.Metatheory

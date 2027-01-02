@@ -345,20 +345,19 @@ forbidden patterns are added where the frontend assembles the requirements
 (`DeductionRequirements.order`). -/
 def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
-  unfollowed := false
   forbidden := forbiddenExp S C.tests.inT
   forbidden_unfollowed st h := by
     simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some h.1
-    exact ⟨⟨(S.exp, S.exp), by
-      simp [show C.tests.notFollows = TheoryDeduction.notItself [S.exp] from rfl], hr⟩, rfl⟩
+    exact ⟨(S.exp, S.exp), by
+      simp [show C.tests.notFollows = TheoryDeduction.notItself [S.exp] from rfl], hr, rfl⟩
   exists_block := ⟨orderBlock registry heads C.constructors, by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
     have hprem' : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
           GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
         (fresh = true ∧ forbiddenExp S C.tests.inT st = true ∧
           GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) := by
-      rcases hprem with h | ⟨h, -, -⟩ | h
+      rcases hprem with h | ⟨⟨_, _, _, h⟩, _⟩ | h
       · exact .inl h
       · cases h
       · exact .inr h
@@ -420,7 +419,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
         have g₂ := Grows.of_extends g₁.kept e₂ fun st' hst' => by
           rw [List.mem_singleton.mp hst']
           exact DeductionOrder.construction_plain (g := S.exp) rfl
-        exact ⟨t₂, (g₁.trans g₂).toBy false, hK₂⟩
+        exact ⟨t₂, (g₁.trans g₂).toBy constFalse, hK₂⟩
       · -- a forbidden exponentiation: the run has `KD(q^w)`, the conclusion is `q^c` with `q`
         -- without a fresh name and every atom of `c` one of `x`; the base from public names, `c`
         -- from those atoms, then `ku_exp(q, c)`
@@ -477,7 +476,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
           rw [List.mem_singleton.mp hst']
           exact DeductionOrder.construction_plain (g := S.exp) rfl
         simp only [orderBlock, hrule', ↓reduceIte, hc, hxe, hre]
-        refine ⟨t₂, ((g₀.trans g₁).trans ?_).toBy false, ?_⟩
+        refine ⟨t₂, ((g₀.trans g₁).trans ?_).toBy constFalse, ?_⟩
         · simpa [List.append_assoc] using g₂
         · rw [hrn'] at hK₂; exact hK₂
     · -- `d_inv_0(inv(a))`: `ku_inv(a)` built the premise, and the run knows `a`; no forbidden
