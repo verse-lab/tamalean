@@ -772,7 +772,7 @@ other constructors' roots off the layer, the rules that read `KD` (`readers`), a
 criterion's requirements. -/
 structure Facts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (inT : Sig.FunSym → Bool) : Prop where
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   ok : NormalConstruction.okB registry inT = true
   layer : registry.theory.LayerAtomsLaw inT
   roots : registry.theory.OffLayerRoots inT

@@ -421,7 +421,7 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
             st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.neg 0) := by
   obtain ⟨har, hneg, hzer⟩ := Local.arities S
   have hidem := registry.theory.normTerm_idempotent
-  obtain ⟨axioms, ps, thys, hs⟩ := C.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
   obtain ⟨j, hj, hki, hjk, hc⟩ := first_knowing ((known_iff hacc).mp hk)
   obtain ⟨s₁, s₂, hs₁, hT⟩ := hacc.decompose hj
   have hth := hT.theory_eq

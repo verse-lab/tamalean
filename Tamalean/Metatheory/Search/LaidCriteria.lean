@@ -438,7 +438,7 @@ theorem kd_alone_of_requirements (hND : NormalDeduction.Requirements registry)
     {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
     (hkd : DeconstructionFirst.concludesKD lr.rule = true) :
     lr.rule.actions = [] ∧ lr.rule.conclusions.length = 1 := by
-  obtain ⟨_, _, _, hs⟩ := hND.split
+  obtain ⟨_, _, _, _, hs⟩ := hND.split
   obtain ⟨C, hC, hk⟩ := List.any_eq_true.mp hkd
   obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hk
   rw [DeconstructionFirst.kdArg?_eq_some] at hp

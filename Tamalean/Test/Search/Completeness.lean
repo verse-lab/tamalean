@@ -1682,7 +1682,7 @@ construction check, with the registry's shape and a carrier without commutative 
 builds keep the traces of the ones the frontend declares. -/
 example :=
   CriteriaScope.of_checks (heads := [registryPairingHead]) (GTermSignature.forall_of_funSymbols (by decide +kernel))
-    registry_mergeFacts ⟨_, _, _, registry_split⟩
+    registry_mergeFacts ⟨_, _, _, _, registry_split⟩
     (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
     (by decide +kernel)
 

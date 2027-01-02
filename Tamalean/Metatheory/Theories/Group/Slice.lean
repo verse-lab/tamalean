@@ -33,7 +33,7 @@ kernel decides: normal construction's check of the three symbols (`okB`), the re
 and their arities. -/
 theorem Local.ofCheck {V : GroupView registry.theory op i u} {D₀ : TheoryDeduction Sig}
     (tests : GroupTests V D₀) (hok : NormalConstruction.okB registry (groupSymbols op i u) = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hop : Sig.funArity op = 2) (hi : Sig.funArity i = 1) (hu : Sig.funArity u = 0) :
     Local registry op i u V D₀ where
   tests := tests
@@ -59,7 +59,7 @@ structure PlainLocal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 /-- **The plain group's facts**, from the carrier's group and the checks the kernel decides. -/
 theorem PlainLocal.ofCheck (carrier : GroupCarrier registry.theory op i u)
     (hok : NormalConstruction.okB registry (groupSymbols op i u) = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hop : Sig.funArity op = 2) (hi : Sig.funArity i = 1) (hu : Sig.funArity u = 0) :
     PlainLocal registry op i u :=
   ⟨carrier, .ofCheck (carrier.plainTests fun he => by rw [he, hop] at hi; cases hi) hok hsplit

@@ -1614,7 +1614,7 @@ def emitNormalConstruction (registry : String) (proofs : String × String × Str
   tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"def {registry}NormalConstruction : Tamalean.Metatheory.NormalConstruction.Requirements \
       {registry} :=\n" ++
-    s!"  ⟨Tamalean.Engine.RTheory.theorySymbol ({base}), ⟨_, _, _, {registry}_split⟩,\n" ++
+    s!"  ⟨Tamalean.Engine.RTheory.theorySymbol ({base}), ⟨_, _, _, _, {registry}_split⟩,\n" ++
     s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
 
 /-- The pairing head of the registry (`{registry}PairingHead`): the pair, with its two projections,
@@ -1738,7 +1738,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
   emitCmd (pairingHeadCmd registry)
-  let split := s!"⟨_, _, _, {registry}_split⟩"
+  let split := s!"⟨_, _, _, _, {registry}_split⟩"
   -- Each requirement is tried once its carrier's law elaborates: a model over an equational
   -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
   let lawThen (law : String) (ty : String) (cmd : String) : CommandElabM Bool := do

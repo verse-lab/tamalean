@@ -1674,7 +1674,8 @@ theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig} [RegistryCarrier 
     {heads : List (TransparentHead registry)}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hm : MergeFacts registry)
-    (split : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
+    (split : ∃ axioms ps thys unions,
+      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions)
     (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
     (c : FreshNames.Construction registry) (hh : heads ≠ [])
     (hcomm : registry.theory.commutative = []) :
@@ -8970,7 +8971,7 @@ theorem trace_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   · rfl
   -- at a fresh name, every step that concludes its `KU` after its `KD` is a `coerce`, or a
   -- construction that may collapse to the name
-  obtain ⟨_, _, _, hsplit⟩ := R.deduction.split
+  obtain ⟨_, _, _, _, hsplit⟩ := R.deduction.split
   have hnames := nameCoercedPairB_of_collapse hsplit
     (NamesFromPremises.of_namesKept (union := none) (fun _ h => by simp at h) S.model.bound hK
       F.construction.laws F.construction.grounded.constructorOnly F.construction.reachable)

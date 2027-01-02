@@ -119,13 +119,12 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 /-! ## What the closures read of a registry -/
 
 /-- **What a theory's closures read of a registry**: its symbols `inT`, the registry's shape, and
-normal construction's check at `inT` (`okB`).  Of the model's other symbols it says only that no
-attacker rule takes a union apart (`split`); what else the closures read of those comes from the
-run's tests (`TheoryDeduction.LandsOff`). -/
+normal construction's check at `inT` (`okB`).  What the closures read of the model's other symbols
+comes from the run's tests (`TheoryDeduction.LandsOff`). -/
 structure Local (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (nf : List (Sig.FunSym × Sig.FunSym)) : Type where
   inT : Sig.FunSym → Bool
-  split : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions
   ok : NormalConstruction.okB registry inT = true
 
 namespace Local

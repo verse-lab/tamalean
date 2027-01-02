@@ -168,7 +168,7 @@ theorem commuteStep_good (hc : CommutativeDeconstruction.Requirements registry)
       exact hnot p hp hinE
 
 variable {inE : Sig.FunSym → Bool} (hok : NormalConstruction.okB registry inE = true)
-  (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+  (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
   (hc : CommutativeDeconstruction.Requirements registry)
   (hlayer : registry.theory.LayerAtomsLaw inE)
 
@@ -181,7 +181,7 @@ def localClosure : LocalClosure registry (tests registry.theory inE) where
     intro acc t g args hacc hnd _ hg hlen hargs hnot
     have hco := (NormalConstruction.okB_parts hok).1
     have hgd := NormalConstruction.okB_not_destructor hok hg
-    obtain ⟨_, _, _, hs⟩ := hsplit
+    obtain ⟨_, _, _, _, hs⟩ := hsplit
     obtain ⟨t₁, h₁, hKU⟩ := Theories.NonCancelling.coerceAll_extends (D := D)
       hco hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
     have hmap : args.map registry.theory.normTerm = args :=

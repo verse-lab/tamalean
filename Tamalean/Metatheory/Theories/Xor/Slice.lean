@@ -33,7 +33,7 @@ other constructors keep their roots. -/
 theorem PatternLocal.ofCheck {inJ : Sig.FunSym → Bool}
     (carrier : CancelCarrier registry.theory xr zr)
     (hok : NormalConstruction.okB registry (xorSymbols xr zr) = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hx : Sig.funArity xr = 2) (hz : Sig.funArity zr = 0)
     (roots : registry.theory.OffLayerRoots inJ) (hxJ : inJ xr = true) (hzJ : inJ zr = true) :
     PatternLocal registry xr zr inJ where

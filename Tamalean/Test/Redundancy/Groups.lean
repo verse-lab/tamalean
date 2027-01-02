@@ -55,13 +55,13 @@ def pairingHead : TransparentHead registry :=
 theorem groupFacts : Group.PlainLocal registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (GrpT.laws theorySymbols) destructors _ _
       rfl rfl rfl)
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl
 
 /-- **The group's slice.** -/
 def slice : Slice registry [pairingHead] := Group.slice groupFacts [pairingHead]
 
 theorem facts : Slice.Facts registry slice.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := by
     have he : slice.tests.inT =
@@ -183,13 +183,13 @@ def pairingHead : TransparentHead registry :=
 /-- **The sum's slice.** -/
 def sumSlice : Slice registry [pairingHead] :=
   NonCancelling.slice (sumR theorySymbols).theorySymbol (by decide +kernel)
-    ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
+    ⟨_, _, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
 
 /-- **The group's facts**, from the table's group entry and the kernel's checks. -/
 theorem groupFacts : Group.PlainLocal registry Fun.gm Fun.gi Fun.gu :=
   .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _
       rfl rfl rfl)
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl
 
 /-- **The group's slice.** -/
 def groupSlice : Slice registry [pairingHead] := Group.slice groupFacts [pairingHead]
@@ -204,7 +204,7 @@ def slices : Slice registry [pairingHead] := sumSlice.union groupSlice disjoint
 example : slices.order.isSome := rfl
 
 theorem facts : Slice.Facts registry slices.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := (sum_layer theorySymbols destructors _).union (group_layer theorySymbols destructors _)
   roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)

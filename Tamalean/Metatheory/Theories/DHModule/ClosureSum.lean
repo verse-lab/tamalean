@@ -68,7 +68,8 @@ include h hring hD in
 /-- **The closures at `add`, `neg` and `mult` under normal deduction** (`Mode.plain`). -/
 theorem builtCloses_plain (hF : FreshFacts registry D)
     {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hsplit : ∃ axioms ps thys unions,
+      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions}
     {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} {g : Sig.FunSym}
     (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.plain hok hsplit hA hL).ClosesAt g :=
@@ -79,7 +80,8 @@ include h hring hD in
 fresh names or without. -/
 theorem builtCloses_kept (hF : FreshFacts registry D)
     {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hsplit : ∃ axioms ps thys unions,
+      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions}
     {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} {hs : NotFollowsOk D}
     {harg : ∀ g, D.inT g = true → registry.theory.argwise g = false}

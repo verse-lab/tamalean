@@ -269,7 +269,7 @@ theorem eparts (hexp : C.inT S.exp = true) (hgm : C.inT S.gmult = true)
         registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args)) ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a ∧ kidx acc a < kidx acc u := by
   have hidem := registry.theory.normTerm_idempotent
-  obtain ⟨axioms, ps, thys, hs⟩ := C.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
   obtain ⟨j, hj, hki, hjk, hc⟩ := first_knowing ((known_iff hacc).mp hk)
   obtain ⟨s₁, s₂, hs₁, hT⟩ := hacc.decompose hj
   have hth := hT.theory_eq

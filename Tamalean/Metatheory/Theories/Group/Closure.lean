@@ -72,7 +72,7 @@ structure Local (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (op i u : Sig.FunSym) (V : GroupView registry.theory op i u) (D₀ : TheoryDeduction Sig) :
     Prop where
   tests : GroupTests V D₀
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   payload : registry.freshPayloadCheck = true
   coerce : AttackerRules.coerce Sig ∈ registry.rules
   constructors : Constructors op i u
@@ -265,7 +265,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {op i u : Sig
 include C in
 theorem kuApply_mem {g : Sig.FunSym} (hg : Sig.isDestructor g = false) :
     AttackerRules.kuApply Sig g hg ∈ registry.rules := by
-  obtain ⟨axioms, ps, thys, hs⟩ := C.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
   exact kuApply_mem_of_split hs hg
 
 include C in
@@ -413,7 +413,7 @@ theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
             · -- another step concluded `KU w` first: an atom
               rename_i hr₁ hr₂
               refine self (.inr ?_)
-              obtain ⟨axioms, ps, thys, hs⟩ := C.split
+              obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
               rcases KnowledgeInvariant.ku_producer hs htr.rule_mem hca with
                 hco | hp | hgf | ⟨g, hgd, hrg⟩
               · exfalso

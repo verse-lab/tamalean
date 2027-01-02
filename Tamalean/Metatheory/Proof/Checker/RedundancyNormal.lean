@@ -353,16 +353,15 @@ def okB : Bool :=
     Sig.funSymbols.all (symbolOkB registry inT)
 
 /-- **A registry's evidence that it passes the criterion's requirements**: the theory symbols
-`inT`, the registry's shape (the default attacker followed by protocol rules, without union
-deconstruction: the criterion is for theories whose constructions cancel, and a union's do
-not), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps the
-other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a
-ground head).  A structure in `Type` (it holds the symbol predicate), so
-that the built-in criteria can take it as an option. -/
+`inT`, the registry's shape (the default attacker followed by protocol rules, with any union
+symbols), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps
+the other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, a
+ground head, or a union symbol, whose applications normalize to unions).  A structure in `Type`
+(it holds the symbol predicate), so that the built-in criteria can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   /-- The symbols of the theory whose constructions may cancel. -/
   inT : Sig.FunSym → Bool
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   ok : okB registry inT = true
   layer : registry.theory.LayerAtomsLaw inT
   roots : registry.theory.OffLayerRoots inT
@@ -747,7 +746,7 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
     {s : GState Sig} (hpre : GSteps registry initialState pre s) :
     ∀ {u : Sig.GTerm}, GFact.KU u ∈ s.persistent → w ∈ layerAtoms hn.inT u →
       kdRoute registry hn.inT w pre u = none → GFact.KU w ∈ s.persistent :=
-  let ⟨_, _, _, hs⟩ := hn.split
+  let ⟨_, _, _, _, hs⟩ := hn.split
   kdRoute_none_of hs hn.payload hn.layer hpre fun _ _ g hgd hgT _ => (hn.roots g hgd hgT _).1
 
 end RouteSpec
@@ -931,7 +930,7 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
     (hpre : GSteps registry initialState pre s) (hst : GTransition registry s st s')
     (hle : s.Le t) :
     ∃ t', GSteps registry t (normalBlock registry hn.inT pre st) t' ∧ s'.Le t' :=
-  let ⟨_, _, _, hs⟩ := hn.split
+  let ⟨_, _, _, _, hs⟩ := hn.split
   normalBlock_spec_of hs hn.payload hn.coerce_mem (fun hgT hgd _ hi => hn.kdTheory_mem hgT hgd hi)
     hn.layer hpre (fun _ _ g hgd hgT _ => (hn.roots g hgd hgT _).1) hst hle
 
@@ -1203,8 +1202,7 @@ theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
     (hnc : ∀ dt, NR dt → normalConstructionCriterion hn.inT dt)
     {h : TransparentHead registry} (hh : h ∈ heads) :
     Refutation.Checker.TransparentSplit registry NR h.f h.arity := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
-  refine transparentSplit_of registry heads ⟨axioms, ps, thys, [], hs⟩ hn.payload hpair hh ?_
+  refine transparentSplit_of registry heads hn.split hn.payload hpair hh ?_
   intro dt hv hN st hst g hg hr args _ hc
   have hth : st.theory = registry.theory := by
     obtain ⟨_, hs⟩ := hv.1

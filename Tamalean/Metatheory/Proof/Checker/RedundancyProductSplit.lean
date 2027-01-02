@@ -86,32 +86,23 @@ theorem concluded_appendNew {acc : GDetailedTrace Sig} :
           exact ⟨a', ha', hf'⟩
         · exact ⟨a, List.mem_append_right _ (List.mem_singleton_self _), hf⟩
 
-/-- A step of a split registry that concludes `KU x` logs it. -/
-theorem logged_of_concluded {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
-    (hs : ProtocolSplit registry axioms ps thys) {a : GStep Sig}
-    (hmem : a.lawfulRule ∈ registry.rules) {x : Sig.GTerm} (hc : GFact.KU x ∈ a.conclusion) :
-    GAction.KU x ∈ a.label := by
-  obtain ⟨p, hC, hA⟩ := ku_step_shape hs hmem hc
-  exact ku_label_of_conclusion hC hA hc
-
 /-- **A logged `KU` of a block is logged by the run it is appended to without what it derives
 twice.** -/
 theorem logged_appendNew {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
-    (hs : ProtocolSplit registry axioms ps thys) {acc blk : GDetailedTrace Sig}
+    {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+    (hs : ProtocolSplit registry axioms ps thys unions) {acc blk : GDetailedTrace Sig}
     (hmem : ∀ st ∈ acc ++ blk, st.lawfulRule ∈ registry.rules) {x : Sig.GTerm}
     (h : ∃ a ∈ acc ++ blk, GAction.KU x ∈ a.label) :
     ∃ a ∈ appendNew acc blk, GAction.KU x ∈ a.label := by
   obtain ⟨a, ha, hl⟩ := h
   obtain ⟨a', ha', hc⟩ := concluded_appendNew blk ⟨a, ha, ku_label_conclusion hs (hmem a ha) hl⟩
-  exact ⟨a', ha', logged_of_concluded hs (hmem a' ((appendNew_sublist acc blk).subset ha')) hc⟩
+  exact ⟨a', ha', ku_logged_of_concluded hs (hmem a' ((appendNew_sublist acc blk).subset ha')) hc⟩
 
 /-- **The split survives leaving out what is derived twice.** -/
 theorem criterion_appendNew {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
-    (hs : ProtocolSplit registry axioms ps thys) {groups : List (SymbolGroup Sig.toGTermSignature)}
-    {acc : GDetailedTrace Sig} :
+    {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+    (hs : ProtocolSplit registry axioms ps thys unions)
+    {groups : List (SymbolGroup Sig.toGTermSignature)} {acc : GDetailedTrace Sig} :
     ∀ (blk : GDetailedTrace Sig), (∀ st ∈ acc ++ blk, st.lawfulRule ∈ registry.rules) →
       GroupSplit.criterion groups (acc ++ blk) →
       GroupSplit.criterion groups (appendNew acc blk) := by
@@ -259,7 +250,7 @@ theorem SplitGrows.coerce {cur : GDetailedTrace Sig} {t t' : GState Sig} {v : Si
   refine ⟨g, fun G hGm => (hc G hGm).snoc fun e ⟨u, hu, he⟩ => ?_, fun x hx => ?_⟩
   · have hc' := (coerce_label_isKU hco)
     have hu' : GFact.KU u ∈ (coerceStep registry v).conclusion := by
-      obtain ⟨axioms, ps, thys, hs⟩ := hr.split
+      obtain ⟨axioms, ps, thys, unions, hs⟩ := hr.split
       exact ku_label_conclusion hs (by
         simpa [coerceStep] using hr.normal.coerce_mem) hu
     rw [coerce_mem_conclusion hco, GFact.KU.injEq, hterm] at hu'
@@ -336,7 +327,7 @@ theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
       ∀ x, kuConcludedIn (S.simulate dt) x = true →
         GFact.KU x ∈ s.persistent ∨ kdConcludedIn (S.simulate dt) x = true ∨
           x.freshFree = true := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hr.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hr.split
   induction h with
   | refl =>
       refine ⟨initialState, .refl _, GState.Le.refl _, Kept.nil, derivedOnce_nil,
@@ -518,7 +509,7 @@ private theorem SplitClosure.steps_mem :
 omit hF htr hnd hp hc hfirst hfr in
 include hr in
 private theorem kuShape' : DeconstructionFirst.KUShape registry :=
-  let ⟨_, _, _, hs⟩ := hr.split
+  let ⟨_, _, _, _, hs⟩ := hr.split
   kuShape_of_split hs
 
 /-- The second pass keeps the conclusions and labels of the first pass, in order. -/

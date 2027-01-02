@@ -48,7 +48,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDe
 /-- **The first construction of a term known only by construction**, on the layer: the run is a
 prefix, a construction at a theory symbol that concludes the term, and the rest; the prefix runs
 to a state without `KU` of the term, in which the construction's arguments are known. -/
-theorem first_construction (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+theorem first_construction
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hpay : registry.freshPayloadCheck = true) {D₀ : TheoryDeduction Sig}
     (hL : D.LandsOff registry.theory D₀)
     {acc : GDetailedTrace Sig} {t : GState Sig} (hacc : GSteps registry initialState acc t)
@@ -61,7 +62,7 @@ theorem first_construction (hsplit : ∃ axioms ps thys, ProtocolSplit registry 
         u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
         ∀ k < Sig.funArity g,
           GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ s.persistent := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hsplit
   induction acc using List.reverseRecOn generalizing t with
   | nil => rw [hacc.nil_inv] at hku; simp at hku
   | append_singleton dt ra ih =>

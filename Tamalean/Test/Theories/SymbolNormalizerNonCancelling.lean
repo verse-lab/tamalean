@@ -101,7 +101,7 @@ into a slice with an order closure, so a model over the two gets the built-in cr
 (`Slice.criteria`). -/
 example (in₁ in₂ : Sig.FunSym → Bool) (hok₁ : NormalConstruction.okB registry in₁ = true)
     (hok₂ : NormalConstruction.okB registry in₂ = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (h₁ : registry.theory.OffLayerArgument in₁) (h₂ : registry.theory.OffLayerArgument in₂)
     (heads : List (TransparentHead registry)) (hdisj : ∀ g, in₁ g = true → in₂ g = false) :
     ((slice in₁ hok₁ hsplit h₁ heads).union (slice in₂ hok₂ hsplit h₂ heads) hdisj).order.isSome :=

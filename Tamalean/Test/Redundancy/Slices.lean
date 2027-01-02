@@ -47,12 +47,12 @@ theorem commutative : CommutativeDeconstruction.Requirements registry := ⟨by d
 /-- **The sum's slice.** -/
 def sumSlice : Slice registry [pairingHead] :=
   NonCancelling.slice (sumR theorySymbols).theorySymbol (by decide +kernel)
-    ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
+    ⟨_, _, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
 
 /-- **The tally's exempt slice.** -/
 def tallySlice : Slice registry [pairingHead] :=
   Exempt.slice (inE := (tallyR theorySymbols).theorySymbol) (by decide +kernel)
-    ⟨_, _, _, registry_split⟩ commutative (tally_layer theorySymbols destructors _) [pairingHead]
+    ⟨_, _, _, _, registry_split⟩ commutative (tally_layer theorySymbols destructors _) [pairingHead]
 
 theorem disjoint : ∀ g, sumSlice.tests.inT g = true → tallySlice.tests.inT g = false :=
   GTermSignature.forall_of_funSymbols (by decide +kernel)
@@ -63,7 +63,7 @@ def slices : Slice registry [pairingHead] := sumSlice.union tallySlice disjoint
 /-- What the criteria need of the registry, for the two theories' symbols: the layer-atom law
 from each theory's. -/
 theorem facts : Slice.Facts registry slices.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := (sum_layer theorySymbols destructors _).union (tally_layer theorySymbols destructors _)
   roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)

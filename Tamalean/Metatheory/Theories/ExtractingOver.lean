@@ -156,7 +156,7 @@ noncomputable def overOrderBlock
 
 variable
   (hok : NormalConstruction.okB registry (S.tests.union (atTests registry.theory d)).inT = true)
-  (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+  (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
 
 include hok hsplit in
 /-- **The closure of normal deduction over the slices below.** -/
@@ -185,7 +185,7 @@ def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory 
         | cons c keys => exact ⟨c, keys, rfl⟩
       dsimp only
       have M := extendsMoves L.inT_d hd hok hA
-      obtain ⟨_, _, _, hs⟩ := id hsplit
+      obtain ⟨_, _, _, _, hs⟩ := id hsplit
       obtain ⟨t', h, hx⟩ := extBlock_spec L.fires M hA hl hs
         (NormalConstruction.okB_parts hok).2.1
         (fun g' gargs keys' hgT hgd' hglen hn hDn _ hk hl' hf' => L.route_ok g' (L.inB hgT hgd')
@@ -199,7 +199,7 @@ def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory 
     · rw [ite_eq_right hf, dite_eq_left hd]
       obtain ⟨t₁, h₁, hKU⟩ := Theories.NonCancelling.coerceAll_extends (D := D)
         hco hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
-      obtain ⟨_, _, _, hs⟩ := hsplit
+      obtain ⟨_, _, _, _, hs⟩ := hsplit
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -261,7 +261,7 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
         obtain ⟨hne, hr⟩ := List.nodup_range.mem_erase_iff.mp hk'
         exact ⟨List.mem_range.mp hr, hne⟩
     have M := growsMoves L.inT_d h0 hd hok (heads := heads) hA hsing harg hF
-    obtain ⟨_, _, _, hs⟩ := id hsplit
+    obtain ⟨_, _, _, _, hs⟩ := id hsplit
     obtain ⟨t', gr, hx⟩ := extBlock_spec L.fires M hA hl hs (NormalConstruction.okB_parts hok).2.1
       (fun g' gargs keys' hgT hgd' hglen hn' hDn _ hk' hl' hf' => L.route_ok g' (L.inB hgT hgd')
         gargs hglen hn' (by rw [← hDS.normalApp g' (L.inB hgT hgd')]; exact hDn) keys' hk' hl' hf')
@@ -290,7 +290,8 @@ def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
     (o : LocalOrderClosure registry S.tests heads) {d : Sig.FunSym}
     (L : OverLaws registry.theory S.tests d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry (S.tests.union (atTests registry.theory d)).inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {inJ : Sig.FunSym → Bool}
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
+    {inJ : Sig.FunSym → Bool}
     (hJ : ∀ g, (S.tests.union (atTests registry.theory d)).inT g = true → inJ g = true)
     (hroots : registry.theory.OffLayerRoots inJ) : Slice registry heads where
   tests := S.tests.union (atTests registry.theory d)
@@ -402,7 +403,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **The closure of a theory that cancels at most to an argument, on any run**: the construction
 where the normal form is on the layer, and otherwise `KU` of the normal form, an argument. -/
 def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ registry.rules)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
     (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
     RunClosure registry (deduction registry.theory inT) heads where
@@ -420,7 +421,7 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
     · rw [ite_eq_left hon]
       obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hco hacc args
         (fun v hv => (hargs v hv).2) hnd' (fun _ h => h)
-      obtain ⟨_, _, _, hs⟩ := hsplit
+      obtain ⟨_, _, _, _, hs⟩ := hsplit
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -446,7 +447,7 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
     · rw [ite_eq_left hon]
       obtain ⟨t₁, g₁, hKU⟩ := Extracting.kuAll_grows hco hsg hna hF args hacc hk
         fun v hv => (hargs v hv).2
-      obtain ⟨_, _, _, hs⟩ := hsplit
+      obtain ⟨_, _, _, _, hs⟩ := hsplit
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, e₂, hres⟩ := Extends.construction (D := D)
@@ -464,7 +465,7 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
 
 /-- `runClosure`, from normal construction's check of the symbols, as `slice` takes it. -/
 def checkedRunClosure (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
     RunClosure registry (deduction registry.theory inT) heads :=
   runClosure inT (NormalConstruction.okB_parts hok).1 hsplit

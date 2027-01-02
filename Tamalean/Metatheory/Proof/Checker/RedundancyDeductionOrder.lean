@@ -1183,7 +1183,7 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
           cl.unfollowed = true := by
   have hth : st.theory = registry.theory := hst.theory_eq
   have hmem := hst.rule_mem
-  obtain ⟨axioms, ps, thys, hsplit⟩ := hr.split
+  obtain ⟨axioms, ps, thys, unions, hsplit⟩ := hr.split
   have hsg : NotFollowsOk hr.deduction := hr.notFollows_spec
   obtain ⟨-, hstnd, hpreFollows⟩ := normalDeduction_append.mp hnd
   have hstgood := normalDeduction_singleton.mp hstnd
@@ -1648,12 +1648,12 @@ theorem commutative_inT : ∀ f ∈ registry.theory.commutative, R.deduction.ded
 
 include R in
 theorem kuShape : KUShape registry :=
-  let ⟨_, _, _, hs⟩ := R.deduction.split
+  let ⟨_, _, _, _, hs⟩ := R.deduction.split
   kuShape_of_split hs
 
 include R in
 theorem kdSilent : ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [] :=
-  let ⟨_, _, _, hs⟩ := R.deduction.split
+  let ⟨_, _, _, _, hs⟩ := R.deduction.split
   kdSilent_of_split hs
 
 variable {fresh : Bool} (hF : fresh = true → FreshFacts registry R.deduction.deduction)
