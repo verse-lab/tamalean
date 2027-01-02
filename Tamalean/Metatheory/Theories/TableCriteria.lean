@@ -8,6 +8,7 @@ public import Tamalean.Metatheory.Theories.Extracting
 public import Tamalean.Metatheory.Theories.Xor.Slice
 public import Tamalean.Metatheory.Theories.Group.Slice
 public import Tamalean.Metatheory.Theories.Group.MergedSlice
+public import Tamalean.Metatheory.Theories.DHModule.Slice
 public import Tamalean.Metatheory.Theories.ExtractingOver
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.OverParts
 public import Tamalean.Metatheory.Proof.Checker.RedundancyStack
@@ -337,6 +338,23 @@ def mergeSlice (m : Merge Sig) (ht : m.okB (NormalizedEquationalTheory.table S) 
               (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
               (by rw [hT]; exact Merge.tests_inTable ht) (roots M hv.2.2.2), hT, rfl⟩
 
+/-- **What additive Diffie–Hellman's slice reads of a registry** at a part that passes the ring
+action's check, from the model's checks: normal construction's at the eight symbols, and the
+other constructors' roots off the table's. -/
+def ringActionLocal {syms : List Sig.FunSym} {a n z m o e nt g : Sig.FunSym}
+    (h : ringActionAtB (NormalizedEquationalTheory.table S) syms a n z m o e nt g = true)
+    (hok : NormalConstruction.okB registry
+      (Engine.Theories.DHModule.symbolsAt a n z m o e nt g) = true)
+    (hr : rootsB M (inTable (S := S)) = true) :
+    DHModule.SliceLocal registry (ringActionSymbols h) where
+  loc := ⟨Engine.Theories.DHModule.symbolsAt a n z m o e nt g, M.normal.split, hok⟩
+  carrier := M.carrier ▸ NormalizedEquationalTheory.ringActionCarrier S M.layer M.disjoint h
+  syms := DHModule.symbolsAt_iff (S := ringActionSymbols h)
+  inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S)
+  inJ_of f hf := layer_mono (hasEntries_ringAction h)
+    (layer_perSymbol ((DHModule.symbolsAt_iff (S := ringActionSymbols h) f).1 hf))
+  roots := roots M hr
+
 /-- **What a part's slice asks of the model beyond the part's check**, by the part's kind; a group
 whose atoms merge, and a part with no check, get their slice only in a whole table. -/
 def partB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
@@ -357,7 +375,10 @@ def partB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
         NormalConstruction.okB registry
           (layer (restrict (NormalizedEquationalTheory.table S) p.sel)) &&
         rootsB M (inTable (S := S))
-  | some .exempt | some (.ringAction ..) => exempt
+  | some (.ringAction a n z m o e nt g) =>
+      NormalConstruction.okB registry (Engine.Theories.DHModule.symbolsAt a n z m o e nt g) &&
+        rootsB M (inTable (S := S))
+  | some .exempt => exempt
   | some (.merged op i u C h hi e n j o) =>
       whole && (mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩ || exempt)
   | none => whole && exempt
@@ -375,8 +396,10 @@ def partTests (whole : Bool) (p : TablePart Sig.toGTermSignature) : TheoryDeduct
       let m : Merge Sig := ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩
       if mergeB M m then m.tests registry S
       else Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
-  | some .exempt | some (.ringAction ..) | none =>
-      Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
+  | some (.ringAction a n z m o e nt g) =>
+      NormalForm.deduction registry.theory (Engine.Theories.DHModule.symbolsAt a n z m o e nt g)
+        (DHModule.notFollowsAt a n m e g)
+  | some .exempt | none => Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
 
 variable (heads : List (TransparentHead registry))
   (hc : CommutativeDeconstruction.Requirements registry)
@@ -429,11 +452,8 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
         · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
         · exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk (by simp)))
   | some (.ringAction ..) =>
-      exemptSlice M heads hc whole p (by simp_all [partB]) (by simp_all [partB]) (by
-        unfold lawSymbols
-        split
-        · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
-        · exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk (by simp)))
+      (ringActionLocal M (TablePart.ringActionAt hp hk) (by simp_all [partB])
+        (by simp_all [partB])).slice heads
   | some (.merged op i u C g gi ge n j o) =>
       have law : registry.theory.LayerAtomsLaw (lawSymbols (S := S) whole p) := by
         unfold lawSymbols
@@ -508,8 +528,9 @@ def testsFrom (whole : Bool) (acc : TheoryDeduction Sig) :
 /-- Whether a part gets the exempt slice. -/
 def exemptPart (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
   match p.kind with
-  | some .nonCancelling | some (.cancelling ..) | some (.group ..) | some (.extracting ..) => false
-  | some .exempt | some (.ringAction ..) | none => true
+  | some .nonCancelling | some (.cancelling ..) | some (.group ..) | some (.extracting ..)
+  | some (.ringAction ..) => false
+  | some .exempt | none => true
   | some (.merged op i u C h hi e n j o) =>
       !(whole && mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩)
 
@@ -524,7 +545,7 @@ theorem partSlice_order (whole : Bool) (p : TablePart Sig.toGTermSignature)
   · rfl
   · rfl
   · simp [exemptPart, hk] at hx
-  · simp [exemptPart, hk] at hx
+  · rfl
   · rename_i op i u C g gi ge n j o
     dsimp only
     by_cases hmb : mergeB M ⟨op, i, u, C, g, gi, ge, n, j, o, p.syms⟩ = true
@@ -644,6 +665,22 @@ def fullB (Q : Parts S) : Bool :=
     (Q.keeps || keepsB (NormalizedEquationalTheory.table S)) && constructorsB S &&
     M.layer.rhsConstructorB
 
+/-- **Fresh names' evidence**, from fresh names' check of the rules and those of the carrier's
+construction laws in `fullB`. -/
+def construction (Q : Parts S) (hx : fullB M Q = true) : FreshNames.Construction registry :=
+  have hf : (!Q.parts.any (exemptPart M Q.whole) && FreshNames.constructOkB registry &&
+      (Q.keeps || keepsB (NormalizedEquationalTheory.table S)) && constructorsB S &&
+      M.layer.rhsConstructorB) = true := hx
+  have hk : keepsB (NormalizedEquationalTheory.table S) = true := by
+    simp only [Bool.and_eq_true] at hf
+    cases hQ : Q.keeps
+    · simpa [hQ] using hf.1.1.2
+    · exact Q.keeps_ok hQ
+  .ofCheck (by simp only [Bool.and_eq_true] at hf; exact hf.1.1.1.2)
+    (M.carrier ▸ NormalizedEquationalTheory.constructionLaws S M.layer M.disjoint hk
+      (by simp only [Bool.and_eq_true] at hf; exact hf.1.2)
+      (by simp only [Bool.and_eq_true] at hf; exact hf.2))
+
 /-- **All of the built-in criteria the table's parts `Q` enable**, where no part is exempt, from
 the union of the parts' slices and its order closure. -/
 def enabled (Q : Parts S) (h : okB M Q = true) (hx : fullB M Q = true)
@@ -664,20 +701,8 @@ def enabled (Q : Parts S) (h : okB M Q = true) (hx : fullB M Q = true)
       simp only [hq] at hx' ⊢
       simp only [hx', Bool.false_or] at h
       exact (Bool.and_eq_true _ _).mp h |>.2
-  have hco : FreshNames.constructOkB registry = true := by
-    simp only [Bool.and_eq_true] at hf; exact hf.1.1.1.2
-  have hk : keepsB (NormalizedEquationalTheory.table S) = true := by
-    simp only [Bool.and_eq_true] at hf
-    cases hQ : Q.keeps
-    · simpa [hQ] using hf.1.1.2
-    · exact Q.keeps_ok hQ
-  have hcons : constructorsB S = true := by
-    simp only [Bool.and_eq_true] at hf; exact hf.1.2
-  have hrhs : M.layer.rhsConstructorB = true := by
-    simp only [Bool.and_eq_true] at hf; exact hf.2
   ⟨U.1.orderRequirements U.2.1 (U.1.order.get (U.2.2.2 hx')) hcT,
-    U.1.fresh (.ofCheck hco (M.carrier ▸ NormalizedEquationalTheory.constructionLaws
-      S M.layer M.disjoint hk hcons hrhs))⟩
+    U.1.fresh (construction M Q hx)⟩
 
 /-- **The criteria up to the commutative criterion the table's parts `Q` enable**, from the union
 of the parts' slices. -/

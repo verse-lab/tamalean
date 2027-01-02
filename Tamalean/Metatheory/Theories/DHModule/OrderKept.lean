@@ -2,7 +2,6 @@ module
 
 public import Tamalean.Metatheory.Theories.DHModule.ClosureExp
 public import Tamalean.Metatheory.Theories.NormalForm.Closures
-public import Tamalean.Metatheory.Theories.TheoryCriteria
 
 /-!
 # The criteria over the module from its closures
@@ -12,8 +11,7 @@ The closure at each of the module's symbols with arguments is proved once for an
 closures the generic criteria take (`NormalForm.Local.Closures`), for every run's tests that
 agree with its own at its eight symbols and land off its layer elsewhere.  They give its closures
 in local form (`DeductionLocal.localClosure`, `DeductionLocal.localOrderClosure`), which compose
-with other theories'.  At a model whose theory's symbols are the module's, the criteria are
-assembled from them (`DeductionRequirements.enabledOfCheck`, `DHModule.criteria`).
+with other theories'.  Its slice reads them (`DHModule.SliceLocal.slice`).
 -/
 
 @[expose] public section
@@ -114,36 +112,5 @@ def localOrderClosure (heads : List (TransparentHead registry))
   (C.closures hmod hsyms).localOrderClosure heads
 
 end DeductionLocal
-
-namespace DeductionRequirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
-  (hmod : FullCarrier registry.theory S)
-
-/-- **The theory's symbols are the module's**, decided by the kernel at a model. -/
-def symbolsOkB : Bool :=
-  Sig.funSymbols.all fun g => C.normal.inT g == decide (g ∈ modSymbols S)
-
-theorem inT_iff (h : C.symbolsOkB = true) (g : Sig.FunSym) :
-    C.normal.inT g = true ↔ ModSym S g := by
-  have hg := List.all_eq_true.mp (show Sig.funSymbols.all _ = true from h) g
-    (GTermSignature.funSymbols_complete _ g)
-  rw [beq_iff_eq] at hg
-  rw [hg, decide_eq_true_iff, mem_modSymbols]
-
-/-- **Deconstruction before construction's requirements** at a model whose theory's symbols are
-the module's, which the kernel decides (`symbolsOkB`), from the module's closures. -/
-def orderOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true) :
-    DeductionOrder.Requirements registry heads :=
-  let cl := DeductionLocal.closures C.toLocal hmod (C.inT_iff h)
-  C.order heads (C.theoryClosureOf cl) (C.orderClosureOf heads cl)
-
-/-- **The criteria the module enables** there, with fresh names' evidence `h₃`. -/
-def enabledOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
-    (h₃ : FreshNames.Construction registry) : Enabled registry heads :=
-  ⟨C.orderOfCheck hmod heads h, C.fresh h₃⟩
-
-end DeductionRequirements
 
 end Tamalean.Metatheory.Theories.DHModule

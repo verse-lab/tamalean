@@ -166,7 +166,7 @@ theorem toRing : RingCarrier T S.toRing := by
         S.gmult_ne_one.symm).trans o.one }⟩
 
 /-- A normal form is canonical for the module's constructor. -/
-private theorem canon {t : Sig.GTerm} (ht : T.normTerm t = t) : Canon (top S) t := by
+theorem canon {t : Sig.GTerm} (ht : T.normTerm t = t) : Canon (top S) t := by
   obtain ⟨R, hT, hR⟩ := h
   induction t using GTerm.inductionOn with
   | fresh n => trivial

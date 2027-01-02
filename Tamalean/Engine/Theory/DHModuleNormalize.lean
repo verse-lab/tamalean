@@ -154,4 +154,9 @@ def modNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.zero) && !decide (f = S.mult) &&
     !decide (f = S.one) && !decide (f = S.exp) && !decide (f = S.neutral) && !decide (f = S.gmult)
 
+/-- The eight symbols, given one by one: the test of them the search runs. -/
+@[noinline] def symbolsAt (add neg zero mult one exp neutral gmult f : TSig.FunSym) : Bool :=
+  decide (f = add) || decide (f = neg) || decide (f = zero) || decide (f = mult) ||
+    decide (f = one) || decide (f = exp) || decide (f = neutral) || decide (f = gmult)
+
 end Tamalean.Engine.Theories.DHModule

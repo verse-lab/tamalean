@@ -23,8 +23,8 @@ encryption on top, written in the `tamarin_theory` language:
   a ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
-  the exposure analysis over every trace, the built-in criteria from the module's closures
-  (`DHModule.criteria`, the criteria the module states it enables; where fresh names' check fails,
+  the exposure analysis over every trace, the built-in criteria through its table's parts (its
+  table's one part, a ring acting on a group merged over its powers; where fresh names' check fails,
   those up to the commutative criterion, with an info), and the bridge from the textbook attacker,
   with the module's law of the swap of stuck terms.  An exists-trace lemma, that
   the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated

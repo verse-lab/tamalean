@@ -28,6 +28,16 @@ instance DHGroup.normalized : NormalizedEquationalTheory Engine.Theories.DHGroup
 instance DHModule.normalized : NormalizedEquationalTheory Engine.Theories.DHModule.Symbols :=
   .ofSymbolNormalizer DHModule.laws
 
+open Spec.Theories.DHModule in
+/-- **Additive Diffie–Hellman's table parts**: its table is one theory, a ring acting on a group
+merged over its powers, checked here once, and every entry keeps every closed property. -/
+instance DHModule.tableParts : TableParts Spec.Theories.DHModule.theory where
+  parts := [⟨[add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym],
+    some (.ringAction add.sym neg.sym zero.sym mult.sym one.sym exp.sym neutral.sym gmult.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
 instance AdditiveHomomorphicEncryption.normalized :
     NormalizedEquationalTheory Engine.Theories.AdditiveHomomorphicEncryption.Symbols :=
   .ofSymbolNormalizer AdditiveHomomorphicEncryption.laws
