@@ -131,6 +131,13 @@ def decLaws : Extracting.OverLaws registry.theory base.tests Fun.hdec :=
 /-- **The slices of the model**: decryption over the slices below. -/
 def slices : Slice registry [pairingHead] :=
   base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
+    (fun _ h => h) (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
+
+/-- The same where the other constructors stay off more symbols than the encryption's, as they do
+next to a second theory: here off the pair's too. -/
+example : Slice registry [pairingHead] :=
+  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
+    (inJ := fun g => slices.tests.inT g || symbolIs Fun.pair g) (fun _ h => by simpa using .inl h)
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
 
 theorem facts : Slice.Facts registry slices.tests.inT where

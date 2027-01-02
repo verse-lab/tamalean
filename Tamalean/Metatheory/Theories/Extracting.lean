@@ -185,22 +185,25 @@ theorem AtD.of_agrees {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.Fun
     · have := (hD.notFollows p (.inr (by rw [h]; exact hdT))).mp hp
       cases this
 
-/-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
-admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
-never fires on (`extractingUnadmitted`): a pattern at a constructor outside the model's theory
-symbols `inJ`, among them the theory's, whose roots the carrier keeps off their layer. -/
-def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
-    (d : Sig.FunSym) (L : Laws registry.theory inT d) {inJ : Sig.FunSym → Bool}
+/-- **The tests on the patterns of a context**, for tests `D` that admit only `d`'s deconstruction
+at its first argument, where the rule fires: no instance of it is admitted on a pattern the rule
+never fires on (`extractingUnadmitted`), such as one at a constructor outside the symbols `inJ` of
+all the model's theories, whose roots the carrier keeps off them. -/
+def patterns {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
+    {inT inJ stuck : Sig.FunSym → Bool} {d : Sig.FunSym}
+    (hD : D.admits = extractingAdmits registry.theory d) (F : Fires registry.theory inT d)
+    (hstuck : ∀ g, stuck g = true → ∀ args keys, (∀ k ∈ keys, registry.theory.normTerm k = k) →
+      extractingFires registry.theory d (registry.theory.normTerm (.func g args) :: keys) = false)
     (hJ : ∀ g, inT g = true → inJ g = true) (hroots : registry.theory.OffLayerRoots inJ) :
-    NormalDeduction.PatternTests registry (deduction registry.theory inT d) where
+    NormalDeduction.PatternTests registry D where
   never := extractingNever d
-  unadmitted := extractingUnadmitted inJ L.stuck d
+  unadmitted := extractingUnadmitted inJ stuck d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
     simp only [extractingNever, Bool.not_eq_eq_eq_not, Bool.not_true, Bool.and_eq_false_iff,
       decide_eq_false_iff_not, beq_eq_false_iff_ne, ne_eq] at h
-    simp only [deduction, extractingAdmits, Bool.and_eq_false_iff, decide_eq_false_iff_not,
+    simp only [hD, extractingAdmits, Bool.and_eq_false_iff, decide_eq_false_iff_not,
       beq_eq_false_iff_ne, ne_eq]
     rcases h with h | h
     · exact .inl (.inl h)
@@ -220,9 +223,9 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Si
           keys.map registry.theory.normTerm) = false := fun ho => by
       cases hf : extractingFires registry.theory g _
       · rfl
-      · rw [L.fires_onLayer _ _ hcn hkn hf] at ho
+      · rw [F.onLayer _ _ hcn hkn hf] at ho
         cases ho
-    simp only [deduction, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
+    simp only [hD, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
     rcases h with hs | h
     · apply hoff
       rcases hsorted p hs with hf | hf <;>
@@ -236,7 +239,7 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Si
             rw [GTermPattern.eval_func]
             exact (hroots h hd hn _).1
           · rw [GTermPattern.eval_func]
-            exact L.stuck_spec h hs _ _ hkn
+            exact hstuck h hs _ _ hkn
       | _ => cases h
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
@@ -1068,7 +1071,7 @@ def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
       rw [h]
       exact hg
   closure := localClosure L hd hok hsplit
-  patterns := patterns registry inT d L hJ hroots
+  patterns := patterns rfl L.fires L.stuck_spec hJ hroots
   order := some (localOrderClosure L hd hok hsplit heads)
   rewrites := constTrue
   rewrites_sound _ _ _ _ _ _ hn ha := extractingAdmits_rewrites registry.theory inT hn ha

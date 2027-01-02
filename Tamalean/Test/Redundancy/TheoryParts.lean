@@ -37,7 +37,10 @@ for the model:
   and the ciphertexts' merged group (`Slice.over`);
 * **the ciphertexts' group alone** (`henc_cipher_whole.spthy`, `Test/Theories/HEncCipher.lean`):
   one theory with a group whose atoms merge, the ciphertexts', and no rule over it, so it gets the
-  plaintexts' group and the merged group.
+  plaintexts' group and the merged group;
+* **homomorphic encryption next to xor** (`HEncXor`): one table of both, with the encryption's
+  slices built by hand, since the frontend gives a group whose atoms merge its slices only where it
+  is the whole table.
 
 Where each slice has an order closure, their union gives the model the full set of built-in
 criteria; with the exempt slice, those up to the commutative criterion.  `certify` proves the
@@ -276,5 +279,69 @@ theorem sent_executable : Lemmas.sent_executable := by
   certify
 
 end HEncCipherWhole
+
+/-! ## Homomorphic encryption next to xor -/
+
+namespace HEncXor
+
+open Spec.Theories Engine.Theories AdditiveHomomorphicEncryption
+open Spec.Theories.Xor (xor zero)
+
+abbrev both : List Theory := [Xor.theory, AdditiveHomomorphicEncryption.theory]
+
+/-- Xor and the encryption, as one theory. -/
+def theory : Theory := ⟨Model.decls both, (Interpretation.embed both .none).equations, []⟩
+
+/-- Their symbols. -/
+structure Both (TSig : GTermSignature) extends Symbols TSig where
+  x : Xor.Symbols TSig
+  new : (x.xor :: x.zero :: (perSymbol toSymbols).entries.map (·.1)).Nodup
+
+instance : EquationalTheory Both where
+  equations S := EquationalTheory.equations S.x ++ EquationalTheory.equations S.toSymbols
+
+instance : TheoryImpl theory Both where
+  symbolsIn ι :=
+    { TheoryImpl.symbolsIn (T := AdditiveHomomorphicEncryption.theory)
+        (ι.comp (Theory.embed (theories := both) .none (by simp))) with
+      x := ⟨ι.fn xor.sym, ι.fn zero.sym, by simp only [List.map, ι.fn_arity]; rfl⟩
+      new := ι.nodup_map (l := [xor.sym, zero.sym, henc.sym, hdec.sym, hpk.sym, hadd.sym,
+        hneg.sym, hzero.sym, padd.sym, pneg.sym, pzero.sym]) (by decide) }
+  equations_symbolsIn _ _ _ := .rfl
+
+instance : NormalizedEquationalTheory Both :=
+  .ofSymbolNormalizer (P := fun S => ⟨(S.x.xor, .ac S.x.zero (some .cancel)) ::
+      (S.x.zero, .kept) :: (perSymbol S.toSymbols).entries, S.new⟩)
+    (rules := fun S => Xor.eqsWithoutAC S.x ++ eqsWithoutAC S.toSymbols) fun S => by
+      symbol_normalizer_laws [perSymbol, eqsWithoutAC, decRules, Xor.eqsWithoutAC]
+
+/-- states no table parts -/
+#guard_msgs (substring := true) in
+tamarin_theory Masked with_theories [theory]
+rule Send: [Fr(~m), Fr(~k)] --> [Out(xor(~m, henc(~m, hpk(~k))))]
+end
+
+open Masked
+
+def over : OverTheory theory registry theorySymbols :=
+  ⟨interpretation.map (T := theory) (by simp [theories]), by kernel_rfl, destructors, _, rfl,
+    registryNormalConstruction, .ofSplit registry_split⟩
+
+open Fun in
+/-- **The encryption's slices next to xor**: its groups, its public key and decryption. -/
+def slice : Slice registry [] :=
+  (TableCriteria.mergeSlice over [] ⟨hadd, hneg, hzero, henc, padd, pneg, pzero, 2, 0, some hdec,
+    [henc, hdec, hpk, hadd, hneg, hzero, padd, pneg, pzero]⟩
+    (by decide +kernel) (by decide +kernel)).1
+
+/-- **The other constructors stay off the table's symbols, but not off the encryption's alone**:
+`hadd(~0, ~1) ⊕ zero` is `hadd(~0, ~1)`. -/
+example : TableCriteria.rootsB over (TableCriteria.inTable (S := theorySymbols)) = true ∧
+    TableCriteria.rootsB over slice.tests.inT = false ∧
+    ¬ registry.theory.OffLayerRoots slice.tests.inT :=
+  ⟨by decide +kernel, by decide +kernel, fun h => absurd (h Fun.xor rfl (by decide +kernel)
+    [.func Fun.hadd [.fresh 0, .fresh 1], .func Fun.zero []]).1 (by decide +kernel)⟩
+
+end HEncXor
 
 end Tamalean.Test.Redundancy.TheoryParts

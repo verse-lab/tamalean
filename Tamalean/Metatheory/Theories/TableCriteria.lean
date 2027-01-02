@@ -104,9 +104,9 @@ def exemptTable (whole : Bool) (p : TablePart Sig.toGTermSignature) :
 abbrev exemptSymbols (whole : Bool) (p : TablePart Sig.toGTermSignature) : Sig.FunSym → Bool :=
   Engine.SymbolNormalizer.inLayer (exemptTable (S := S) whole p)
 
-/-! ## A whole table with a group whose atoms merge -/
+/-! ## A group whose atoms merge -/
 
-/-- **A whole table's group whose atoms merge**, as its part's kind states it (`PartKind.merged`):
+/-- **A table's group whose atoms merge**, as its part's kind states it (`PartKind.merged`):
 the group at `op`, `i`, `u` whose atoms `C` (arity `n`, position `j`) merge over the group at `h`,
 `hi`, `e`, the rule over it at `over` where it has one, and the part's symbols `syms`. -/
 structure Merge (Sig : GProtocolSignature) where
@@ -126,7 +126,7 @@ namespace Merge
 
 variable (m : Merge Sig)
 
-/-- The table's other symbols (`mergedRest`). -/
+/-- The part's other symbols (`mergedRest`). -/
 abbrev rest : List Sig.FunSym := mergedRest m.syms m.op m.i m.u m.C m.h m.hi m.e m.over
 
 /-- **The check the part's kind passes**, once with the theory (`TablePart.merged`). -/
@@ -153,7 +153,7 @@ def baseTests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   (m.belowTests registry S).union
     (Engine.Theories.Group.deductionM m.op m.i m.u m.C m.n m.j m.h m.hi m.e)
 
-/-- The tests of the whole table: the merged group's, with the rule's over them where one is. -/
+/-- The part's tests: the merged group's, with the rule's over them where one is. -/
 def tests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) : TheoryDeduction Sig :=
   match m.over with
@@ -164,7 +164,8 @@ end Merge
 
 /-- **What the merged group's slices ask of the model beyond the part's check**: the rules'
 normal construction at the lower group, the other symbols, the merged group and the rule over them,
-the tests' disjointness, and the rule's place over the slices below. -/
+the tests' disjointness, the rule's place over the slices below, and that the constructors outside
+the table stay off its symbols.  Another theory's may land on the group's: `(c₁ + c₂) ⊕ 0`. -/
 def mergeB (m : Merge Sig) : Bool :=
   let disj (a b : Sig.FunSym → Bool) := Sig.funSymbols.all fun f => !(a f && b f)
   NormalConstruction.okB registry (Engine.Theories.Group.groupSymbols m.h m.hi m.e) &&
@@ -179,7 +180,7 @@ def mergeB (m : Merge Sig) : Bool :=
     | some d =>
         belowOkB (m.belowTests registry S) m.op m.i m.u m.C d m.h m.hi m.e &&
         !Sig.isDestructor d && NormalConstruction.okB registry (m.tests registry S).inT &&
-        rootsB M (m.tests registry S).inT
+        rootsB M (inTable (S := S))
     | none => true
 
 /-- What the part's check gives the slices. -/
@@ -208,6 +209,28 @@ theorem Merge.okB_none {m : Merge Sig} {P : SymbolNormalizer Sig.toGTermSignatur
     {d : Sig.FunSym} (ho : m.over = some d) (hr : ruleAt P d m.C m.u m.e = none) :
     m.okB P = false := by
   simp [Merge.okB, mergedOkB, ho, hr]
+
+/-- The merged group's tests are at symbols of the table: the part's check looks each up. -/
+theorem Merge.tests_inTable {m : Merge Sig}
+    (ht : m.okB (NormalizedEquationalTheory.table S) = true) (g : Sig.FunSym)
+    (hg : (m.tests registry S).inT g = true) : inTable (S := S) g = true := by
+  have hm := mergedAt_of_check (Merge.facts ht).1
+  have hl := groupAt_of_check (Merge.facts ht).2.1
+  have hL {f k} : (NormalizedEquationalTheory.table S).lookup f = some k →
+      inTable (S := S) f = true := layer_of_lookup
+  have hk (h : m.keys S g = true) : inTable (S := S) g = true :=
+    have ⟨_, h⟩ := lookup_of_layer h
+    layer_of_mem (mem_restrict.mp (mem_of_lookup h)).1
+  have hd d (ho : m.over = some d) : inTable (S := S) d = true := by
+    cases hr : ruleAt (NormalizedEquationalTheory.table S) d m.C m.u m.e with
+    | none => simp [Merge.okB_none ho hr] at ht
+    | some _ => exact hL (ruleAt_iff.mp hr)
+  unfold Merge.tests Merge.baseTests Merge.belowTests at hg
+  split at hg <;> split at hg <;>
+    simp [TheoryDeduction.union, TheoryDeduction.unionInT, Engine.Theories.Group.deduction,
+      Engine.Theories.Group.deductionM, Engine.Theories.Group.mergedSymbols,
+      Engine.Theories.Group.groupSymbols, NonCancelling.deduction, Extracting.atTests,
+      symbolIs] at hg <;> grind only
 
 variable (heads : List (TransparentHead registry))
 
@@ -261,7 +284,7 @@ theorem mergeB_over {m : Merge Sig} {d : Sig.FunSym} (ho : m.over = some d)
     belowOkB (m.belowTests registry S) m.op m.i m.u m.C d m.h m.hi m.e = true ∧
     Sig.isDestructor d = false ∧
     NormalConstruction.okB registry (m.tests registry S).inT = true ∧
-    rootsB M (m.tests registry S).inT = true := by
+    rootsB M (inTable (S := S)) = true := by
   simp only [mergeB, ho, Bool.and_eq_true, Bool.not_eq_true'] at h
   exact ⟨h.2.1.1.1, h.2.1.1.2, h.2.1.2, h.2.2⟩
 
@@ -313,7 +336,8 @@ def mergeSlice (m : Merge Sig) (ht : m.okB (NormalizedEquationalTheory.table S) 
           ⟨base.over (B.1.1.unionRun cipher hd B.1.2 (hc.runClosure heads))
               (base.order.get horder)
               laws hv.2.1 (by rw [hT]; exact hv.2.2.1) M.normal.split
-              (roots M (by rw [hT]; exact hv.2.2.2)), hT, rfl⟩
+              (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
+              (by rw [hT]; exact Merge.tests_inTable ht) (roots M hv.2.2.2), hT, rfl⟩
 
 /-- **What a part's slice asks of the model beyond the part's check**, by the part's kind; a group
 whose atoms merge, and a part with no check, get their slice only in a whole table. -/
