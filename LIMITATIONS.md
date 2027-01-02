@@ -1920,8 +1920,8 @@ merges, deconstruction before construction and fresh names (`Builtin.nonRedundan
 
 The frontend decides the requirements once per model, in the kernel. **A model that fails one gets
 a front-end error** naming the requirement and the rules that fail it, and is declared without
-criteria; a model over a theory with table parts (additively homomorphic encryption, a theory the
-model supplies with table parts) gets an info instead, and no criteria: `certify` refuses its
+criteria; a model over a theory with table parts (xor, additively homomorphic encryption, a theory
+the model supplies with table parts) gets an info instead, and no criteria: `certify` refuses its
 lemmas, and `certify_all_traces` proves them over every trace, as `refute_enter` and the step
 tactics do by hand. The usual cause is a Diffie-Hellman rule that fails the multiplication
 restriction (below). A model with a rule that takes a variable of a conclusion from no subterm a
