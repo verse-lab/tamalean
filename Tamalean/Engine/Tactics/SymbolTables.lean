@@ -71,7 +71,6 @@ def withGates (R : RTheory TSig) (iso : {g // g = R.isOpaque}) (ss : {g // g = R
     isOpaque := iso.1
     shapeSafe := ss.1
     gated := by rcases iso with ⟨_, rfl⟩; rcases ss with ⟨_, rfl⟩; exact R.gated
-    acInTheory := by rcases iso with ⟨_, rfl⟩; exact R.acInTheory
     towerHead := tw.1
     towerHead_sound := by
       rcases iso with ⟨_, rfl⟩; rcases tw with ⟨_, rfl⟩; exact R.towerHead_sound

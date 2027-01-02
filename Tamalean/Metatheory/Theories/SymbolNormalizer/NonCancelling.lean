@@ -892,12 +892,6 @@ theorem top_offLayer_at {f : TSig.FunSym} (hsym : ∀ k, P.lookup f = some k →
         cases hoff
       · rw [AC.acTop_len _ _ _ (by simp)] at hoff; simp [headIn, hf] at hoff
 
-/-- **The table's normalizing constructor leaves the layer only as an argument.** -/
-theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTerm TSig)}
-    (hargs : ∀ a ∈ args, Canon P.top a) (hoff : headIn (layer P) (P.top f args) = false) :
-    P.top f args ∈ args :=
-  top_offLayer_at h (hn.symbols f) hf hargs hoff
-
 /-- **The table's normalizing constructor keeps every closed property**, from an application with
 it. -/
 theorem top_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSig.FunSym)

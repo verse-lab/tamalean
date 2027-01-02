@@ -8,14 +8,11 @@ public import Tamalean.Metatheory.Textbook.DestructorConstructions.Union
 
 The only part of the swap's law of a carrier that depends on the theory is its `theory` field.
 Here the whole law is proved once, for every rewrite theory `R` under a destructor layer whose
-symbols have their laws in local form or are unions (`RTheory.SwapAtEach`; a composable theory
-has it, `RTheory.Composable.swapAtEach`): `GTheory.swapLaw_withDestructors`, and from it the
+symbols have their laws in local form (`RTheory.SwapAtEach`; a composable theory has it,
+`RTheory.Composable.swapAtEach`): `GTheory.swapLaw_withDestructors`, and from it the
 carrier's `DestructorNormal` (`GTheory.destructorNormal_of_swapAtEach`, and
 `GTheory.destructorNormal_addGround_of_swapAtEach` with ground equations in the layer), which the
 bridge from the textbook attacker reads.  The frontend emits them for its cancelling builtins.
-
-A union of builtins has `SwapAtEach` from its components' (`Join.swapAtEach`), so its carrier gets
-both with no proof of its own.
 -/
 
 @[expose] public section
@@ -59,13 +56,8 @@ theorem GTheory.swapLaw_withDestructors (R : RTheory Sig.toGTermSignature)
       canon_c_to_r R D hd ((hargs a ha : norm (destrTop R D) a = a) ▸
         Normalization.canon_norm (destrTop_topCanon R D hc hd) a)
   complete := by simp
-  theory f hf β hβ args hargs := by
-    have hf' : R.isOpaque f = false := by simpa using hf
-    have hβ' : ∀ g, R.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β) :=
-      fun g hg => hβ g (by simp [hg])
-    rcases hsw f hf' with hl | hu
-    · exact RTheory.withDestructors_swap R D hc hd hl β hβ' args hargs
-    · exact (RTheory.withDestructors_unionAt R D hc hd hu).swap_theory (hβ' f hf') args hargs
+  theory f hf β hβ args hargs := RTheory.withDestructors_swap R D hc hd
+    (hsw f (by simpa using hf)) β (fun g hg => hβ g (by simp [hg])) args hargs
 
 /-- **`DestructorNormal` of the carrier, for any theory whose symbols have their swap laws.** -/
 theorem GTheory.destructorNormal_of_swapAtEach (R : RTheory Sig.toGTermSignature)
@@ -91,13 +83,8 @@ theorem GTheory.destructorNormal_addGround_of_swapAtEach (R : RTheory Sig.toGTer
     (hshape : G.rules.all GRewriteRule.groundShapeB = true) (hsw : R.SwapAtEach) :
     (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).DestructorNormal D :=
   have hl := GTheory.swapLaw_addGround R D G h hc hd hDd hshape hRd
-    fun f hf β hβ args hargs => by
-      have hf' : R.isOpaque f = false := by simpa using hf
-      have hβ' : ∀ g, R.isOpaque g = false → ∀ args,
-          β (.func g args) = .func g (args.map β) := fun g hg => hβ g (by simp [hg])
-      rcases hsw f hf' with hs | hu
-      · exact RTheory.withDestructors_swap _ _ hc hd hs β hβ' args hargs
-      · exact (RTheory.withDestructors_unionAt _ _ hc hd hu).swap_theory (hβ' f hf') args hargs
+    fun f hf β hβ args hargs => RTheory.withDestructors_swap _ _ hc hd
+      (hsw f (by simpa using hf)) β (fun g hg => hβ g (by simp [hg])) args hargs
   ⟨hl.1, _, _, hl.2⟩
 
 end Tamalean.Engine

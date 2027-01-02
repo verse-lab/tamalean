@@ -90,6 +90,13 @@ theorem norm_eq_of_eq (hc : NormalizerCert E nm) {s t : GTerm TSig}
 theorem isNormalizingFor (hc : NormalizerCert E nm) : IsNormalizingFor E (norm nm) :=
   fun _ _ => ⟨norm_eq_of_eq hc, eq_of_norm_eq hc.toSoundNormalizer⟩
 
+/-- The certificate survives a reordering of the equations. -/
+theorem cert_of_mem_iff {E E' : Equations TSig} {nm : NormConstructor TSig}
+    (h : NormalizerCert E nm) (hE : ∀ e, e ∈ E' ↔ e ∈ E) : NormalizerCert E' nm where
+  stays_equal f args := (h.stays_equal f args).mono (by intro e he; exact (hE e).mpr he)
+  output_normal := h.output_normal
+  equations_agree l r hm := h.equations_agree l r ((hE _).mp hm)
+
 /-- Normal forms are fixed points.  This is the condition `output_normal` buys, and the
 reason `nm` may assume its arguments are already normalized. -/
 theorem norm_idempotent (hs : SoundNormalizer E nm) (t : GTerm TSig) :

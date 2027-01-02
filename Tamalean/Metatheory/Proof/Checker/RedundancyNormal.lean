@@ -54,12 +54,12 @@ normalized to a term that is no longer an application of a symbol of the theory 
   followed by protocol rules, fresh names from `fr` alone, `coerce`, a symbol predicate `inT`
   whose symbols are constructors that are not argument-wise and have the theory's deconstruction
   rule at every argument position (all decided by the kernel, `okB`), the carrier's layer-atom law
-  (`GTheory.LayerAtomsLaw`), proved once per theory (`Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed`,
-  `Tamalean.Metatheory.Theories.Xor.rtheory_layerAtomsClosed`) and lifted through the model's destructors
-  and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the carrier keeps every
-  other constructor's root off the layer (`GTheory.OffLayerRoots`: argument-wise there,
-  `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or to a constant,
-  `RTheory.withDestructors_offLayerRoots`).
+  (`GTheory.LayerAtomsLaw`), proved once for every theory's table
+  (`Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed`) and lifted through the
+  model's destructors and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the
+  carrier keeps every other constructor's root off the layer (`GTheory.OffLayerRoots`:
+  argument-wise there, `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or
+  to a constant, `RTheory.withDestructors_offLayerRoots`).
 
 The criterion asks of a construction's conclusion only that its root stays on the theory's
 layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole instance is

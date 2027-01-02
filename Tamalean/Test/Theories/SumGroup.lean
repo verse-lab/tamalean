@@ -1,8 +1,7 @@
 module
 
 public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 
 /-!
 # A table with a group, alone and next to a sum
@@ -158,10 +157,9 @@ theorem nodup :
 def perSymbol : SymbolNormalizer TSig :=
   SymbolNormalizer.union (MSum.perSymbol S.sum) (GrpT.perSymbol S.grp) (nodup S)
 
-theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
-  symbol_normalizer_laws [perSymbol, SymbolNormalizer.union, MSum.perSymbol, GrpT.perSymbol,
-    Symbols.sum, Symbols.grp, GTermPattern.x, GTermPattern.y, GTermPattern.z,
-    GTermPattern.x_id, GTermPattern.y_id, GTermPattern.z_id, SymbolNorm.groupEquations]
+/-- …with its laws from theirs. -/
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) :=
+  union_laws (nodup S) (MSum.laws S.sum) (GrpT.laws S.grp)
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
@@ -184,115 +182,38 @@ def sumR : RTheory TSig := rtheory _ _ _ (MSum.laws S.sum)
 /-- The sum's symbols. -/
 abbrev inSum : TSig.FunSym → Bool := (sumR S).theorySymbol
 
-theorem inSum_iff {f : TSig.FunSym} :
-    inSum S f = true ↔ (MSum.perSymbol S.sum).isOpaque f = false := by
-  simp [inSum, RTheory.theorySymbol, sumR, rtheory]
-
-theorem top_eq : (perSymbol S).top =
-    joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
-      (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  SymbolNormalizer.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
-    (by simp [MSum.perSymbol, Recognized]) (by simp [GrpT.perSymbol, Recognized])
-
-theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
-    (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  SymbolNormalizer.rtheory_disjoint (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
-
-theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
-    (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((inSum_iff S).mp hf)
-  exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
-
-theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :
-    (perSymbol S).top f args = (MSum.perSymbol S.sum).top f args := by
-  rw [top_eq]
-  exact Join.top_of_left _ _ ((inSum_iff S).mp hf) args
-
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S))
 
-omit [Destructors Sig.toGTermSignature] in
-theorem grp_iff {f : Sig.FunSym} :
-    groupSymbols S.gm S.gi S.gu f = true ↔ (GrpT.perSymbol S.grp).isOpaque f = false := by
-  by_cases h1 : f = S.gm
-  · subst h1; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
-  · by_cases h2 : f = S.gi
-    · subst h2; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
-    · by_cases h3 : f = S.gu
-      · subst h3; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
-      · simp [groupSymbols, h1, h2, h3, Ne.symm h1, Ne.symm h2, Ne.symm h3,
-          SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
-
-omit [Destructors Sig.toGTermSignature] in
-theorem top_grp {f : Sig.FunSym} (hf : groupSymbols S.gm S.gi S.gu f = true)
-    (args : List Sig.GTerm) :
-    (perSymbol S).top f args = (GrpT.perSymbol S.grp).top f args := by
-  rw [top_eq]
-  refine Join.top_of_right _ _ ?_ ((grp_iff S).mp hf) args
-  rcases disjoint S f with h | h
-  · exact h
-  · have h' := (grp_iff S).mp hf
-    exact absurd h (by simp [rtheory, h'])
+/-- The model's carrier normalizes the sum's symbols by its table. -/
+theorem sum_carrier : TableCarrier (NormalizedEquationalTheory.carrier S D hd)
+    (MSum.perSymbol S.sum) :=
+  (NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (MSum.laws S.sum)
+    (hasEntries_union_left (nodup S))
 
 /-- **The sum's layer-atom law**, in the carrier of a model over the union. -/
-theorem sum_layer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).LayerAtomsLaw (inSum S) :=
-  RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun _ hf => union_of_sum S hf)
-    fun f hf args u hu => by
-      change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
-      rw [top_sum S hf] at hu
-      exact layerAtomsClosed (MSum.laws S.sum) f hf args u hu
-
-/-- **The group's layer-atom law**, in the carrier of a model over the union. -/
-theorem group_layer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).LayerAtomsLaw
-      (groupSymbols S.gm S.gi S.gu) := by
-  have hlay : groupSymbols S.gm S.gi S.gu = layer (GrpT.perSymbol S.grp) := by
-    funext f
-    cases h : groupSymbols S.gm S.gi S.gu f with
-    | true => simp [layer, (grp_iff S).mp h]
-    | false =>
-        have : (GrpT.perSymbol S.grp).isOpaque f = true := by
-          cases h' : (GrpT.perSymbol S.grp).isOpaque f with
-          | true => rfl
-          | false => rw [(grp_iff S).mpr h'] at h; cases h
-        simp [layer, this]
-  refine RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun f hf => ?_) fun f hf args u hu => ?_
-  · obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((grp_iff S).mp hf)
-    exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
-  · change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
-    rw [top_grp S hf, hlay] at hu
-    rw [hlay] at hf ⊢
-    exact layerAtomsClosed (GrpT.laws S.grp) f hf args u hu
+theorem sum_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inSum S) :=
+  (sum_carrier S D hd).layerAtomsLaw (MSum.laws S.sum)
 
 /-- **The sum's normal forms leave its layer only as an argument**, in the carrier of a model over
 the union. -/
-theorem sum_offLayer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).OffLayerArgument (inSum S) := by
-  intro f hf args hargs hoff
-  have hmap : args.map (norm (destrTop (NormalizedEquationalTheory.rtheory S) D)) = args :=
-    (List.map_congr_left hargs).trans (List.map_id _)
-  have heq : (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).normTerm (.func f args) =
-        (MSum.perSymbol S.sum).top f args := by
-    change norm (destrTop (NormalizedEquationalTheory.rtheory S) D) (.func f args) = _
-    rw [norm_func, hmap]
-    exact (destrTop_layer (laws S) D hd (union_of_sum S hf) args).trans (top_sum S hf args)
-  have hlayer : ∀ t : Sig.GTerm, onLayer (inSum S) t = headIn (layer (MSum.perSymbol S.sum)) t := by
-    intro t; cases t <;> rfl
-  rw [heq] at hoff ⊢
-  refine top_offLayer (MSum.laws S.sum)
-    (nonCancelling_of_check (MSum.laws S.sum) (MSum.nonCancellingB_perSymbol S.sum)) hf
-    (fun a ha => Join.canon_join_left (disjoint S) ?_) (by rw [← hlayer]; exact hoff)
-  have := canon_of_normal (laws S) D (NormalizedEquationalTheory.composable S) hd (hargs a ha)
-  change Canon (perSymbol S).top a at this
-  rwa [top_eq] at this
+theorem sum_offLayer : (NormalizedEquationalTheory.carrier S D hd).OffLayerArgument (inSum S) :=
+  (sum_carrier S D hd).offLayerArgument (MSum.laws S.sum)
+    (nonCancelling_of_check (MSum.laws S.sum) (MSum.nonCancellingB_perSymbol S.sum))
+
+/-- **The group's layer-atom law**, in the carrier of a model over the union. -/
+theorem group_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw
+    (groupSymbols S.gm S.gi S.gu) := by
+  have h : groupSymbols S.gm S.gi S.gu = layer (GrpT.perSymbol S.grp) := by
+    funext f
+    rw [Bool.eq_iff_iff]
+    simp [groupSymbols, layer, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp, or_assoc,
+      eq_comm (a := f)]
+  exact h ▸ ((NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (GrpT.laws S.grp)
+    (hasEntries_union_right (nodup S))).layerAtomsLaw (GrpT.laws S.grp)
 
 end Model
 

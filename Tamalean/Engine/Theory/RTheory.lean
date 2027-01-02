@@ -79,9 +79,6 @@ structure RTheory (TSig : GTermSignature) where
   shapeSafe : TSig.FunSym → Bool
   /-- the gates are sound for `norm top` -/
   gated : GTermPattern.GatedShape (norm top) isOpaque shapeSafe
-  /-- the AC heads are symbols of the theory: so two theories with no symbol in common have
-  distinct AC heads, and their union is a theory (`RTheory.join`) -/
-  acInTheory : ∀ d ∈ ac.decls, isOpaque d.head = false
   /-- symbols of the theory whose towers over an atom normalize into the tower over that atom
   (Diffie–Hellman's `exp`), which the clash test separates from other heads
   (`GTermPattern.towerApart`) -/
@@ -94,7 +91,7 @@ structure RTheory (TSig : GTermSignature) where
   equations the checker splits (`GTheory.keepsArgs`): homomorphic encryption's `henc`, which no rule
   rewrites on normal arguments.  Kept apart from `isOpaque`, which also says that a symbol is not
   the theory's; like `shapeSafe`, it may admit opaque symbols, which a layer of further equations
-  or a union drops -/
+  drops -/
   keepsArgs : TSig.FunSym → Bool := constFalse
   keepsArgs_sound : ∀ f, keepsArgs f = true → KeepsArgs (norm top) f := by
     intro f h

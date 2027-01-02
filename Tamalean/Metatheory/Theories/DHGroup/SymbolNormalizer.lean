@@ -203,10 +203,4 @@ theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S
 /-- **The DH group is composable**, from its table. -/
 theorem rtheory_composable : (rtheory S).Composable := SymbolNormalizer.composable (laws S)
 
-/-- **The layer-atom law**, from its table: at a symbol of the DH group, a layer atom of the
-result is one of an argument. -/
-theorem rtheory_layerAtomsClosed :
-    LayerAtomsClosed (fun f => !(rtheory S).isOpaque f) (rtheory S).top :=
-  SymbolNormalizer.layerAtomsClosed (laws S)
-
 end Tamalean.Metatheory.Theories.DHGroup

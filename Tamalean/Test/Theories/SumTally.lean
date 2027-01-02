@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 public import Tamalean.Examples.HEncMonoid.Laws
 public import Tamalean.Metatheory.Theories.Exempt
 
@@ -116,9 +116,9 @@ theorem nodup :
 def perSymbol : SymbolNormalizer TSig :=
   SymbolNormalizer.union (MSum.perSymbol S.sum) (HEnc.perSymbol S.tally) (nodup S)
 
-theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
-  symbol_normalizer_laws [perSymbol, SymbolNormalizer.union, MSum.perSymbol, HEnc.perSymbol,
-    HEnc.rules, Symbols.sum, Symbols.tally]
+/-- …with its laws from theirs. -/
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) :=
+  union_laws (nodup S) (MSum.laws S.sum) (HEnc.laws S.tally)
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
@@ -147,99 +147,32 @@ abbrev inSum : TSig.FunSym → Bool := (sumR S).theorySymbol
 /-- The tally's symbols. -/
 abbrev inTally : TSig.FunSym → Bool := (tallyR S).theorySymbol
 
-theorem top_eq : (perSymbol S).top =
-    joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
-      (rtheory (HEnc.perSymbol S.tally) _ _ (HEnc.laws S.tally)) :=
-  SymbolNormalizer.top_union (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
-    (by simp [MSum.perSymbol, Recognized])
-    (by simp [HEnc.perSymbol, Recognized, RootRule, SimpleRule, KeptPat, KeptPats,
-      SymbolNormalizer.isOpaque, patInTheory, patInTheoryList])
-
-theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
-    (rtheory (HEnc.perSymbol S.tally) _ _ (HEnc.laws S.tally)) :=
-  SymbolNormalizer.rtheory_disjoint (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
-
-theorem inSum_iff {f : TSig.FunSym} :
-    inSum S f = true ↔ (MSum.perSymbol S.sum).isOpaque f = false := by
-  simp [inSum, RTheory.theorySymbol, sumR, rtheory]
-
-theorem inTally_iff {f : TSig.FunSym} :
-    inTally S f = true ↔ (HEnc.perSymbol S.tally).isOpaque f = false := by
-  simp [inTally, RTheory.theorySymbol, tallyR, rtheory]
-
-theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
-    (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((inSum_iff S).mp hf)
-  exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
-
-theorem union_of_tally {f : TSig.FunSym} (hf : inTally S f = true) :
-    (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((inTally_iff S).mp hf)
-  exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
-
-theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :
-    (perSymbol S).top f args = (MSum.perSymbol S.sum).top f args := by
-  rw [top_eq]
-  exact Join.top_of_left _ _ ((inSum_iff S).mp hf) args
-
-theorem top_tally {f : TSig.FunSym} (hf : inTally S f = true) (args : List (GTerm TSig)) :
-    (perSymbol S).top f args = (HEnc.perSymbol S.tally).top f args := by
-  rw [top_eq]
-  refine Join.top_of_right _ _ ?_ ((inTally_iff S).mp hf) args
-  rcases disjoint S f with h | h
-  · exact h
-  · have h' := (inTally_iff S).mp hf
-    exact absurd h (by simp [rtheory, h'])
-
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S))
 
-/-- **The sum's layer-atom law**, in the carrier of a model over the union. -/
-theorem sum_layer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).LayerAtomsLaw (inSum S) :=
-  RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun _ hf => union_of_sum S hf)
-    fun f hf args u hu => by
-      change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
-      rw [top_sum S hf] at hu
-      exact layerAtomsClosed (MSum.laws S.sum) f hf args u hu
+/-- The model's carrier normalizes the sum's symbols by its table. -/
+theorem sum_carrier : TableCarrier (NormalizedEquationalTheory.carrier S D hd)
+    (MSum.perSymbol S.sum) :=
+  (NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (MSum.laws S.sum)
+    (hasEntries_union_left (nodup S))
 
-/-- **The tally's layer-atom law**, in the carrier of a model over the union. -/
-theorem tally_layer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).LayerAtomsLaw (inTally S) :=
-  RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun _ hf => union_of_tally S hf)
-    fun f hf args u hu => by
-      change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
-      rw [top_tally S hf] at hu
-      exact layerAtomsClosed (HEnc.laws S.tally) f hf args u hu
+/-- **The sum's layer-atom law**, in the carrier of a model over the union. -/
+theorem sum_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inSum S) :=
+  (sum_carrier S D hd).layerAtomsLaw (MSum.laws S.sum)
 
 /-- **The sum's normal forms leave its layer only as an argument**, in the carrier of a model over
 the union. -/
-theorem sum_offLayer :
-    (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).OffLayerArgument (inSum S) := by
-  intro f hf args hargs hoff
-  have hmap : args.map (norm (destrTop (NormalizedEquationalTheory.rtheory S) D)) = args :=
-    (List.map_congr_left hargs).trans (List.map_id _)
-  have heq : (GTheory.ofRTheory (RTheory.withDestructors (NormalizedEquationalTheory.rtheory S) D
-      (NormalizedEquationalTheory.composable S) hd)).normTerm (.func f args) =
-        (MSum.perSymbol S.sum).top f args := by
-    change norm (destrTop (NormalizedEquationalTheory.rtheory S) D) (.func f args) = _
-    rw [norm_func, hmap]
-    exact (destrTop_layer (laws S) D hd (union_of_sum S hf) args).trans (top_sum S hf args)
-  have hlayer : ∀ t : Sig.GTerm, onLayer (inSum S) t = headIn (layer (MSum.perSymbol S.sum)) t := by
-    intro t; cases t <;> rfl
-  rw [heq] at hoff ⊢
-  refine top_offLayer (MSum.laws S.sum)
-    (nonCancelling_of_check (MSum.laws S.sum) (MSum.nonCancellingB_perSymbol S.sum)) hf
-    (fun a ha => Join.canon_join_left (disjoint S) ?_) (by rw [← hlayer]; exact hoff)
-  have := canon_of_normal (laws S) D (NormalizedEquationalTheory.composable S) hd (hargs a ha)
-  change Canon (perSymbol S).top a at this
-  rwa [top_eq] at this
+theorem sum_offLayer : (NormalizedEquationalTheory.carrier S D hd).OffLayerArgument (inSum S) :=
+  (sum_carrier S D hd).offLayerArgument (MSum.laws S.sum)
+    (nonCancelling_of_check (MSum.laws S.sum) (MSum.nonCancellingB_perSymbol S.sum))
+
+/-- **The tally's layer-atom law**, in the carrier of a model over the union. -/
+theorem tally_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inTally S) :=
+  ((NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (HEnc.laws S.tally)
+    (hasEntries_union_right (nodup S))).layerAtomsLaw (HEnc.laws S.tally)
 
 end Model
 

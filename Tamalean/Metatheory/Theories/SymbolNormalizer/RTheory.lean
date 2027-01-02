@@ -3,7 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
-public import Tamalean.Metatheory.Theory.JoinSound
+public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.RingVariants
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.ActionVariants
@@ -402,7 +402,7 @@ theorem acCanon_of_decls (A : AC.ACSpec TSig) :
       | some d =>
           have hdm := AC.declFor_mem A hA
           have hhead := AC.declFor_head A hA
-          rw [Join.acTop_congr (A' := AC.acSpec₁ d.head) (by simp [hA, AC.declFor_acSpec₁, hhead])]
+          rw [AC.acTop_congr (A' := AC.acSpec₁ d.head) (by simp [hA, AC.declFor_acSpec₁, hhead])]
           exact ((AC.canon_func _ _ _).mp (hd d hdm)).2
 
 include h in
@@ -903,16 +903,6 @@ theorem actionVariants_sound {V : SymbolVariants TSig} (hV : V ∈ P.actionVaria
 
 /-! ## The rewrite theory -/
 
-/-- The AC engine's step at a symbol two specs declare is the same: it reads only that one is
-declared. -/
-theorem acTop_eq_of_declFor {A B : AC.ACSpec TSig} {f : TSig.FunSym}
-    (hA : (A.declFor f).isSome = true) (hB : (B.declFor f).isSome = true)
-    (args : List (GTerm TSig)) : AC.acTop A f args = AC.acTop B f args := by
-  obtain ⟨_, ha⟩ := Option.isSome_iff_exists.mp hA
-  obtain ⟨_, hb⟩ := Option.isSome_iff_exists.mp hB
-  simp only [AC.acTop, ha, hb]
-  rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
-
 /-- An AC-only symbol is a union: declared AC, of the theory, normalized by the AC engine. -/
 theorem union_of_mem {u : TSig.FunSym} (hu : u ∈ P.unions) :
     (P.acSpec.declFor u).isSome = true ∧ P.isOpaque u = false ∧
@@ -927,7 +917,7 @@ theorem union_of_mem {u : TSig.FunSym} (hu : u ∈ P.unions) :
     rw [AC.declFor_of_mem P.acSpec (d := ⟨g⟩) hd]; rfl
   refine ⟨hdecl, isOpaque_of_lookup hl, fun args => ?_⟩
   rw [top_acOnly hl]
-  exact acTop_eq_of_declFor (by rw [AC.declFor_acSpec₁]; simp) hdecl args
+  exact AC.acTop_congr (by simp [AC.declFor_acSpec₁, hdecl]) args
 
 /-- **The theory as a rewrite theory modulo AC.** -/
 def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
@@ -936,7 +926,7 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
   ac := P.acSpec
   rules := rules
   top := P.top
-  cert := Join.cert_of_mem_iff (cert h) fun e => (h.equations e).symm
+  cert := cert_of_mem_iff (cert h) fun e => (h.equations e).symm
   rules_freshFree := h.rules_freshFree
   fresh_occurs := fresh_occurs h
   acNormal := acNormal h
@@ -950,9 +940,6 @@ def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
   unions_sound _ hu := union_of_mem hu
   sums := P.sumChains
   sums_sound _ hc := sumChains_sound hc
-  acInTheory d hd := by
-    obtain ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
-      exact isOpaque_of_lookup hf
   alienHead := true
   alienHead_sound _ := by
     intro f args hf g bs he hg
@@ -995,7 +982,7 @@ theorem unionAt_acOnly [Destructors TSig] {f : TSig.FunSym} (hf : P.lookup f = s
     have hd : P.acSpec.declFor f = some ⟨f⟩ := AC.declFor_of_mem P.acSpec
       (List.mem_filterMap.mpr ⟨(f, .acOnly), mem_of_lookup hf, rfl⟩)
     rw [top_acOnly hf]
-    exact Join.acTop_congr (by simp [AC.declFor_acSpec₁, hd]) args
+    exact AC.acTop_congr (by simp [AC.declFor_acSpec₁, hd]) args
   topCanon := topCanon h
 
 /-- **Each of the table's unions is a union** of its rewrite theory. -/
