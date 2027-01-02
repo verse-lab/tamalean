@@ -133,6 +133,11 @@ info: KU(sign(?0, ?1)): 3 cases
   [(unfoldEntry registry D (patternGoal registry.theory signP)
     (seeds := (goalSeeds [types] (patternGoal registry.theory signP)).map (·.1))).entry.leaves]
 
+-- The unfolding refines a branch before it runs the bounded search on it (`unfoldFrom`): here the
+-- search drops no branch.
+#guard (unfoldEntry registry D (patternGoal registry.theory signP)
+    (seeds := (goalSeeds [types] (patternGoal registry.theory signP)).map (·.1))).dropped == 0
+
 /-! ## The certificate -/
 
 /-- **The entry's certificate** over the traces the criteria keep: the kernel's plan check from the
