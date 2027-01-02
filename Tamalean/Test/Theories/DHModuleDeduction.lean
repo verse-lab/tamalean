@@ -49,6 +49,10 @@ example : (Theories.SymbolNormalizer.kindOf (perSymbol theorySymbols)
 theorem constructionLaws : registry.theory.ConstructionLaws :=
   constructionLaws_withDestructors theorySymbols (by decide) equationRules _ (by decide)
 
+/-- The module's table keeps every closed property, as the kernel decides: its ring's product, its
+action and its merge with a unit included. -/
+example : Theories.SymbolNormalizer.keepsB (perSymbol theorySymbols) = true := by decide +kernel
+
 /-- Fresh names' evidence: their check of the rules, and the construction laws. -/
 def construction : FreshNames.Construction registry := .ofCheck (by decide +kernel) constructionLaws
 
