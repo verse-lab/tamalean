@@ -42,7 +42,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S)
 
 variable (hmod : FullCarrier registry.theory S)
-  (hring : ∀ f, RingSym S f → C.inT f = true)
+  (hring : ∀ f, RingSym S.toRing f → C.inT f = true)
   (hgrp : C.inT S.exp = true ∧ C.inT S.neutral = true ∧ C.inT S.gmult = true)
 
 include hmod hring hgrp in
@@ -57,20 +57,18 @@ theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Si
     C.addCloses hgroup hsyms (C.admitsAt_tests _) fun p hp => (hns p hp).1
   have hneg : M.ClosesAt S.neg :=
     C.negClosesAt hgroup hsyms (C.admitsAt_tests _) fun p hp => (hns p hp).1
-  have hmult : M.ClosesAt S.mult := C.multCloses hmod.toRing hring hadd hneg
-  obtain ⟨-, -, hzer⟩ := S.arity
-  obtain ⟨-, hnar, -⟩ := S.arity_exp
-  obtain ⟨-, honear⟩ := S.arity_mult
+  have hmult : M.ClosesAt S.mult := C.multCloses hmod.toRing hring (C.admitsAt_tests _)
+    (fun p hp h => ((hns p hp).2.1 h).elim (fun e => .inr (.inr (.inr (.inl e)))) .inl) hadd hneg
   intro acc t args hacc hnd honce hlen hargs
   rcases hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl
   · exact hadd hacc hnd honce hlen hargs
   · exact hneg hacc hnd honce hlen hargs
-  · exact absurd hzer (by omega)
+  · exact absurd S.arity.2.2 hpos.ne'
   · exact hmult hacc hnd honce hlen hargs
-  · exact absurd honear (by omega)
+  · exact absurd S.arity_mult.2 hpos.ne'
   · exact C.expCloses hmod hring hgrp (C.admitsAt_tests _) (fun p hp => (hns p hp).2.2) hadd hmult
       hacc hnd honce hlen hargs
-  · exact absurd hnar (by omega)
+  · exact absurd S.arity_exp.2.1 hpos.ne'
   · exact C.gmultCloses hmod hring hgrp (C.admitsAt_tests _) (fun p hp => (hns p hp).2.2) hadd hmult
       hacc hnd honce hlen hargs
 
@@ -81,13 +79,15 @@ theorem closures (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : C.Closures whe
     ⟨(hsyms _).2 (.inr (.inl rfl)), (hsyms _).2 (.inr (.inr (.inl rfl))),
       (hsyms _).2 (.inr (.inr (.inr rfl)))⟩ ((hsyms _).1 hg) hpos
   const g hg h0 := by
-    obtain ⟨har, hnar, hzar⟩ := S.arity
-    obtain ⟨hxar, hneu, hgar⟩ := S.arity_exp
-    obtain ⟨hmar, honear⟩ := S.arity_mult
-    rcases (hsyms g).1 hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl <;> try omega
+    rcases (hsyms g).1 hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl
+    · cases h0.symm.trans S.arity.1
+    · cases h0.symm.trans S.arity.2.1
     · exact hmod.toRing.toGroup.normTerm_zero
+    · cases h0.symm.trans S.arity_mult.1
     · exact hmod.normTerm_one
+    · cases h0.symm.trans S.arity_exp.1
     · exact hmod.normTerm_neutral
+    · cases h0.symm.trans S.arity_exp.2.2
 
 /-- The pairs that do not follow are of the module's symbols. -/
 theorem notFollowsIn (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : C.tests.NotFollowsIn := by

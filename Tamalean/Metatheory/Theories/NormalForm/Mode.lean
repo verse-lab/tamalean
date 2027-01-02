@@ -12,7 +12,7 @@ keeps (`ModeKept.lean`).
 
 A mode says which blocks extend a run (`Ext`) and gives the steps the closures take: `KU` of a
 known term, a normal construction, a deconstruction that reads the first argument and concludes a
-term it may (`CanKD`), and the construction from public names of a term the mode does not
+term the run does not know, and the construction from public names of a term the mode does not
 deconstruct to (`Free`).  `Mode.Closes` is the closure under the mode.  Both modes build from
 public names (`Mode.BuildsPublic`).
 -/
@@ -208,8 +208,6 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   Ext : GDetailedTrace Sig → GState Sig → GDetailedTrace Sig → GState Sig → Prop
   /-- The terms the mode builds from public names instead of deconstructing to them. -/
   Free : Sig.GTerm → Prop
-  /-- The terms a deconstruction may conclude in a state. -/
-  CanKD : GState Sig → Sig.GTerm → Prop
   deduction : ∀ {acc}, Inv acc → normalDeduction D acc
   refl : ∀ {acc}, Inv acc → ∀ t, Ext acc t [] t
   trans : ∀ {acc b₁ b₂ : GDetailedTrace Sig} {t t₁ t₂ : GState Sig},
@@ -230,14 +228,16 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ GFact.KU a ∈ t.persistent) →
     D₀.normalApp g args = true →
     ∃ blk t', Ext acc t blk t' ∧ GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
-  /-- An admitted deconstruction that reads the first argument, to a term it may conclude. -/
+  /-- An admitted deconstruction that reads the first argument, to a term neither known nor
+  `Free`. -/
   dstep : ∀ {acc t g c r}, GSteps registry initialState acc t → Inv acc →
     D₀.inT g = true → (c :: r).length = Sig.funArity g →
     (∀ a ∈ c :: r, registry.theory.normTerm a = a) → GFact.KD c ∈ t.persistent →
     (∀ a ∈ r, GFact.KU a ∈ t.persistent) → D₀.admits g 0 c r = true →
     (∀ p ∈ D₀.notFollows, p.2 = g → ∀ a ∈ acc,
       a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 → GFact.KD c ∉ a.conclusion) →
-    CanKD t (registry.theory.normTerm (.func g (c :: r))) →
+    ¬ Known t (registry.theory.normTerm (.func g (c :: r))) →
+    ¬ Free (registry.theory.normTerm (.func g (c :: r))) →
     ∃ blk t', Ext acc t blk t' ∧
       GFact.KD (registry.theory.normTerm (.func g (c :: r))) ∈ t'.persistent
   /-- The construction of a `Free` application of known terms from public names. -/
@@ -245,9 +245,6 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     D₀.inT g = true → args.length = Sig.funArity g → (∀ a ∈ args, Known t a) →
     Free (registry.theory.normTerm (.func g args)) →
     ∃ blk t', Ext acc t blk t' ∧ GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
-  /-- A deconstruction may conclude a term that is not known and not `Free`. -/
-  canKD : ∀ {acc t u}, GSteps registry initialState acc t → Inv acc → ¬ Known t u → ¬ Free u →
-    CanKD t u
 
 namespace Mode
 
@@ -378,8 +375,7 @@ theorem closes_of_readable
       rcases List.mem_append.mp ha with ha | ha
       · obtain rfl := kd_unique hsplit hacc honce ha hst hKDa hKD
         exact hn _ 0 (hG p hp hpg) hr
-      · exact hs₁ a ha ⟨p, (M.agrees.notFollows p (.inr (hpg ▸ hg))).mpr hp, hr⟩)
-    (M.canKD hacc₁ he₁.criterion hk hF)
+      · exact hs₁ a ha ⟨p, (M.agrees.notFollows p (.inr (hpg ▸ hg))).mpr hp, hr⟩) hk hF
   exact ⟨_, t₂, he₁.trans he₂, .inr hres⟩
 
 end Mode
@@ -399,7 +395,6 @@ def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
   Inv := normalDeduction D
   Ext := Extends registry D
   Free _ := False
-  CanKD _ _ := True
   deduction h := h
   refl h t := Extends.refl h t
   trans h₁ h₂ := h₁.trans h₂
@@ -427,12 +422,11 @@ def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
           hA.normalApp g hg]
         exact hN)
     exact ⟨_, t', he, hres⟩
-  dstep _ hnd hg hlen hargs hKD hKU hadm hnf _ :=
+  dstep _ hnd hg hlen hargs hKD hKU hadm hnf _ _ :=
     let ⟨_, t', he, _, hres, _⟩ :=
       Extends.deconstruction_first hok hA hnd hg hlen hargs hKD hKU hadm hnf
     ⟨_, t', he, hres⟩
   free _ _ _ _ _ h := h.elim
-  canKD _ _ _ _ := trivial
 
 /-- **The mode builds from public names** every normal form without a fresh name that has a
 construction, after every run from the initial state that keeps its invariant. -/
