@@ -25,9 +25,10 @@ registry:
 equations, then the destructor equations, then the ground ones; a model lists its theories'
 equations in its own order.  Given the per-model kind check (`wellKinded`), the layers have the
 same members in both (`mem_equations_iff`, `mem_layerEquations_iff`), and where the base rewrite
-theory's equations prove what the base theories' prove (`equationalEq_baseEquations_of_impl`), a
-normalizer for one is one for the other (`isNormalizingFor_equations`).  So the carrier's
-certificate, proved over the engine's order, serves the model's equations.
+theory's equations prove what the base theories' prove, which is shown theory by theory
+(`equationalEq_baseEquations_of_forall₂`), a normalizer for one is one for the other
+(`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's order,
+serves the model's equations.
 -/
 
 @[expose] public section
@@ -39,7 +40,6 @@ open Tamalean.Engine
 
 open Tamalean.Metatheory.TextbookAttacker Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
-open Tamalean.Engine.SplitAttacker (inDestructorLayer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -326,42 +326,31 @@ theorem mem_equations_iff
     · exact .inr ⟨t, ht, by simpa [hl] using he⟩
   · rintro (⟨t, ht, he⟩ | ⟨t, ht, he⟩) <;> refine ⟨t, ht, ?_⟩ <;> split at he <;> simp_all
 
-/-- **With one base theory `T`, the base equations are `T`'s.** -/
-theorem mem_baseEquations_of_eq {theories : List Theory} (ι : Interpretation theories Sig)
-    {T : Theory} (hb : baseTheories theories = [T])
-    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
-    e ∈ baseEquations (images ι) ↔
-      e ∈ T.equations.rename (ι.map (mem_of_baseTheories_eq hb)).fn := by
-  have hmem : ∀ T', T' ∈ theories → inDestructorLayer T' = false → T' = T :=
-    fun T' h hl => by
-    have : T' ∈ baseTheories theories := List.mem_filter.2 ⟨h, by simp [hl]⟩
-    rw [hb] at this
-    exact List.mem_singleton.1 this
-  simp only [baseEquations, images, List.flatMap_map, List.mem_flatMap, List.mem_attach, true_and,
-    Subtype.exists]
-  constructor
-  · rintro ⟨T', hT', he⟩
-    cases hl : inDestructorLayer T'
-    · obtain rfl := hmem T' hT' hl
-      simpa [hl] using he
-    · simp [hl] at he
-  · intro he
-    have hl : inDestructorLayer T = false := by
-      have : T ∈ baseTheories theories := by rw [hb]; exact List.mem_singleton_self T
-      simpa using (List.mem_filter.1 this).2
-    exact ⟨T, mem_of_baseTheories_eq hb, by simpa [hl] using he⟩
+/-- A member of the first list has a partner in the second. -/
+theorem exists_mem_of_forall₂ {α β : Type} {R : α → β → Prop} {as : List α} {bs : List β}
+    (h : List.Forall₂ R as bs) {a : α} (ha : a ∈ as) : ∃ b ∈ bs, R a b := by
+  induction h <;> grind
 
-/-- **With one base theory `T`, the base equations prove what its implementation's prove**, at
-`T`'s symbols in `Sig`. -/
-theorem equationalEq_baseEquations_of_impl {theories : List Theory}
-    (ι : Interpretation theories Sig) {T : Theory} {Symbols : GTermSignature → Type}
-    [EquationalTheory Symbols] [TheoryImpl T Symbols] (hb : baseTheories theories = [T])
+/-- **The base equations prove what the engine's equations for each base theory prove together**:
+`Ts` are the base theories, `Es` the engine's equations for each, in the same order. -/
+theorem equationalEq_baseEquations_of_forall₂ {theories Ts : List Theory}
+    (ι : Interpretation theories Sig) (hb : baseTheories theories = Ts)
+    {Es : List (Equations Sig.toGTermSignature)}
+    (h : List.Forall₂ (fun T E => ∀ (hT : T ∈ theories) (s t : Sig.GTerm),
+        EquationalEq (T.equations.rename (ι.map hT).fn) s t ↔ EquationalEq E s t) Ts Es)
     (s t : Sig.GTerm) :
-    EquationalEq (baseEquations (images ι)) s t ↔
-      EquationalEq (EquationalTheory.equations (TheoryImpl.symbolsIn (T := T)
-        (ι.map (mem_of_baseTheories_eq hb)))) s t :=
-  (equationalEq_iff_of_mem (mem_baseEquations_of_eq ι hb) s t).trans
-    (TheoryImpl.equations_symbolsIn _ s t)
+    EquationalEq (baseEquations (images ι)) s t ↔ EquationalEq Es.flatten s t := by
+  have hmem : ∀ e, e ∈ baseEquations (images ι) ↔
+      ∃ T ∈ Ts, ∃ hT : T ∈ theories, e ∈ T.equations.rename (ι.map hT).fn := by
+    grind [baseTheories, baseEquations, images]
+  constructor <;> refine EquationalEq.of_instances fun _ _ he tv => ?_
+  · obtain ⟨T, hTs, hT, he⟩ := (hmem _).mp he
+    obtain ⟨E, hE, hTE⟩ := exists_mem_of_forall₂ h hTs
+    exact ((hTE hT _ _).mp (.equation he tv)).mono fun _ he => List.mem_flatten.mpr ⟨E, hE, he⟩
+  · obtain ⟨E, hE, he⟩ := List.mem_flatten.mp he
+    obtain ⟨T, hTs, hTE⟩ := exists_mem_of_forall₂ h.flip hE
+    have hT := List.mem_of_mem_filter (hb ▸ hTs)
+    exact ((hTE hT _ _).mpr (.equation he tv)).mono fun _ he => (hmem _).mpr ⟨T, hTs, hT, he⟩
 
 variable [Destructors Sig.toGTermSignature] {ps : List (GLawfulProtocolRule Sig)}
 
