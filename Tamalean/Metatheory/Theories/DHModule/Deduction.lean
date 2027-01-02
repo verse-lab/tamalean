@@ -33,7 +33,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 `add`, `mult`, `exp` and `gmult` after itself, `neg` after `add` and after itself, `mult` after
 `add`, and `exp` after `gmult`.  Where `d_add_0` concludes `KD(y + k)`, `-(y + k)` is `-y + -k` and
 `(y + k)·m` is `y·m + k·m`; where `d_neg_0` concludes `KD(-y)`, `-(-y)` is `y`, which the run knows
-(the cores at `neg` and `mult`, `NormalForm.Requirements.negCloses` and `prodCloses`).  Where
+(the cores at `neg` and `mult`, `NormalForm.Local.negCloses` and `prodCloses`).  Where
 `d_gmult_0` concludes `KD(y·k)`, `(y·k)^z` is `y^z · k^z`: `d_exp_0` on `y`, then `d_gmult_0` with
 the key `k^z` (the closure at `exp`, `expCloses`).  Tamarin has the same kind of pair across
 symbols: `demap` does not follow `dpmult` (`forbiddenEdge`, `Theory/Constraint/Solver/Goals.hs`). -/
@@ -131,5 +131,11 @@ theorem notFollows_ring (S : Symbols Sig.toGTermSignature) :
 abbrev DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) : Type :=
   NormalForm.Requirements registry (notFollows S)
+
+/-- **What the closures read of a registry over the module**: its symbols, the registry's shape
+and normal construction's check at them, with `notFollows`. -/
+abbrev DeductionLocal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (S : Symbols Sig.toGTermSignature) : Type :=
+  NormalForm.Local registry (notFollows S)
 
 end Tamalean.Metatheory.Theories.DHModule

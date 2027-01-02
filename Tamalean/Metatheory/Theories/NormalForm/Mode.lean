@@ -62,15 +62,14 @@ theorem appendNew_filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
   exact honce.appendNew blk
 
 /-- **A block, filtered by `appendNew`**, extends the run as the block does. -/
-theorem Extends.filter_sublist {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
+theorem Extends.filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
     (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
     (he : Extends registry D acc t blk t') :
-    ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧
-      DerivedOnce (acc ++ blk') ∧ blk'.Sublist blk := by
+    ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧ DerivedOnce (acc ++ blk') := by
   obtain ⟨kept, u, hmu, hle, honce', hsub⟩ := appendNew_filter hacc honce he.run
   exact ⟨kept, u, ⟨hmu, he.le.trans hle,
     he.criterion.sublist (List.Sublist.append_left hsub acc),
-    fun st hst => he.silent st (hsub.subset hst)⟩, hle, honce', hsub⟩
+    fun st hst => he.silent st (hsub.subset hst)⟩, hle, honce'⟩
 
 /-- **A block for each state the run ends in, under hypotheses `H` on it, is a block for the
 run.** -/
@@ -87,11 +86,12 @@ theorem exists_block_gen {acc : GDetailedTrace Sig} {H : GState Sig → Prop}
   · exact ⟨[], fun t ht hH => absurd ⟨t, ht, hH⟩ hex⟩
 
 /-- **One step of a run that derives nothing twice concludes `KD u`.** -/
-theorem kd_unique (hn : NormalConstruction.Requirements registry) {acc : GDetailedTrace Sig}
+theorem kd_unique (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    {acc : GDetailedTrace Sig}
     {t : GState Sig} (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
     {a b : GStep Sig} (ha : a ∈ acc) (hb : b ∈ acc) {u : Sig.GTerm}
     (hua : GFact.KD u ∈ a.conclusion) (hub : GFact.KD u ∈ b.conclusion) : a = b := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb
   obtain rfl := kdConcluded_unique hs.kdDerivesB ⟨t, hacc⟩ honce.2 hi hj hua hub
@@ -159,9 +159,14 @@ end Runs
 
 /-! ## Modes -/
 
-/-- **An invariant on runs and the blocks that keep it**, with the steps the closures take. -/
+/-- **An invariant on runs and the blocks that keep it**, with the steps the closures take.  The
+run meets the tests `D`; the closures are those of the theory whose tests are `D₀`, with which `D`
+agrees at `D₀`'s symbols (`agrees`) and whose other steps land off `D₀`'s layer (`landsOff`).
+The steps at the theory's symbols are stated with `D₀`'s tests. -/
 structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : TheoryDeduction Sig) where
+    (D D₀ : TheoryDeduction Sig) where
+  agrees : D.AgreesOn D₀
+  landsOff : D.LandsOff registry.theory D₀
   /-- What the run keeps. -/
   Inv : GDetailedTrace Sig → Prop
   /-- The block `blk` extends the run `acc`, which ends in `t`, to `t'`, and keeps `Inv`. -/
@@ -177,28 +182,28 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   run : ∀ {acc blk t t'}, Ext acc t blk t' → GSteps registry t blk t'
   le : ∀ {acc blk t t'}, Ext acc t blk t' → t.Le t'
   inv : ∀ {acc blk t t'}, Ext acc t blk t' → Inv (acc ++ blk)
-  /-- The block filtered by `appendNew`. -/
-  filter_sublist : ∀ {acc blk : GDetailedTrace Sig} {t t' : GState Sig},
+  /-- The block filtered by `appendNew`, with which the run derives nothing twice. -/
+  filter : ∀ {acc blk : GDetailedTrace Sig} {t t' : GState Sig},
     GSteps registry initialState acc t → DerivedOnce acc → Ext acc t blk t' →
-    ∃ blk' t'', Ext acc t blk' t'' ∧ t'.Le t'' ∧ DerivedOnce (acc ++ blk') ∧ blk'.Sublist blk
+    ∃ blk' t'', Ext acc t blk' t'' ∧ t'.Le t'' ∧ DerivedOnce (acc ++ blk')
   /-- `KU` of a known term, without a step some step may not follow. -/
   toKU : ∀ {acc t v}, GSteps registry initialState acc t → Inv acc → Known t v →
     ∃ blk t', Ext acc t blk t' ∧ GFact.KU v ∈ t'.persistent ∧ ∀ st ∈ blk, ¬ Unfollowed D st
   /-- A normal construction at a symbol of the theory. -/
   construct : ∀ {acc t g args}, GSteps registry initialState acc t → Inv acc →
-    D.inT g = true → args.length = Sig.funArity g →
+    D₀.inT g = true → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ GFact.KU a ∈ t.persistent) →
-    D.normalApp g args = true →
+    D₀.normalApp g args = true →
     ∃ blk t', Ext acc t blk t' ∧ GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
   /-- An admitted deconstruction at the first position, of a term it may conclude. -/
   dstep : ∀ {acc t g args}, GSteps registry initialState acc t → Inv acc →
-    D.inT g = true → args.length = Sig.funArity g → 0 < Sig.funArity g →
+    D₀.inT g = true → args.length = Sig.funArity g → 0 < Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a) → (∀ a ∈ args.tail, GFact.KU a ∈ t.persistent) →
     GFact.KD (argVal args ⟨0⟩) ∈ t.persistent →
-    D.admits g 0 (registry.theory.normTerm (argVal args ⟨0⟩))
+    D₀.admits g 0 (registry.theory.normTerm (argVal args ⟨0⟩))
       (((List.range (Sig.funArity g)).erase 0).map fun k =>
         registry.theory.normTerm (argVal args ⟨k⟩)) = true →
-    (∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+    (∀ p ∈ D₀.notFollows, p.2 = g → ∀ a ∈ acc,
       a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
         GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion) →
     CanKD t (registry.theory.normTerm (.func g args)) →
@@ -207,7 +212,7 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       ∀ f, f ∈ st.conclusion ↔ f = GFact.KD (registry.theory.normTerm (.func g args))
   /-- The construction of a `Free` application of known terms from public names. -/
   free : ∀ {acc t g args}, GSteps registry initialState acc t → Inv acc →
-    D.inT g = true → args.length = Sig.funArity g → (∀ a ∈ args, Known t a) →
+    D₀.inT g = true → args.length = Sig.funArity g → (∀ a ∈ args, Known t a) →
     Free (registry.theory.normTerm (.func g args)) →
     ∃ blk t', Ext acc t blk t' ∧ GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
   /-- A deconstruction may conclude a term that is not known and not `Free`. -/
@@ -216,11 +221,11 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 namespace Mode
 
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D D₀ : TheoryDeduction Sig}
 
 section Ext
 
-variable {M : Mode registry D} {acc blk b₂ : GDetailedTrace Sig} {t t' t₂ : GState Sig}
+variable {M : Mode registry D D₀} {acc blk b₂ : GDetailedTrace Sig} {t t' t₂ : GState Sig}
 
 theorem Ext.trans (h₁ : M.Ext acc t blk t') (h₂ : M.Ext (acc ++ blk) t' b₂ t₂) :
     M.Ext acc t (blk ++ b₂) t₂ :=
@@ -238,15 +243,7 @@ theorem Ext.steps (h : M.Ext acc t blk t') (hacc : GSteps registry initialState 
 
 end Ext
 
-variable (M : Mode registry D)
-
-/-- A block filtered by `appendNew`, with which the run derives nothing twice. -/
-theorem filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
-    (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
-    (he : M.Ext acc t blk t') :
-    ∃ blk' t'', M.Ext acc t blk' t'' ∧ t'.Le t'' ∧ DerivedOnce (acc ++ blk') := by
-  obtain ⟨blk', t'', he', hle, honce', -⟩ := M.filter_sublist hacc honce he
-  exact ⟨blk', t'', he', hle, honce'⟩
+variable (M : Mode registry D D₀)
 
 /-- **A block under the mode extends the run `acc`, which ends in `t`, to one that knows
 `g(args)↓`.** -/
@@ -264,6 +261,15 @@ def ClosesAt (g : Sig.FunSym) : Prop :=
     M.Closes acc t g args
 
 variable {M}
+
+/-- A construction of the run at a symbol of the theory is a normal application. -/
+theorem normalApp_of_construction {acc : GDetailedTrace Sig} {t : GState Sig}
+    (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) {st : GStep Sig} (hst : st ∈ acc)
+    {g : Sig.FunSym} (hg : D₀.inT g = true)
+    (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g) :
+    D₀.normalApp g ((constructionArgs st.valuation g).map registry.theory.normTerm) = true := by
+  have h := ((M.deduction hnd).1 st hst).1 g (M.agrees.inT g hg) hr
+  rwa [hacc.step_theory st hst, M.agrees.normalApp g hg] at h
 
 /-- **A block for each state the run ends in, under hypotheses `H` on it, is a block for the
 run.** -/
@@ -334,13 +340,13 @@ theorem ext_toKU {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
 section Cases
 
 variable {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm}
-  (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) (hg : D.inT g = true)
+  (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) (hg : D₀.inT g = true)
   (hlen : args.length = Sig.funArity g)
   (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
 include hacc hnd hg hlen hargs
 
 /-- **A normal application closes**: `KU` of each argument, then the construction. -/
-theorem closes_of_normal (hN : D.normalApp g args = true) : M.Closes acc t g args := by
+theorem closes_of_normal (hN : D₀.normalApp g args = true) : M.Closes acc t g args := by
   obtain ⟨b₁, t₁, he₁, hKU, -⟩ := toKUAll hacc hnd args fun v hv => (hargs v hv).2
   obtain ⟨b₂, t₂, he₂, hres⟩ := M.construct (he₁.steps hacc) he₁.criterion hg hlen
     (fun a ha => ⟨(hargs a ha).1, hKU a ha⟩) hN
@@ -349,7 +355,7 @@ theorem closes_of_normal (hN : D.normalApp g args = true) : M.Closes acc t g arg
 /-- **An application with a first argument an admitted deconstruction may read closes**: `KU` of
 each argument, then the deconstruction, or, for a `Free` application, its construction from
 public names. -/
-theorem closes_of_usable (hU : UsableKD registry D acc g args 0) : M.Closes acc t g args := by
+theorem closes_of_usable (hU : UsableKD registry D₀ acc g args 0) : M.Closes acc t g args := by
   obtain ⟨hi, hkd, hadm, hnf⟩ := hU
   have hiL : 0 < args.length := hlen ▸ hi
   obtain ⟨b₁, t₁, he₁, hKU, hs₁⟩ := toKUAll hacc hnd args fun v hv => (hargs v hv).2
@@ -366,7 +372,7 @@ theorem closes_of_usable (hU : UsableKD registry D acc g args 0) : M.Closes acc 
     (fun p hp hpg a ha hr => by
       rcases List.mem_append.mp ha with ha | ha
       · exact hnf rfl p hp hpg a ha hr
-      · exact absurd ⟨p, hp, hr⟩ (hs₁ a ha))
+      · exact absurd ⟨p, (M.agrees.notFollows p (.inr (hpg ▸ hg))).mpr hp, hr⟩ (hs₁ a ha))
     (M.canKD hacc₁ he₁.criterion hk hF)
   exact ⟨_, t₂, he₁.trans he₂, .inr hKD⟩
 
@@ -375,14 +381,16 @@ end Cases
 /-- **A term the run has as `KD` from a step that is no deconstruction at the first position of
 `g`, read last**: its application to a known normal form at a symbol of arity two closes, by the
 construction or by the deconstruction that reads it. -/
-theorem readLastAt (hn : NormalConstruction.Requirements registry) {g : Sig.FunSym}
-    (hg : D.inT g = true) (har : Sig.funArity g = 2) {acc : GDetailedTrace Sig} {t : GState Sig}
+theorem readLastAt (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    {g : Sig.FunSym} (hg : D₀.inT g = true) (har : Sig.funArity g = 2)
+    {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) (honce : DerivedOnce acc)
     {c r : Sig.GTerm} (hcn : registry.theory.normTerm c = c)
     (hrn : registry.theory.normTerm r = r)
-    (hadm : D.normalApp g [c, r] = false → D.admits g 0 c [r] = true)
+    (hadm : D₀.normalApp g [c, r] = false → D₀.admits g 0 c [r] = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
-    (hng : ∀ p ∈ D.notFollows, p.2 = g → st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.1 0)
+    (hng : ∀ p ∈ D₀.notFollows, p.2 = g →
+      st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.1 0)
     (hck : Known t c) (hrk : Known t r) : M.Closes acc t g [c, r] := by
   have hargs : ∀ a ∈ [c, r], registry.theory.normTerm a = a ∧ Known t a := by
     intro a ha
@@ -391,7 +399,7 @@ theorem readLastAt (hn : NormalConstruction.Requirements registry) {g : Sig.FunS
     · exact ⟨hcn, hck⟩
     · exact ⟨hrn, hrk⟩
   have hlen : [c, r].length = Sig.funArity g := by simp [har]
-  by_cases hN : D.normalApp g [c, r] = true
+  by_cases hN : D₀.normalApp g [c, r] = true
   · exact closes_of_normal hacc hnd hg hlen hargs hN
   have hr2 : (List.range 2).erase 0 = [1] := by decide
   refine closes_of_usable hacc hnd hg hlen hargs ⟨by rw [har]; omega, ?_, ?_, ?_⟩
@@ -400,19 +408,23 @@ theorem readLastAt (hn : NormalConstruction.Requirements registry) {g : Sig.FunS
   · simpa [har, hr2, argVal, hcn, hrn] using hadm (Bool.eq_false_iff.mpr hN)
   · intro _ p hp hpg a ha hr hKDa
     simp only [argVal_lt (show 0 < [c, r].length by simp), List.getElem_cons_zero, hcn] at hKDa
-    obtain rfl := kd_unique hn hacc honce ha hst hKDa hKD
+    obtain rfl := kd_unique hsplit hacc honce ha hst hKDa hKD
     exact hng p hp hpg hr
 
 end Mode
 
 /-! ## Normal deduction -/
 
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D D₀ : TheoryDeduction Sig}
 
 /-- **Normal deduction as a mode**: the blocks that extend the run (`Extends`), and no term built
-from public names. -/
-def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT) :
-    Mode registry D where
+from public names.  It reads normal construction's check at `D₀`'s symbols (`okB`) and the
+registry's shape. -/
+def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hA : D.AgreesOn D₀) (hL : D.LandsOff registry.theory D₀) : Mode registry D D₀ where
+  agrees := hA
+  landsOff := hL
   Inv := normalDeduction D
   Ext := Extends registry D
   Free _ := False
@@ -423,10 +435,10 @@ def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.
   run h := h.run
   le h := h.le
   inv h := h.criterion
-  filter_sublist hacc honce he := Extends.filter_sublist hacc honce he
+  filter hacc honce he := Extends.filter hacc honce he
   toKU {acc t v} hacc hnd hk := by
-    obtain ⟨t', he, hKU⟩ := coerceTo_extends (D := D) hn.coerce_mem hacc hk hnd
-      (fun _ h => h)
+    obtain ⟨t', he, hKU⟩ := coerceTo_extends (D := D) (NormalConstruction.okB_parts hok).1 hacc hk
+      hnd (fun _ h => h)
     refine ⟨_, t', he, hKU, fun st hst ⟨g, _, hr⟩ => ?_⟩
     unfold coerceTo at hst
     split at hst
@@ -434,36 +446,44 @@ def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.
     · rw [List.mem_singleton.mp hst] at hr
       exact coerce_ne_kdTheoryRule hr
   construct {acc t g args} hacc hnd hg hlen hargs hN := by
-    have hgd := hn.not_destructor (hD ▸ hg)
-    obtain ⟨_, _, _, hs⟩ := hn.split
+    have hgd := NormalConstruction.okB_not_destructor hok hg
+    obtain ⟨_, _, _, hs⟩ := hsplit
     obtain ⟨t', he, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hs hgd)
       hnd hlen (t := t) (fun a ha => by rw [(hargs a ha).1]; exact (hargs a ha).2)
       (fun _ => by
         rw [show args.map registry.theory.normTerm = args from
-          (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id args)]
+          (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id args),
+          hA.normalApp g hg]
         exact hN)
     exact ⟨_, t', he, hres⟩
   dstep {acc t g args} hacc hnd hg hlen hi hargs hkeys hkd hadm hnf _ := by
-    have hgd := hn.not_destructor (hD ▸ hg)
+    have hgd := NormalConstruction.okB_not_destructor hok hg
     obtain ⟨t', he, hres⟩ := Extends.deconstruction (D := D)
-      (hn.kdTheory_mem (hD ▸ hg) hgd hi) hnd hlen hi (t := t)
-      (premises_of_keys hargs hkeys hkd) hadm (fun _ => hnf)
+      (NormalConstruction.okB_kdTheory_mem hok hg hgd hi) hnd hlen hi (t := t)
+      (premises_of_keys hargs hkeys hkd) (by rw [hA.admits g hg]; exact hadm)
+      (fun _ p hp hpg => hnf p ((hA.notFollows p (.inr (hpg ▸ hg))).mp hp) hpg)
     exact ⟨_, t', he, rfl, hres, fun f => deconstructionStep_conclusion hlen⟩
   free _ _ _ _ _ h := h.elim
   canKD _ _ _ _ := trivial
 
+/-- **Normal deduction as a mode**, for the requirements: the theory's tests are the run's. -/
+def Requirements.plain {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf) :
+    Mode registry C.tests C.tests :=
+  Mode.plain C.normal.ok C.normal.split (.refl _) C.landsOff
+
 /-- **The mode builds from public names** every normal form without a fresh name that has a
 construction, after every run from the initial state that keeps its invariant. -/
-def Mode.BuildsPublic (M : Mode registry D) : Prop :=
+def Mode.BuildsPublic (M : Mode registry D D₀) : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {u : Sig.GTerm},
     GSteps registry initialState acc t → M.Inv acc → registry.theory.normTerm u = u →
     u.freshFree = true → u.Constructible →
     ∃ blk t', M.Ext acc t blk t' ∧ GFact.KU u ∈ t'.persistent
 
 /-- Normal deduction builds from public names (`Extends.ofConstruction`). -/
-theorem Mode.plain_buildsPublic {hn : NormalConstruction.Requirements registry}
-    {hD : D.inT = hn.inT} (hF : DeductionOrder.FreshFacts registry D) :
-    (Mode.plain hn hD).BuildsPublic :=
+theorem Mode.plain_buildsPublic {hok : NormalConstruction.okB registry D₀.inT = true}
+    {hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys} {hA : D.AgreesOn D₀}
+    {hL : D.LandsOff registry.theory D₀} (hF : DeductionOrder.FreshFacts registry D) :
+    (Mode.plain hok hsplit hA hL).BuildsPublic :=
   fun _ hnd hu hff hc => ⟨_, Extends.ofConstruction hF hnd hu hff hc⟩
 
 end Tamalean.Metatheory.Theories.NormalForm

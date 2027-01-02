@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Theory.LayerAtomsSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancySlices
 public import Tamalean.Engine.Theory.NormalFormShapes
 
 /-!
@@ -42,7 +43,8 @@ admitted deconstruction may read as `KD` (`closureGap_of_core`), whatever the th
 (`ClosureCore`) is the rest.  Likewise the closure of deconstruction before construction is proved
 where the deconstruction may be taken as it is (`orderGap_of_core`), and `OrderCore` is the rest.
 A theory proves its cores, as a closure at each symbol stated once for normal deduction and for
-what the first pass keeps (`Mode`, `Mode.plain`, `Mode.kept`).
+what the first pass keeps (`Mode`, `Mode.plain`, `Mode.kept`), from what it reads of the registry
+at its own symbols (`Local`).
 -/
 
 @[expose] public section
@@ -685,6 +687,59 @@ theorem orderGap_of_core (hn : NormalConstruction.Requirements registry) (hD : D
 
 end OrderCore
 
+/-! ## What the closures read of a registry -/
+
+/-- **What a theory's closures read of a registry**: its symbols `inT`, the registry's shape, and
+normal construction's check at `inT` (`okB`).  Of the model's other symbols it says only that no
+attacker rule takes a union apart (`split`); what else the closures read of those comes from the
+run's tests (`TheoryDeduction.LandsOff`). -/
+structure Local (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (nf : List (Sig.FunSym × Sig.FunSym)) : Type where
+  inT : Sig.FunSym → Bool
+  split : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys
+  ok : NormalConstruction.okB registry inT = true
+
+namespace Local
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  {nf : List (Sig.FunSym × Sig.FunSym)} (C : Local registry nf)
+
+/-- The theory's tests. -/
+abbrev tests : TheoryDeduction Sig := deduction registry.theory C.inT nf
+
+include C in
+theorem payload : registry.freshPayloadCheck = true := (NormalConstruction.okB_parts C.ok).2.1
+
+/-- **The theory's tests admit the deconstruction at the first argument** of an application that
+is not normal, where that argument is on the layer. -/
+theorem admits_of_onLayer {g : Sig.FunSym} {c : Sig.GTerm} {r : List Sig.GTerm}
+    (hon : onLayer C.inT c = true) (hN : C.tests.normalApp g (c :: r) = false) :
+    C.tests.admits g 0 c r = true := by
+  have hN' : normalApp registry.theory g (c :: r) = false := by simpa [deduction] using hN
+  simp [deduction, admits, argsAt, hon, hN']
+
+/-- **Tests with the theory's constructions**: they have its symbols, with its test of normal
+applications; what they admit may differ. -/
+structure SameConstructions (D : TheoryDeduction Sig) : Prop where
+  inT : ∀ g, C.inT g = true → D.inT g = true
+  normalApp : ∀ g, C.inT g = true → D.normalApp g = normalApp registry.theory g
+
+/-- The theory's tests have its constructions. -/
+theorem sameConstructions_tests : C.SameConstructions C.tests :=
+  ⟨fun _ h => h, fun _ _ => rfl⟩
+
+variable {C} in
+/-- An application that is its own normal form is normal for tests with the theory's
+constructions. -/
+theorem SameConstructions.normalApp_of_normal {D : TheoryDeduction Sig}
+    (hD : C.SameConstructions D) {g : Sig.FunSym} {args : List Sig.GTerm}
+    (hg : C.inT g = true)
+    (h : registry.theory.normTerm (.func g args) = .func g args) : D.normalApp g args = true := by
+  rw [hD.normalApp g hg]
+  exact NormalForm.normalApp_of_normal h
+
+end Local
+
 /-! ## The requirements -/
 
 /-- **What the criteria need of a registry, but the gaps**: normal construction's requirements
@@ -711,25 +766,12 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- The tests over the registry's carrier. -/
 abbrev tests : TheoryDeduction Sig := deduction registry.theory C.normal.inT nf
 
-/-- **Tests with the constructions of `C.tests`**: they have the theory's symbols, with the same
-test of normal applications; what they admit may differ. -/
-structure SameConstructions (D : TheoryDeduction Sig) : Prop where
-  inT : ∀ g, C.normal.inT g = true → D.inT g = true
-  normalApp : ∀ g, C.normal.inT g = true → D.normalApp g = normalApp registry.theory g
+/-- What the closures read of the registry. -/
+def toLocal : Local registry nf := ⟨C.normal.inT, C.normal.split, C.normal.ok⟩
 
-/-- The tests over the carrier have their own constructions. -/
-theorem sameConstructions_tests : C.SameConstructions C.tests :=
-  ⟨fun _ h => h, fun _ _ => rfl⟩
-
-variable {C} in
-/-- An application that is its own normal form is normal for tests with the constructions of
-`C.tests`. -/
-theorem SameConstructions.normalApp_of_normal {D : TheoryDeduction Sig}
-    (hD : C.SameConstructions D) {g : Sig.FunSym} {args : List Sig.GTerm}
-    (hg : C.normal.inT g = true)
-    (h : registry.theory.normTerm (.func g args) = .func g args) : D.normalApp g args = true := by
-  rw [hD.normalApp g hg]
-  exact NormalForm.normalApp_of_normal h
+/-- The theory's tests land off its layer outside its symbols. -/
+theorem landsOff : C.tests.LandsOff registry.theory C.tests :=
+  .self fun g hgd hgT args => (C.normal.roots g hgd hgT args).1
 
 /-- The pairs that do not follow are of theory symbols with an argument. -/
 theorem notFollowsOk : NotFollowsOk C.tests := fun p hp => by

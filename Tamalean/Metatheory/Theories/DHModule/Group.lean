@@ -11,11 +11,8 @@ import Tamalean.Metatheory.Theory.NormalizationSpecSound
 # The module's additive group, in a model's carrier
 
 At `add`, `neg` and `zero` the carrier of a model over the module (the module with the model's
-equations layered on it) computes the additive group's normal form (`ModuleCarrier`: `gmul`,
-`ginv`), so its normal forms obey the group's laws, read off the signed bags' coefficients
-(`DHGroup.coef`): a normal form is the normal form of its own signed bag (`gNF_gflat`), `-(-b)`
-is `b` (`normTerm_neg_neg`), `-(a + b)` is `-a + -b` (`normTerm_neg_add`), and the negation of
-an atom of the sum is its own normal form (`normTerm_neg_atom`).
+equations layered on it) computes the additive group's normal form (`ModuleCarrier`), so its
+normal forms obey the group's laws (`NormalForm/Group.lean`).
 -/
 
 @[expose] public section

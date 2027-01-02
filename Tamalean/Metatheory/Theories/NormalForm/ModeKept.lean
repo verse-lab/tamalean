@@ -29,15 +29,21 @@ open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConclud
 open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy FreshFacts Unfollowed kuFromKD_spec)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D D₀ : TheoryDeduction Sig}
 
 /-- **What the first pass keeps, as a mode**: runs that keep it (`Kept`), blocks that grow them
 and may have steps some step may not follow (`GrowsBy … true`), and, with fresh names, terms
-without one built from public names. -/
-def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
-    (hs : NotFollowsOk D)
+without one built from public names.  It reads normal construction's check at `D₀`'s symbols, the
+registry's shape, and of the run's tests `D` that their pairs that do not follow are of symbols
+with an argument (`hs`) and that their symbols are not argument-wise (`harg`). -/
+def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
+    (hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
+    (hA : D.AgreesOn D₀) (hL : D.LandsOff registry.theory D₀) (hs : NotFollowsOk D)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false)
     (heads : List (TransparentHead registry)) (fresh : Bool)
-    (hF : fresh = true → FreshFacts registry D) : Mode registry D where
+    (hF : fresh = true → FreshFacts registry D) : Mode registry D D₀ where
+  agrees := hA
+  landsOff := hL
   Inv := Kept registry D heads fresh
   Ext := GrowsBy registry D heads true fresh
   Free u := fresh = true ∧ u.freshFree = true
@@ -48,34 +54,37 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
   run h := h.run
   le h := h.le
   inv h := h.kept
-  filter_sublist {acc blk t t'} hacc honce he := by
+  filter {acc blk t t'} hacc honce he := by
     obtain ⟨kept, u, hmu, hle, honce', hsub⟩ := appendNew_filter hacc honce he.run
     exact ⟨kept, u, ⟨hmu, he.le.trans hle, he.kept.sublist (List.Sublist.append_left hsub acc),
-      fun st hst => he.silent st (hsub.subset hst), nofun⟩, hle, honce', hsub⟩
+      fun st hst => he.silent st (hsub.subset hst), nofun⟩, hle, honce'⟩
   toKU {acc t v} hacc hk hv := by
     by_cases hku : GFact.KU v ∈ t.persistent
     · exact ⟨[], t, (Grows.refl hk t).toBy true, hku, fun _ h => absurd h List.not_mem_nil⟩
-    · obtain ⟨t', gr, hKU⟩ := kuFromKD_spec hs (fun g hg => hn.not_argwise (hD ▸ hg))
-        hn.coerce_mem hF v acc t hacc hk (Known.normal hacc hv) (hv.resolve_left hku)
+    · obtain ⟨t', gr, hKU⟩ := kuFromKD_spec hs harg
+        (NormalConstruction.okB_parts hok).1 hF v acc t hacc hk (Known.normal hacc hv)
+        (hv.resolve_left hku)
       exact ⟨_, t', gr.toBy true, hKU, gr.noUnfollowed⟩
   construct {acc t g args} hacc hk hg hlen hargs hN := by
-    have hgd := hn.not_destructor (hD ▸ hg)
-    obtain ⟨_, _, _, hsp⟩ := hn.split
+    have hgd := NormalConstruction.okB_not_destructor hok hg
+    obtain ⟨_, _, _, hsp⟩ := hsplit
     obtain ⟨t', he, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hsp hgd)
       hk.deduction hlen (t := t) (fun a ha => by rw [(hargs a ha).1]; exact (hargs a ha).2)
       (fun _ => by
         rw [show args.map registry.theory.normTerm = args from
-          (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id args)]
+          (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id args),
+          hA.normalApp g hg]
         exact hN)
     refine ⟨_, t', (Grows.of_extends hk he fun st hst => ?_).toBy true, hres⟩
     rw [List.mem_singleton.mp hst]
     exact DeductionOrder.construction_plain (g := g) rfl
   dstep {acc t g args} hacc hk hg hlen hi hargs hkeys hkd hadm hnf hcan := by
     obtain ⟨hku, hfree⟩ := hcan
-    have hgd := hn.not_destructor (hD ▸ hg)
+    have hgd := NormalConstruction.okB_not_destructor hok hg
     obtain ⟨t', he, hres⟩ := Extends.deconstruction (D := D)
-      (hn.kdTheory_mem (hD ▸ hg) hgd hi) hk.deduction hlen hi (t := t)
-      (premises_of_keys hargs hkeys hkd) hadm (fun _ => hnf)
+      (NormalConstruction.okB_kdTheory_mem hok hg hgd hi) hk.deduction hlen hi (t := t)
+      (premises_of_keys hargs hkeys hkd) (by rw [hA.admits g hg]; exact hadm)
+      (fun _ p hp hpg => hnf p ((hA.notFollows p (.inr (hpg ▸ hg))).mp hp) hpg)
     have hc := fun f => deconstructionStep_conclusion (registry := registry) (hgd := hgd) hlen
       (f := f)
     refine ⟨_, t', GrowsBy.of_extends_single hk he (fun hco => ?_) (fun f _ hr => ?_)
@@ -95,7 +104,8 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
     have hFf := hF hfree.1
     have hidem := registry.theory.normTerm_idempotent
     have hc : (GTerm.func g args).Constructible := by
-      refine GTerm.constructible_func (hn.not_destructor (hD ▸ hg)) hlen fun a ha => ?_
+      refine GTerm.constructible_func (NormalConstruction.okB_not_destructor hok hg) hlen
+        fun a ha => ?_
       rcases hargs a ha with h | h
       · exact hFf.reachable hacc _ (GState.mem_def.mpr (.inr h)) _ (by simp [GFact.terms])
       · exact hFf.reachable hacc _ (GState.mem_def.mpr (.inr h)) _ (by simp [GFact.terms])
@@ -107,10 +117,14 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
 
 /-- What the first pass keeps builds from public names, with fresh names or without, where the
 registry has what that needs (`DeductionOrder.Grows.ofConstruction`). -/
-theorem Mode.kept_buildsPublic {hn : NormalConstruction.Requirements registry}
-    {hD : D.inT = hn.inT} {hs : NotFollowsOk D} {heads : List (TransparentHead registry)}
-    {fresh : Bool} {hF : fresh = true → FreshFacts registry D} (hF' : FreshFacts registry D) :
-    (Mode.kept hn hD hs heads fresh hF).BuildsPublic := fun _ hk hu hff hc => by
+theorem Mode.kept_buildsPublic {hok : NormalConstruction.okB registry D₀.inT = true}
+    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hA : D.AgreesOn D₀}
+    {hL : D.LandsOff registry.theory D₀} {hs : NotFollowsOk D}
+    {harg : ∀ g, D.inT g = true → registry.theory.argwise g = false}
+    {heads : List (TransparentHead registry)} {fresh : Bool}
+    {hF : fresh = true → FreshFacts registry D} (hF' : FreshFacts registry D) :
+    (Mode.kept hok hsplit hA hL hs harg heads fresh hF).BuildsPublic := fun _ hk hu hff hc => by
   obtain ⟨t', gr, hKU⟩ := Grows.ofConstruction hF' hk hu hff hc
   exact ⟨_, t', gr.toBy true, hKU⟩
 
@@ -121,8 +135,10 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **What the first pass keeps, as a mode**, for the requirements. -/
 def kept (heads : List (TransparentHead registry)) (fresh : Bool)
-    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) : Mode registry C.tests :=
-  Mode.kept C.normal rfl C.notFollowsOk heads fresh hF
+    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) :
+    Mode registry C.tests C.tests :=
+  Mode.kept C.normal.ok C.normal.split (.refl _) C.landsOff C.notFollowsOk
+    (fun _ hg => C.normal.not_argwise hg) heads fresh hF
 
 end Requirements
 
