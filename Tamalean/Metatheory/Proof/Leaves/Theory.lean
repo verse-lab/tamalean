@@ -57,4 +57,14 @@ class LeafTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   leaf of a group conflict (`Checker.groupConflict`), or of a plan by hand. -/
   groupAttrs : List String := []
 
+/-- **Two theories' facts together**, for a model over both.  A name in both lists is there
+twice; the leaf tactics read it once. -/
+@[expose, instance_reducible]
+def LeafTheory.and {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (A B : LeafTheory registry) : LeafTheory registry where
+  fact := A.fact ∧ B.fact
+  proof := ⟨A.proof, B.proof⟩
+  attrs := A.attrs ++ B.attrs
+  groupAttrs := A.groupAttrs ++ B.groupAttrs
+
 end Tamalean.Metatheory.Refutation.Leaf

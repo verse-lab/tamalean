@@ -172,13 +172,18 @@ def argwiseFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr)) :=
       facts := facts.push (Name.mkSimple s!"hargwise{k}", ty, pf)
   return facts
 
-/-- The conjuncts of `ty`, proved by `pf`, with their proofs. -/
+/-- The conjuncts of `ty`, proved by `pf`, with their proofs; a conjunct that is another record's
+`fact` (`Leaf.LeafTheory.and`) is reduced and split too. -/
 private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
   match_expr ty with
   | And a b =>
       return (← splitAnd a (mkApp3 (mkConst ``And.left) a b pf))
         ++ (← splitAnd b (mkApp3 (mkConst ``And.right) a b pf))
-  | _ => return #[(ty, pf)]
+  | _ =>
+      if ty.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.fact 5 then
+        let ty' ← kernelWhnf ty
+        unless ty' == ty do return ← splitAnd ty' (← mkExpectedTypeHint pf ty')
+      return #[(ty, pf)]
 
 /-- The closed applications of constants in `e`: where a fact may name a symbol. -/
 private partial def symbolCandidates (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
@@ -222,7 +227,7 @@ private def symbolFacts (sig : Expr) (facts : Array (Name × Expr × Expr)) :
 /-- **The facts of the registry's theory**, when it has a lemma set for the leaf tactics (a
 `Leaf.LeafTheory` instance, which the frontend emits): its `fact`, one hypothesis `htheory…` per
 conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), the
-`grind` attributes of its lemma sets, and those of its lemmas on degrees. -/
+`grind` attributes of its lemma sets, and those of its lemmas on degrees, each name once. -/
 def theoryFacts (sig registry : Expr) :
     MetaM (Array (Name × Expr × Expr) × Array String × Array String) := do
   let cls := `Tamalean.Metatheory.Refutation.Leaf.LeafTheory
@@ -241,7 +246,7 @@ def theoryFacts (sig registry : Expr) :
     let mut attrs := #[]
     for a in ← peelList (← kernelWhnf (mkApp5 (mkConst field) sig D registry C inst)) do
       match ← kernelWhnf a with
-      | .lit (.strVal n) => attrs := attrs.push n
+      | .lit (.strVal n) => unless attrs.contains n do attrs := attrs.push n
       | _ => throwError
           "realize: an attribute of the registry's `LeafTheory` is no string{indentExpr a}"
     return attrs
