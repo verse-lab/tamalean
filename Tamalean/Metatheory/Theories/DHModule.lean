@@ -17,6 +17,8 @@ import Tamalean.Metatheory.Theories.DHModule.ZMod
 -- Privately, for the same reason.
 import Tamalean.Metatheory.Theories.DHModule.Monomials
 import Tamalean.Metatheory.Theories.DHModule.ClosureBuilt
+import Tamalean.Metatheory.Theories.DHModule.SumInvariant
+import Tamalean.Metatheory.Theories.DHModule.ClosureSum
 public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 
 public section

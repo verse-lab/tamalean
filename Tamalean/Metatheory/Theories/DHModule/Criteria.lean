@@ -60,12 +60,10 @@ def construction (hf : fullB M = true) : FreshNames.Construction registry :=
 instance criteria : TheoryCriteria Spec.Theories.DHModule.theory where
   okB := okB
   fullB := fullB
-  enabled M h hf heads := (requirements h).enabledOfCheck
-    ⟨_, M.carrier, (table_overAll _).withDestructors _ _ _⟩ heads
+  enabled M h hf heads := (requirements h).enabledOfCheck (.of_carrier M.carrier) heads
     (by simp only [okB, Bool.and_eq_true] at h; exact h.2) (construction hf)
   upTo M h :=
-    let O := (requirements h).orderOfCheck
-      ⟨_, M.carrier, (table_overAll _).withDestructors _ _ _⟩ []
+    let O := (requirements h).orderOfCheck (.of_carrier M.carrier) []
       (by simp only [okB, Bool.and_eq_true] at h; exact h.2)
     ⟨O.deduction, O.commutative⟩
 

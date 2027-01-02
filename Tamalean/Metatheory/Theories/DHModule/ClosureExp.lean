@@ -140,6 +140,13 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 def FullCarrier (T : GTheory Sig) (S : Symbols Sig.toGTermSignature) : Prop :=
   ∃ R : RTheory Sig.toGTermSignature, T = GTheory.ofRTheory R ∧ OverAll R S
 
+/-- The module's carrier with a layer of the model's equations computes the module. -/
+theorem FullCarrier.of_carrier {T : GTheory Sig} {S : Symbols Sig.toGTermSignature}
+    {D : DestructorRules Sig.toGTermSignature}
+    {hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)}
+    (hT : T = NormalizedEquationalTheory.carrier S D hd) : FullCarrier T S :=
+  ⟨_, hT, (table_overAll S).withDestructors _ _ _⟩
+
 namespace FullCarrier
 
 open Tamalean.Metatheory.Theories.ExpRing (den)
