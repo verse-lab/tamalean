@@ -2,15 +2,16 @@ module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Engine.Proof.Checker.RedundancyShapes
+public import Tamalean.Engine.Proof.Constraints.SortedClash
 
 /-!
 # What the built-in criteria test at an abelian group
 
 The tests of normal deduction at a group with the product `op`, the inverse `i` and the unit `u`
-(`normalApp`, `admits`, `deduction`), read off the signed atoms of terms (`DHGroup.gflat`) and
-their integer coefficients (`gcoefT`).  The search runs them; they are here, in the precompiled
-engine, so that it runs them compiled.  What they say, and the criteria built from them, are in
-`Metatheory/Theories/Group/`.
+(`normalApp`, `admits`, `deduction`, and the test on patterns `unadmitted`), read off the signed
+atoms of terms (`DHGroup.gflat`) and their integer coefficients (`gcoefT`).  The search runs them;
+they are here, in the precompiled engine, so that it runs them compiled.  What they say, and the
+criteria built from them, are in `Metatheory/Theories/Group/`.
 -/
 
 @[expose] public section
@@ -83,11 +84,24 @@ def admitsKey (t k : GTerm TSig) : Bool :=
 product. -/
 @[noinline] def neverAdmits (g : TSig.FunSym) (idx : Nat) : Bool := decide (g = op) && idx != 0
 
+/-- **The heads of a term an admitted deconstruction reads**: at the product a product or an
+inverse (`-(a+b)` is `i(op(a, b))`), at the inverse a symbol of the group. -/
+def readHeads (g : TSig.FunSym) : List TSig.FunSym :=
+  if g = op then [op, i] else if g = i then [op, i, u] else []
+
 /-- The three symbols of the group. -/
 @[noinline] def groupSymbols (g : TSig.FunSym) : Bool :=
   decide (g = op) || decide (g = i) || decide (g = u)
 
 end Tests
+
+/-- **No instance of the pattern is admitted as the `KD` premise of `d_g_i`**: it cannot have a
+head `readHeads` allows there (`wrongHead`), the metavariables `sorted` accepts standing for atoms. -/
+@[noinline] def unadmitted {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (T : GTheory Sig) (op i u g : Sig.FunSym) (idx : Nat) (sorted : Sig.GTermPattern → Bool)
+    (p : Sig.GTermPattern) : Bool :=
+  idx == 0 &&
+    Refutation.Checker.wrongHead T (readHeads op i u g) (p.metas.filter (sorted <| .metaVar ·)) p
 
 /-- **The tests of normal deduction at a group**: every symbol follows every other. -/
 def deduction {Sig : GProtocolSignature} (op i u : Sig.FunSym) : TheoryDeduction Sig where

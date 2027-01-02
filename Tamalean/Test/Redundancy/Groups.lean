@@ -21,7 +21,8 @@ closure and the checker's evidence.  Both carriers have the construction laws, s
 of the tables keeps every closed property (`SymbolNormalizer.keepsB`).  The kernel checks the
 group's tests on steps: a deconstruction at the product's second argument is ruled out, one that
 cancels part of a received product and keeps part of it is admitted, and so is the inverse of a
-received product.
+received product.  Neither reads a term that cannot have a head they admit (`wrongHead`), and the
+frontend's criteria close a node that would.
 -/
 
 @[expose] public section
@@ -132,6 +133,35 @@ example : normalDeduction slice.tests [dgm₀] ∧ normalDeduction slice.tests [
   · exact absurd hr kdTheoryRule_ne_kuApplyRule
   · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi hr.symm
     decide +kernel
+
+/-- **The heads the product's deconstruction reads**: a pair, a name and a metavariable that stands
+for an atom are neither a product nor an inverse; an open metavariable and an inverse may be. -/
+example :
+    let wh := Refutation.Checker.wrongHead registry.theory [Fun.gm, Fun.gi]
+    wh [] (.func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) = true ∧ wh [] (.fresh 0) = true ∧
+      wh [⟨0⟩] (.metaVar ⟨0⟩) = true ∧ wh [] (.metaVar ⟨0⟩) = false ∧
+      wh [] (.func Fun.gi [.metaVar ⟨0⟩]) = false := by
+  decide +kernel
+
+/-- The patterns that close a context, by name. -/
+def closedBy (ctx : Refutation.Checker.Ctx protocolSig) : List String :=
+  ((HasRedundancyCriteria.criteria (registry := registry)).patterns.filter
+    (·.check (.of ctx) ctx)).map (·.name)
+
+/-- A node of the deconstruction rule of `f` at position `i`, at the patterns `inst`. -/
+def deconstructionAt (f : protocolSig.FunSym) (i : Nat) (inst : List protocolSig.GTermPattern)
+    (hf : protocolSig.isDestructor f = false := by decide +kernel) :
+    Refutation.Checker.Ctx protocolSig :=
+  [.node ⟨1⟩ ⟨AttackerRules.kdTheory protocolSig f i hf, inst⟩]
+
+/-- **No deconstruction at the group's symbols reads a pair**, which is never a product, an inverse
+or the unit: the frontend's criteria close such a node.  Not one that reads an open term. -/
+example :
+    let pairP : protocolSig.GTermPattern := .func Fun.pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+    "kdUnadmittedPremise" ∈ closedBy (deconstructionAt Fun.gm 0 [pairP, .metaVar ⟨2⟩]) ∧
+      "kdUnadmittedPremise" ∈ closedBy (deconstructionAt Fun.gi 0 [pairP]) ∧
+      "kdUnadmittedPremise" ∉ closedBy (deconstructionAt Fun.gm 0 [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) := by
+  decide +kernel
 
 end GroupTable
 

@@ -8,7 +8,8 @@ public import Tamalean.Metatheory.Theories.Group.OnePart
 
 What a group's evidence in local form gives a model over several theories (`slice`): its tests at
 its three symbols (`GroupShapes.lean`), its local closure (`Local.localClosure`), its tests on
-patterns (`patterns`: no deconstruction at the product's second argument), its order closure
+patterns (`patterns`: no deconstruction at the product's second argument, nor of a term
+without a head it reads, `headLaw`), its order closure
 (`Local.localOrderClosure`), and the inverse as a symbol at which a normal application is its own
 normal form (`GroupCarrier.normal_inv`).  It composes with any
 other theory's slice (`Slice.union`).  What it reads of a registry is the carrier's group at the
@@ -64,18 +65,61 @@ theorem PlainLocal.ofCheck (carrier : GroupCarrier registry.theory op i u)
   ⟨carrier, .ofCheck (carrier.plainTests fun he => by rw [he, hop] at hi; cases hi) hok hsplit
     hop hi hu⟩
 
+/-- **What the group's deconstructions read** (`readHeads`): `admitsKey` needs an atom of the read
+term with coefficient other than `1`, or two atoms, so the term is a product or an inverse; and
+`admits` at the inverse reads no atom.  Every term obeys it, normal or not. -/
+theorem headLaw (T : GTheory Sig) :
+    NormalDeduction.HeadLaw T (deduction op i u) (readHeads op i u) := by
+  intro g t keys _ hadm
+  simp only [deduction, admits] at hadm
+  by_cases hg : g = op
+  · subst hg
+    simp only [↓reduceIte, Bool.and_eq_true] at hadm
+    obtain ⟨-, hk⟩ := hadm
+    match keys, hk with
+    | [k], hk =>
+      by_contra hno
+      have hflat : gflat g i u t = ([t], []) ∨ gflat g i u t = ([], []) := by
+        match t with
+        | .func f [a, b] =>
+            have : f ≠ g := by rintro rfl; exact hno ⟨_, _, rfl, by simp [readHeads]⟩
+            simp [gflat, this]
+        | .func f [a] =>
+            have : f ≠ i := by rintro rfl; exact hno ⟨_, _, rfl, by simp [readHeads]⟩
+            simp [gflat, this]
+        | .func f [] => by_cases hu : f = u <;> simp [gflat, hu]
+        | .func f (_ :: _ :: _ :: _) => exact .inl rfl
+        | .fresh _ => exact .inl rfl
+        | .const _ => exact .inl rfl
+      rcases hflat with hf | hf <;> simp [admitsKey, gatoms, gcoefT, hf] at hk
+      omega
+  · by_cases hi : g = i
+    · subst hi
+      simp only [hg, ↓reduceIte, Bool.and_eq_true, Bool.not_eq_true'] at hadm
+      match t, hadm.2 with
+      | .func f [_, _], h | .func f [_], h | .func f [], h =>
+          refine ⟨f, _, rfl, ?_⟩
+          simp only [isAtom, Bool.not_eq_false', decide_eq_true_eq] at h
+          simp [readHeads, hg, h]
+    · simp [hg, hi] at hadm
+
 /-- **The tests on the patterns of a context**: the deconstruction rule at the second argument of
-the product has no admitted instance. -/
+the product has no admitted instance, and none reads a pattern that cannot have a head the group's
+deconstruction reads there (`readHeads`, `headLaw`). -/
 def patterns (op i u : Sig.FunSym) : NormalDeduction.PatternTests registry (deduction op i u) where
   never := neverAdmits op
-  unadmitted := constFalse₄
+  unadmitted := unadmitted registry.theory op i u
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g idx} h t keys := by
     simp only [neverAdmits, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at h
     obtain ⟨rfl, hidx⟩ := h
     simp [deduction, admits, hidx]
-  unadmitted_sound _ h := absurd h Bool.false_ne_true
+  unadmitted_sound {g idx sorted p tv} hs h keys := by
+    simp only [unadmitted, Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨rfl, h⟩ := h
+    exact NormalDeduction.wrongHead_sound (headLaw _)
+      (fun m hm => hs (.metaVar m) (List.mem_filter.mp hm).2) h keys
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
