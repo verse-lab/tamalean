@@ -274,14 +274,15 @@ def unionOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTh
 /-- **What the simulation of the textbook attacker over unions needs of a registry**, for its
 destructor equations `D`: the decided part (`unionOkB`); the normalizer read through `D` at
 destructors (`GTheory.DestructorNormal`); each union symbol of the equations a union of the
-carrier (`GTheory.UnionCarrier`); and a theory that does not cancel (`GTheory.NoCancel`).  The
-models over multiset union meet it. -/
+carrier (`GTheory.UnionCarrier`) that no other constructor makes (`GTheory.UnionRoots`); and a
+theory that does not cancel (`GTheory.NoCancel`).  The models over multiset union meet it. -/
 structure UnionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
     (D : DestructorRules Sig.toGTermSignature) : Prop where
   ok : unionOkB registry D = true
   normal : registry.theory.DestructorNormal D
   carrier : ∀ u ∈ ModuloTheory.unionSymbols registry, registry.theory.UnionCarrier u
+  roots : ∀ u ∈ ModuloTheory.unionSymbols registry, registry.theory.UnionRoots u
   noCancel : registry.theory.NoCancel
 
 namespace UnionRequirements

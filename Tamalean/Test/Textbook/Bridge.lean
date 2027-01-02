@@ -240,7 +240,11 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
     rw [h, List.mem_singleton] at hu
     subst hu
     exact (RTheory.withDestructors_unionAt _ _ _ _ (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
-      (RTheory.unionRoots _ (by decide +kernel) _)
+  roots u hu := by
+    have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
+    rw [h, List.mem_singleton] at hu
+    subst hu
+    exact RTheory.unionRoots _ (by decide +kernel) _
   noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
     (GTermSignature.forall_of_funSymbols (by decide +kernel))
     (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))
@@ -294,7 +298,12 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
         subst hu
         exact (RTheory.withDestructors_unionAt _ _ _ _
           (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
-          (RTheory.unionRoots _ (by decide +kernel) _)
+      roots := fun u hu => by
+        have h : ModuloTheory.unionSymbols MultisetForward.registry = [MultisetForward.Fun.mun] :=
+          by decide +kernel
+        rw [h, List.mem_singleton] at hu
+        subst hu
+        exact RTheory.unionRoots _ (by decide +kernel) _
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
@@ -312,6 +321,12 @@ example : TextbookAttacker.UnionLaws UnionElements.registry :=
         rw [h, List.mem_singleton] at hu
         subst hu
         exact UnionElements.registryUnionElements.carrier
+      roots := fun u hu => by
+        have h : ModuloTheory.unionSymbols UnionElements.registry = [UnionElements.Fun.mun] :=
+          by decide +kernel
+        rw [h, List.mem_singleton] at hu
+        subst hu
+        exact UnionElements.registryUnionElements.roots
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
@@ -330,6 +345,12 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
         rw [h, List.mem_singleton] at hu
         subst hu
         exact GroundUnion.registryUnionElements.carrier
+      roots := fun u hu => by
+        have h : ModuloTheory.unionSymbols GroundUnion.registry = [GroundUnion.Fun.mun] :=
+          by decide +kernel
+        rw [h, List.mem_singleton] at hu
+        subst hu
+        exact GroundUnion.registryUnionElements.roots
       noCancel := GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩
@@ -363,6 +384,11 @@ example : TextbookAttacker.UnionLaws registry :=
         rw [h, List.mem_singleton] at hu
         subst hu
         exact registryUnionElements.carrier
+      roots := fun u hu => by
+        have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
+        rw [h, List.mem_singleton] at hu
+        subst hu
+        exact registryUnionElements.roots
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (GTermSignature.forall_of_funSymbols (by decide +kernel))
         (Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide)) }⟩

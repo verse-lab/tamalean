@@ -976,7 +976,7 @@ theorem elementsFirst_of_coerce {dt : GDetailedTrace Sig} (htr : registry.Detail
         List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func,
         List.map_map, Function.comp_def, GTermPattern.eval_metaVar] at hconcl
       rw [hconcl, hth]
-    obtain rfl : g = u := req.carrier.roots g hnd vs (hT ▸ happ)
+    obtain rfl : g = u := req.roots g hnd rfl vs (hT ▸ happ)
     have hvs2 : vs = [(dt[j]'hj).valuation ⟨0⟩, (dt[j]'hj).valuation ⟨1⟩] := by
       rw [hvs, req.binary]
       rfl

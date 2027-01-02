@@ -377,13 +377,17 @@ example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] [Fun.mun] :=
   ⟨rfl, by decide⟩
 
 /-- **The requirements of normal construction allow a union symbol in the registry**: they hold of
-this one, with no symbol as the theory's. -/
+this one, with no symbol as the theory's.  The union is not argument-wise; the layer of the model's
+equations keeps its root, as it lands at itself (`RTheory.withDestructors_offLayerRoots`). -/
 example : NormalConstruction.Requirements registry where
   inT _ := false
   split := ⟨_, _, _, _, registry_split⟩
   ok := NormalConstruction.okB_empty (by decide) (by decide)
   layer _ hg := absurd hg (by simp)
-  roots := registry.theory.offLayerRoots_empty_iff.mpr registry_splitFacts.roots
+  roots := RTheory.withDestructors_offLayerRoots _ destructors _ _ _ (by decide +kernel)
+
+example : protocolSig.funSymbols.all
+    (fun g => protocolSig.isDestructor g || registry.theory.argwise g) = false := by decide +kernel
 
 /-! ## The exposure analysis
 

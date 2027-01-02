@@ -18,13 +18,12 @@ eager splitting of a logged `KU` of a union read exactly this, as one law of the
 
 * `GTheory.UnionCarrier T u`: the normal form of `u(x, y)` is an application of `u`, its elements
   are the elements of the normal forms of `x` and of `y`, the two parts of a union in normal form
-  are in normal form, `u` is commutative, no other constructor's application normalizes to an
-  application of `u`, the elements of a union in normal form are in normal form and none is a
-  union, each element can be taken out of a union in normal form: the union of the element
-  with the union of the others is the union again (`takeOut`), the elements of a union with
-  their multiplicities are those of its parts (`bag_perm`), and a normal form is the multiset of
-  its elements (`eq_of_perm`).  So a union cancels (`GTheory.UnionCarrier.cancel`), which the
-  chain step at a union reads: the rest of the union is the step's second part.
+  are in normal form, `u` is commutative, the elements of a union in normal form are in normal form
+  and none is a union, each element can be taken out of a union in normal form: the union of the
+  element with the union of the others is the union again (`takeOut`), the elements of a union with
+  their multiplicities are those of its parts (`bag_perm`), and a normal form is the multiset of its
+  elements (`eq_of_perm`).  So a union cancels (`GTheory.UnionCarrier.cancel`), which the chain step
+  at a union reads: the rest of the union is the step's second part.
 
 The law is proved once for every rewrite theory in which `u` is such a symbol:
 
@@ -32,13 +31,17 @@ The law is proved once for every rewrite theory in which `u` is such a symbol:
   theory, `R` normalizes at `u` as the AC engine does, and `R` sends canonical arguments to a
   canonical result.  The AC engine's own theory has it at each declared symbol
   (`RTheory.ofAC_unionAt`), and the layer of a model's equations keeps it
-  (`RTheory.withDestructors_unionAt`): it has no rule at a symbol of the theory below.
-* `GTheory.UnionRoots T u`: no other constructor's application normalizes to an application of
-  `u`.  A rewrite theory that keeps the head of every constructor has it (`RTheory.unionRoots`,
-  from `RTheory.rootsKeptB`), and so does the layer of a model's equations over one
-  (`RTheory.withDestructors_unionRoots`, from `RTheory.layerRootsKeptB`): a ground rule's head
-  normalizes to itself or to a constant.
-* `RTheory.UnionAt.carrier`: the two together are the carrier's law.
+  (`RTheory.withDestructors_unionAt`): it has no rule at a symbol of the theory below.  It gives
+  the carrier's law (`RTheory.UnionAt.carrier`).
+
+Not part of the law, since, next to a theory that cancels, another constructor can bring a union
+to the root (`(a ++ b) ⊕ zero` normalizes to `a ++ b`):
+
+* `GTheory.UnionRoots T u inT`: no constructor but `u` and those of `inT` has an application that
+  normalizes to an application of `u`.  A rewrite theory that keeps the head of every constructor
+  has it (`RTheory.unionRoots`, from `RTheory.rootsKeptB`), and so does the layer of a model's
+  equations over one (`RTheory.withDestructors_unionRoots`, from `RTheory.headsKeptB`): a ground
+  rule's head normalizes to itself or to a constant.
 -/
 
 @[expose] public section
@@ -60,9 +63,11 @@ open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **No other constructor's application normalizes to an application of `u`.** -/
-def GTheory.UnionRoots (T : GTheory Sig) (u : Sig.FunSym) : Prop :=
-  ∀ g : Sig.FunSym, Sig.isDestructor g = false → ∀ vs : List Sig.GTerm,
+/-- **No constructor but `u`, and those of `inT`, has an application that normalizes to one of
+`u`.** -/
+def GTheory.UnionRoots (T : GTheory Sig) (u : Sig.FunSym)
+    (inT : Sig.FunSym → Bool := fun _ => false) : Prop :=
+  ∀ g : Sig.FunSym, Sig.isDestructor g = false → inT g = false → ∀ vs : List Sig.GTerm,
     Spine.IsApp u (T.normTerm (.func g vs)) → g = u
 
 /-- **`u` is a union of the carrier `T`**: what the redundancy criterion for unions and the
@@ -80,8 +85,6 @@ structure GTheory.UnionCarrier (T : GTheory Sig) (u : Sig.FunSym) : Prop where
     T.normTerm b = b ∧ T.normTerm e = e
   /-- A union is commutative. -/
   comm : ∀ x y : Sig.GTerm, T.normTerm (.func u [x, y]) = T.normTerm (.func u [y, x])
-  /-- No other constructor's application normalizes to a union. -/
-  roots : T.UnionRoots u
   /-- The elements of a term in normal form are in normal form, and none is a union. -/
   elem : ∀ t e : Sig.GTerm, T.normTerm t = t → e ∈ AC.bag u t →
     T.normTerm e = e ∧ ¬ Spine.IsApp u e
@@ -106,7 +109,6 @@ theorem GTheory.UnionCarrier.of_normTerm_eq {T T' : GTheory Sig} {u : Sig.FunSym
   mem_bag := by rw [h]; exact hc.mem_bag
   args_normal := by rw [h]; exact hc.args_normal
   comm := by rw [h]; exact hc.comm
-  roots := by rw [GTheory.UnionRoots, h]; exact hc.roots
   elem := by rw [h]; exact hc.elem
   takeOut := by rw [h]; exact hc.takeOut
   bag_perm := by rw [h]; exact hc.bag_perm
@@ -318,8 +320,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **A rewrite theory that keeps the head of every constructor** normalizes no other
 constructor's application to a union (`GatedShape.shape`). -/
 theorem RTheory.unionRoots (R : RTheory Sig.toGTermSignature) (h : R.rootsKeptB = true)
-    (u : Sig.FunSym) : (GTheory.ofRTheory R).UnionRoots u := by
-  intro g hg vs happ
+    (u : Sig.FunSym) {inT : Sig.FunSym → Bool} : (GTheory.ofRTheory R).UnionRoots u inT := by
+  intro g hg _ vs happ
   have hs : Spine.topShape (norm R.top (.func g vs)) = some (g, vs.length) :=
     R.gated.shape g (R.rootsKeptB_spec h hg) vs
   have hu : Spine.topShape (norm R.top (.func g vs)) = some (u, 2) :=
@@ -327,58 +329,30 @@ theorem RTheory.unionRoots (R : RTheory Sig.toGTermSignature) (h : R.rootsKeptB 
   rw [hs] at hu
   simpa using congrArg (·.map Prod.fst) hu
 
-/-- **The layer of a model's equations keeps the law**, where every constructor heads a ground
-rule or keeps its root under `R` (`RTheory.layerRootsKeptB`): a ground rule's head normalizes to
-itself or to a ground right-hand side, a quoted constant or a nullary application. -/
+/-- **The layer of a model's equations keeps `UnionRoots`**, where every constructor outside
+`inT` heads a ground rule or keeps its root under `R` (`RTheory.headsKeptB`): such a constructor
+lands at itself, at a quoted constant or at a nullary application (`RTheory.withDestructors_head`).
+-/
 theorem RTheory.withDestructors_unionRoots (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (h : R.layerRootsKeptB D = true) (u : Sig.FunSym) :
-    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).UnionRoots u := by
-  intro g hg vs happ
+    {inT : Sig.FunSym → Bool} (h : R.headsKeptB D inT = true) (u : Sig.FunSym) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).UnionRoots u inT := by
+  intro g hg hgT vs happ
   have hu := AC.isApp_iff_topShape.mp happ
   change Spine.topShape (norm (destrTop R D) (.func g vs)) = some (u, 2) at hu
-  have hgk := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
-  simp only [hg, Bool.false_or] at hgk
-  cases hr : D.ruleFor g with
-  | none =>
-      rw [hr] at hgk
-      have hshape : destrShapeSafe R D g = true := by
-        have hs : R.shapeSafe g = true := by
-          rcases Bool.or_eq_true_iff.mp hgk with ho | hs
-          · exact R.gated.opaque_shape g ho
-          · exact hs
-        simp [destrShapeSafe, hs, hr]
-      rw [(destrTop_gated R D hc hd).shape g hshape vs] at hu
-      simpa using congrArg (·.map Prod.fst) hu
-  | some r =>
-      rw [hr] at hgk
-      obtain ⟨hrmem, rfl⟩ := D.ruleFor_some hr
-      rw [norm_func] at hu
-      have hcsR : ∀ c ∈ vs.map (norm (destrTop R D)), Canon R.top c := by
-        intro c hc'
-        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-        exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
-      cases hm : dmatchList r.args (vs.map (norm (destrTop R D))) [] with
-      | none =>
-          rw [destrTop_of_nomatch R D hr hm, top_opaque_id R (hd.head_opaque r hrmem) hcsR] at hu
-          simpa [Spine.topShape] using congrArg (·.map Prod.fst) hu
-      | some σ =>
-          rw [destrTop_of_match R D hr hm] at hu
-          rcases ground_result_cases R D hd hrmem hgk (DBind.toVal σ) with ⟨s, hs⟩ |
-            ⟨c, -, hv, -, -, -⟩
-          · rw [hs] at hu; simp [Spine.topShape] at hu
-          · rw [hv] at hu; simp [Spine.topShape] at hu
+  rcases R.withDestructors_head D hc hd h hg hgT vs with ⟨ws, hw⟩ | ⟨s, hs⟩ | ⟨c, hv, -, -⟩
+  · rw [hw] at hu; simpa [Spine.topShape] using congrArg (·.map Prod.fst) hu
+  · rw [hs] at hu; simp [Spine.topShape] at hu
+  · rw [hv] at hu; simp [Spine.topShape] at hu
 
-/-- **The carrier's law**, for a rewrite theory with the union `u` that normalizes no other
-constructor's application to a union. -/
+/-- **The carrier's law**, for a rewrite theory with the union `u`. -/
 theorem RTheory.UnionAt.carrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunSym}
-    (h : R.UnionAt u) (hroots : (GTheory.ofRTheory R).UnionRoots u) :
+    (h : R.UnionAt u) :
     (GTheory.ofRTheory R).UnionCarrier u where
   isApp := h.isApp
   mem_bag := h.mem_bag
   args_normal _ _ hn := h.args_normal hn
   comm := h.comm
-  roots := hroots
   elem _ _ hn he := h.elem hn he
   takeOut _ _ hn happ he := h.takeOut hn happ he
   bag_perm := h.bag_perm

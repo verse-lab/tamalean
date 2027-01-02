@@ -2082,7 +2082,8 @@ of each flattened argument earlier (`Tamalean/Test/Spthy/spthy/union_elements.sp
 element; like Tamarin, it allows a `coerce` of a union whose elements are known. Requirements
 (`UnionElements.Requirements`): pairing's, a binary union constructor with its deconstruction and
 construction rules, only `coerce` and the union deconstruction read `KD` of a union,
-and the carrier law `GTheory.UnionCarrier`. No forbidden pattern; its evidence splits a union.
+the carrier law `GTheory.UnionCarrier`, and that no other constructor makes a union
+(`GTheory.UnionRoots`). No forbidden pattern; its evidence splits a union.
 **One element out** (`RedundancyOneElementOut.lean`, `OneElementOut`) is Tamarin's chain step at a
 union (`mkDUnionRule`): every union deconstruction concludes an element, never a union.
 

@@ -58,8 +58,8 @@ normalized to a term that is no longer an application of a symbol of the theory 
   (`Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed`) and lifted through the
   model's destructors and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the
   carrier keeps every other constructor's root off the layer (`GTheory.OffLayerRoots`:
-  argument-wise there, `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or
-  to a constant, `RTheory.withDestructors_offLayerRoots`).
+  argument-wise there, `offLayerRoots_of_argwise`, or kept in the layer of the model's equations,
+  at itself or at a constant, `RTheory.withDestructors_offLayerRoots`).
 
 The criterion asks of a construction's conclusion only that its root stays on the theory's
 layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole instance is
@@ -148,65 +148,28 @@ theorem GTheory.offLayerRoots_of_argwise (T : GTheory Sig) (inT : Sig.FunSym →
   exact ⟨hg, fun f _ bs heq => by injection heq⟩
 
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization in
-/-- **The layer of a model's equations keeps them too**, when every constructor off the theory is
-opaque to the theory below (which then keeps its head) and has no rule or a ground one, and no
-symbol opaque to it is a theory symbol: a ground rule's head normalizes to itself or to a ground
-right-hand side, a quoted constant or a nullary symbol opaque to the theory below, which is off
-the layer and not argument-wise. -/
+/-- **The layer of a model's equations keeps them too**, when every constructor off the theory
+keeps its root there (`RTheory.headsKeptB`) and no symbol opaque to the theory below is a theory
+symbol: where such a constructor lands (`RTheory.withDestructors_head`) is off the layer and not
+argument-wise. -/
 theorem RTheory.withDestructors_offLayerRoots (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
     (inT : Sig.FunSym → Bool)
-    (h : Sig.funSymbols.all (fun g =>
-      (Sig.isDestructor g || inT g ||
-        (R.isOpaque g && (D.ruleFor g).all fun r => GRewriteRule.publicGround r.rhs)) &&
-      (!R.isOpaque g || !inT g)) = true) :
+    (h : (R.headsKeptB D inT && Sig.funSymbols.all fun g => !R.isOpaque g || !inT g) = true) :
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).OffLayerRoots inT := by
-  have hg' : ∀ g, (Sig.isDestructor g || inT g ||
-        (R.isOpaque g && (D.ruleFor g).all fun r => GRewriteRule.publicGround r.rhs)) = true ∧
-      (!R.isOpaque g || !inT g) = true := fun g => by
-    have := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
-    simpa only [Bool.and_eq_true] using this
-  intro g hd' hg vs
-  have hop : R.isOpaque g = true ∧ (D.ruleFor g).all (fun r => GRewriteRule.publicGround r.rhs) =
-      true := by simpa [hd', hg] using (hg' g).1
-  change onLayer inT (Normalization.norm (destrTop R D) (.func g vs)) = false ∧
-    ∀ f, destrOpaque R D f = true → ∀ bs,
-      Normalization.norm (destrTop R D) (.func g vs) = .func f bs → g = f
-  rw [Normalization.norm_func]
-  have hcs : ∀ c ∈ vs.map (Normalization.norm (destrTop R D)), Canon R.top c := by
-    intro c hc'
-    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
-  -- `R` keeps the head of `g`, on the layer's (canonical) arguments
-  have hkeep : R.top g (vs.map (Normalization.norm (destrTop R D))) =
-      .func g (vs.map (Normalization.norm (destrTop R D))) := top_opaque_id R hop.1 hcs
-  have kept : onLayer inT (.func g (vs.map (Normalization.norm (destrTop R D)))) = false ∧
-      ∀ f, destrOpaque R D f = true → ∀ bs,
-        GTerm.func g (vs.map (Normalization.norm (destrTop R D))) = .func f bs → g = f :=
-    ⟨hg, fun f _ bs heq => by injection heq⟩
-  cases hr : D.ruleFor g with
-  | none => rw [destrTop_of_none R D hr, hkeep]; exact kept
-  | some r =>
-      cases hm : dmatchList r.args (vs.map (Normalization.norm (destrTop R D))) [] with
-      | none => rw [destrTop_of_nomatch R D hr hm, hkeep]; exact kept
-      | some σ =>
-          rw [destrTop_of_match R D hr hm]
-          obtain ⟨hrmem, -⟩ := D.ruleFor_some hr
-          have hground : GRewriteRule.publicGround r.rhs = true := by
-            simpa [hr] using hop.2
-          rcases ground_result_cases R D hd hrmem hground (DBind.toVal σ) with ⟨s, hs⟩ |
-            ⟨c, -, hv, hc', -, hrhs⟩
-          · rw [hs]; exact ⟨rfl, fun f _ bs heq => by cases heq⟩
-          · rw [hv]
-            refine ⟨?_, fun f hf bs heq => ?_⟩
-            · have := (hg' c).2
-              simp only [hc', Bool.not_true, Bool.false_or, Bool.not_eq_true'] at this
-              exact this
-            · injection heq with hcf _
-              subst hcf
-              have := ((destrOpaque_iff R D).mp hf).2.2
-              rw [hrhs] at this
-              cases this
+  rw [Bool.and_eq_true] at h
+  intro g hg hgT vs
+  change onLayer inT (norm (destrTop R D) (.func g vs)) = false ∧
+    ∀ f, destrOpaque R D f = true → ∀ bs, norm (destrTop R D) (.func g vs) = .func f bs → g = f
+  rcases R.withDestructors_head D hc hd h.1 hg hgT vs with ⟨ws, hw⟩ | ⟨s, hs⟩ | ⟨c, hv, hco, hrhs⟩
+  · rw [hw]; exact ⟨hgT, fun f _ bs heq => by injection heq⟩
+  · rw [hs]; exact ⟨rfl, fun f _ bs heq => by cases heq⟩
+  · rw [hv]
+    refine ⟨?_, fun f hf bs heq => ?_⟩
+    · simpa [onLayer, hco] using List.all_eq_true.mp h.2 c (Sig.funSymbols_complete c)
+    · injection heq with hcf _
+      subst hcf
+      simp [((destrOpaque_iff R D).mp hf).2.2] at hrhs
 
 end Tamalean.Engine
 
@@ -355,9 +318,9 @@ def okB : Bool :=
 /-- **A registry's evidence that it passes the criterion's requirements**: the theory symbols
 `inT`, the registry's shape (the default attacker followed by protocol rules, with any union
 symbols), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps
-the other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, a
-ground head, or a union symbol, whose applications normalize to unions).  A structure in `Type`
-(it holds the symbol predicate), so that the built-in criteria can take it as an option. -/
+the other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or kept
+in the layer of the model's equations, `RTheory.headsKeptB`).  A structure in `Type` (it holds
+the symbol predicate), so that the built-in criteria can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   /-- The symbols of the theory whose constructions may cancel. -/
   inT : Sig.FunSym → Bool

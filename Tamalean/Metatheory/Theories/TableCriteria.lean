@@ -64,14 +64,12 @@ theorem tableCarrier (M : OverTheory T registry S) :
   M.carrier ▸ NormalizedEquationalTheory.tableCarrier S M.layer M.disjoint
 
 /-- **The other constructors keep their roots off the symbols `inJ`**: argument-wise at every
-other constructor, or opaque with ground rules where the layer has ground equations. -/
+other constructor, or kept in the layer of the model's equations (`RTheory.headsKeptB`), with no
+symbol of `inJ` opaque to the theory. -/
 def rootsB (inJ : Sig.FunSym → Bool) : Bool :=
   Sig.funSymbols.all (fun g => Sig.isDestructor g || inJ g || registry.theory.argwise g) ||
-  Sig.funSymbols.all (fun g =>
-    (Sig.isDestructor g || inJ g ||
-      ((NormalizedEquationalTheory.rtheory S).isOpaque g &&
-        (M.layer.ruleFor g).all fun r => GRewriteRule.publicGround r.rhs)) &&
-    (!(NormalizedEquationalTheory.rtheory S).isOpaque g || !inJ g))
+  ((NormalizedEquationalTheory.rtheory S).headsKeptB M.layer inJ &&
+    Sig.funSymbols.all fun g => !(NormalizedEquationalTheory.rtheory S).isOpaque g || !inJ g)
 
 theorem roots {inJ : Sig.FunSym → Bool} (h : rootsB M inJ = true) :
     registry.theory.OffLayerRoots inJ := by
