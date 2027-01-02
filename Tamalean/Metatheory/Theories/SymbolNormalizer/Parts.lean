@@ -135,8 +135,8 @@ theorem expsEntry_of_check {X : Exponents TSig} (h : expsEntryB P X = true) : Ex
       · cases h
 
 /-- `Recognized`, decided: what a primitive needs of the table, as lookups.  It leaves out a
-group's merge and a rule's unit instance, so the frontend tries the merged and over slices for a
-part with them. -/
+group's merge and a rule's unit instance, so `kindOf` tries the merged and over slices for a part
+with them. -/
 def recognizedB (P : SymbolNormalizer TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .kept => true
   | .ac u none => keptAt P u

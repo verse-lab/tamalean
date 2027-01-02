@@ -16,7 +16,7 @@ over it, such as homomorphic encryption over groups:
   the unit, with the arities and symbols `overLaws_of_entries` asks for; then `d`'s laws over the
   slices below hold in the carrier (`NormalizedEquationalTheory.overLaws`).
 
-`overShape` proposes the symbols to the frontend, which the kernel's checks then decide;
+`overShape` proposes the symbols to `kindOf`, and `mergedOkB` decides them once with the theory;
 `mergedShape` those of a merged group with no rule over it.  Both take the table's first group with
 a linear merge only, and `overShape` a rule at `d` that is exactly the two rules of `extRules`: a
 table with two such groups, or whose decryption is written with other rules, gets the exempt slice.
@@ -141,8 +141,61 @@ theorem below_of_check {Sig : GProtocolSignature} {Bp : TheoryDeduction Sig}
   refine ⟨fun g hg => ?_, hd, hh, hhi, he⟩
   simpa [hg] using List.all_eq_true.mp hall g (Sig.funSymbols_complete g)
 
-/-- **The symbols of a rule that extracts over a group whose atoms merge**, as the frontend proposes
-them to the kernel's checks: `[d, op, i, u, C, h, hi, e]` with `n` and `j`. -/
+/-- **The rule at `d` that extracts over a group whose atoms merge**, as `extRules` writes it, with
+its patterns, where the table's entry at `d` is of that form. -/
+def ruleAt (P : SymbolNormalizer TSig) (d C u e : TSig.FunSym) :
+    Option (List (GTermPattern TSig) × List (GTermPattern TSig) × List (GTermPattern TSig) ×
+      TermMetaId) :=
+  match P.lookup d with
+  | some (.root (.rules [(.func d₁ (.func C₁ ps :: qs), .metaVar x),
+      (.func d₂ (.func u₂ [] :: qs'), .func e₂ [])])) =>
+      if d₁ = d ∧ C₁ = C ∧ d₂ = d ∧ u₂ = u ∧ e₂ = e then some (ps, qs, qs', x)
+      else none
+  | _ => none
+
+theorem ruleAt_iff {d : TSig.FunSym} {ps qs qs' : List (GTermPattern TSig)} {x : TermMetaId} :
+    ruleAt P d C u e = some (ps, qs, qs', x) ↔
+      P.lookup d = some (.root (.rules (extRules d C u e ps qs qs' x))) := by
+  constructor
+  · intro h
+    unfold ruleAt at h
+    split at h
+    · rename_i hL
+      split at h
+      · rename_i hx
+        obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hx
+        cases h
+        exact hL
+      · cases h
+    · cases h
+  · intro h
+    simp [ruleAt, h]
+
+/-- The symbols of a part with a group whose atoms merge outside the group and the rule over it. -/
+def mergedRest (syms : List TSig.FunSym) (op i u C h hi e : TSig.FunSym)
+    (over : Option TSig.FunSym) : List TSig.FunSym :=
+  syms.filter fun f => !(over.toList ++ [op, i, u, C, h, hi, e]).contains f
+
+/-- **A part at `syms` that is a group whose atoms merge**, with the rule over it at `over`,
+decided of the table alone: the merge (`mergedAtB`) and the rule (`overAtB`) pass with the arities
+they ask, and the other symbols are non-cancelling. -/
+def mergedOkB (P : SymbolNormalizer TSig) (syms : List TSig.FunSym) (op i u C h hi e : TSig.FunSym)
+    (n j : Nat) (over : Option TSig.FunSym) : Bool :=
+  let rest := fun f => (mergedRest syms op i u C h hi e over).contains f
+  mergedAtB P op i u C n j h hi e && partOkB P rest && nonCancellingB (restrict P rest) &&
+    decide (TSig.funArity h = 2) && decide (TSig.funArity hi = 1) &&
+    decide (TSig.funArity e = 0) && decide (TSig.funArity op = 2) &&
+    decide (TSig.funArity i = 1) && decide (TSig.funArity u = 0) &&
+    decide (TSig.funArity C = n) && decide (C ≠ op) && decide (C ≠ i) && decide (C ≠ u) &&
+    match over with
+    | some d =>
+        match ruleAt P d C u e with
+        | some (ps, qs, qs', x) => overAtB P d C u e ps qs qs' x op i n j h hi
+        | none => false
+    | none => true
+
+/-- **The symbols of a rule that extracts over a group whose atoms merge**, as `mergedKind` proposes
+them to `mergedOkB`: `[d, op, i, u, C, h, hi, e]` with `n` and `j`. -/
 def overShape (P : SymbolNormalizer TSig) : Option (List TSig.FunSym × Nat × Nat) :=
   P.entries.findSome? fun
     | (op, .group i u (some (.linear C n j h none))) =>
@@ -158,7 +211,7 @@ def overShape (P : SymbolNormalizer TSig) : Option (List TSig.FunSym × Nat × N
         | _ => none
     | _ => none
 
-/-- **The symbols of a group whose atoms merge**, as the frontend proposes them to `mergedAtB`:
+/-- **The symbols of a group whose atoms merge**, as `mergedKind` proposes them to `mergedOkB`:
 `[op, i, u, C, h, hi, e]` with `n` and `j`. -/
 def mergedShape (P : SymbolNormalizer TSig) : Option (List TSig.FunSym × Nat × Nat) :=
   P.entries.findSome? fun

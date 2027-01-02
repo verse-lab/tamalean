@@ -153,19 +153,19 @@ Surface conventions:
   analysis's sources over every trace (from `T`'s layer-atom law), and the bridge from the textbook
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
   tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Each theory of `T`'s table gets
-  the slice of the check it passes (non-cancelling, cancelling, group, extracting), or else the
-  exempt slice, and the model the slices' union (`TableCriteria`): the built-in criteria, or with
-  an exempt theory those up to the commutative criterion (an info says so); where a theory of the
-  table gets no slice, none (an info says so), and `certify_all_traces` proves its lemmas over every
-  trace.  A table that is one theory with a group whose atoms merge, such as homomorphic encryption
-  over groups, gets the group below, the merged group and the other symbols, with its rule over
-  them where one extracts over the group (`Slice.over`): its first such group only, and a rule
-  over it only as decryption's two rules (`SymbolNormalizer.overShape`); otherwise, or where a
-  declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s,
-  proved once with `T` (a `TableParts T` instance); where `T` states none, the frontend gives an
-  error that prints them.  A `T` that states the criteria it enables (a `TheoryCriteria T`
-  instance) gets them instead, as the module does; where their check fails, an error names it.
-  It gets no source
+  the slice of the check it passes (non-cancelling, cancelling, group, extracting, a group whose
+  atoms merge), or else the exempt slice, and the model the slices' union (`TableCriteria`): the
+  built-in criteria, or with an exempt theory those up to the commutative criterion (an info says
+  so); where a theory of the table gets no slice, none (an info says so), and `certify_all_traces`
+  proves its lemmas over every trace.  A table that is one theory with a group whose atoms merge,
+  such as homomorphic encryption over groups, gets the group below, the merged group and the other
+  symbols, with its rule over them where one extracts over the group (`Slice.over`): its first such
+  group only, and a rule over it only as decryption's two rules (`SymbolNormalizer.overShape`);
+  otherwise, or where the model fails their slices' checks, the exempt slice.  The parts and their
+  checks are `T`'s, proved once with `T` (a `TableParts T` instance); where `T` states none, the
+  frontend gives an error that prints them.  A `T` that states the criteria it enables (a
+  `TheoryCriteria T` instance) gets them instead, as the module does; where their check fails, an
+  error names it.  It gets no source
   table, and the tables of variants `T`'s rewrite theory records (for a theory described per
   symbol, at the symbols its table rewrites at the root by rules and at its sums with a unit and no
   group, `SymbolNormalizer.variants`), without the theorems about them that completeness reads
@@ -1857,8 +1857,8 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       return false
 
 /-- What the kernel's checks prove of a theory of a table, as the frontend reads it off the table's
-parts (`SymbolNormalizer.TablePart`): the check's name and its symbols, `none` where its entries
-are no primitives of it. -/
+parts (`SymbolNormalizer.TablePart`): the check's name and its arguments, `none` where its entries
+are no primitives of it and it is no group whose atoms merge. -/
 abbrev PartKind := Option (String × List String)
 
 /-- The symbols `names` as a selector the generated code reads. -/
@@ -1867,14 +1867,16 @@ def symbolsSel (names : List String) : String :=
     List protocolSig.FunSym).contains f)"
 
 /-- The parts `src` in words, which the frontend reads back (`readPart`): each part's symbols, `|`,
-then its check's name and symbols. -/
+then its check's name and arguments. -/
 def partsWords (src : String) : String :=
   let n := "protocolSig.funName"
   s!"({src}).map fun p => \" \".intercalate (p.syms.map {n}) ++ \"|\" ++ \" \".intercalate \
     (match p.kind with | none => [\"none\"] | some .nonCancelling => [\"nonCancelling\"] \
     | some (.cancelling op u) => [\"cancelling\", {n} op, {n} u] \
     | some (.group op i u) => [\"group\", {n} op, {n} i, {n} u] \
-    | some (.extracting d) => [\"extracting\", {n} d] | some .exempt => [\"exempt\"])"
+    | some (.extracting d) => [\"extracting\", {n} d] | some .exempt => [\"exempt\"] \
+    | some (.merged op i u C h hi e k l over) => [\"merged\", {n} op, {n} i, {n} u, {n} C, {n} h, \
+      {n} hi, {n} e, toString k, toString l] ++ over.toList.map {n})"
 
 /-- A part, read back from its words (`partsWords`). -/
 def readPart (words : String) : List String × PartKind :=
@@ -1886,12 +1888,21 @@ def readPart (words : String) : List String × PartKind :=
   | k :: args => (names, if k == "none" then none else some (k, args))
   | [] => (names, none)
 
+/-- A part's kind as a literal, its symbols written by `sym`; a merged group's seven symbols are
+followed by two numbers and the rule over it, if any. -/
+def kindSrc (sym : String → String) : PartKind → String
+  | none => "none"
+  | some ("merged", args) =>
+      let over := match args.drop 9 with
+        | [d] => s!"(some {sym d})"
+        | _ => "none"
+      s!"some (.merged {" ".intercalate ((args.take 7).map sym ++ (args.drop 7).take 2)} {over})"
+  | some (k, []) => s!"some .{k}"
+  | some (k, args) => s!"some (.{k} {" ".intercalate (args.map sym)})"
+
 /-- A part as a literal the generated code reads. -/
 def partSrc (names : List String) (kind : PartKind) : String :=
-  let kind := match kind with
-    | none => "none"
-    | some (k, args) => s!"some (.{k}{String.join (args.map (s!" Fun.{ctorId ·}"))})"
-  s!"⟨[{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}], {kind}⟩"
+  s!"⟨[{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}], {kindSrc (s!"Fun.{ctorId ·}") kind}⟩"
 
 /-- Whether the kernel reduces the generated `Bool` `src` to `true`. -/
 def kernelCheck (src : String) : CommandElabM Bool := do
@@ -2027,8 +2038,9 @@ the base theory `base`'s, proved once with the theory (`TableParts`) and cited
 (`TableParts.okOf`); each gets the slice of the check it passes, or the exempt slice, and the model
 the criteria from the slices' union, all of them or, with an exempt part, those up to the
 commutative criterion, with an info that names the exempt parts and says why.  `some false` where
-a theory of several has entries that are no primitives of it, with an info that says why; `none`
-where the criteria fail; in both, with nothing declared but normal construction. -/
+a theory of several has entries that are no primitives of it, or is a group whose atoms merge, with
+an info that says why; `none` where the criteria fail; in both, with nothing declared but normal
+construction. -/
 def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : String) :
     CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
@@ -2047,11 +2059,13 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
     catch _ => restoreKeepingNormal registry ground c saved; return none
   let quote (names : List String) := ", ".intercalate (names.map fun f => s!"`{f}`")
   let whole := match parts with
-    | [(_, none)] => true
+    | [(_, none)] | [(_, some ("merged", _))] => true
     | _ => false
   unless whole do
-    if let some (names, _) := parts.find? (·.2.isNone) then
-      let why ← partWhy table names
+    if let some (names, kind) := parts.find? (·.2 matches none | some ("merged", _)) then
+      let why ← if kind.isSome then pure "it is a group whose atoms merge, which gets its slices \
+          only where it is the table's one theory"
+        else partWhy table names
       restoreKeepingNormal registry ground c saved
       logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at {quote names} has no \
         slice: {why}.  The model is declared without criteria, so `certify` refuses its \
@@ -2085,24 +2099,17 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   for (names, kind) in parts do
     let lit := partSrc names kind
     unless ← kernelCheck s!"{tcr}.exemptPart {model} {isWhole} {lit}" do continue
-    let why ← partWhy table names
-    let syms ← if kind.isNone then
-        try liftTermElabM do evalStrings (← elabGenerated
-          s!"(({tcr}.mergeOf (S := theorySymbols) \
-            [{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}]).map \
-            fun m => (m.over.toList ++ [m.op, m.i, m.u, m.C, m.h, m.hi, m.e]).map \
-            protocolSig.funName).getD []")
-        catch _ => pure []
-      else pure []
-    let why := if syms.isEmpty then why else s!"{why}; its group whose atoms merge, at \
-      {quote syms}, passes the kernel's checks of its entries, and a declaration of its slices \
-      fails"
+    let why ← match kind with
+      | some ("merged", args) => pure s!"has a group whose atoms merge, at \
+          {quote (args.drop 9 ++ args.take 7)}, which passes its check with the theory, but the \
+          model fails its slices' checks"
+      | _ => do pure s!"passes none of the kernel's checks (non-cancelling, cancelling, group, \
+          extracting): {← partWhy table names}"
     whys := whys.push (quote names, why)
   let kept := if parts.length > 1 then "; the other theories keep their slices" else ""
   for (quoted, why) in whys do
     logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at \
-      {quoted} passes none of the kernel's checks (non-cancelling, cancelling, group, \
-      extracting): {why}.  It gets the exempt slice, with its layer-atom law alone and no \
+      {quoted} {why}.  It gets the exempt slice, with its layer-atom law alone and no \
       order closure, so the model's criteria stop at deconstruction at the first argument of a \
       commutative symbol (`Slice.deductionCriteria`){kept}."
   return some true
@@ -2127,12 +2134,8 @@ def partsWhy (registry c : String) : CommandElabM String := do
     catch _ => pure []
   let keeps ← kernelCheck s!"{ps}.keepsB {table}"
   let sym (f : String) := s!"{f}.sym"
-  let kind : PartKind → String
-    | none => "none"
-    | some (k, []) => s!"some .{k}"
-    | some (k, args) => s!"some (.{k} {" ".intercalate (args.map sym)})"
   let lits := ", ".intercalate (parts.map fun (names, k) =>
-    s!"⟨[{", ".intercalate (names.map sym)}], {kind k}⟩")
+    s!"⟨[{", ".intercalate (names.map sym)}], {kindSrc sym k}⟩")
   return s!"tamarin_theory: the theory `{c}` states no table parts \
     (`Tamalean.Metatheory.Theories.TableParts`), from which a model over it gets its redundancy \
     criteria, so `{registry}` is declared without criteria.  Its table's parts, as the kernel \

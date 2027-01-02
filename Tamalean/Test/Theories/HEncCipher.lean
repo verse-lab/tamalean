@@ -119,10 +119,10 @@ open Tamalean.Metatheory.Theories in
 instance normalized : NormalizedEquationalTheory Symbols :=
   .ofSymbolNormalizer laws
 
-/-- **The theory's table parts, decided once**: one theory, whose entries are no primitives of it.
--/
+/-- **The theory's table parts, decided once**: one theory, a group whose atoms merge. -/
 instance tableParts : Theories.TableParts theory where
-  parts := [⟨[henc.sym, pzero.sym, hzero.sym, hadd.sym, hneg.sym, padd.sym, pneg.sym], none⟩]
+  parts := [⟨[henc.sym, pzero.sym, hzero.sym, hadd.sym, hneg.sym, padd.sym, pneg.sym],
+    some (.merged hadd.sym hneg.sym hzero.sym henc.sym padd.sym pneg.sym pzero.sym 2 0 none)⟩]
   keeps := true
   ok := by decide +kernel
   table_symbolsIn _ := rfl

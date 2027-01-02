@@ -17,11 +17,11 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyStack
 
 A theory whose normalizer is a table states the criteria it enables through the table's parts
 (`TablePart`): each part gets the slice of the check it passes (non-cancelling, cancelling, group,
-extracting) or the exempt slice, and the model the slices' union (`Slice.union`).  With no exempt
-part the union has an order closure, and the model gets all of the built-in criteria; otherwise
-those up to the commutative criterion.  The parts are the theory's, proved once (`TableParts`)
-and renamed into the model's symbols (`Parts`).  Every check is decided by the kernel at the
-model (`okB`).
+extracting, a group whose atoms merge) or the exempt slice, and the model the slices' union
+(`Slice.union`).  With no exempt part the union has an order closure, and the model gets all of
+the built-in criteria; otherwise those up to the commutative criterion.  The parts are the
+theory's, proved once (`TableParts`) and renamed into the model's symbols (`Parts`).  Every other
+check is decided by the kernel at the model (`okB`).
 -/
 
 @[expose] public section
@@ -56,7 +56,7 @@ variable (M : OverTheory T registry S)
 /-- A table that is one theory whose entries are no primitives of it. -/
 def Parts.whole (Q : Parts S) : Bool :=
   match Q.parts with
-  | [⟨_, none⟩] => true
+  | [⟨_, none⟩] | [⟨_, some (.merged ..)⟩] => true
   | _ => false
 
 theorem tableCarrier (M : OverTheory T registry S) :
@@ -106,37 +106,9 @@ abbrev exemptSymbols (whole : Bool) (p : TablePart Sig.toGTermSignature) : Sig.F
 
 /-! ## A whole table with a group whose atoms merge -/
 
-/-- **The rule at `d` that extracts over a group whose atoms merge**, as `extRules` writes it, with
-its patterns, where the table's entry at `d` is of that form. -/
-def ruleAt (P : SymbolNormalizer Sig.toGTermSignature) (d C u e : Sig.FunSym) :
-    Option (List (GTermPattern Sig.toGTermSignature) × List (GTermPattern Sig.toGTermSignature) ×
-      List (GTermPattern Sig.toGTermSignature) × TermMetaId) :=
-  match P.lookup d with
-  | some (.root (.rules [(.func d₁ (.func C₁ ps :: qs), .metaVar x),
-      (.func d₂ (.func u₂ [] :: qs'), .func e₂ [])])) =>
-      if d₁ = d ∧ C₁ = C ∧ d₂ = d ∧ u₂ = u ∧ e₂ = e then some (ps, qs, qs', x)
-      else none
-  | _ => none
-
-theorem ruleAt_lookup {P : SymbolNormalizer Sig.toGTermSignature} {d C u e : Sig.FunSym}
-    {ps qs qs' : List (GTermPattern Sig.toGTermSignature)} {x : TermMetaId}
-    (h : ruleAt P d C u e = some (ps, qs, qs', x)) :
-    P.lookup d = some (.root (.rules (extRules d C u e ps qs qs' x))) := by
-  unfold ruleAt at h
-  split at h
-  · rename_i hL
-    split at h
-    · rename_i hx
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hx
-      cases h
-      exact hL
-    · cases h
-  · cases h
-
-/-- **A whole table's group whose atoms merge**, as the table proposes it (`overShape`,
-`mergedShape`): the group at `op`, `i`, `u` whose atoms `C` (arity `n`, position `j`) merge over
-the group at `h`, `hi`, `e`, the rule over it at `d` where it has one, and the table's other
-symbols `rest`. -/
+/-- **A whole table's group whose atoms merge**, as its part's kind states it (`PartKind.merged`):
+the group at `op`, `i`, `u` whose atoms `C` (arity `n`, position `j`) merge over the group at `h`,
+`hi`, `e`, the rule over it at `over` where it has one, and the part's symbols `syms`. -/
 structure Merge (Sig : GProtocolSignature) where
   op : Sig.FunSym
   i : Sig.FunSym
@@ -148,40 +120,18 @@ structure Merge (Sig : GProtocolSignature) where
   n : Nat
   j : Nat
   over : Option Sig.FunSym
-  rest : List Sig.FunSym
-
-/-- The group `overShape` or `mergedShape` proposes for a whole table at the symbols `names`, as
-the frontend reads it: the rule over it where its checks pass, else the merged group where its
-checks pass. -/
-def mergeOf (names : List Sig.FunSym) : Option (Merge Sig) :=
-  let P := NormalizedEquationalTheory.table S
-  let pre (m : Merge Sig) : Bool :=
-    mergedAtB P m.op m.i m.u m.C m.n m.j m.h m.hi m.e &&
-      partOkB P (fun f => m.rest.contains f) &&
-      nonCancellingB (restrict P (fun f => m.rest.contains f)) &&
-      match m.over with
-      | some d =>
-          match ruleAt P d m.C m.u m.e with
-          | some (ps, qs, qs', x) => overAtB P d m.C m.u m.e ps qs qs' x m.op m.i m.n m.j m.h m.hi
-          | none => false
-      | none => true
-  let rest (syms : List Sig.FunSym) := names.filter (!syms.contains ·)
-  let merged : Option (Merge Sig) :=
-    match mergedShape P with
-    | some ([op, i, u, C, h, hi, e], n, j) =>
-        let m : Merge Sig := ⟨op, i, u, C, h, hi, e, n, j, none, rest [op, i, u, C, h, hi, e]⟩
-        if [op, i, u, C, h, hi, e].all names.contains && pre m then some m else none
-    | _ => none
-  match overShape P with
-  | some ([d, op, i, u, C, h, hi, e], n, j) =>
-      let m : Merge Sig :=
-        ⟨op, i, u, C, h, hi, e, n, j, some d, rest [d, op, i, u, C, h, hi, e]⟩
-      if [d, op, i, u, C, h, hi, e].all names.contains && pre m then some m else merged
-  | _ => merged
+  syms : List Sig.FunSym
 
 namespace Merge
 
 variable (m : Merge Sig)
+
+/-- The table's other symbols (`mergedRest`). -/
+abbrev rest : List Sig.FunSym := mergedRest m.syms m.op m.i m.u m.C m.h m.hi m.e m.over
+
+/-- **The check the part's kind passes**, once with the theory (`TablePart.merged`). -/
+abbrev okB (P : SymbolNormalizer Sig.toGTermSignature) : Bool :=
+  mergedOkB P m.syms m.op m.i m.u m.C m.h m.hi m.e m.n m.j m.over
 
 /-- The other symbols, as a selector. -/
 abbrev restSel : Sig.FunSym → Bool := fun f => m.rest.contains f
@@ -212,48 +162,66 @@ def tests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 end Merge
 
-/-- **What the merged group's slices ask of the model**: the lower group's, the other symbols'
-where there are some, the merged group's, their disjointness, and the rule's over them. -/
+/-- **What the merged group's slices ask of the model beyond the part's check**: the rules'
+normal construction at the lower group, the other symbols, the merged group and the rule over them,
+the tests' disjointness, and the rule's place over the slices below. -/
 def mergeB (m : Merge Sig) : Bool :=
-  let P := NormalizedEquationalTheory.table S
   let disj (a b : Sig.FunSym → Bool) := Sig.funSymbols.all fun f => !(a f && b f)
-  P.groupAtB m.h m.hi m.e &&
-    NormalConstruction.okB registry (Engine.Theories.Group.groupSymbols m.h m.hi m.e) &&
-    decide (Sig.funArity m.h = 2) && decide (Sig.funArity m.hi = 1) &&
-    decide (Sig.funArity m.e = 0) &&
+  NormalConstruction.okB registry (Engine.Theories.Group.groupSymbols m.h m.hi m.e) &&
     (m.rest.isEmpty ||
-      partOkB P m.restSel && nonCancellingB (restrict P m.restSel) &&
-        NormalConstruction.okB registry (m.keys S) &&
+      NormalConstruction.okB registry (m.keys S) &&
         disj (Engine.Theories.Group.deduction (Sig := Sig) m.h m.hi m.e).inT
           (NonCancelling.deduction registry.theory (m.keys S)).inT) &&
-    mergedAtB P m.op m.i m.u m.C m.n m.j m.h m.hi m.e &&
     NormalConstruction.okB registry (Engine.Theories.Group.mergedSymbols m.op m.i m.u m.C) &&
-    decide (Sig.funArity m.op = 2) && decide (Sig.funArity m.i = 1) &&
-    decide (Sig.funArity m.u = 0) && decide (Sig.funArity m.C = m.n) && decide (m.C ≠ m.op) &&
-    decide (m.C ≠ m.i) && decide (m.C ≠ m.u) &&
     disj (m.belowTests registry S).inT
       (Engine.Theories.Group.deductionM (Sig := Sig) m.op m.i m.u m.C m.n m.j m.h m.hi m.e).inT &&
     match m.over with
     | some d =>
-        (match ruleAt P d m.C m.u m.e with
-          | some (ps, qs, qs', x) => overAtB P d m.C m.u m.e ps qs qs' x m.op m.i m.n m.j m.h m.hi
-          | none => false) &&
         belowOkB (m.belowTests registry S) m.op m.i m.u m.C d m.h m.hi m.e &&
         !Sig.isDestructor d && NormalConstruction.okB registry (m.tests registry S).inT &&
         rootsB M (m.tests registry S).inT
     | none => true
 
+/-- What the part's check gives the slices. -/
+theorem Merge.facts {m : Merge Sig} {P : SymbolNormalizer Sig.toGTermSignature}
+    (ht : m.okB P = true) :
+    mergedAtB P m.op m.i m.u m.C m.n m.j m.h m.hi m.e = true ∧ P.groupAtB m.h m.hi m.e = true ∧
+    partOkB P m.restSel = true ∧ nonCancellingB (restrict P m.restSel) = true ∧
+    Sig.funArity m.h = 2 ∧ Sig.funArity m.hi = 1 ∧ Sig.funArity m.e = 0 ∧
+    Sig.funArity m.op = 2 ∧ Sig.funArity m.i = 1 ∧ Sig.funArity m.u = 0 ∧
+    Sig.funArity m.C = m.n ∧ m.C ≠ m.op ∧ m.C ≠ m.i ∧ m.C ≠ m.u := by
+  simp only [Merge.okB, mergedOkB, Bool.and_eq_true, decide_eq_true_eq] at ht
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hm, hp⟩, hn⟩, h2⟩, hi1⟩, e0⟩, op2⟩, i1⟩, u0⟩, Cn⟩, Co⟩, Ci⟩, Cu⟩, -⟩ := ht
+  have hg : P.groupAtB m.h m.hi m.e = true := by
+    simp only [mergedAtB, Bool.and_eq_true] at hm; exact hm.1.2
+  exact ⟨hm, hg, hp, hn, h2, hi1, e0, op2, i1, u0, Cn, Co, Ci, Cu⟩
+
+theorem Merge.overAt {m : Merge Sig} {P : SymbolNormalizer Sig.toGTermSignature}
+    (ht : m.okB P = true) {d : Sig.FunSym} (ho : m.over = some d)
+    {ps qs qs' : List (GTermPattern Sig.toGTermSignature)} {x : TermMetaId}
+    (hr : ruleAt P d m.C m.u m.e = some (ps, qs, qs', x)) :
+    overAtB P d m.C m.u m.e ps qs qs' x m.op m.i m.n m.j m.h m.hi = true := by
+  simp only [Merge.okB, mergedOkB, ho, hr, Bool.and_eq_true] at ht
+  exact ht.2
+
+theorem Merge.okB_none {m : Merge Sig} {P : SymbolNormalizer Sig.toGTermSignature}
+    {d : Sig.FunSym} (ho : m.over = some d) (hr : ruleAt P d m.C m.u m.e = none) :
+    m.okB P = false := by
+  simp [Merge.okB, mergedOkB, ho, hr]
+
 variable (heads : List (TransparentHead registry))
 
 /-- **The slices below the merged group**, with their closure on any run: the lower group's, with
 the other symbols' where there are some. -/
-def belowSlice (m : Merge Sig) (h : mergeB M m = true) :
+def belowSlice (m : Merge Sig) (ht : m.okB (NormalizedEquationalTheory.table S) = true)
+    (h : mergeB M m = true) :
     {B : (B : Slice registry heads) × RunClosure registry B.tests heads //
       B.1.tests = m.belowTests registry S ∧ B.1.order.isSome = true} :=
+  have hf := Merge.facts ht
   have hl : Group.PlainLocal registry m.h m.hi m.e :=
-    .ofCheck (M.carrier ▸ NormalizedEquationalTheory.groupCarrier S M.layer M.disjoint
-        (by simp_all [mergeB])) (by simp_all [mergeB]) M.normal.split (by simp_all [mergeB])
-      (by simp_all [mergeB]) (by simp_all [mergeB])
+    .ofCheck (M.carrier ▸ NormalizedEquationalTheory.groupCarrier S M.layer M.disjoint hf.2.1)
+      (by simp only [mergeB, Bool.and_eq_true] at h; exact h.1.1.1.1) M.normal.split
+      hf.2.2.2.2.1 hf.2.2.2.2.2.1 hf.2.2.2.2.2.2.1
   let low := Group.slice hl heads
   if hr : m.rest.isEmpty = true then
     ⟨⟨low, hl.runClosure heads⟩, by simp [Merge.belowTests, hr, low, Group.slice], rfl⟩
@@ -265,7 +233,7 @@ def belowSlice (m : Merge Sig) (h : mergeB M m = true) :
           !((Engine.Theories.Group.deduction (Sig := Sig) m.h m.hi m.e).inT f &&
           (NonCancelling.deduction registry.theory (m.keys S)).inT f)) = true := by
       simp only [mergeB, hr, Bool.false_or, Bool.and_eq_true] at h
-      exact ⟨by simp_all, by simp_all, by simp_all, by simp_all⟩
+      exact ⟨hf.2.2.1, hf.2.2.2.1, h.1.1.1.2.1, h.1.1.1.2.2⟩
     have off := (tableCarrier M).partOffLayer m.restSel hk.1 hk.2.1
     let keys := NonCancelling.slice (m.keys S) hk.2.2.1 M.normal.split off heads
     have hd := disjoint_of_check hk.2.2.2
@@ -274,7 +242,8 @@ def belowSlice (m : Merge Sig) (h : mergeB M m = true) :
       by simp [Merge.belowTests, hr, low, keys, Group.slice, NonCancelling.slice, Slice.union],
       rfl⟩
 
-theorem mergeB_cipher {m : Merge Sig} (h : mergeB M m = true) :
+theorem mergeB_cipher {m : Merge Sig} (ht : m.okB (NormalizedEquationalTheory.table S) = true)
+    (h : mergeB M m = true) :
     mergedAtB (NormalizedEquationalTheory.table S) m.op m.i m.u m.C m.n m.j m.h m.hi m.e = true ∧
     NormalConstruction.okB registry
       (Engine.Theories.Group.mergedSymbols m.op m.i m.u m.C) = true ∧
@@ -283,26 +252,18 @@ theorem mergeB_cipher {m : Merge Sig} (h : mergeB M m = true) :
     (Sig.funSymbols.all fun f => !((m.belowTests registry S).inT f &&
       (Engine.Theories.Group.deductionM (Sig := Sig) m.op m.i m.u m.C m.n m.j m.h m.hi
         m.e).inT f)) = true := by
-  simp only [mergeB, Bool.and_eq_true, decide_eq_true_eq] at h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp_all
+  obtain ⟨hm, -, -, -, -, -, -, hop, hi, hu, hC, hCo, hCi, hCu⟩ := Merge.facts ht
+  simp only [mergeB, Bool.and_eq_true] at h
+  exact ⟨hm, h.1.1.2, hop, hi, hu, hC, hCo, hCi, hCu, h.1.2⟩
 
 theorem mergeB_over {m : Merge Sig} {d : Sig.FunSym} (ho : m.over = some d)
-    {ps qs qs' : List (GTermPattern Sig.toGTermSignature)} {x : TermMetaId}
-    (hr : ruleAt (NormalizedEquationalTheory.table S) d m.C m.u m.e = some (ps, qs, qs', x))
     (h : mergeB M m = true) :
-    overAtB (NormalizedEquationalTheory.table S) d m.C m.u m.e ps qs qs' x m.op m.i m.n m.j m.h
-      m.hi = true ∧
     belowOkB (m.belowTests registry S) m.op m.i m.u m.C d m.h m.hi m.e = true ∧
     Sig.isDestructor d = false ∧
     NormalConstruction.okB registry (m.tests registry S).inT = true ∧
     rootsB M (m.tests registry S).inT = true := by
-  simp only [mergeB, ho, hr, Bool.and_eq_true, decide_eq_true_eq] at h
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp_all
-
-theorem mergeB_none {m : Merge Sig} {d : Sig.FunSym} (ho : m.over = some d)
-    (hr : ruleAt (NormalizedEquationalTheory.table S) d m.C m.u m.e = none) :
-    mergeB M m = false := by
-  simp [mergeB, ho, hr]
+  simp only [mergeB, ho, Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact ⟨h.2.1.1.1, h.2.1.1.2, h.2.1.2, h.2.2⟩
 
 theorem union_order {S₁ S₂ : Slice registry heads}
     {hd : ∀ g, S₁.tests.inT g = true → S₂.tests.inT g = false}
@@ -314,10 +275,11 @@ theorem union_order {S₁ S₂ : Slice registry heads}
 
 /-- **The merged group's slices**: the merged group over those below (`belowSlice`), with the
 rule over them where the table has one (`Slice.over`). -/
-def mergeSlice (m : Merge Sig) (h : mergeB M m = true) :
+def mergeSlice (m : Merge Sig) (ht : m.okB (NormalizedEquationalTheory.table S) = true)
+    (h : mergeB M m = true) :
     {S' : Slice registry heads // S'.tests = m.tests registry S ∧ S'.order.isSome = true} :=
-  have hk := mergeB_cipher M h
-  let B := belowSlice M heads m h
+  have hk := mergeB_cipher M ht h
+  let B := belowSlice M heads m ht h
   have hc : Group.MergedLocal registry m.op m.i m.u m.C m.n m.j m.h m.hi m.e :=
     .ofCheck (M.carrier ▸ NormalizedEquationalTheory.mergedCarrier S M.layer M.disjoint hk.1)
       hk.2.1 M.normal.split hk.2.2.1 hk.2.2.2.1 hk.2.2.2.2.1 hk.2.2.2.2.2.1 hk.2.2.2.2.2.2.1
@@ -333,28 +295,28 @@ def mergeSlice (m : Merge Sig) (h : mergeB M m = true) :
   | none => ⟨base, by rw [hbase]; simp [Merge.tests, ho], union_order heads B.2.2 rfl⟩
   | some d =>
       match hr : ruleAt (NormalizedEquationalTheory.table S) d m.C m.u m.e with
-      | none => absurd h (by rw [mergeB_none M ho hr]; simp)
+      | none => absurd ht (by rw [Merge.okB_none ho hr]; simp)
       | some (ps, qs, qs', x) =>
           have hT : (base.tests.union (Extracting.atTests registry.theory d)) =
               m.tests registry S := by
             rw [hbase]; simp [Merge.tests, ho]
-          have hv := mergeB_over M ho hr h
+          have hv := mergeB_over M ho h
           have hb : belowOkB B.1.1.tests m.op m.i m.u m.C d m.h m.hi m.e = true := by
-            rw [B.2.1]; exact hv.2.1
+            rw [B.2.1]; exact hv.1
           let laws : Extracting.OverLaws registry.theory base.tests d :=
             M.carrier ▸ NormalizedEquationalTheory.overLaws S M.layer M.disjoint hk.1
-              (ruleAt_lookup hr) hv.1 (M.carrier ▸ B.1.1.onLayer) hb
+              (ruleAt_iff.mp hr) (Merge.overAt ht ho hr) (M.carrier ▸ B.1.1.onLayer) hb
           have horder : base.order.isSome = true := by
             obtain ⟨o, hO⟩ := Option.isSome_iff_exists.mp B.2.2
             simp only [base, Slice.union, hO]
             rfl
           ⟨base.over (B.1.1.unionRun cipher hd B.1.2 (hc.runClosure heads))
               (base.order.get horder)
-              laws hv.2.2.1 (by rw [hT]; exact hv.2.2.2.1) M.normal.split
-              (roots M (by rw [hT]; exact hv.2.2.2.2)), hT, rfl⟩
+              laws hv.2.1 (by rw [hT]; exact hv.2.2.1) M.normal.split
+              (roots M (by rw [hT]; exact hv.2.2.2)), hT, rfl⟩
 
-/-- **What a part's slice asks of the model beyond the part's check**, by the part's kind; a part
-with no check gets the exempt slice only in a whole table. -/
+/-- **What a part's slice asks of the model beyond the part's check**, by the part's kind; a group
+whose atoms merge, and a part with no check, get their slice only in a whole table. -/
 def partB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
   let exempt := NormalConstruction.okB registry (exemptSymbols (S := S) whole p) &&
     Sig.funSymbols.all fun f => lawSymbols (S := S) whole p f == exemptSymbols (S := S) whole p f
@@ -374,9 +336,9 @@ def partB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
           (layer (restrict (NormalizedEquationalTheory.table S) p.sel)) &&
         rootsB M (inTable (S := S))
   | some .exempt => exempt
-  | none => whole && match mergeOf (S := S) p.syms with
-    | some m => mergeB M m || exempt
-    | none => exempt
+  | some (.merged op i u C h hi e n j o) =>
+      whole && (mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩ || exempt)
+  | none => whole && exempt
 
 /-- A part's tests, by its kind. -/
 def partTests (whole : Bool) (p : TablePart Sig.toGTermSignature) : TheoryDeduction Sig :=
@@ -387,11 +349,11 @@ def partTests (whole : Bool) (p : TablePart Sig.toGTermSignature) : TheoryDeduct
   | some (.extracting d) =>
       Extracting.deduction registry.theory
         (layer (restrict (NormalizedEquationalTheory.table S) p.sel)) d
-  | some .exempt => Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
-  | none => match mergeOf (S := S) p.syms with
-    | some m => if mergeB M m then m.tests registry S
+  | some (.merged op i u C h hi e n j o) =>
+      let m : Merge Sig := ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩
+      if mergeB M m then m.tests registry S
       else Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
-    | none => Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
+  | some .exempt | none => Exempt.tests registry.theory (exemptSymbols (S := S) whole p)
 
 variable (heads : List (TransparentHead registry))
   (hc : CommutativeDeconstruction.Requirements registry)
@@ -415,7 +377,7 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
       NonCancelling.slice
         (Engine.SymbolNormalizer.inLayer (restrict (NormalizedEquationalTheory.table S) p.sel))
         (by simp_all [partB]) M.normal.split
-        ((tableCarrier M).partOffLayer p.sel (TablePart.partOk hp hk)
+        ((tableCarrier M).partOffLayer p.sel (TablePart.partOk hp hk (by simp))
           (TablePart.nonCancelling hp hk)) heads
   | some (.cancelling op u) =>
       Xor.slice (Xor.PatternLocal.ofCheck
@@ -431,7 +393,8 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
         (by simp_all [partB]) M.normal.split (by simp_all [partB]) (by simp_all [partB])
         (by simp_all [partB])) heads
   | some (.extracting d) =>
-      Extracting.slice ((tableCarrier M).partExtracting p.sel (TablePart.partOk hp hk) d
+      Extracting.slice
+        ((tableCarrier M).partExtracting p.sel (TablePart.partOk hp hk (by simp)) d
           (TablePart.extracting hp hk))
         (by simp_all [partB]) (by simp_all [partB]) M.normal.split
         (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
@@ -441,35 +404,41 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
         unfold lawSymbols
         split
         · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
-        · exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk))
+        · exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk (by simp)))
+  | some (.merged op i u C g gi ge n j o) =>
+      have law : registry.theory.LayerAtomsLaw (lawSymbols (S := S) whole p) := by
+        unfold lawSymbols
+        split
+        · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
+        · exfalso; simp_all [partB]
+      let m : Merge Sig := ⟨op, i, u, C, g, gi, ge, n, j, o, p.syms⟩
+      if hmb : mergeB M m = true then (mergeSlice M heads m (TablePart.merged hp hk) hmb).1
+      else exemptSlice M heads hc whole p
+        (by simp only [partB, hk, m, hmb, Bool.false_or, Bool.and_eq_true] at h; exact h.2.1)
+        (by simp only [partB, hk, m, hmb, Bool.false_or, Bool.and_eq_true] at h; exact h.2.2)
+        law
   | none =>
       have law : registry.theory.LayerAtomsLaw (lawSymbols (S := S) whole p) := by
         unfold lawSymbols
         split
         · exact M.carrier ▸ NormalizedEquationalTheory.tableLayer S M.layer M.disjoint
         · exfalso; simp_all [partB]
-      match hmo : mergeOf (S := S) p.syms with
-      | some m =>
-          if hmb : mergeB M m = true then (mergeSlice M heads m hmb).1
-          else exemptSlice M heads hc whole p
-            (by simp only [partB, hk, hmo, hmb, Bool.false_or, Bool.and_eq_true] at h; exact h.2.1)
-            (by simp only [partB, hk, hmo, hmb, Bool.false_or, Bool.and_eq_true] at h; exact h.2.2)
-            law
-      | none =>
-          exemptSlice M heads hc whole p
-            (by simp only [partB, hk, hmo, Bool.and_eq_true] at h; exact h.2.1)
-            (by simp only [partB, hk, hmo, Bool.and_eq_true] at h; exact h.2.2) law
+      exemptSlice M heads hc whole p
+        (by simp only [partB, hk, Bool.and_eq_true] at h; exact h.2.1)
+        (by simp only [partB, hk, Bool.and_eq_true] at h; exact h.2.2) law
 
 theorem partSlice_tests (whole : Bool) (p : TablePart Sig.toGTermSignature)
     (hp : p.okB (NormalizedEquationalTheory.table S) = true) (h : partB M whole p = true) :
     (partSlice M heads hc whole p hp h).tests = partTests M whole p := by
   unfold partSlice partTests
   split <;> rename_i hk <;> simp only [hk] <;> (try rfl)
-  split <;> rename_i hmo <;> simp only [hmo] <;> (try rfl)
-  rename_i m
-  split
-  · exact (mergeSlice M heads m _).2.1
-  · rfl
+  rename_i op i u C g gi ge n j o
+  by_cases hmb : mergeB M ⟨op, i, u, C, g, gi, ge, n, j, o, p.syms⟩ = true
+  · rw [dite_eq_left_of_eq_true (eq_true hmb)]
+    simp only [hmb, ↓reduceIte]
+    exact (mergeSlice M heads _ _ hmb).2.1
+  · simp [hmb]
+    rfl
 
 /-- **A part's layer-atom law**, the table's for a whole table. -/
 theorem partLaw (whole : Bool) (p : TablePart Sig.toGTermSignature)
@@ -481,7 +450,10 @@ theorem partLaw (whole : Bool) (p : TablePart Sig.toGTermSignature)
   · rename_i hw
     cases hk : p.kind with
     | none => simp_all [partB]
-    | some k => exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk)
+    | some k =>
+        cases k with
+        | merged => simp_all [partB]
+        | _ => exact (tableCarrier M).partLayer p.sel (TablePart.partOk hp hk (by simp))
 
 /-- That a part's law is at its tests' symbols. -/
 def layerB (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
@@ -508,10 +480,9 @@ def testsFrom (whole : Bool) (acc : TheoryDeduction Sig) :
 def exemptPart (whole : Bool) (p : TablePart Sig.toGTermSignature) : Bool :=
   match p.kind with
   | some .nonCancelling | some (.cancelling ..) | some (.group ..) | some (.extracting ..) => false
-  | some .exempt => true
-  | none => match mergeOf (S := S) p.syms with
-    | some m => !(whole && mergeB M m)
-    | none => true
+  | some .exempt | none => true
+  | some (.merged op i u C h hi e n j o) =>
+      !(whole && mergeB M ⟨op, i, u, C, h, hi, e, n, j, o, p.syms⟩)
 
 theorem partSlice_order (whole : Bool) (p : TablePart Sig.toGTermSignature)
     (hp : p.okB (NormalizedEquationalTheory.table S) = true) (h : partB M whole p = true)
@@ -524,14 +495,12 @@ theorem partSlice_order (whole : Bool) (p : TablePart Sig.toGTermSignature)
   · rfl
   · rfl
   · simp [exemptPart, hk] at hx
-  · dsimp only
-    split
-    · rename_i m hmo
-      dsimp only
-      by_cases hmb : mergeB M m = true
-      · rw [dite_eq_left_of_eq_true (eq_true hmb)]; exact (mergeSlice M heads m hmb).2.2
-      · simp_all [exemptPart]
+  · rename_i op i u C g gi ge n j o
+    dsimp only
+    by_cases hmb : mergeB M ⟨op, i, u, C, g, gi, ge, n, j, o, p.syms⟩ = true
+    · rw [dite_eq_left_of_eq_true (eq_true hmb)]; exact (mergeSlice M heads _ _ hmb).2.2
     · simp_all [exemptPart]
+  · simp [exemptPart, hk] at hx
 
 /-- **The parts' slices, united from `acc` on**, with their layer-atom laws. -/
 def sliceFrom (whole : Bool) (acc : Slice registry heads)
