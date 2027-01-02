@@ -1718,9 +1718,9 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
   certified from the layer-atom law of the module's table
   (`NormalizedEquationalTheory.layerAtomsClosed`);
 - the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
-  not following themselves (`DHModule.DeductionRequirements.criteriaOfCheck`): sound with no gap
-  left for a theory whose symbols are the module's, which the kernel checks at the model with the
-  model's rules (`holds_iff_module`), so `certify` searches the traces they keep. Where only fresh
+  not following themselves (`DHModule.criteria`): sound for a theory whose symbols
+  are the module's, which the kernel checks at the model with the model's rules
+  (`DHModule.okB`), so `certify` searches the traces they keep. Where only fresh
   names' check fails, the model gets the criteria up to the commutative criterion, and the frontend
   says so in an info; where another check fails, it gives an error. On `Tamalean/Examples/DHModule`
   it proves `ni_agreement_init`; forward secrecy still needs its helper `honest_key_secret`, as over
@@ -2024,7 +2024,7 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`
   and `gmult` do not follow themselves. These tests read nothing of the module; what the module
   proves is a closure at each of its symbols, once for normal deduction and for what the first
-  pass keeps (`NormalForm.Mode`), from which the criteria follow (`Requirements.closuresCriteria`).
+  pass keeps (`NormalForm.Mode`), from which the criteria follow (`NormalForm.Local.Closures`).
   The closures at `add`, `neg` and `zero` are any abelian group's (`NormalForm/GroupSum.lean`),
   the one at `mult` any commutative ring's (`NormalForm/RingProduct.lean`); those at `exp` and
   `gmult` are the module's. A weaker condition, such as one

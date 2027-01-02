@@ -265,8 +265,8 @@ theorem ringGiven_multiplied (h : FullCarrier T S) (laws : T.ConstructionLaws)
         have hmon : MonomialsMultiplied T S s
             (T.normTerm (.func f [a.eval ρ, b.eval ρ])) := by
           rcases hg with rfl | rfl
-          · exact ma.norm_add h.toRing.ring mb
-          · exact ma.norm_mult h.toRing.ring mb
+          · exact ma.norm_add h.toRing mb
+          · exact ma.norm_mult h.toRing mb
         refine ⟨hmon, fun u hu hacc => ?_⟩
         rcases accessible_norm_ring h (.inl ⟨hg, rfl⟩) hu hacc with
           ⟨-, hsub⟩ | ⟨x, hx, e, he, c, hc, huc⟩
@@ -280,7 +280,7 @@ theorem ringGiven_multiplied (h : FullCarrier T S) (laws : T.ConstructionLaws)
         obtain ⟨ma, sa⟩ := sub a (by simp) ha
         rw [GTermPattern.eval_func, List.map_cons, List.map_nil]
         have hmon : MonomialsMultiplied T S s (T.normTerm (.func S.neg [a.eval ρ])) :=
-          ma.norm_neg h.toRing.ring
+          ma.norm_neg h.toRing
         refine ⟨hmon, fun u hu hacc => ?_⟩
         rcases accessible_norm_ring h (.inr ⟨rfl, rfl⟩) hu hacc with
           ⟨-, hsub⟩ | ⟨x, hx, e, he, c, hc, huc⟩
@@ -384,7 +384,7 @@ theorem norm_mult_cases (h : FullCarrier T S) {a b : Sig.GTerm}
     ⟨fun h => hb (.inl h), fun x h => hb (.inr ⟨x, h⟩), hzb⟩
   have hM : T.normTerm (.func S.mult [T.normTerm a, T.normTerm b]) =
       mulN S.mult S.one (T.normTerm a) (T.normTerm b) :=
-    normTerm_mult_monomials h.toRing.ring (T.normTerm_idempotent a) (T.normTerm_idempotent b) hga
+    normTerm_mult_monomials h.toRing (T.normTerm_idempotent a) (T.normTerm_idempotent b) hga
       hgb
   rw [← hN, T.normFunc_congr S.mult [a, b] [T.normTerm a, T.normTerm b]
     (by simp [T.normTerm_idempotent]), hM]

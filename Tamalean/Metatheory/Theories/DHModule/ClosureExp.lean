@@ -6,7 +6,7 @@ import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Search.RegistryFacts
 
 /-!
-# The closure's cores at `exp` and `gmult`, given the closure at `add`
+# The closures at `exp` and `gmult`, given the closure at `add`
 
 Normal forms of group elements are compared through their denotations in the free module
 (`DHModule.gden`), which determine them (`gden_injective`).
@@ -118,11 +118,6 @@ theorem OverAll.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverA
   inTheory f hf := by simp [RTheory.withDestructors, destrOpaque, h.inTheory f hf]
   expFree := h.expFree
 
-theorem OverAll.toOverRing {R : RTheory TSig} {S : Symbols TSig} (h : OverAll R S) :
-    OverRing R S where
-  top f args hf := h.topOff f args (.inl hf) (ne_gmult S (by unfold RingSym at hf; tauto))
-  inTheory f hf := h.inTheory f (.inl hf)
-
 /-- At a symbol of the module, on the module's normal forms, the theory normalizes as the
 module does. -/
 theorem OverAll.top {R : RTheory TSig} {S : Symbols TSig} (h : OverAll R S) {f : TSig.FunSym}
@@ -154,9 +149,18 @@ open Tamalean.Metatheory.Theories.ExpRing (den)
 variable {T : GTheory Sig} {S : Symbols Sig.toGTermSignature} (h : FullCarrier T S)
 include h
 
-theorem toRing : RingCarrier T S := by
+/-- **It computes the exponents' ring**, so also its additive group (`RingCarrier.toGroup`). -/
+theorem toRing : RingCarrier T S.toRing := by
   obtain ⟨R, rfl, hR⟩ := h
-  exact ⟨R, rfl, hR.toOverRing⟩
+  have o := ringOps S
+  exact ⟨R, rfl,
+    { add := fun a b => (hR.topOff _ _ (.inl (.inl rfl)) S.gmult_ne_add.symm).trans (o.add a b)
+      neg := fun a => (hR.topOff _ _ (.inl (.inr (.inl rfl))) S.gmult_ne_neg.symm).trans (o.neg a)
+      mult := fun a b => (hR.topOff _ _ (.inl (.inr (.inr (.inr (.inl rfl)))))
+        S.gmult_ne_mult.symm).trans (o.mult a b)
+      zero := (hR.topOff _ _ (.inl (.inr (.inr (.inl rfl)))) S.gmult_ne_zero.symm).trans o.zero
+      one := (hR.topOff _ _ (.inl (.inr (.inr (.inr (.inr rfl)))))
+        S.gmult_ne_one.symm).trans o.one }⟩
 
 /-- A normal form is canonical for the module's constructor. -/
 private theorem canon {t : Sig.GTerm} (ht : T.normTerm t = t) : Canon (top S) t := by

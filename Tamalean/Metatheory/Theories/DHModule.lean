@@ -5,7 +5,6 @@ public import Tamalean.Metatheory.Theories.DHModule.NormalForm
 public import Tamalean.Metatheory.Theories.DHModule.NormalizeSpec
 public import Tamalean.Metatheory.Theories.DHModule.Construction
 public import Tamalean.Metatheory.Theories.DHModule.Deduction
-public import Tamalean.Metatheory.Theories.DHModule.Group
 public import Tamalean.Metatheory.Theories.DHModule.ClosureMult
 public import Tamalean.Metatheory.Theories.DHModule.ClosureExp
 public import Tamalean.Metatheory.Theories.DHModule.OrderKept

@@ -1,10 +1,9 @@
 module
 
 public import Tamalean.Metatheory.Theories.NormalForm.ModeKept
-public import Tamalean.Metatheory.Theories.NormalForm.OrderRest
 
 /-!
-# The criteria from a closure at each symbol, stated once for any mode
+# A theory's closures from a closure at each symbol, stated once for any mode
 
 What a theory proves for its criteria is a closure at each of its symbols with arguments, under any
 mode whose theory's tests are its own (`Local.Closures`, `Mode.ClosesAt`): from a run that keeps the
@@ -15,8 +14,8 @@ to known normal arguments known.  The rest is generic:
   the closure at the symbol under `Mode.plain` (`Local.Closures.localClosure`); of deconstruction
   before construction, by the closure at the step's symbol under `Mode.kept`, then `KU` of the
   conclusion (`Local.Closures.localOrderClosure`);
-* for a theory whose symbols are the model's, the criteria and their soundness
-  (`Requirements.closuresCriteria`, `holds_iff_closures`), through `LocalClosure.toClosure` and
+* for a theory whose symbols are the model's, the closures its criteria require
+  (`Requirements.theoryClosureOf`, `orderClosureOf`), through `LocalClosure.toClosure` and
   `LocalOrderClosure.toOrderClosure`.
 -/
 
@@ -30,22 +29,6 @@ open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-
-namespace Requirements
-
-variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
-
-/-- **No core at a symbol off the layer.** -/
-theorem closureCoreSwapAt_outside {P : Sig.FunSym → Prop}
-    (hP : ∀ g, P g → C.normal.inT g = false) : ClosureCoreSwapAt registry C.tests P := by
-  intro acc g args hg
-  refine ⟨[], fun _ _ _ hgT _ _ _ _ _ _ => ?_⟩
-  have h := hP g hg
-  simp only [deduction] at hgT
-  rw [h] at hgT
-  cases hgT
-
-end Requirements
 
 namespace Local
 
@@ -149,18 +132,6 @@ def orderClosureOf (h : C.toLocal.Closures) :
     DeductionOrder.OrderClosure registry C.tests heads :=
   (h.localOrderClosure heads).toOrderClosure C.normal.roots.offLayer C.notFollowsOk
     fun _ hg => C.normal.not_argwise hg
-
-/-- **The criteria from the closures.** -/
-def closuresCriteria (h : C.toLocal.Closures) (h₃ : FreshNames.Construction registry) :
-    RedundancyCriteria registry :=
-  C.criteriaWith heads (C.theoryClosureOf h) (C.orderClosureOf heads h) h₃
-
-/-- **The criteria from the closures are a sound optimization**: a bridgeable formula holds on
-every trace exactly when it holds on the traces they keep. -/
-theorem holds_iff_closures (h : C.toLocal.Closures) (h₃ : FreshNames.Construction registry)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry (C.closuresCriteria heads h h₃) :=
-  RedundancyCriteria.holds_iff _ hb
 
 end Requirements
 
