@@ -61,7 +61,7 @@ theorem closureCoreSwapAt_const {P : Sig.FunSym → Prop}
 the symbols with arguments, where the constants of the layer are their own normal forms. -/
 theorem closureCoreSwap_of_closes
     (hcl : ∀ g, C.normal.inT g = true → 0 < Sig.funArity g →
-      (Mode.plain (D := C.tests) C.normal rfl).ClosesAt g)
+      C.plain.ClosesAt g)
     (hconst : ∀ g, C.normal.inT g = true → Sig.funArity g = 0 →
       registry.theory.normTerm (.func g []) = .func g []) :
     ClosureCoreSwap registry C.tests := by
@@ -136,7 +136,7 @@ theorem orderCoreRest_of_closes
 /-- **The closures a theory proves**: at each of its symbols with arguments, under normal
 deduction and under what the first pass keeps, and its constants their own normal forms. -/
 structure Closures where
-  plain : ∀ g, C.normal.inT g = true → 0 < Sig.funArity g → (Mode.plain (D := C.tests) C.normal rfl).ClosesAt g
+  plain : ∀ g, C.normal.inT g = true → 0 < Sig.funArity g → C.plain.ClosesAt g
   kept : ∀ fresh (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) g,
     C.normal.inT g = true → 0 < Sig.funArity g → (C.kept heads fresh hF).ClosesAt g
   const : ∀ g, C.normal.inT g = true → Sig.funArity g = 0 →

@@ -18,7 +18,7 @@ first knew the base `b`, as the closure at `neg` is (`negCloses`).
 * `b` is a base (headed by none of `exp`, `gmult`, `DH-neutral`): the target is `DH-neutral`, `b`,
   or `exp(b, e)`, a normal application.
 * `b` the run has as `KD` from a step that is no deconstruction at `exp` or `gmult`: it is read
-  last (`readLastAt`).  `exp` follows neither (`notFollows`).
+  last (`Mode.readLastAt`).  `exp` follows neither (`notFollows`).
 * Otherwise `b` is the normal form of `exp(x, p)` or `gmult(x, y)`, with arguments the run knew
   earlier (`eparts`).  Then the target is `exp(x, p * e)` (the closure at `mult`, then at `exp` of
   `x`), or `gmult(exp(x, e), exp(y, e))` (the closure at `exp` of `x` and `y`, then at `gmult`):
@@ -67,7 +67,7 @@ section Layers
 
 variable {TSig : GTermSignature}
 
-/-- The module's eight symbols. -/
+/-- A symbol of the module. -/
 def ModSym (S : Symbols TSig) (f : TSig.FunSym) : Prop :=
   RingSym S f ∨ f = S.exp ∨ f = S.neutral ∨ f = S.gmult
 
@@ -245,16 +245,17 @@ end FullCarrier
 section Parts
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
+  {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S)
 
 /-- **The parts of a known application of `exp` or `gmult`** that the run has as `KD` only from
 deconstructions at `exp` or `gmult`: it is the normal form of an application of `exp` or `gmult`
 to arguments the run knew earlier, those of the first step that knew it, a deconstruction at that
 symbol or a normal construction. -/
-theorem eparts (hexp : C.normal.inT S.exp = true) (hgm : C.normal.inT S.gmult = true)
+theorem eparts (hexp : C.inT S.exp = true) (hgm : C.inT S.gmult = true)
     {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
-    {u : Sig.GTerm} (hk : Known t u) (hhead : Spine.IsApp S.exp u ∨ Spine.IsApp S.gmult u)
+    (hacc : GSteps registry initialState acc t) {D : TheoryDeduction Sig}
+    {M : Mode registry D C.tests} (hnd : M.Inv acc) {u : Sig.GTerm} (hk : Known t u)
+    (hhead : Spine.IsApp S.exp u ∨ Spine.IsApp S.gmult u)
     (hR : ∀ st ∈ acc, GFact.KD u ∈ st.conclusion →
       ∃ g i, (g = S.exp ∨ g = S.gmult) ∧ st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i) :
     ∃ g args, (g = S.exp ∨ g = S.gmult) ∧ args.length = Sig.funArity g ∧
@@ -264,7 +265,7 @@ theorem eparts (hexp : C.normal.inT S.exp = true) (hgm : C.normal.inT S.gmult = 
         registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args)) ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a ∧ kidx acc a < kidx acc u := by
   have hidem := registry.theory.normTerm_idempotent
-  obtain ⟨axioms, ps, thys, hs⟩ := C.normal.split
+  obtain ⟨axioms, ps, thys, hs⟩ := C.split
   obtain ⟨j, hj, hki, hjk, hc⟩ := first_knowing ((known_iff hacc).mp hk)
   obtain ⟨s₁, s₂, hs₁, hT⟩ := hacc.decompose hj
   have hth := hT.theory_eq
@@ -274,7 +275,7 @@ theorem eparts (hexp : C.normal.inT S.exp = true) (hgm : C.normal.inT S.gmult = 
     · exact ⟨_, x, y, rfl, .inl rfl⟩
     · exact ⟨_, x, y, rfl, .inr rfl⟩
   obtain ⟨f, x, y, rfl, hf⟩ := hu
-  have hon : onLayer C.normal.inT (.func f [x, y]) = true := by
+  have hon : onLayer C.inT (.func f [x, y]) = true := by
     rcases hf with rfl | rfl <;> simp [onLayer, hexp, hgm]
   have hprem : ∀ v, (GFact.KU v ∈ acc[j].premise ∨ GFact.KD v ∈ acc[j].premise) →
       Known t v ∧ kidx acc v < kidx acc (.func f [x, y]) := by
@@ -310,7 +311,7 @@ theorem eparts (hexp : C.normal.inT S.exp = true) (hgm : C.normal.inT S.gmult = 
       simp [GTerm.IsConst] at this
     · have hFr := AttackerRules.genFresh_consumes_fresh (dt := [acc[j]]) (p := 0) (by simp) hgf hKU
       have hFrs : GFact.Fr _ ∈ s₁ := hT.premise_avail _ (Multiset.mem_of_mem_filter hFr)
-      have := reachable_Fr_isFresh registry C.normal.payload hs₁ hFrs
+      have := reachable_Fr_isFresh registry C.payload hs₁ hFrs
       simp [GTerm.IsFresh] at this
     · have hu' : GTerm.func f [x, y] =
           registry.theory.normTerm (.func g (constructionArgs acc[j].valuation g)) := by
@@ -318,21 +319,21 @@ theorem eparts (hexp : C.normal.inT S.exp = true) (hgm : C.normal.inT S.gmult = 
         exact hKU
       obtain ⟨args', hlen', hnorm', hua, hval⟩ := hargs g
       rw [← hua] at hu'
-      cases hgT : C.normal.inT g with
+      have hm : (constructionArgs acc[j].valuation g).map registry.theory.normTerm = args' := by
+        refine List.ext_getElem (by simp [hlen', constructionArgs]) fun k h1 h2 => ?_
+        rw [hval k h2]
+        simp [constructionArgs]
+      cases hgT : C.inT g with
       | false =>
-          have := (C.normal.roots g hgd hgT args').1
-          rw [← hu', hon] at this
+          have := offLayer_of_landsOff M.landsOff hacc (M.deduction hnd) hst hgd hgT hr
+          change onLayer C.inT _ = false at this
+          rw [← hua, ← hu', hon] at this
           cases this
       | true =>
           have hN1 : registry.theory.normTerm (.func g args') =
               registry.theory.acCanon (.func g args') := by
-            have h := (hnd.1 _ hst).1 g hgT hr
-            rw [hth] at h
-            have hm : (constructionArgs acc[j].valuation g).map registry.theory.normTerm = args' := by
-              refine List.ext_getElem (by simp [hlen', constructionArgs]) fun k h1 h2 => ?_
-              rw [hval k h2]
-              simp [constructionArgs]
-            simpa [deduction, normalApp, hm] using h
+            simpa [deduction, normalApp, hm] using
+              Mode.normalApp_of_construction hacc hnd hst hgT hr
           obtain ⟨bs, hbs⟩ := registry.theory.acCanon_law.head g args'
           have hfg : f = g := by
             have := hu'.trans (hN1.trans hbs)
@@ -640,29 +641,30 @@ end FullCarrier
 
 /-! ## The closure at `exp` -/
 
-namespace DeductionRequirements
-
-open Tamalean.Metatheory.Theories.ExpRing (den)
-
 omit [Destructors Sig.toGTermSignature] in
 /-- The arities of `exp`, `DH-neutral` and `gmult`. -/
-theorem arities_exp (S : Symbols Sig.toGTermSignature) :
+theorem DeductionRequirements.arities_exp (S : Symbols Sig.toGTermSignature) :
     Sig.funArity S.exp = 2 ∧ Sig.funArity S.neutral = 0 ∧ Sig.funArity S.gmult = 2 := by
   have h := S.arities
   simp only [List.map_cons, List.map_nil, List.cons.injEq] at h
   exact ⟨h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
 
+namespace DeductionLocal
+
+open Tamalean.Metatheory.Theories.ExpRing (den)
+open DeductionRequirements (arities arities_mult arities_exp)
+
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
+  {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S) {D : TheoryDeduction Sig}
   (hmod : FullCarrier registry.theory S)
-  (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-  (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
-    C.normal.inT S.gmult = true)
+  (hring : ∀ f, RingSym S f → C.inT f = true)
+  (hgrp : C.inT S.exp = true ∧ C.inT S.neutral = true ∧
+    C.inT S.gmult = true)
 
 include hmod hring hgrp in
 /-- **The closure at `exp` of a known group element**, given the closures at `add` and `gmult`:
 by induction on when the run first knew the element. -/
-theorem expCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add)
+theorem expCloses {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add)
     (hgm : M.ClosesAt S.gmult) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {b e : Sig.GTerm},
       knownIn (acc.take n) b = true → GSteps registry initialState acc t →
@@ -709,17 +711,17 @@ theorem expCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add)
     by_cases h : Spine.IsApp S.exp b
     · exact .inl h
     · exact .inr (by by_contra h'; exact hbase ⟨h', h⟩)
-  have hon : onLayer C.normal.inT b = true := by
+  have hon : onLayer C.inT b = true := by
     rcases hhead with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
   by_cases hR : ReadableGrp S acc b
   · -- read last
     obtain ⟨st, hst, hKD, hngm, hng⟩ := hR
-    exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD
-      (fun p hp hpg => by
+    exact Mode.readLastAt (M := M) C.split hexp hxar hacc hnd honce hb he
+      (C.admits_of_onLayer hon) hst hKD (fun p hp hpg => by
         rcases notFollows_exp S p hp hpg with h | h <;> rw [h]
         exacts [hng 0, hngm 0]) hkb hke
-  obtain ⟨g, args, hg, hl, hbu, -, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hkb hhead
-    fun st hst hKD => by
+  obtain ⟨g, args, hg, hl, hbu, -, hargs'⟩ :=
+    eparts C hexp hgmT hacc hnd hkb hhead fun st hst hKD => by
       by_contra hno
       exact hR ⟨st, hst, hKD, fun i h => hno ⟨S.gmult, i, .inr rfl, h⟩,
         fun i h => hno ⟨S.exp, i, .inl rfl, h⟩⟩
@@ -792,7 +794,7 @@ theorem expCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add)
 include hmod hring hgrp in
 /-- `one` and `DH-neutral` are known after a construction. -/
 theorem constCloses {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry D C.tests} (hnd : M.Inv acc)
     {g : Sig.FunSym} (hg : g = S.one ∨ g = S.neutral) :
     ∃ blk t', M.Ext acc t blk t' ∧ GFact.KU (.func g []) ∈ t'.persistent := by
   obtain ⟨-, hnar, -⟩ := arities_exp S
@@ -801,7 +803,7 @@ theorem constCloses {acc : GDetailedTrace Sig} {t : GState Sig}
     rcases hg with rfl | rfl
     · exact hmod.normTerm_one
     · exact hmod.normTerm_neutral
-  have hT : C.normal.inT g = true := by
+  have hT : C.inT g = true := by
     rcases hg with rfl | rfl
     · exact hring _ (.inr (.inr (.inr (.inr rfl))))
     · exact hgrp.2.1
@@ -813,7 +815,7 @@ open Tamalean.Engine.Theories.Xor (encode) in
 include hmod hring hgrp in
 /-- **The closure at `gmult` of a product of powers**, given the closure at `add`: by induction on the weight of the powers with an exponent other than `one`, then on twice that of
 the others plus the list's length. -/
-theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
+theorem prodPowCloses {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) :
     ∀ (a m : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
       gweightX S acc L = a → 2 * gweightO S acc L + L.length = m →
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
@@ -907,10 +909,11 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
     refine hperm (List.perm_cons_erase he) ?_
     obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih (hdrop _ he) hacc hnd honce (hrest _ he (M.refl hnd t))
     obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
-    have hon : onLayer C.normal.inT u = true := by
+    have hon : onLayer C.inT u = true := by
       rcases hu with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
-    obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc) he₁'.criterion
-      honce₁ hun (powVal_normal _ _ _) hon (List.mem_append_left _ hst) hKD
+    obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.readLastAt (M := M) C.split hgmT hgar (he₁'.steps hacc)
+      he₁'.criterion honce₁ hun (powVal_normal _ _ _) (C.admits_of_onLayer hon)
+      (List.mem_append_left _ hst) hKD
       (fun p hp hpg => by
         rw [notFollows_gmult S p hp hpg]
         exact hng)
@@ -929,8 +932,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
     obtain ⟨hmX, hmO, hml⟩ := hmeas _ he
     refine hperm (List.perm_cons_erase he) ?_
     obtain ⟨g, args, hg, hlg, hbu, hsrc, hargs'⟩ :=
-      eparts C hexp hgmT hacc (M.deduction hnd) hku hu
-      fun st hst hKD => by
+      eparts C hexp hgmT hacc hnd hku hu fun st hst hKD => by
         by_contra hno
         exact hnr ⟨st, hst, hKD, fun i h => hno ⟨S.gmult, i, .inr rfl, h⟩,
           fun i h => hno ⟨S.exp, i, .inl rfl, h⟩⟩
@@ -1095,7 +1097,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
       exact hng 0 (hO _ he hu hs1 st hst hKD)
     have h5 := Nat.one_le_pow (kidx acc u) 3 (by norm_num)
     refine hperm (List.perm_cons_erase he) ?_
-    have hon : onLayer C.normal.inT u = true := by
+    have hon : onLayer C.inT u = true := by
       rcases hu with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
     have hwu : gden S (registry.theory.normTerm (.func S.exp [u, s])) =
         den S.toRing s • gden S u := hmod.gden_exp hun hsn
@@ -1127,12 +1129,12 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
           rcases ha with rfl | rfl
           exacts [hun, hsn])
         (by simpa using hks) (by simpa [argVal] using kd_mem_of_step hacc hst hKD)
-        (by simp [deduction, admits, argsAt, argVal, hxar, hr2, hun, hsn, hon, hN'])
+        (by simpa [argVal, hxar, hr2, hun, hsn] using C.admits_of_onLayer (g := S.exp) hon hN')
         (by
           intro p hp hpg a ha hr hKDa
           simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
             hun] at hKDa
-          obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
+          obtain rfl := kd_unique C.split hacc honce ha hst hKDa hKD
           rcases notFollows_exp S p hp hpg with h | h <;> rw [h] at hr
           exacts [hnx 0 hr, hng 0 hr])
         ((hwE hs1).2 hK)
@@ -1152,10 +1154,11 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
         (by rw [gweightX_append hkR, gweightO_append hkR]; exact hdrop _ he) hacc₀
         he₀.criterion honce₀ (hrest _ he he₀)
       obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc₀ honce₀ he₁
-      have honw : onLayer C.normal.inT (registry.theory.normTerm (.func S.exp [u, s])) = true := by
+      have honw : onLayer C.inT (registry.theory.normTerm (.func S.exp [u, s])) = true := by
         rcases hwg with ⟨x, y, hxy⟩ | ⟨x, y, hxy⟩ <;> rw [hxy] <;> simp [onLayer, hexp, hgmT]
-      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc₀) he₁'.criterion
-        honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.readLastAt (M := M) C.split hgmT hgar
+        (he₁'.steps hacc₀) he₁'.criterion honce₁ (hidem _) (powVal_normal _ _ _)
+        (C.admits_of_onLayer honw) (List.mem_append_left _ hstc) hKDc
         (fun p hp hpg => by
           rw [notFollows_gmult S p hp hpg]
           exact hngc 0)
@@ -1320,7 +1323,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
 include hmod hring hgrp in
 /-- **The closure at `gmult`**, given the closure at `add`: the product of the two arguments with
 exponent `one`. -/
-theorem gmultCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
+theorem gmultCloses {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) :
     M.ClosesAt S.gmult := by
   intro acc t args hacc hnd honce hlen hargs
   obtain ⟨-, -, hgar⟩ := arities_exp S
@@ -1345,6 +1348,6 @@ theorem gmultCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
     rw [gsum_cons, gsum_cons, hmod.gden_gmult ha hb, den_one', one_smul, one_smul]
     simp [gsum])] at hk₁
 
-end DeductionRequirements
+end DeductionLocal
 
 end Tamalean.Metatheory.Theories.DHModule

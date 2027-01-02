@@ -80,11 +80,11 @@ theorem eq_of_expo {T : GTheory Sig} (h : NormalForm.RingCarrier T S) {m n : Sig
   exact (isMono_of_gatom (NormalForm.RingCarrier.isPoly ⟨R, hT, hR⟩ hT hR hm) ham).eq_of_expo
     (isMono_of_gatom (NormalForm.RingCarrier.isPoly ⟨R, hT, hR⟩ hT hR hn) han) he
 
-variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
+variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Local registry nf)
   (h : NormalForm.RingCarrier registry.theory S)
-  (hring : ∀ f, NormalForm.RingSym S f → C.normal.inT f = true)
+  (hring : ∀ f, NormalForm.RingSym S f → C.inT f = true)
   (hcomm : S.mult ∈ registry.theory.commutative)
-  {D : TheoryDeduction Sig} (hD : C.SameConstructions D) {M : Mode registry D}
+  {D D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D₀) {M : Mode registry D D₀}
   (hpub : M.BuildsPublic)
 
 include h hring hcomm hD hpub in
@@ -99,9 +99,9 @@ theorem Multiplied.builds {t : GState Sig} {e : Sig.GTerm →₀ ℕ}
       ∀ {acc : GDetailedTrace Sig} {t' : GState Sig}, GSteps registry initialState acc t' →
         M.Inv acc → t.persistent ⊆ t'.persistent →
         ∃ blk t'', M.Ext acc t' blk t'' ∧ Known t'' m := by
-  obtain ⟨hmar, honear⟩ := Requirements.arities_mult S
-  have hmult : C.normal.inT S.mult = true := hring _ (.inr (.inr (.inr (.inl rfl))))
-  have hone : C.normal.inT S.one = true := hring _ (.inr (.inr (.inr (.inr rfl))))
+  obtain ⟨hmar, honear⟩ := Local.arities_mult S
+  have hmult : C.inT S.mult = true := hring _ (.inr (.inr (.inr (.inl rfl))))
+  have hone : C.inT S.one = true := hring _ (.inr (.inr (.inr (.inr rfl))))
   induction he with
   | zero =>
       refine ⟨.func S.one [], h.normTerm_one, ?_, expo_one, fun hacc hnd _ => ?_⟩
@@ -153,14 +153,14 @@ theorem Multiplied.builds {t : GState Sig} {e : Sig.GTerm →₀ ℕ}
 include h hring hcomm hD hpub in
 /-- **A normal form all of whose monomials are multiplied is made known** by a block of the mode
 after the run: its monomials (`Multiplied.builds`), then their sum
-(`NormalForm.Requirements.atomsCloses`). -/
+(`NormalForm.Local.atomsCloses`). -/
 theorem closes_of_multiplied {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) {c : Sig.GTerm}
     (hc : registry.theory.normTerm c = c)
     (hm : ∀ e ∈ monomials S c, Multiplied registry.theory S t e) :
     ∃ blk t', M.Ext acc t blk t' ∧ Known t' c := by
-  have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
-      C.normal.inT S.zero = true :=
+  have hsyms : C.inT S.add = true ∧ C.inT S.neg = true ∧
+      C.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   obtain ⟨L, hLc, hL⟩ := sval_monomials h hc
   -- each monomial, all known after one block
