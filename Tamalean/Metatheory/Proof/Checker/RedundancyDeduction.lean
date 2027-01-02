@@ -4,6 +4,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
 public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Metatheory.NonRedundant.Known
 public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyOneElementOut
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
@@ -165,6 +166,13 @@ theorem coerce_ne_kdTheoryRule {g : Sig.FunSym} {i : Nat} :
   intro h
   have := congrArg GProtocolRule.conclusions h
   simp [AttackerRules.coerce, AttackerRules.kdTheoryRule] at this
+
+/-- A union deconstruction is no deconstruction rule of a theory. -/
+theorem kdUnionRule_ne_kdTheoryRule {u g : Sig.FunSym} {i : Nat} :
+    AttackerRules.kdUnionRule Sig u ≠ AttackerRules.kdTheoryRule Sig g i := by
+  intro h
+  have := congrArg GProtocolRule.conclusions h
+  simp [AttackerRules.kdUnionRule, AttackerRules.kdTheoryRule] at this
 
 variable {st : GStep Sig} {g : Sig.FunSym} {i : Nat}
   (hr : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i)
@@ -943,6 +951,66 @@ theorem ku_only_argwise {acc : GDetailedTrace Sig} {t : GState Sig}
         obtain ⟨k, hk, rfl⟩ := ha
         exact hp k (List.mem_range.mp hk)
 
+/-- **An element of a term known by construction** is known by construction, or is an element of
+a union that the run knows by deconstruction, on a run whose constructions at theory symbols
+conclude terms on the layer. -/
+theorem ku_only_union {acc : GDetailedTrace Sig} {t : GState Sig}
+    (hacc : GSteps registry initialState acc t)
+    (hcrit : normalConstructionCriterion hn.inT acc) {u : Sig.FunSym}
+    (har : Sig.funArity u = 2) (huT : hn.inT u = false)
+    (hhead : ∀ g, Sig.isDestructor g = false → hn.inT g = false → ∀ vs : List Sig.GTerm,
+      Spine.IsApp u (registry.theory.normTerm (.func g vs)) → g = u)
+    (hperm : ∀ x y : Sig.GTerm, (AC.bag u (registry.theory.normTerm (.func u [x, y]))).Perm
+      (AC.bag u (registry.theory.normTerm x) ++ AC.bag u (registry.theory.normTerm y)))
+    {w : Sig.GTerm} (hku : GFact.KU w ∈ t.persistent) :
+    ∀ e ∈ AC.bag u w, GFact.KU e ∈ t.persistent ∨
+      ∃ z, Spine.IsApp u z ∧ GFact.KD z ∈ t.persistent ∧ e ∈ AC.bag u z := by
+  suffices h : ∀ n (w : Sig.GTerm), (AC.bag u w).length ≤ n →
+      GFact.KU w ∈ t.persistent → ∀ e ∈ AC.bag u w, GFact.KU e ∈ t.persistent ∨
+        ∃ z, Spine.IsApp u z ∧ GFact.KD z ∈ t.persistent ∧ e ∈ AC.bag u z from
+    h _ w le_rfl hku
+  intro n
+  induction n with
+  | zero => intro w hlen; simp [AC.bag] at hlen
+  | succ n ih =>
+    intro w hlen hku e he
+    by_cases hw : Spine.IsApp u w
+    swap
+    · rw [AC.bag_of_not_app u hw, List.mem_singleton] at he
+      exact .inl (he ▸ hku)
+    by_cases hkd : GFact.KD w ∈ t.persistent
+    · exact .inr ⟨w, hw, hkd, he⟩
+    obtain ⟨a, b, rfl⟩ := hw
+    rcases ku_only_cases hn hacc hku hkd with ⟨c, h⟩ | ⟨m, h⟩ | ⟨st, hst, g, hgd, hr, hT, hwu, hp⟩
+    · cases h
+    · cases h
+    cases hgT : hn.inT g with
+    | true =>
+        -- a construction at a theory symbol concludes a term on the layer, which a union is not
+        have hon := hcrit st hst g hgT hr _ (by rw [construction_mem_conclusion hr, hT, ← hwu])
+        simp [onLayer, huT] at hon
+    | false =>
+        -- a construction at `u`, from two arguments with fewer elements each
+        obtain rfl : g = u := hhead g hgd hgT _ (by rw [← hwu]; exact ⟨a, b, rfl⟩)
+        have hargs : constructionArgs st.valuation g = [st.valuation ⟨0⟩, st.valuation ⟨1⟩] := by
+          simp [constructionArgs, har, List.range_succ]
+        rw [hargs] at hwu
+        have hp' := (hperm (st.valuation ⟨0⟩) (st.valuation ⟨1⟩)).length_eq
+        rw [← hwu, List.length_append] at hp'
+        have hpos : ∀ v : Sig.GTerm, 0 < (AC.bag g v).length := fun v => by simp [AC.bag]
+        have part : ∀ k < 2, (AC.bag g (registry.theory.normTerm (st.valuation ⟨k⟩))).length ≤ n →
+            ∀ e ∈ AC.bag g (registry.theory.normTerm (st.valuation ⟨k⟩)),
+              GFact.KU e ∈ t.persistent ∨
+                ∃ z, Spine.IsApp g z ∧ GFact.KD z ∈ t.persistent ∧ e ∈ AC.bag g z := by
+          intro k hk hlk e he
+          exact ih _ hlk (hp k (by rw [har]; exact hk)) e he
+        have he' := (hperm (st.valuation ⟨0⟩) (st.valuation ⟨1⟩)).mem_iff.mp (hwu ▸ he)
+        have h₀ := hpos (registry.theory.normTerm (st.valuation ⟨0⟩))
+        have h₁ := hpos (registry.theory.normTerm (st.valuation ⟨1⟩))
+        rcases List.mem_append.mp he' with he' | he'
+        · exact part 0 (by omega) (by omega) e he'
+        · exact part 1 (by omega) (by omega) e he'
+
 end KuOnly
 
 /-! ## What a theory proves, and what a registry must satisfy -/
@@ -1199,6 +1267,55 @@ theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
   conv => rhs; rw [show n = i + 1 + (n - i - 1) by omega, List.range_add, List.range_succ]
   simp [List.map_map, Function.comp_def, Nat.add_comm]
 
+/-- **What the answer to the deconstruction of the union symbol `u` reads**, next to the theory
+symbols `inT`: `u` is a binary constructor off the theory, the registry has its deconstruction
+rule, no other constructor off the theory has an application that normalizes to a union, and
+three laws of the carrier at `u` (`GTheory.UnionCarrier`: `args_normal`, `takeOut`,
+`bag_perm`). -/
+structure UnionFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool) (u : Sig.FunSym) : Prop where
+  isConstructor : Sig.isDestructor u = false
+  binary : Sig.funArity u = 2
+  offTheory : inT u = false
+  deconstruct : AttackerRules.kdUnion Sig u isConstructor binary ∈ registry.rules
+  roots : ∀ g, Sig.isDestructor g = false → inT g = false → ∀ vs : List Sig.GTerm,
+    Spine.IsApp u (registry.theory.normTerm (.func g vs)) → g = u
+  args_normal : ∀ b e : Sig.GTerm, registry.theory.normTerm (.func u [b, e]) = .func u [b, e] →
+    registry.theory.normTerm b = b ∧ registry.theory.normTerm e = e
+  takeOut : ∀ t e : Sig.GTerm, registry.theory.normTerm t = t → Spine.IsApp u t →
+    e ∈ AC.bag u t → registry.theory.normTerm (.func u [e, AC.comb u ((AC.bag u t).erase e)]) = t
+  bag_perm : ∀ x y : Sig.GTerm, (AC.bag u (registry.theory.normTerm (.func u [x, y]))).Perm
+    (AC.bag u (registry.theory.normTerm x) ++ AC.bag u (registry.theory.normTerm y))
+
+/-- The elements of a term in normal form are in normal form. -/
+theorem UnionFacts.elem_normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {inT : Sig.FunSym → Bool} {u : Sig.FunSym} (hU : UnionFacts registry inT u) :
+    ∀ z : Sig.GTerm, registry.theory.normTerm z = z → ∀ e ∈ AC.bag u z,
+      registry.theory.normTerm e = e := by
+  intro z
+  induction z using GTerm.inductionOn with
+  | func f args ih =>
+      intro hz e he
+      by_cases happ : Spine.IsApp u (.func f args)
+      · obtain ⟨b, c, hbc⟩ := happ
+        injection hbc with hf hargs
+        subst hf hargs
+        obtain ⟨hb, hc⟩ := hU.args_normal b c hz
+        rw [bag_union, List.mem_append, List.mem_singleton] at he
+        rcases he with he | rfl
+        · exact ih b (by simp) hb e he
+        · exact hc
+      · rw [AC.bag_of_not_app u happ, List.mem_singleton] at he
+        exact he ▸ hz
+  | fresh n =>
+      intro hz e he
+      rw [AC.bag_of_not_app u (Spine.not_expApp_fresh n), List.mem_singleton] at he
+      exact he ▸ hz
+  | const c =>
+      intro hz e he
+      rw [AC.bag_of_not_app u (Spine.not_expApp_const c), List.mem_singleton] at he
+      exact he ▸ hz
+
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
 * the theory's tests (`deduction`), whose symbols are normal construction's;
@@ -1321,6 +1438,240 @@ theorem normalConstruction_of_normalDeduction {dt : GDetailedTrace Sig}
     (by simp [registry.theory.normTerm_idempotent])] at this
 
 end Requirements
+
+/-! ## The answer to the deconstruction of a union -/
+
+section UnionAnswer
+
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+
+/-- The union `z` in a fact `KD z`, if it holds `e` among its elements. -/
+def holdingKD (u : Sig.FunSym) (e : Sig.GTerm) : GFact Sig → Option Sig.GTerm
+  | .KD z => if Refutation.Checker.isUnion u z && (AC.bag u z).contains e then some z else none
+  | _ => none
+
+/-- **A union that a step of `acc` concludes `KD` of and that holds `e`**, if any. -/
+def unionHolding? (u : Sig.FunSym) (acc : GDetailedTrace Sig) (e : Sig.GTerm) :
+    Option Sig.GTerm :=
+  (acc.flatMap fun a => a.lawfulRule.rule.conclusions.map (·.evalT a.theory a.valuation)).findSome?
+    (holdingKD u e)
+
+/-- **The construction of a union in normal form from the `KU` of its elements**, part by part
+with the construction rule at `u` (`unionBuild` starts from their `KD`). -/
+def unionConstruct (u : Sig.FunSym) (hu : Sig.isDestructor u = false) :
+    Sig.GTerm → GDetailedTrace Sig
+  | .func f args =>
+      match args with
+      | [b, e] => if f = u then unionConstruct u hu b ++ [kuStep registry u hu [b, e]] else []
+      | _ => []
+  | _ => []
+
+/-- **The block that gives `KU x`** for `x` in normal form, a part of a union the run knows: each
+element of `x` not known by construction is taken out of a union the run has as `KD`
+(`unionHolding?`, `takeOutStep`) and coerced, then `x` is built from its elements. -/
+def unionAnswer (u : Sig.FunSym) (acc : GDetailedTrace Sig) (x : Sig.GTerm) :
+    GDetailedTrace Sig :=
+  if hu : Sig.isDestructor u = false then
+    if har : Sig.funArity u = 2 then
+      (AC.bag u x).flatMap (fun e =>
+        if kuConcludedIn acc e then []
+        else
+          match unionHolding? u acc e with
+          | some z => [takeOutStep registry u hu har z e, coerceStep registry e]
+          | none => []) ++ unionConstruct registry u hu x
+    else []
+  else []
+
+variable {registry}
+
+/-- What `unionHolding?` finds, and that it finds one where there is one. -/
+theorem unionHolding?_spec {u : Sig.FunSym} {acc : GDetailedTrace Sig} {e : Sig.GTerm} :
+    (∀ z, unionHolding? u acc e = some z →
+      (∃ a ∈ acc, GFact.KD z ∈ a.conclusion) ∧ Spine.IsApp u z ∧ e ∈ AC.bag u z) ∧
+    ((∃ z, (∃ a ∈ acc, GFact.KD z ∈ a.conclusion) ∧ Spine.IsApp u z ∧ e ∈ AC.bag u z) →
+      (unionHolding? u acc e).isSome) := by
+  have hiff : ∀ (f : GFact Sig) (z : Sig.GTerm), holdingKD u e f = some z ↔
+      f = GFact.KD z ∧ Spine.IsApp u z ∧ e ∈ AC.bag u z := by
+    intro f z
+    cases f <;> simp only [holdingKD, reduceCtorEq, false_and, Option.ite_none_right_eq_some,
+      Option.some.injEq, Bool.and_eq_true, Refutation.Checker.isUnion_iff, List.contains_iff_mem,
+      GFact.KD.injEq]
+    constructor
+    · rintro ⟨h, rfl⟩; exact ⟨rfl, h⟩
+    · rintro ⟨rfl, h⟩; exact ⟨h, rfl⟩
+  have hmem : ∀ f, f ∈ (acc.flatMap fun a =>
+      a.lawfulRule.rule.conclusions.map (·.evalT a.theory a.valuation)) ↔
+      ∃ a ∈ acc, f ∈ a.conclusion := by
+    intro f
+    simp [GStep.mem_conclusion]
+  refine ⟨fun z h => ?_, fun ⟨z, ⟨a, ha, hz⟩, happ, he⟩ => ?_⟩
+  · obtain ⟨f, hf, hfz⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨rfl, happ, he⟩ := (hiff f z).mp hfz
+    exact ⟨(hmem _).mp hf, happ, he⟩
+  · rw [Option.isSome_iff_ne_none]
+    intro hn
+    have := List.findSome?_eq_none_iff.mp hn _ ((hmem _).mpr ⟨a, ha, hz⟩)
+    rw [(hiff _ z).mpr ⟨rfl, happ, he⟩] at this
+    cases this
+
+/-- At a union: its first part, then the construction. -/
+theorem unionConstruct_union {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
+    (b e : Sig.GTerm) :
+    unionConstruct registry u hu (.func u [b, e]) =
+      unionConstruct registry u hu b ++ [kuStep registry u hu [b, e]] := by
+  simp [unionConstruct]
+
+/-- At a term that is no union: nothing. -/
+theorem unionConstruct_of_not_app {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
+    {x : Sig.GTerm} (h : ¬ Spine.IsApp u x) : unionConstruct registry u hu x = [] := by
+  match x with
+  | .func f [b, e] =>
+      have hf : f ≠ u := by rintro rfl; exact h ⟨b, e, rfl⟩
+      simp [unionConstruct, hf]
+  | .func _ [] | .func _ [_] | .func _ (_ :: _ :: _ :: _) | .fresh _ | .const _ =>
+      simp [unionConstruct]
+
+/-- **A union deconstruction extends a run** that has `KD` of a union in normal form, to one with
+`KD` of an element of it. -/
+theorem Extends.takeOut {D : TheoryDeduction Sig} {u : Sig.FunSym}
+    {hu : Sig.isDestructor u = false} {har : Sig.funArity u = 2}
+    (hmem : AttackerRules.kdUnion Sig u hu har ∈ registry.rules) {acc : GDetailedTrace Sig}
+    (hacc : normalDeduction D acc) {z e : Sig.GTerm}
+    (htake : registry.theory.normTerm (.func u [e, AC.comb u ((AC.bag u z).erase e)]) = z)
+    {t : GState Sig} (hKD : GFact.KD z ∈ t.persistent) :
+    ∃ t', Extends registry D acc t [takeOutStep registry u hu har z e] t' ∧
+      GFact.KD (registry.theory.normTerm e) ∈ t'.persistent := by
+  have htr := AttackerRules.kdUnionStep_transition (registry := registry) (x := e)
+    (y := AC.comb u ((AC.bag u z).erase e)) hmem (by rw [htake]; exact hKD)
+  have hrule := takeOutStep_rule (registry := registry) (hu := hu) (har := har) z e
+  refine ⟨_, Extends.single hacc htr ⟨le_rfl, fun _ h => Finset.mem_union_left _ h⟩
+    (OutsideTheory.normal ⟨fun g _ hr => ?_, fun g i _ _ hr => ?_⟩)
+    (fun _ _ => followsDeconstruction_of_not fun p _ hr => ?_) ?_, ?_⟩
+  · exact kuApplyRule_ne_kdUnion g u (hr.symm.trans hrule)
+  · exact kdUnionRule_ne_kdTheoryRule (hrule.symm.trans hr)
+  · exact kdUnionRule_ne_kdTheoryRule (hrule.symm.trans hr)
+  · intro a ha
+    rw [takeOutStep_label] at ha
+    cases ha
+  · exact Finset.mem_union_right _ (Finset.mem_singleton_self _)
+
+variable (hr : Requirements registry) {u : Sig.FunSym} (hU : UnionFacts registry hr.deduction.inT u)
+include hr hU
+
+/-- **The construction of a union extends a run** that has `KU` of each of its elements. -/
+theorem unionConstruct_extends : ∀ x : Sig.GTerm, registry.theory.normTerm x = x →
+    ∀ {acc : GDetailedTrace Sig} {t : GState Sig}, normalDeduction hr.deduction acc →
+      (∀ e ∈ AC.bag u x, GFact.KU e ∈ t.persistent) →
+      ∃ t', Extends registry hr.deduction acc t (unionConstruct registry u hU.isConstructor x) t' ∧
+        GFact.KU x ∈ t'.persistent := by
+  intro x
+  induction x using GTerm.inductionOn with
+  | func f args ih =>
+      intro hx acc t hacc hel
+      by_cases happ : Spine.IsApp u (.func f args)
+      · obtain ⟨b, c, hbc⟩ := happ
+        injection hbc with hf hargs
+        subst hf hargs
+        obtain ⟨hb, hc⟩ := hU.args_normal b c hx
+        rw [bag_union] at hel
+        obtain ⟨t₁, ext₁, hKUb⟩ := ih b (by simp) hb hacc
+          fun e he => hel e (List.mem_append_left _ he)
+        obtain ⟨_, _, _, _, hs⟩ := hr.split
+        obtain ⟨t₂, ext₂, hKU⟩ := Extends.construction
+          (kuApply_mem_of_split hs hU.isConstructor) ext₁.criterion
+          (args := [b, c]) (by simp [hU.binary]) (t := t₁)
+          (fun a ha => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+            rcases ha with rfl | rfl
+            · rw [hb]; exact hKUb
+            · rw [hc]; exact ext₁.le.2 (hel a (by simp)))
+          (fun h => absurd h (by rw [hU.offTheory]; decide))
+        rw [unionConstruct_union]
+        exact ⟨t₂, ext₁.trans ext₂, by rwa [hx] at hKU⟩
+      · rw [unionConstruct_of_not_app happ]
+        exact ⟨t, Extends.refl hacc t, hel _ (by rw [AC.bag_of_not_app u happ]; simp)⟩
+  | fresh n =>
+      intro _ acc t hacc hel
+      have happ := Spine.not_expApp_fresh (TSig := Sig.toGTermSignature) (exp := u) n
+      rw [unionConstruct_of_not_app happ]
+      exact ⟨t, Extends.refl hacc t, hel _ (by rw [AC.bag_of_not_app u happ]; simp)⟩
+  | const c =>
+      intro _ acc t hacc hel
+      have happ := Spine.not_expApp_const (TSig := Sig.toGTermSignature) (exp := u) c
+      rw [unionConstruct_of_not_app happ]
+      exact ⟨t, Extends.refl hacc t, hel _ (by rw [AC.bag_of_not_app u happ]; simp)⟩
+
+/-- **The block extends a run** that knows the union of `x` and `y` by construction, to one with
+`KU` of the normal form of `x`. -/
+theorem unionAnswer_extends {acc : GDetailedTrace Sig} {t : GState Sig}
+    (hacc : GSteps registry initialState acc t) (hcrit : normalDeduction hr.deduction acc)
+    {x y : Sig.GTerm} (hku : GFact.KU (registry.theory.normTerm (.func u [x, y])) ∈ t.persistent) :
+    ∃ t', Extends registry hr.deduction acc t
+        (unionAnswer registry u acc (registry.theory.normTerm x)) t' ∧
+      GFact.KU (registry.theory.normTerm x) ∈ t'.persistent := by
+  have hperm := hU.bag_perm x y
+  have hel := ku_only_union hr.normal hacc
+    (hr.normalConstruction_of_normalDeduction ⟨t, hacc⟩ hcrit) hU.binary hU.offTheory hU.roots
+    hU.bag_perm hku
+  -- each element of `x`: known by construction, or taken out of a union and coerced
+  have key : ∀ es : List Sig.GTerm, (∀ e ∈ es, e ∈ AC.bag u (registry.theory.normTerm x)) →
+      ∀ {acc' : GDetailedTrace Sig} {t₀ : GState Sig}, normalDeduction hr.deduction acc' →
+        t.persistent ⊆ t₀.persistent →
+        ∃ t₁, Extends registry hr.deduction acc' t₀ (es.flatMap fun e =>
+            if kuConcludedIn acc e then []
+            else
+              match unionHolding? u acc e with
+              | some z => [takeOutStep registry u hU.isConstructor hU.binary z e,
+                  coerceStep registry e]
+              | none => []) t₁ ∧
+          ∀ e ∈ es, GFact.KU e ∈ t₁.persistent := by
+    intro es
+    induction es with
+    | nil => intro _ acc' t₀ hc _; exact ⟨t₀, Extends.refl hc t₀, by simp⟩
+    | cons e es ih =>
+        intro hes acc' t₀ hc hsub
+        have hex := hes e (List.mem_cons_self ..)
+        obtain ⟨t₁, ext₁, hKU₁⟩ : ∃ t₁, Extends registry hr.deduction acc' t₀
+            (if kuConcludedIn acc e then []
+              else
+                match unionHolding? u acc e with
+                | some z => [takeOutStep registry u hU.isConstructor hU.binary z e,
+                    coerceStep registry e]
+                | none => []) t₁ ∧ GFact.KU e ∈ t₁.persistent := by
+          by_cases hk : kuConcludedIn acc e = true
+          · rw [ite_eq_left hk]
+            exact ⟨t₀, Extends.refl hc t₀, hsub ((ku_mem_iff hacc).mpr hk)⟩
+          · rw [ite_eq_right hk]
+            obtain ⟨z, happ, hKDz, hez⟩ :=
+              (hel e (hperm.mem_iff.mpr (List.mem_append_left _ hex))).resolve_left
+                fun h => hk ((ku_mem_iff hacc).mp h)
+            obtain ⟨z', hz'⟩ := Option.isSome_iff_exists.mp
+              (unionHolding?_spec.2 ⟨z, (kd_mem_iff hacc).mp hKDz |> kdConcludedIn_iff.mp,
+                happ, hez⟩)
+            obtain ⟨⟨a, ha, hKDa⟩, happ', hez'⟩ := unionHolding?_spec.1 z' hz'
+            rw [hz']
+            have hKDz' : GFact.KD z' ∈ t.persistent := hacc.concluded_mem ha hKDa rfl
+            have hz'n := Known.normal hacc (.inr hKDz')
+            have hen := hU.elem_normal z' hz'n e hez'
+            obtain ⟨t', ext', hKDe⟩ := Extends.takeOut hU.deconstruct hc
+              (hU.takeOut z' e hz'n happ' hez') (hsub hKDz')
+            rw [hen] at hKDe
+            obtain ⟨t₁, ext₁, hKU⟩ := Extends.coerce hr.normal.coerce_mem ext'.criterion hen hKDe
+            exact ⟨t₁, ext'.trans ext₁, hKU⟩
+        obtain ⟨t₂, ext₂, hall⟩ := ih (fun e' he' => hes e' (List.mem_cons_of_mem _ he'))
+          ext₁.criterion (fun _ h => ext₁.le.2 (hsub h))
+        refine ⟨t₂, by simpa using ext₁.trans ext₂, fun e' he' => ?_⟩
+        rcases List.mem_cons.mp he' with rfl | he'
+        · exact ext₂.le.2 hKU₁
+        · exact hall e' he'
+  obtain ⟨t₁, ext₁, hKU₁⟩ := key _ (fun _ h => h) hcrit (fun _ h => h)
+  obtain ⟨t₂, ext₂, hKU₂⟩ := unionConstruct_extends hr hU _
+    (registry.theory.normTerm_idempotent x) ext₁.criterion hKU₁
+  unfold unionAnswer
+  rw [dite_eq_left hU.isConstructor, dite_eq_left hU.binary]
+  exact ⟨t₂, ext₁.trans ext₂, hKU₂⟩
+
+end UnionAnswer
 
 end NormalDeduction
 
