@@ -314,12 +314,6 @@ theorem normalApp_of_construction {acc : GDetailedTrace Sig} {t : GState Sig}
   have h := ((M.deduction hnd).1 st hst).1 g (M.agrees.inT g hg) hr
   rwa [hacc.step_theory st hst, M.agrees.normalApp g hg] at h
 
-/-- A known application closes with no block. -/
-theorem closes_of_known {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
-    {args : List Sig.GTerm} (hnd : M.Inv acc)
-    (h : Known t (registry.theory.normTerm (.func g args))) : M.Closes acc t g args :=
-  ⟨[], t, M.refl hnd t, h⟩
-
 /-- **`KU` of known terms**, without a step some step may not follow. -/
 theorem toKUAll {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) :

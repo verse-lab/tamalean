@@ -1,18 +1,20 @@
 module
 
-public import Tamalean.Metatheory.Theories.NormalForm.GroupNeg
+public import Tamalean.Metatheory.Theories.NormalForm.Mode
+public import Tamalean.Metatheory.Theories.NormalForm.Group
 import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Search.RegistryFacts
 
 /-!
-# The closure at `add`
+# The closures at `add` and `neg`
 
-The closure at `add` is proved for a **signed list** of known normal forms, whose target is the
-normal form of the sum of their signed bags (`sval`), by induction on a lexicographic measure.
-An element weighs `3^(when the run first knew it)`, an atom of the sum nothing (`eweight`,
-`kidx`).  First comes the weight of the elements of sign `-` whose negation is no normal form
-(`NegD`, `dweight`); then twice the weight of the others, one more with an element of sign `-`
-that is no atom (`rmeasure`).
+Both closures are instances of the closure of a **signed list** of known normal forms, whose
+target is the normal form of the sum of their signed bags (`sval`, `sumCloses`): `p + q` is the sum
+of `[(+, p), (+, q)]` (`addCloses`), `-a` that of `[(-, a)]` (`negClosesAt`).  It holds under any
+mode (`Mode`), by induction on a lexicographic measure.  An element weighs
+`3^(when the run first knew it)`, an atom of the sum nothing (`eweight`, `kidx`).  First comes the
+weight of the elements of sign `-` whose negation is no normal form (`NegD`, `dweight`); then twice
+the weight of the others, one more with an element of sign `-` that is no atom (`rmeasure`).
 
 * An element is replaced by its parts (`parts`), the arguments of the first step that knew it
   when that step is a construction at `add`, `neg` or `zero`, or a deconstruction at `add` or
@@ -30,8 +32,6 @@ that is no atom (`rmeasure`).
   list with every sign flipped and its positive atoms added), its negation, and the comb of
   that with the positive atoms, which are elements. A list of atoms is built so too
   (`atomsCloses`).
-
-The closure holds under any mode (`Mode`).
 -/
 
 @[expose] public section
@@ -165,6 +165,14 @@ theorem normTerm_add_eq_sval {p q : Sig.GTerm} (hp : T.normTerm p = p) (hq : T.n
   rw [DHGroup.gcoef_gadd, gcoef_sbag]
   simp [scoef, coef]
 
+/-- **The negation of a normal form** is the sum of its one-element list with sign `-`. -/
+theorem normTerm_neg_eq_sval {a : Sig.GTerm} (ha : T.normTerm a = a) :
+    T.normTerm (.func S.neg [a]) = sval S [(false, a)] := by
+  rw [hmod.normTerm_neg, ha, ginv]
+  refine DHGroup.gNF_congr fun x => ?_
+  rw [DHGroup.gcoef_swap, gcoef_sbag]
+  simp [scoef, coef]
+
 /-- **A normal form added to a sum** is the sum of the longer list. -/
 theorem normTerm_add_sval {c : Sig.GTerm} (hc : T.normTerm c = c) {L : List (Bool × Sig.GTerm)}
     (hL : ∀ e ∈ L, T.normTerm e.2 = e.2) :
@@ -205,7 +213,7 @@ theorem encode_ne_neg {L : List Sig.GTerm} (hL : 2 ≤ L.length) (bs : List Sig.
     simp at hL
   rw [DHGroup.encode_append_one hL']
   intro h
-  exact (Local.symbols_ne S).1 (GTerm.func.inj h).1
+  exact S.symbols_ne.1 (GTerm.func.inj h).1
 
 /-- **A term whose negation is its own normal form has no negative atom**: a normal form headed
 by `neg` is the negation of the comb of its negative atoms. -/
@@ -234,7 +242,7 @@ theorem pure_of_negNormal {a : Sig.GTerm} (ha : T.normTerm a = a)
         rw [DHGroup.gList_nil] at hn
         match P, hPat, hn with
         | [], _, hn =>
-            exact absurd (GTerm.func.inj hn).1 (Local.symbols_ne S).2.2.symm
+            exact absurd (GTerm.func.inj hn).1 S.symbols_ne.2.2.symm
         | [x], hPat, hn => exact absurd hn ((hPat x (by simp)).2.1 a)
         | _ :: _ :: _, _, hn => exact absurd hn (encode_ne_neg (by simp) _)
     | cons q qs =>
@@ -419,7 +427,7 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
             registry.theory.normTerm (.func S.neg [p.2]) = .func S.neg [p.2]) ∨
           ∃ st ∈ acc, GFact.KD u ∈ st.conclusion ∧
             st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.neg 0) := by
-  obtain ⟨har, hneg, hzer⟩ := Local.arities S
+  obtain ⟨har, hneg, hzer⟩ := S.arity
   have hidem := registry.theory.normTerm_idempotent
   obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
   obtain ⟨j, hj, hki, hjk, hc⟩ := first_knowing ((known_iff hacc).mp hk)
@@ -598,7 +606,7 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
 
 end Parts
 
-/-! ## The closure at `add` -/
+/-! ## The closures at `add` and `neg` -/
 
 section Closure
 
@@ -935,7 +943,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.inT S.add = true ∧ C.inT S.neg = true ∧ C.inT S.zero = true)
   (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
-    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg))
 
 /-- **A normal comb of known terms closes**, at a binary symbol of the theory: one normal
 construction per element. -/
@@ -989,7 +997,7 @@ theorem lankfordCloses {D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D�
       ∃ blk t₁, M.Ext acc t blk t₁ ∧
         Known t₁ (encode S.add S.zero (nfPair (sbag S L)).2)) :
     SumClosesM M S acc t L := by
-  obtain ⟨-, hneg, hzer⟩ := arities S
+  obtain ⟨-, hneg, hzer⟩ := S.arity
   have hsv : sval S L = encode S.add S.zero
       (gList S.add S.neg S.zero (nfPair (sbag S L)).1 (nfPair (sbag S L)).2) := rfl
   unfold SumClosesM
@@ -1012,7 +1020,7 @@ theorem lankfordCloses {D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D�
         refine ⟨blk, t', he, ?_⟩
         rw [hmod.normTerm_zero] at hk
         exact hk
-      · exact C.combClosesAt hsyms.1 (arities S).1 hD hacc hnd P hPe hT hP
+      · exact C.combClosesAt hsyms.1 S.arity.1 hD hacc hnd P hPe hT hP
   | cons q qs =>
       rw [DHGroup.gList_cons] at hT ⊢
       set x : Sig.GTerm := .func S.neg [encode S.add S.zero (q :: qs)] with hx
@@ -1032,7 +1040,7 @@ theorem lankfordCloses {D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D�
         (hD.normalApp_of_normal hsyms.2.1 hxn)
       rw [hxn] at hk₂
       -- the comb of it with the positive atoms
-      obtain ⟨blk₃, t₃, he₃, hk₃⟩ := C.combClosesAt hsyms.1 (arities S).1 hD
+      obtain ⟨blk₃, t₃, he₃, hk₃⟩ := C.combClosesAt hsyms.1 S.arity.1 hD
         (he₂.steps (he₁.steps hacc)) he₂.criterion _ (DHGroup.sortedInsert_ne_nil x P) hT
         (fun v hv => by
           rcases List.mem_cons.mp
@@ -1062,7 +1070,7 @@ theorem atomsCloses {D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D₀)
     · simp at h
   exact C.lankfordCloses hmod hsyms hD hacc hnd L (sval_normal hmod fun e he => (hL e he).1)
     (fun v hv => hknown v (.inl hv))
-    (fun hne hNn => C.combClosesAt hsyms.1 (arities S).1 hD hacc hnd _ hne hNn fun v hv =>
+    (fun hne hNn => C.combClosesAt hsyms.1 S.arity.1 hD hacc hnd _ hne hNn fun v hv =>
       hknown v (.inr hv))
 
 include hmod hsyms hns in
@@ -1084,7 +1092,7 @@ theorem pieceCloses {M : Mode registry D C.tests} {acc : GDetailedTrace Sig} {t 
         registry.theory.normTerm e.2 = e.2 ∧ Known t e.2) →
       SumClosesM M S acc t ((P.map fun p => (s == p.1, p.2)) ++ L.erase (s, c))) :
     SumClosesM M S acc t L := by
-  obtain ⟨har, hneg, -⟩ := arities S
+  obtain ⟨har, hneg, -⟩ := S.arity
   have hrest : ∀ x ∈ L.erase (s, c), registry.theory.normTerm x.2 = x.2 ∧ Known t x.2 :=
     fun x hx => hL x (List.mem_of_mem_erase hx)
   have hrestn : ∀ x ∈ L.erase (s, c), registry.theory.normTerm x.2 = x.2 :=
@@ -1112,7 +1120,7 @@ theorem pieceCloses {M : Mode registry D C.tests} {acc : GDetailedTrace Sig} {t 
       exact absurd ⟨rfl, st, hst, hKD, hnadd⟩ hR
   obtain ⟨blk, t', he', hk'⟩ := hparts P hPl (fun p hp => (hP p hp).2.2)
     (fun hs => hPs.resolve_right fun ⟨st, hst, hKD, hrn⟩ => hR ⟨hs, st, hst, hKD, fun i hi =>
-      (symbols_ne S).1 (kdTheoryRule_inj (g := S.neg) (i := 0) (by rw [hneg]; omega)
+      S.symbols_ne.1 (kdTheoryRule_inj (g := S.neg) (i := 0) (by rw [hneg]; omega)
         (hrn.symm.trans hi)).1.symm⟩)
     (by
       intro x hx
@@ -1149,7 +1157,7 @@ theorem sumCloses {M : Mode registry D C.tests} :
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2) →
       SumClosesM M S acc t L := by
-  obtain ⟨-, hneg, -⟩ := arities S
+  obtain ⟨-, hneg, -⟩ := S.arity
   have hidem := registry.theory.normTerm_idempotent
   intro a
   induction a using Nat.strong_induction_on with
@@ -1233,7 +1241,7 @@ theorem sumCloses {M : Mode registry D C.tests} :
             simp only [argVal_lt (show 0 < [c].length by simp), List.getElem_cons_zero,
               hcn] at hKDa
             obtain rfl := kd_unique C.split hacc honce ha hst hKDa hKDc
-            rcases (hns p hp).2.1 hpg with h | h <;> rw [h] at hr
+            rcases (hns p hp).2 hpg with h | h <;> rw [h] at hr
             · exact hna 0 hr
             · exact hnn hr) (M.canKD hacc hnd hkw hfw)
         exact ⟨[st₀], t₁, he₀, .inr hKD₀⟩
@@ -1410,10 +1418,10 @@ theorem sumCloses {M : Mode registry D C.tests} :
       omega
 
 include hmod hsyms hns in
-/-- **The closure at `add`.** -/
+/-- **The closure at `add`**: the sum of the two arguments with sign `+`. -/
 theorem addCloses {M : Mode registry D C.tests} : M.ClosesAt S.add := by
   intro acc t args hacc hnd honce hlen hargs
-  obtain ⟨har, -, -⟩ := arities S
+  obtain ⟨har, -, -⟩ := S.arity
   obtain ⟨p, q, rfl⟩ := List.length_eq_two.mp (hlen.trans har)
   have hp := hargs p (by simp)
   have hq := hargs q (by simp)
@@ -1425,6 +1433,16 @@ theorem addCloses {M : Mode registry D C.tests} : M.ClosesAt S.add := by
       rcases he with rfl | rfl
       exacts [hp, hq])
   exact ⟨blk, t', he, by rwa [normTerm_add_eq_sval hmod hp.1 hq.1]⟩
+
+include hmod hsyms hns in
+/-- **The closure at `neg`**: the sum of the argument's one-element list with sign `-`. -/
+theorem negClosesAt {M : Mode registry D C.tests} : M.ClosesAt S.neg := by
+  intro acc t args hacc hnd honce hlen hargs
+  obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp (hlen.trans S.arity.2.1)
+  have ha := hargs a (by simp)
+  obtain ⟨blk, t', he, hk⟩ := C.sumCloses hmod hsyms hns _ _ [(false, a)] rfl rfl hacc hnd honce
+    (by simpa using ha)
+  exact ⟨blk, t', he, by rwa [normTerm_neg_eq_sval hmod ha.1]⟩
 
 end Local
 

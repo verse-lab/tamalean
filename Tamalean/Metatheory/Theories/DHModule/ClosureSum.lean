@@ -33,8 +33,8 @@ theorem monomials_norm_ring {T : GTheory Sig} {S : Symbols Sig.toGTermSignature}
   have known : ∀ a ∈ args, MonomialsMultiplied T S s (T.normTerm a) := fun a ha => by
     rw [(hargs a ha).1]
     exact monomials_known hs (hargs a ha).1 (hargs a ha).2
-  obtain ⟨har, hnar, -⟩ := DeductionRequirements.arities S
-  obtain ⟨hmar, -⟩ := DeductionRequirements.arities_mult S
+  obtain ⟨har, hnar, -⟩ := S.arity
+  obtain ⟨hmar, -⟩ := S.arity_mult
   rcases hg with rfl | rfl | rfl
   · obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp (hlen.trans har)
     exact (known a (by simp)).norm_add hr (known b (by simp))
@@ -67,28 +67,21 @@ theorem builtCloses {M : Mode registry D D₀} (hpub : M.BuildsPublic) {g : Sig.
 include h hring hD in
 /-- **The closures at `add`, `neg` and `mult` under normal deduction** (`Mode.plain`). -/
 theorem builtCloses_plain (hF : FreshFacts registry D)
-    {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys unions,
-      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions}
-    {hA : D.AgreesOn D₀}
+    {hok : NormalConstruction.okB registry D₀.inT = true} {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} {g : Sig.FunSym}
-    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.plain hok hsplit hA hL).ClosesAt g :=
+    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.plain hok C.split hA hL).ClosesAt g :=
   builtCloses h C hring hD (Mode.plain_buildsPublic hF) hg
 
 include h hring hD in
 /-- **The closures at `add`, `neg` and `mult` under what the first pass keeps** (`Mode.kept`), with
 fresh names or without. -/
 theorem builtCloses_kept (hF : FreshFacts registry D)
-    {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys unions,
-      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions}
-    {hA : D.AgreesOn D₀}
+    {hok : NormalConstruction.okB registry D₀.inT = true} {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} {hs : NotFollowsOk D}
     {harg : ∀ g, D.inT g = true → registry.theory.argwise g = false}
-    {heads : List (TransparentHead registry)} {fresh : Bool}
-    {hF' : fresh = true → FreshFacts registry D} {g : Sig.FunSym}
+    {heads : List (TransparentHead registry)} {fresh : Bool} {g : Sig.FunSym}
     (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) :
-    (Mode.kept hok hsplit hA hL hs harg heads fresh hF').ClosesAt g :=
+    (Mode.kept hok C.split hA hL hs harg heads fresh fun _ => hF).ClosesAt g :=
   builtCloses h C hring hD (Mode.kept_buildsPublic hF) hg
 
 end Tamalean.Metatheory.Theories.DHModule

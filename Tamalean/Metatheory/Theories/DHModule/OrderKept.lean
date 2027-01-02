@@ -12,10 +12,8 @@ The closure at each of the module's symbols with arguments is proved once for an
 closures the generic criteria take (`NormalForm.Local.Closures`), for every run's tests that
 agree with its own at its eight symbols and land off its layer elsewhere.  They give its closures
 in local form (`DeductionLocal.localClosure`, `DeductionLocal.localOrderClosure`), which compose
-with other theories'.  Under what the first pass keeps, a premise known only as `KU` is one known
-term among others, and one known as `KD` from a `d_g_0` is replaced by its parts (`parts`,
-`mparts`, `eparts`).  At a model whose theory's symbols are the module's, the criteria are assembled
-from them (`DeductionRequirements.enabledOfCheck`, `DHModule.criteria`).
+with other theories'.  At a model whose theory's symbols are the module's, the criteria are
+assembled from them (`DeductionRequirements.enabledOfCheck`, `DHModule.criteria`).
 -/
 
 @[expose] public section
@@ -51,30 +49,27 @@ variable (hmod : FullCarrier registry.theory S)
 include hmod hring hgrp in
 /-- **The closure at a symbol of the module with arguments**, under a mode. -/
 theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Sig.FunSym}
-    (hg : ModSym S g)
-    (hpos : 0 < Sig.funArity g) : M.ClosesAt g := by
+    (hg : ModSym S g) (hpos : 0 < Sig.funArity g) : M.ClosesAt g := by
   have hsyms : C.inT S.add = true ∧ C.inT S.neg = true ∧ C.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hadd : M.ClosesAt S.add := C.addCloses hmod.toRing.toGroup hsyms (notFollows_group S)
-  have hgm : M.ClosesAt S.gmult := C.gmultCloses hmod hring hgrp hadd
-  obtain ⟨-, -, hzer⟩ := DeductionRequirements.arities S
-  obtain ⟨hxar, hnar, -⟩ := DeductionRequirements.arities_exp S
-  obtain ⟨-, honear⟩ := DeductionRequirements.arities_mult S
+  have hgroup := hmod.toRing.toGroup
+  have hns := fun p hp => (notFollows_start S p hp).1
+  have hadd : M.ClosesAt S.add := C.addCloses hgroup hsyms hns
+  have hneg : M.ClosesAt S.neg := C.negClosesAt hgroup hsyms hns
+  have hmult : M.ClosesAt S.mult := C.multCloses hmod.toRing hring hadd hneg
+  obtain ⟨-, -, hzer⟩ := S.arity
+  obtain ⟨-, hnar, -⟩ := S.arity_exp
+  obtain ⟨-, honear⟩ := S.arity_mult
   intro acc t args hacc hnd honce hlen hargs
   rcases hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl
   · exact hadd hacc hnd honce hlen hargs
-  · exact C.negClosesAt hmod.toRing.toGroup hsyms (notFollows_group S) hadd hacc hnd honce hlen
-      hargs
+  · exact hneg hacc hnd honce hlen hargs
   · exact absurd hzer (by omega)
-  · exact C.multCloses hmod.toRing hring hadd hacc hnd honce hlen hargs
+  · exact hmult hacc hnd honce hlen hargs
   · exact absurd honear (by omega)
-  · obtain ⟨b, e, rfl⟩ := List.length_eq_two.mp (hlen.trans hxar)
-    obtain ⟨hb, hkb⟩ := hargs b (by simp)
-    obtain ⟨he, hke⟩ := hargs e (by simp)
-    exact C.expCloses hmod hring hgrp hadd hgm acc.length
-      (by rw [List.take_length]; exact (known_iff hacc).mp hkb) hacc hnd honce hb he hkb hke
+  · exact C.expCloses hmod hring hgrp hadd hmult hacc hnd honce hlen hargs
   · exact absurd hnar (by omega)
-  · exact hgm hacc hnd honce hlen hargs
+  · exact C.gmultCloses hmod hring hgrp hadd hmult hacc hnd honce hlen hargs
 
 include hmod in
 /-- **The module's closures**, under any mode, where the theory's symbols are the module's eight. -/
@@ -83,9 +78,9 @@ theorem closures (hsyms : ∀ g, C.inT g = true ↔ ModSym S g) : C.Closures whe
     ⟨(hsyms _).2 (.inr (.inl rfl)), (hsyms _).2 (.inr (.inr (.inl rfl))),
       (hsyms _).2 (.inr (.inr (.inr rfl)))⟩ ((hsyms _).1 hg) hpos
   const g hg h0 := by
-    obtain ⟨har, hnar, hzar⟩ := DeductionRequirements.arities S
-    obtain ⟨hxar, hneu, hgar⟩ := DeductionRequirements.arities_exp S
-    obtain ⟨hmar, honear⟩ := DeductionRequirements.arities_mult S
+    obtain ⟨har, hnar, hzar⟩ := S.arity
+    obtain ⟨hxar, hneu, hgar⟩ := S.arity_exp
+    obtain ⟨hmar, honear⟩ := S.arity_mult
     rcases (hsyms g).1 hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl <;> try omega
     · exact hmod.toRing.toGroup.normTerm_zero
     · exact hmod.normTerm_one
