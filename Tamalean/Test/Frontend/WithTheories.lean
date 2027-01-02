@@ -64,7 +64,7 @@ example : TextbookRequirements CombInline.registry := inferInstance
 /-! ## With ground equations
 
 `signing`'s equation is ground: the swap law of the layer with it is
-`NormalizedEquationalTheory.destructorNormal_addGround`. -/
+`GTheory.destructorNormal_addGround_of_swapAtEach`. -/
 
 #guard_msgs in
 tamarin_theory CombSigned with_theories [Comb.theory]

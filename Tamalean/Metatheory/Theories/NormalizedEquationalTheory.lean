@@ -109,20 +109,6 @@ theorem equationalEq_builtin_equations {T : Theory} [TheoryImpl T Symbols] {theo
   (SplitAttacker.equationalEq_iff_of_mem (rtheory_equations _) s t).trans
     (SplitAttacker.equationalEq_baseEquations_of_impl ι hb s t).symm
 
-/-- **The carrier of a model over the theory with ground equations** (the layer of its destructor
-equations `D` and its ground equations `G` on the theory) reads its destructor equations
-(`GTheory.DestructorNormal`), by the theory's swap law. -/
-theorem destructorNormal_addGround (S : Symbols Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
-    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
-    (hc : (rtheory S).Composable) (hd : (D.addGround G h).DisjointFrom (rtheory S))
-    (hRd : ∀ f, Sig.isDestructor f = true → (rtheory S).isOpaque f = true)
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
-    (hshape : G.rules.all GRewriteRule.groundShapeB = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) (D.addGround G h) hc hd)).DestructorNormal
-      D :=
-  GTheory.destructorNormal_addGround_of_swapAtEach _ D G h hc hd hRd hDd hshape (swapAtEach S)
-
 end NormalizedEquationalTheory
 
 end Tamalean.Metatheory.Theories

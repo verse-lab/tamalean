@@ -827,13 +827,6 @@ def suppliedTheory? (theory : Option String) : Bool :=
   | some t => !builtinTheories.any (·.1 == t)
   | none => false
 
-/-- Whether the base theory has none of the builtins' own criteria packages: the module
-(`diffie-hellman-additive`), additively homomorphic encryption (`additive-homomorphic-encryption`),
-and a theory the model supplies. -/
-def withoutPackage (theory : Option String) : Bool :=
-  theory == some "diffie-hellman-additive" || theory == some "additive-homomorphic-encryption" ||
-    suppliedTheory? theory
-
 /-- **An equational builtin's notation**: its name in `builtins:`, its operators: each one's syntax
 node, the symbol it writes and its text, and the symbols written with their operator only (Tamarin
 rejects `exp(a, b)`, `mult(a, b)`).  Its symbols are its theory's (`builtinTheories`). -/
@@ -1466,6 +1459,10 @@ def normalProofsOf (base law : String) (ground : Bool) : String × String × Str
       s!"Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
         (by decide +kernel)"
     else "Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+
+/-- Whether the constructions of the model's base theory may cancel: every base theory but multiset
+union, whose normalizer only sorts. -/
+def mayCancel (theory : Option String) : Bool := theory.isSome && theory != some "multiset"
 
 /-- Whether the model's source tables are under its criteria (`emitSourceTables`' `deduction`):
 over Diffie-Hellman and xor, whose normal deduction ends the chains of the theory's own
@@ -2865,27 +2862,18 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
   roots' (`KUOrigin.of_roots`), from the carrier's no-cancellation law, whose lemma takes the
   arguments of the `DestructorNormal` lemma: `GTheory.destructorNormal_ofRTheoryCS` /
   `…_addGround`, `…_withDestructors_theory` / `…_addGround_theory`.
-* Over xor, Diffie-Hellman or the module the theory cancels, and the origin is the model's
-  normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
-  which the frontend declares with the redundancy criteria, and where they do not bring it, on its
-  own (`emitTextbook`); the laws are the generic ones from the theory's swap law
-  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`).
-* An equational builtin the bridge has no law for: the reason, as an error. -/
+* Over any other base theory (`mayCancel`), the origin is the model's normal-construction evidence
+  (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`), which the frontend declares
+  with the redundancy criteria, and where they do not bring it, on its own (`emitTextbook`); the
+  laws are the generic ones from the theory's swap law
+  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`). -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
-    Except String (String × String) :=
-  let roots (normal noCancel args : String) : Except String (String × String) :=
-    .ok (s!"Tamalean.Engine.GTheory.{normal} {args}",
+    String × String :=
+  let roots (normal noCancel args : String) : String × String :=
+    (s!"Tamalean.Engine.GTheory.{normal} {args}",
       s!"fun hok => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_roots hok\n" ++
         s!"    (Tamalean.Engine.GTheory.{noCancel} {args})")
-  let cancel (normal : String) : Except String (String × String) :=
-    .ok (normal, "fun _ => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_normalConstruction " ++
-      s!"{registry}NormalConstruction")
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
-  let swapAt (composable : String) : Bool → Except String (String × String)
-    | false => cancel ("Tamalean.Engine.GTheory.destructorNormal_of_swapAtEach _ _ _ _\n" ++
-        s!"    {opacityProof} (by decide) ({composable}).swapAtEach")
-    | true => cancel ("Tamalean.Engine.GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _\n" ++
-        s!"    {opacityProof} (by decide) (by decide) ({composable}).swapAtEach")
   match theory, ground with
   | none, false => roots "destructorNormal_ofRTheoryCS" "noCancel_ofRTheoryCS"
       s!"_ _ _\n    {opacityProof}"
@@ -2897,17 +2885,14 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some "multiset", true =>
       roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
         s!"{groundArgs}\n    {opacityProof}\n    (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))"
-  | some "xor", ground | some "diffie-hellman", ground =>
-      swapAt s!"{theoryClass}.composable theorySymbols" ground
-  | some other, ground =>
-      if withoutPackage (some other) then
-        cancel (if ground then
-            s!"{theoryClass}.destructorNormal_addGround theorySymbols destructors groundRules \
-              _ _ _\n    {opacityProof} (by decide) (by decide)"
-          else s!"Tamalean.Engine.GTheory.destructorNormal_of_swapAtEach \
-            ({theoryClass}.rtheory theorySymbols) destructors _ _\n    {opacityProof} \
-            (by decide) ({theoryClass}.swapAtEach theorySymbols)")
-      else .error s!"the swap of stuck terms has no law for the equational builtin `{other}`"
+  | some _, ground =>
+      ((if ground then
+          "Tamalean.Engine.GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _\n" ++
+            s!"    {opacityProof} (by decide) (by decide)"
+        else "Tamalean.Engine.GTheory.destructorNormal_of_swapAtEach _ _ _ _\n" ++
+            s!"    {opacityProof} (by decide)") ++ s!" ({theoryClass}.swapAtEach theorySymbols)",
+        "fun _ => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_normalConstruction " ++
+          s!"{registry}NormalConstruction")
 
 /-- **The requirements of the swap of stuck terms** (`DestructorConstructions.Requirements`), the
 bridge's internal step from the split attacker with a construction rule for every destructor to
@@ -2922,13 +2907,9 @@ compiled code, are the reason.  Returns `none` where it declared the requirement
 reason it did not. -/
 def emitDestructorConstructions (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM (Option String) := do
-  let .ok (normal, origin) := destructorLawProofs theory ground registry
-    | return (match destructorLawProofs theory ground registry with
-        | .error why => some why
-        | .ok _ => some "no proofs")
-  let cancels := theory == some "xor" || theory == some "diffie-hellman" || withoutPackage theory
+  let (normal, origin) := destructorLawProofs theory ground registry
   let evidence := s!"{registry}NormalConstruction"
-  if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
+  if mayCancel theory && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
     let what := if suppliedTheory? theory then s!"the theory `{theory.getD ""}`"
       else s!"the equational builtin `{theory.getD ""}`"
     return some s!"the model has {what}, whose \
@@ -2980,15 +2961,15 @@ too), and the requirements of the swap of stuck terms (`emitDestructorConstructi
 synchronously, so that a failure is caught here; the model then gets the reason as its
 `TextbookDiagnostic` instead.  Returns whether the instance is declared.
 
-A model over a theory without a criteria package of its own gets normal-construction evidence
-with the model over its theory (`emitOverTheory`), where the frontend declares it; the origin of
-the attacker's knowledge reads it, so where it is missing it is declared here, on its own, from the theory's layer-atom law
-(`emitNormalConstruction`, `normalProofsOf`). -/
+A model over a theory that may cancel gets normal-construction evidence with its redundancy
+criteria, also where they fail (`restoreKeepingNormal`).  The origin of the attacker's knowledge
+reads it, so where the criteria do not bring it (a theory the model supplies that states no table
+parts), it is declared here, from the theory's layer-atom law. -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Bool := do
-  if withoutPackage theory then
-    let (base, law) := baseLayerLaw theory
+  if mayCancel theory then
     unless (← getEnv).contains ((← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName) do
+      let (base, law) := baseLayerLaw theory
       discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
     noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
