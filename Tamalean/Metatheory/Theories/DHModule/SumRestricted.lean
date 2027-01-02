@@ -10,7 +10,7 @@ public import Tamalean.Metatheory.Theories.DHGroup.MultRestricted
 At a model over additive Diffie–Hellman (`diffie-hellman-additive`), the attacker's
 deconstructions at `add`, `neg` and `mult` give nothing that its constructions do not, if it can
 build every monomial of every sum it can read from terms it knows and terms without a fresh name.
-The CSF '26 paper of Giampietro, Sasse and Basin leaves out the attacker's addition and
+The CSF '26 paper of Giampietro, Sasse and Basin argues that the attacker needs no addition or
 subtraction of exponents where the rules do not use them.  The module's ring is untyped and has no
 inverse of exponents, so the paper's argument needs a condition on the model before it carries
 over.  This file states that condition as a check on the shape of a rule, which the kernel
