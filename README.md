@@ -129,8 +129,9 @@ without inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponen
 `add(…)`, `-` (or `neg(…)`), `DH_zero`, `*` and `one`, and the product of group elements with `·` (or
 `gmult(…)`; the `.spthy` reader has no `-` and no `·`); `+` stays multiset union.
 Tamarin has no such builtin, so a `.spthy` file with it does
-not load in Tamarin. A model over it gets the built-in criteria, or those up to the commutative
-criterion where only fresh names' check fails, which the frontend says in an info. Its lemmas are
+not load in Tamarin. A model over it gets the built-in criteria through its table's parts, as every
+theory described by a table does, or those up to the commutative criterion where only fresh names'
+check fails, which the frontend says in an info. Its lemmas are
 stated against the textbook attacker, as every model's are, and `certify` searches the traces the
 criteria keep
 ([LIMITATIONS.md, §7.3](LIMITATIONS.md#73-the-module-as-a-builtin)).
@@ -140,9 +141,9 @@ criteria keep
 `henc(m, hpk(k))` with decryption `hdec`, whose ciphertexts (`hadd`, `hneg`, `hzero`) and plaintexts
 (`padd`, `pneg`, `pzero`) form abelian groups, with `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`.
 Its symbols are written as applications. A model over it gets what one over
-`diffie-hellman-additive` gets, but for the criteria, the ring's cancellation and the tables of
-variants: its table's slices, through its group whose atoms merge, give it the built-in criteria
-(the exempt slice where their declaration fails)
+`diffie-hellman-additive` gets, but for the ring's cancellation and the tables of variants: its
+table's slices, through its group whose atoms merge, give it the built-in criteria (the exempt slice
+where their declaration fails)
 ([LIMITATIONS.md, §7.5](LIMITATIONS.md#75-additively-homomorphic-encryption-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never

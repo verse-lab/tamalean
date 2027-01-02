@@ -126,24 +126,24 @@ Surface conventions:
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
   the exposure analysis's sources of fresh names and protocol symbols over every trace, certified
-  from the module's layer-atom law.  It gets the criteria the module states it enables
-  (`TheoryCriteria`, from the module's closures), with the module's check, which the kernel
-  decides here (`emitTheoryCriteria`), so `certify` proves its lemmas over the traces they keep;
-  where only fresh names' check fails, those up to the commutative criterion, with an info; where
-  another check fails, an error names it (`criteriaError`); no source
-  table (the chains of the theory's deconstructions do not end over every trace); no tables of
-  variants at the module's symbols (the carrier records none, so the search compares normal forms
-  once they are closed); and no facts for the leaf tactics.
+  from the module's layer-atom law.  It gets its criteria through its table's parts, as a theory
+  the model supplies does (below): the table is one theory, a ring acting on a group merged over
+  its powers, whose slice gives the model the built-in criteria, so `certify` proves its lemmas
+  over the traces they keep; where only fresh names' check fails, those up to the commutative
+  criterion, with an info; where another check of the slice fails, none, with an info; no source
+  table (the chains of the theory's deconstructions do not end over every trace); tables of
+  variants at `mult`, `exp` and `gmult` only (`SymbolNormalizer.variants`, `actionVariants`), so
+  the search compares normal forms at the other symbols once they are closed; and no facts for
+  the leaf tactics.
   It gets the bridge from the textbook attacker, with the generic law of the swap of stuck terms
   of a composable theory (`GTheory.destructorNormal_of_swapAtEach`) and normal construction's
-  requirements, which come with the criteria, or, where a check of the criteria fails, the
+  requirements, which come with the criteria, or, where the criteria's checks fail, the
   frontend declares for the bridge alone (`restoreKeepingNormal`), so its lemmas are stated against
   the textbook attacker, as every model's are;
 * **a model over `additive-homomorphic-encryption`** gets what a model over
-  `diffie-hellman-additive` gets where a check of its criteria fails, from its own table, but for
-  the criteria: its table, one theory with a group whose atoms merge, gets its slices as a theory
-  the model supplies does (below), so the model gets the built-in criteria; and it gets the tables
-  of variants that table records at `henc`, `hdec` and `hadd` (`SymbolNormalizer.variants`),
+  `diffie-hellman-additive` gets, from its own table: its table, one theory with a group whose
+  atoms merge, gets its slices as a theory the model supplies does (below), so the model gets the
+  built-in criteria; and it gets the tables of variants that table records at `henc`, `hdec` and `hadd` (`SymbolNormalizer.variants`),
   without the theorems about them that completeness reads (`emitCarrierLaws`);
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
   `Tamalean.Spec.Theory`, one of the model's theories.  A layer's equations join the model's own;
@@ -154,7 +154,7 @@ Surface conventions:
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
   tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Each theory of `T`'s table gets
   the slice of the check it passes (non-cancelling, cancelling, group, extracting, a group whose
-  atoms merge), or else the exempt slice, and the model the slices' union (`TableCriteria`): the
+  atoms merge, a ring acting on a group merged over its powers), or else the exempt slice, and the model the slices' union (`TableCriteria`): the
   built-in criteria, or with an exempt theory those up to the commutative criterion (an info says
   so); where a theory of the table gets no slice, none (an info says so), and `certify_all_traces`
   proves its lemmas over every trace.  A table that is one theory with a group whose atoms merge,
@@ -164,8 +164,8 @@ Surface conventions:
   otherwise, or where the model fails their slices' checks, the exempt slice.  The parts and their
   checks are `T`'s, proved once with `T` (a `TableParts T` instance); where `T` states none, the
   frontend gives an error that prints them.  A `T` that states the criteria it enables (a
-  `TheoryCriteria T` instance) gets them instead, as the module does; where their check fails, an
-  error names it.  It gets no source
+  `TheoryCriteria T` instance) gets them instead, as `diffie-hellman` does; where their check
+  fails, an error names it.  It gets no source
   table, and the tables of variants `T`'s rewrite theory records (for a theory described per
   symbol, at the symbols its table rewrites at the root by rules and at its sums with a unit and no
   group, `SymbolNormalizer.variants`), without the theorems about them that completeness reads
