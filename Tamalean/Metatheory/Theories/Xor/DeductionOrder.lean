@@ -195,7 +195,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
     ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
     L.length ≤ n → GSteps registry initialState cur t →
     Kept registry D heads fresh cur → (∀ ℓ ∈ L, Leaf registry xr zr cur t ℓ) →
-    ∃ t', GrowsBy registry D heads true fresh cur t
+    ∃ t', GrowsBy registry D heads (symbolIs xr) fresh cur t
         (sumBlockKU registry heads C.constructors fresh n cur L) t' ∧
       Known t' (xsum registry.theory xr zr L) ∧
       ∀ a ∈ sumBlockKU registry heads C.constructors fresh n cur L,
@@ -206,10 +206,10 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
       simp only [sumBlockKU]
       split
       · rename_i hkn
-        exact ⟨t, (Grows.refl hk t).toBy true, (known_iff hcur).mpr hkn,
+        exact ⟨t, (Grows.refl hk t).toBy (symbolIs xr), (known_iff hcur).mpr hkn,
           fun _ h => absurd h List.not_mem_nil⟩
       · obtain ⟨t', g, hKU⟩ := C.kuZero_grows heads hD (t := t) hk
-        exact ⟨t', g.toBy true, .inl hKU, fun a ha hr =>
+        exact ⟨t', g.toBy (symbolIs xr), .inl hKU, fun a ha hr =>
           absurd hr (not_dXor_of_followed hD (g.noUnfollowed a ha))⟩
   | n + 1, L, cur, t, hlen, hcur, hk, hL => by
       have hT := C.carrier
@@ -219,7 +219,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
       simp only [sumBlockKU]
       split
       · rename_i hkn
-        exact ⟨t, (Grows.refl hk t).toBy true, (known_iff hcur).mpr hkn,
+        exact ⟨t, (Grows.refl hk t).toBy (symbolIs xr), (known_iff hcur).mpr hkn,
           fun _ h => absurd h List.not_mem_nil⟩
       rename_i hkn
       have hkn' : ¬ Known t (xsum registry.theory xr zr L) := fun h =>
@@ -227,7 +227,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
       split
       · rename_i hz
         obtain ⟨t', g, hKU⟩ := C.kuZero_grows heads hD (t := t) hk
-        exact ⟨t', g.toBy true, .inl (hz ▸ hKU), fun a ha hr =>
+        exact ⟨t', g.toBy (symbolIs xr), .inl (hz ▸ hKU), fun a ha hr =>
           absurd hr (not_dXor_of_followed hD (g.noUnfollowed a ha))⟩
       rename_i hz
       split
@@ -238,7 +238,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
         obtain ⟨t', g, hKU⟩ := DeductionOrder.Grows.ofConstruction hF' hk hw hff.2
           (C.xsum_constructible hF'.laws L fun x hx =>
             known_constructible hF' hcur (hL x hx).2.1)
-        exact ⟨t', g.toBy true, .inl hKU, fun a ha hr =>
+        exact ⟨t', g.toBy (symbolIs xr), .inl hKU, fun a ha hr =>
           absurd hr (not_dXor_of_followed hD (g.noUnfollowed a ha))⟩
       rename_i hff
       -- the first summand of the sum, and a leaf that has it
@@ -336,7 +336,8 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
         have g₄ := Grows.of_extends g₃.kept e₄ fun st hst => by
           rw [List.mem_singleton.mp hst]
           exact DeductionOrder.construction_plain (g := xr) rfl
-        refine ⟨t₅, g₁.trans ((g₂.trans (g₃.trans g₄)).toBy true), .inl (hwvl ▸ hKU), ?_⟩
+        refine ⟨t₅, g₁.trans ((g₂.trans (g₃.trans g₄)).toBy (symbolIs xr)), .inl (hwvl ▸ hKU),
+          ?_⟩
         intro a ha hr
         rcases List.mem_append.mp ha with ha | ha
         · exact hdx₁ a ha hr
@@ -351,7 +352,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
         split
         · -- the sum is known already
           rename_i hkn₃
-          refine ⟨t₃, g₁.trans ((g₂.trans (Grows.refl g₂.kept t₃)).toBy true),
+          refine ⟨t₃, g₁.trans ((g₂.trans (Grows.refl g₂.kept t₃)).toBy (symbolIs xr)),
             (known_iff hcur₂).mpr hkn₃, ?_⟩
           intro a ha hr
           rcases List.mem_append.mp ha with ha | ha
@@ -387,7 +388,8 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
         have hconc : ∀ u, GFact.KD u ∈ (dXor registry C.constructors ℓ v).conclusion →
             u = xsum registry.theory xr zr L := fun u hu => by
           rw [C.dXor_conclusion hu, ← hwlv]
-        have g₃ := DeductionOrder.GrowsBy.of_extends_single g₂.kept e₃
+        have g₃ := DeductionOrder.GrowsBy.of_extends_single (unfollowed := symbolIs xr)
+          g₂.kept e₃
           (fun hco => (coerce_ne_kdTheoryRule ((congrArg (·.rule) hco).symm.trans hrule)).elim)
           (fun f _ hf => absurd (kdTheoryRule_inj hi (hrule.symm.trans hf)).2 (by omega))
           (fun u hu => by
@@ -400,7 +402,10 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
           (fun hf u hu => by
             rw [hconc u hu]
             simpa [hf] using hff)
-        refine ⟨t₄, g₁.trans ((g₂.toBy true).trans g₃), .inr (hwlv ▸ hKD), ?_⟩
+          (fun p _ hp => by
+            rw [← (kdTheoryRule_inj hi (hrule.symm.trans hp)).1]
+            simp [symbolIs])
+        refine ⟨t₄, g₁.trans ((g₂.toBy (symbolIs xr)).trans g₃), .inr (hwlv ▸ hKD), ?_⟩
         intro a ha hr u hu
         rcases List.mem_append.mp ha with ha | ha
         · exact hdx₁ a ha hr u hu
@@ -418,7 +423,7 @@ another `d_xor_0`; it may deconstruct at `⊕`. -/
 theorem orderBlock_localSpec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
     (hl : D.LandsOff registry.theory (localTests xr zr)) (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) :
-    LocalOrderClosure.Spec registry D (localTests xr zr) heads true
+    LocalOrderClosure.Spec registry D (localTests xr zr) heads (symbolIs xr)
       (orderBlock registry heads C.constructors) := by
   intro fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
   have hT := C.carrier
@@ -431,7 +436,7 @@ theorem orderBlock_localSpec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTe
   have har := C.ok.arity_xor
   -- the two premises are known
   have hKx : Known t (registry.theory.normTerm (st.valuation ⟨0⟩)) := by
-    rcases hprem with ⟨h, -⟩ | ⟨-, -, h⟩
+    rcases hprem with ⟨h, -⟩ | ⟨-, h⟩
     · exact .inl h
     · exact h
   have hKk : Known t (registry.theory.normTerm (st.valuation ⟨1⟩)) :=
@@ -463,7 +468,7 @@ theorem orderBlock_localSpec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTe
   obtain ⟨t₁, g₁, hK, -⟩ := C.sumBlockKU_spec heads hD hsing harg hF _ _ (Nat.le_refl _) hacc hk
     hLleaf
   obtain ⟨t₂, g₂, hKU⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
-  refine ⟨t₂, g₁.trans (g₂.toBy true), ?_⟩
+  refine ⟨t₂, g₁.trans (g₂.toBy (symbolIs xr)), ?_⟩
   rw [← hsum]
   exact hKU
 
@@ -472,8 +477,12 @@ include C in
 whose `KD` premise the run has only as `KU`, or from another `d_xor_0` (`orderBlock`), which
 may deconstruct at `⊕`. -/
 def localOrderClosure : LocalOrderClosure registry (localTests xr zr) heads where
-  unfollowed := true
-  unfollowed_of _ _ := rfl
+  unfollowed := symbolIs xr
+  unfollowed_in g h := by
+    simp only [symbolIs, decide_eq_true_eq] at h
+    subst h
+    show xorSymbols g zr g = true
+    simp [xorSymbols]
   exists_block hD hl hsing harg := ⟨_, C.orderBlock_localSpec heads hD hl hsing harg⟩
 
 end Local

@@ -850,7 +850,7 @@ theorem productKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
     (hk : Kept registry D heads fresh acc) {a b : Sig.GTerm}
     (ha : registry.theory.normTerm a = a) (hb : registry.theory.normTerm b = b)
     (hKa : Known t a) (hKb : Known t b) :
-    ∃ t', GrowsBy registry D heads false fresh acc t
+    ∃ t', GrowsBy registry D heads constFalse fresh acc t
         (productKU registry heads C.constructors V D₀ fresh acc a b) t' ∧
       GFact.KU (registry.theory.normTerm (.func op [a, b])) ∈ t'.persistent := by
   obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc hk.deduction hKa
@@ -869,7 +869,7 @@ theorem productKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
   obtain ⟨t₁, g₁, hK⟩ := C.sumBlockKU_spec heads hD hl hsing harg hF _ _ (Nat.le_refl _) hacc
     hk hLleaf
   obtain ⟨t₂, g₂, hKU'⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
-  refine ⟨t₂, (g₁.trans g₂).toBy false, ?_⟩
+  refine ⟨t₂, (g₁.trans g₂).toBy constFalse, ?_⟩
   rw [← hprod]
   exact hKU'
 
@@ -880,12 +880,10 @@ include C in
 and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  Every symbol follows
 every other. -/
 def localOrderClosure : LocalOrderClosure registry D₀ heads where
-  unfollowed := false
-  unfollowed_of _ hg := by rw [C.tests.notFollows] at hg; cases hg
   exists_block hD hl hsing harg := ⟨orderBlock registry heads C.constructors V D₀, by
     intro fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
     have hidem := registry.theory.normTerm_idempotent
-    obtain ⟨hKU, -⟩ := hprem.resolve_right fun h => Bool.false_ne_true h.1
+    obtain ⟨hKU, -⟩ := hprem.resolve_right fun ⟨⟨_, _, _, h⟩, _⟩ => Bool.false_ne_true h
     have ha := hadm g idx (hD.inT g hg) hi hrule
     rw [hth, hD.admits g hg] at ha
     by_cases hgX : groupSymbols op i u g = true
@@ -926,7 +924,7 @@ def localOrderClosure : LocalOrderClosure registry D₀ heads where
       rw [hr]
       obtain ⟨t', g, hK⟩ := C.invAux_spec heads hD hl hsing harg hF acc.length acc acc _
         (Nat.le_refl _) (List.prefix_refl _) hacc hacc hk (.inl hKU)
-      exact ⟨t', g.toBy false, hK⟩
+      exact ⟨t', g.toBy constFalse, hK⟩
     · rw [C.arity_one] at hi
       omega⟩
 

@@ -78,7 +78,7 @@ theorem OrderClosure.forbidden_of_notFollows_nil {registry : GRuleRegistry Sig}
   cases h : cl.forbidden st with
   | false => rfl
   | true =>
-      obtain ⟨⟨p, hp, -⟩, -⟩ := cl.forbidden_unfollowed st h
+      obtain ⟨p, hp, -⟩ := cl.unfollowed_of_forbidden h
       rw [hs] at hp
       cases hp
 
@@ -140,7 +140,7 @@ end Split
     have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
     exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
       h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
-      (fun st hst => (R.closure.forbidden_unfollowed st hst).1)
+      (fun _ hst => R.closure.unfollowed_of_forbidden hst)
       (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
         h'.2.2.2.2.2 rfl st hst)
   preserves dt hv h :=

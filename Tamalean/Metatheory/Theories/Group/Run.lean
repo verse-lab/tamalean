@@ -42,7 +42,7 @@ abbrev OtherKUClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier regis
     GSteps registry initialState acc t → Kept registry D heads fresh acc → D₀.inT g = true →
     groupSymbols op i u g = false → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-    ∃ t', GrowsBy registry D heads false fresh acc t (block fresh acc g args) t' ∧
+    ∃ t', GrowsBy registry D heads constFalse fresh acc t (block fresh acc g args) t' ∧
       GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
 
 /-- **`KU` at the tests' symbols other than the group's**, as `RunClosure.kuSpec` asks. -/
@@ -144,18 +144,18 @@ def runClosure (rest : OtherClosure registry D₀ op i u)
       | [a], _, hargs =>
           obtain ⟨t', g, hKU⟩ := C.invAux_spec heads hD hl hsg hna hF acc.length acc acc a
             (Nat.le_refl _) (List.prefix_refl _) hacc hacc hk (hargs a (by simp)).2
-          exact ⟨t', g.toBy false, hKU⟩
+          exact ⟨t', g.toBy constFalse, hKU⟩
     · rw [C.arity_one] at hlen
       obtain rfl := List.length_eq_zero_iff.mp hlen
       rw [V.one]
       by_cases hku : kuConcludedIn acc (.func u []) = true
       · rw [ite_eq_left hku]
-        exact ⟨t, (Grows.refl hk t).toBy false, (ku_mem_iff hacc).mpr hku⟩
+        exact ⟨t, (Grows.refl hk t).toBy constFalse, (ku_mem_iff hacc).mpr hku⟩
       · rw [ite_eq_right hku]
         obtain ⟨t', ext, hKU⟩ := C.kuOne_extends hD (t := t) hk.deduction
         exact ⟨t', (Grows.of_extends hk ext fun st hst => by
           rw [List.mem_singleton.mp hst]
-          exact DeductionOrder.construction_plain (g := u) rfl).toBy false, hKU⟩⟩
+          exact DeductionOrder.construction_plain (g := u) rfl).toBy constFalse, hKU⟩⟩
 
 end Local
 

@@ -30,8 +30,8 @@ theories' restrictions too, which read only steps at the other theories' symbols
   without, those up to deconstruction at a commutative symbol (`Slice.deductionCriteria`).
 
 The order closures here are those of theories that forbid nothing (`forbidden` constantly
-false); a theory in which some symbol does not follow another has blocks that may have steps some
-step may not follow (`unfollowed`).
+false).  Each says at which of its own symbols its blocks may have steps some step may not follow
+(`unfollowed`), and the union asks the theory that owns the symbol.
 -/
 
 @[expose] public section
@@ -398,16 +398,20 @@ def LocalClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : LocalClosure re
 
 /-! ## Deconstruction before construction's closure, locally -/
 
-/-- A block that may have steps some step may not follow may have them with a weaker flag too. -/
+/-- A block that may have steps some step may not follow at the symbols `s` flags may have them at
+those of a larger set too. -/
 theorem DeductionOrder.GrowsBy.mono {D : TheoryDeduction Sig}
-    {heads : List (TransparentHead registry)} {s s' fresh : Bool} {cur blk : GDetailedTrace Sig}
-    {t t' : GState Sig} (h : DeductionOrder.GrowsBy registry D heads s fresh cur t blk t')
-    (hs : s = true → s' = true) : DeductionOrder.GrowsBy registry D heads s' fresh cur t blk t' :=
-  { h with noUnfollowed := fun hs' => h.noUnfollowed (by cases s <;> simp_all) }
+    {heads : List (TransparentHead registry)} {s s' : Sig.FunSym → Bool} {fresh : Bool}
+    {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
+    (h : DeductionOrder.GrowsBy registry D heads s fresh cur t blk t')
+    (hs : ∀ g, s g = true → s' g = true) :
+    DeductionOrder.GrowsBy registry D heads s' fresh cur t blk t' :=
+  { h with noUnfollowed := fun st hst p hp hr => hs _ (h.noUnfollowed st hst p hp hr) }
 
 /-- What `LocalOrderClosure.spec` states of the block `block` for the tests `D`. -/
 abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) (unfollowed : Bool)
+    (D D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry))
+    (unfollowed : Sig.FunSym → Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
   ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → DeductionOrder.FreshFacts registry D) →
@@ -418,7 +422,7 @@ abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier re
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
     (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (unfollowed = true ∧ (∃ p ∈ D₀.notFollows, p.2 = g) ∧
+      ((∃ p ∈ D₀.notFollows, p.2 = g ∧ unfollowed p.1 = true) ∧
         Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) →
     ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
     ∃ t', DeductionOrder.GrowsBy registry D heads unfollowed fresh acc t (block fresh acc st) t' ∧
@@ -429,14 +433,16 @@ abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier re
 that forbids nothing: for every theory's tests that agree with `D₀` at `D₀`'s symbols and land off
 `D₀`'s layer elsewhere, whose pairs that do not follow are of symbols with an argument and whose
 symbols are not argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD`
-premise the run has only as `KU`, or, where the blocks may have steps some step may not follow
-(`unfollowed`), from an earlier step that it may not follow, is replaced by a block for those
-tests that makes what it concludes known as `KU` (`DeductionOrder.OrderClosure`'s
-specification).  A theory in which some symbol does not follow another has `unfollowed`. -/
+premise the run has only as `KU`, or, at a symbol where the blocks may have steps some step may
+not follow (`unfollowed`), from an earlier step that it may not follow, is replaced
+by a block for those tests that makes what it concludes known as `KU`
+(`DeductionOrder.OrderClosure`'s specification). -/
 structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
-  unfollowed : Bool
-  unfollowed_of : ∀ p ∈ D₀.notFollows, unfollowed = true
+  /-- The symbols at which the blocks may have steps that some step may not follow. -/
+  unfollowed : Sig.FunSym → Bool := constFalse
+  /-- They are `D₀`'s. -/
+  unfollowed_in : ∀ g, unfollowed g = true → D₀.inT g = true := by intro _ h; simp at h
   /-- For such tests, a block exists, with `Spec`. -/
   exists_block : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
     NotFollowsOk D → (∀ g, D.inT g = true → registry.theory.argwise g = false) →
@@ -489,16 +495,18 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
     (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn)
     (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
     LocalOrderClosure registry (D₁.union D₂) heads where
-  unfollowed := c₁.unfollowed || c₂.unfollowed
-  unfollowed_of g hg := by
-    rcases List.mem_append.mp hg with h | h
-    · simp [c₁.unfollowed_of g h]
-    · simp [c₂.unfollowed_of g h]
+  unfollowed := TheoryDeduction.dispatch D₁.inT c₁.unfollowed c₂.unfollowed
+  unfollowed_in g h := by
+    by_cases h1 : D₁.inT g = true
+    · simp [TheoryDeduction.union, TheoryDeduction.unionInT, h1]
+    · simp only [TheoryDeduction.dispatch, h1] at h
+      simp [TheoryDeduction.union, TheoryDeduction.unionInT, c₂.unfollowed_in g h]
   exists_block hD hl hsing harg := by
     have hA₁ := TheoryDeduction.AgreesOn.union_left hdisj hs₂
     have hA₂ := TheoryDeduction.AgreesOn.union_right hdisj hs₁
     have hl₁ := hl.union_left hD hdisj on₂
     have hl₂ := hl.union_right hD hdisj on₁
+    have hdisj₂ := TheoryDeduction.union_disjoint hdisj
     refine ⟨fun fresh acc st =>
       if (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome then
         c₁.block (hD.trans hA₁) hl₁ hsing harg fresh acc st
@@ -507,13 +515,14 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
     dsimp only
     by_cases h1 : D₁.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
-      have hcase₁ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
+      have hcase₁ := hcase.imp_right fun ⟨⟨p, hp, hpg, hu⟩, hk'⟩ =>
         have hp₁ : p ∈ D₁.notFollows := (hA₁.notFollows p (.inr (hpg ▸ h1))).mp hp
-        (⟨c₁.unfollowed_of p hp₁, ⟨p, hp₁, hpg⟩, hk'⟩ :
-          c₁.unfollowed = true ∧ (∃ p ∈ D₁.notFollows, p.2 = g) ∧ _)
+        (⟨⟨p, hp₁, hpg, by simpa [TheoryDeduction.dispatch, (hs₁ p hp₁).1] using hu⟩, hk'⟩ :
+          (∃ p ∈ D₁.notFollows, p.2 = g ∧ c₁.unfollowed p.1 = true) ∧ _)
       obtain ⟨t', gr, hKU⟩ := c₁.spec (hD.trans hA₁) hl₁ hsing harg hF hacc hk hdo hth h1 hi
         hrule hadm hkeys hcase₁ hnot
-      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
+      exact ⟨t', gr.mono fun f h => by
+        simp [TheoryDeduction.dispatch, c₁.unfollowed_in f h, h], hKU⟩
     · have hn : (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome = false := by
         cases hd : theoryDeconstruction? D₁.inT st.lawfulRule.rule with
         | none => rfl
@@ -525,13 +534,15 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
       rw [ite_eq_right (by rw [hn]; exact Bool.false_ne_true)]
       have h2 : D₂.inT g = true := by
         simpa [TheoryDeduction.union, TheoryDeduction.unionInT, h1] using hg
-      have hcase₂ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
+      have hcase₂ := hcase.imp_right fun ⟨⟨p, hp, hpg, hu⟩, hk'⟩ =>
         have hp₂ : p ∈ D₂.notFollows := (hA₂.notFollows p (.inr (hpg ▸ h2))).mp hp
-        (⟨c₂.unfollowed_of p hp₂, ⟨p, hp₂, hpg⟩, hk'⟩ :
-          c₂.unfollowed = true ∧ (∃ p ∈ D₂.notFollows, p.2 = g) ∧ _)
+        (⟨⟨p, hp₂, hpg, by
+            simpa [TheoryDeduction.dispatch, hdisj₂ _ (hs₂ p hp₂).1] using hu⟩, hk'⟩ :
+          (∃ p ∈ D₂.notFollows, p.2 = g ∧ c₂.unfollowed p.1 = true) ∧ _)
       obtain ⟨t', gr, hKU⟩ := c₂.spec (hD.trans hA₂) hl₂ hsing harg hF hacc hk hdo hth h2 hi
         hrule hadm hkeys hcase₂ hnot
-      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
+      exact ⟨t', gr.mono fun f h => by
+        simp [TheoryDeduction.dispatch, hdisj₂ f (c₂.unfollowed_in f h), h], hKU⟩
 
 /-! ## Pattern tests -/
 
