@@ -8,9 +8,11 @@ import all Tamalean.Test.Theories.DHModuleDeduction
 # Multiplied normal forms made known, on additive Diffie–Hellman's case study
 
 Both modes build from public names at the case study's registry (`Mode.BuildsPublic`), over the
-criteria's tests and over tests that refuse the deconstructions at `add`, `neg` and `mult`.  So
-under each, a block makes known a normal form all of whose monomials are multiplied
-(`DHModule.closes_of_multiplied`); over the refusing tests, that gives the closure at a symbol.
+criteria's tests and over tests that refuse the deconstructions at `add`, `neg` and `mult`; under
+normal deduction, a block makes known a normal form all of whose monomials are multiplied
+(`DHModule.closes_of_multiplied`).  The refusing tests and what they need are stated at any model
+that passes the module's check, so that the test of the closures from the sum invariant uses them
+too.
 -/
 
 public section
@@ -19,19 +21,51 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleClosureBuilt
 
-open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.DHModule
-  Tamalean.Metatheory.Theories.NormalForm
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Theories.DHModule
+  Tamalean.Metatheory.Theories.DHModule Tamalean.Metatheory.Theories.NormalForm
+open Tamalean.Metatheory.DeductionOrder (FreshFacts)
+
+/-! ## At a model -/
+
+section Model
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry] {S : Symbols Sig.toGTermSignature}
+  {M : Theories.OverTheory Spec.Theories.DHModule.theory registry S} (ok : okB M = true)
+
+/-- The criteria's tests at the model, refusing every deconstruction at `add`, `neg` and `mult`. -/
+@[expose] def refusing : TheoryDeduction Sig :=
+  { (requirements ok).tests with
+    admits := fun g i u keys => !decide (g = S.add ∨ g = S.neg ∨ g = S.mult) &&
+      (requirements ok).tests.admits g i u keys }
+
+example {g : Sig.FunSym} (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) (i : Nat) (u : Sig.GTerm)
+    (keys : List Sig.GTerm) : (refusing ok).admits g i u keys = false := by
+  rcases hg with rfl | rfl | rfl <;> simp [refusing]
+
+/-- They have the criteria's constructions. -/
+theorem refusing_same : (requirements ok).SameConstructions (refusing ok) :=
+  ⟨fun _ h => h, fun _ _ => rfl⟩
+
+/-- The ring's symbols are the criteria's, by the module's check. -/
+theorem ringSyms (f : Sig.FunSym) (hf : RingSym S f) : (requirements ok).normal.inT f = true :=
+  ((requirements ok).inT_iff (by simp only [okB, Bool.and_eq_true] at ok; exact ok.2) f).2
+    (.inl hf)
+
+/-- What the model has for fresh names, over the refusing tests. -/
+theorem refusingFacts (full : fullB M = true) : FreshFacts registry (refusing ok) :=
+  let F := ((requirements ok).fresh (construction full)).facts
+  ⟨F.pub, F.ku, F.reachable, F.canonical, F.laws⟩
+
+end Model
+
+/-! ## The case study -/
+
 open Tamalean.Examples.DHModule.Dh Tamalean.Test.Theories.DHModuleDeduction
 
 /-- What the case study's registry has for fresh names. -/
-theorem freshFacts : DeductionOrder.FreshFacts registry requirements.tests :=
+theorem freshFacts : FreshFacts registry requirements.tests :=
   (requirements.fresh construction).facts
-
-/-- The ring's symbols are the theory's. -/
-theorem ringSyms (f : protocolSig.FunSym)
-    (h : Theories.NormalForm.RingSym theorySymbols.toRing f) :
-    requirements.normal.inT f = true := by
-  rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 /-- `mult` is commutative in the carrier. -/
 theorem multComm : theorySymbols.toRing.mult ∈ registry.theory.commutative := by decide +kernel
@@ -41,8 +75,7 @@ theorem plain : (Mode.plain (D := requirements.tests) requirements.normal rfl).B
   Mode.plain_buildsPublic freshFacts
 
 /-- What the first pass keeps builds from public names, with fresh names or without. -/
-example (fresh : Bool)
-    (hF : fresh = true → DeductionOrder.FreshFacts registry requirements.tests) :
+example (fresh : Bool) (hF : fresh = true → FreshFacts registry requirements.tests) :
     (requirements.kept [head] fresh hF).BuildsPublic :=
   Mode.kept_buildsPublic freshFacts
 
@@ -54,50 +87,19 @@ example {acc : GDetailedTrace protocolSig} {t : GState protocolSig}
     (hm : ∀ e ∈ monomials theorySymbols.toRing c,
       Multiplied registry.theory theorySymbols.toRing t e) :
     ∃ blk t', Extends registry requirements.tests acc t blk t' ∧ Known t' c :=
-  closes_of_multiplied requirements ringCarrier.ring ringSyms multComm
+  closes_of_multiplied requirements ringCarrier.ring (ringSyms registryTheoryCriteriaOk) multComm
     requirements.sameConstructions_tests plain hacc hnd hc hm
 
-/-! ## Tests that refuse the deconstructions at `add`, `neg` and `mult` -/
+/-- Both modes over the refusing tests build from public names. -/
+example : (Mode.plain (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal
+    rfl).BuildsPublic :=
+  Mode.plain_buildsPublic (refusingFacts registryTheoryCriteriaOk registryTheoryCriteriaFull)
 
-/-- The criteria's tests, refusing every deconstruction at `add`, `neg` and `mult`. -/
-def refusing : TheoryDeduction protocolSig :=
-  { requirements.tests with
-    admits := fun g i u keys =>
-      !decide (g = theorySymbols.add ∨ g = theorySymbols.neg ∨ g = theorySymbols.mult) &&
-        requirements.tests.admits g i u keys }
-
-example (u : protocolSig.GTerm) (keys : List protocolSig.GTerm) :
-    refusing.admits theorySymbols.add 0 u keys = false := by
-  simp [refusing]
-
-/-- They have the criteria's constructions. -/
-theorem refusing_same : requirements.SameConstructions refusing :=
-  ⟨fun _ h => h, fun _ _ => rfl⟩
-
-/-- What the case study's registry has for fresh names, over them. -/
-theorem refusingFacts : DeductionOrder.FreshFacts registry refusing :=
-  ⟨freshFacts.pub, freshFacts.ku, freshFacts.reachable, freshFacts.canonical, freshFacts.laws⟩
-
-/-- Both modes over them build from public names. -/
-example : (Mode.plain (D := refusing) requirements.normal rfl).BuildsPublic :=
-  Mode.plain_buildsPublic refusingFacts
-
-example (fresh : Bool) (hF : fresh = true → DeductionOrder.FreshFacts registry refusing) :
-    (Mode.kept (D := refusing) requirements.normal rfl requirements.notFollowsOk [head] fresh
-      hF).BuildsPublic :=
-  Mode.kept_buildsPublic refusingFacts
-
-/-- Under a mode over them that builds from public names, the closure at a symbol follows from
-the multiplied monomials of the normal forms it asks for. -/
-example {M : Mode registry refusing} (hpub : M.BuildsPublic) {g : protocolSig.FunSym}
-    (hm : ∀ {acc : GDetailedTrace protocolSig} {t : GState protocolSig}
-      {args : List protocolSig.GTerm}, GSteps registry initialState acc t → M.Inv acc →
-      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-      ∀ e ∈ monomials theorySymbols.toRing (registry.theory.normTerm (.func g args)),
-        Multiplied registry.theory theorySymbols.toRing t e) :
-    M.ClosesAt g := fun hacc hnd _ _ hargs =>
-  closes_of_multiplied requirements ringCarrier.ring ringSyms multComm refusing_same hpub hacc hnd
-    (registry.theory.normTerm_idempotent _) (hm hacc hnd hargs)
+example (fresh : Bool)
+    (hF : fresh = true → FreshFacts registry (refusing registryTheoryCriteriaOk)) :
+    (Mode.kept (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal rfl
+      (requirements registryTheoryCriteriaOk).notFollowsOk [head] fresh hF).BuildsPublic :=
+  Mode.kept_buildsPublic (refusingFacts registryTheoryCriteriaOk registryTheoryCriteriaFull)
 
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.closes_of_multiplied' depends on axioms: [propext, Classical.choice, Quot.sound]

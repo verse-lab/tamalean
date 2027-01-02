@@ -205,7 +205,9 @@ public import Tamalean.Test.Theories.DHModuleZMod
 public import Tamalean.Test.Theories.DHModuleSwap
 public import Tamalean.Test.Theories.DHModuleDeduction
 public import Tamalean.Test.Theories.DHModuleSumRestricted
+public import Tamalean.Test.Theories.DHModuleSumInvariant
 public import Tamalean.Test.Theories.DHModuleClosureBuilt
+public import Tamalean.Test.Theories.DHModuleClosureSum
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.HEncGroup
 public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
