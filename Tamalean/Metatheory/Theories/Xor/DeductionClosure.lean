@@ -868,9 +868,10 @@ theorem sumBlock_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr 
 include C in
 /-- `closureBlock` closes the known terms under the symbols of xor, locally: for any tests that
 agree with xor's at its symbols and land off its layer elsewhere. -/
-theorem closureBlock_localSpec :
-    LocalClosure.Spec registry (localTests xr zr) (closureBlock registry C.constructors) := by
-  intro D hD hl acc t g args hacc hcrit honce hg hlen hargs hnew
+theorem closureBlock_localSpec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
+    (hl : D.LandsOff registry.theory (localTests xr zr)) :
+    LocalClosure.Spec registry D (localTests xr zr) (closureBlock registry C.constructors) := by
+  intro acc t g args hacc hcrit honce hg hlen hargs hnew
   have hT := C.carrier
   rcases C.ok.only g hg with hgx | hgz
   · subst g
@@ -911,7 +912,7 @@ theorem closureBlock_localSpec :
 include C in
 /-- **The closure of the known terms under the symbols of xor, locally.** -/
 def localClosure : LocalClosure registry (localTests xr zr) where
-  exists_block := ⟨_, C.closureBlock_localSpec⟩
+  exists_block hD hl := ⟨_, C.closureBlock_localSpec hD hl⟩
 
 end Local
 

@@ -827,8 +827,8 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
     (hok : NormalConstruction.okB registry inT = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) :
     LocalClosure registry (deduction registry.theory inT d) where
-  exists_block := ⟨block registry inT d hd L.route, by
-    intro D hD hl acc t g args hacc hnd _ hg hlen hargs hnot
+  exists_block {D} hD hl := ⟨block registry inT d hd L.route, by
+    intro acc t g args hacc hnd _ hg hlen hargs hnot
     have hco := (NormalConstruction.okB_parts hok).1
     have hgd := NormalConstruction.okB_not_destructor hok hg
     unfold block
@@ -1012,8 +1012,8 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
     LocalOrderClosure registry (deduction registry.theory inT d) heads where
   unfollowed := false
   unfollowed_of _ h := absurd h List.not_mem_nil
-  exists_block := ⟨orderBlock registry inT d hd L.route heads, by
-    intro D hD hl hsg hna fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hcase _
+  exists_block hD hl hsg hna := ⟨orderBlock registry inT d hd L.route heads, by
+    intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hcase _
     obtain ⟨hku, -⟩ | ⟨hs, -⟩ := hcase
     swap
     · cases hs
