@@ -1,24 +1,25 @@
 module
 
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
+public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Shapes
 public import Tamalean.Metatheory.Theory.JoinLaws
 
 /-!
 # Theories whose normalizers are tables, united
 
-Two tables with no symbol in common unite into one table (`union`).  For tables of primitives, its
-normalizer is the join of the two theories (`top_union`).  The join's equations are the two
-theories', up to order (`join_equations`), and it has the laws the frontend reads, from each
-theory's laws, with no proof of its own (`join_laws`).  A table the kernel finds made
-of primitives, for equations that are, in any order, AC at its AC symbols and the equations its
-entries stand for (`tableOkB`), has its laws for them (`laws_of_check`).  The check reads a table
-only by lookups that succeed, so two tables it accepts unite into one it accepts (`tableOkB_union`).
-So two theories whose tables the check accepts (`TableChecked`) are one such theory
-(`NormalizedEquationalTheory.Union`): its equations are the two theories', its table is the union of
-theirs, and its laws follow from each theory's check, with nothing checked per pair of theories.
-A model over several theories has each as a theory of its own, and the union is its normalizer's
-theory: its equations are the theories' (`mem_equations`).  The frontend gives each theory of the
-union the slice of the check it passes.
+**A symbol's laws hold in every larger table** (`symbolLaws_mono`): in a table `Q` with every entry
+of a lawful table `P` (`HasEntries`), for equations that include `P`'s.  At a symbol of `P`, `Q`
+normalizes as `P` does (`top_mono`), since normalization looks up only `P`'s symbols there: a merge
+builds its results from them (`merge_mono`).  A term is normal for `Q` when it is for `P` and its
+layer atoms are for `Q` (`canon_iff_layerAtoms`).
+
+The union of two tables with no symbol in common (`union`) is larger than both, so it is lawful for
+the equations of both (`union_laws`).  So any two theories side by side are a theory
+(`NormalizedEquationalTheory.Union`), which unites with a third in turn, and nothing is proved or
+checked per pair.
+
+For tables of primitives, the union's normalizer is the join of the two theories' rewrite theories
+(`top_union`), whose equations and laws are `join_equations` and `join_laws`.
 -/
 
 @[expose] public section
@@ -26,9 +27,214 @@ union the slice of the check it passes.
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.SymbolNormalizer
-open Tamalean.Engine
+open Tamalean.Engine Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 
 variable {TSig : GTermSignature}
+
+/-! ## Laws in a larger theory -/
+
+/-- **A merge's laws hold in a larger theory**: for more equations `F`, a larger layer `inT'`, and
+the atoms `Q'` that satisfy `Q` and whose layer atoms satisfy `A`. -/
+theorem mergeLaws_mono {M : Merge TSig} {E F : Equations TSig} {op u : TSig.FunSym}
+    {inT inT' : TSig.FunSym → Bool} {Q Q' A : GTerm TSig → Prop} (hM : MergeLaws M E op u inT Q)
+    (hE : E ⊆ F) (hT : ∀ f, inT f = true → inT' f = true)
+    (hQ : ∀ t, Q' t ↔ Q t ∧ ∀ v ∈ layerAtoms inT t, A v) : MergeLaws M F op u inT' Q' where
+  equal g f h := (hM.equal g f h).mono hE
+  closed g f h hg hf hm hc := (hQ h).mpr ⟨hM.closed g f h ((hQ g).mp hg).1 ((hQ f).mp hf).1 hm hc,
+    fun v hv => (hM.layer g f h hm hc v hv).elim (((hQ g).mp hg).2 v) (((hQ f).mp hf).2 v)⟩
+  key_combine g f h k hg hf := hM.key_combine g f h k ((hQ g).mp hg).1 ((hQ f).mp hf).1
+  comm g f hg hf := hM.comm g f ((hQ g).mp hg).1 ((hQ f).mp hf).1
+  assoc a b c k ha hb hc := hM.assoc a b c k ((hQ a).mp ha).1 ((hQ b).mp hb).1 ((hQ c).mp hc).1
+  atom g f h hg hf := hM.atom g f h ((hQ g).mp hg).1 ((hQ f).mp hf).1
+  layer g f h hm hc v hv := by
+    obtain ⟨w, hw, hvw⟩ := (mem_layerAtoms_split hT h).mp hv
+    exact (hM.layer g f h hm hc w hw).imp (fun hw => (mem_layerAtoms_split hT g).mpr ⟨w, hw, hvw⟩)
+      fun hw => (mem_layerAtoms_split hT f).mpr ⟨w, hw, hvw⟩
+
+/-- …and so do those of its negation. -/
+theorem negLaws_mono {M : Merge TSig} {neg : GTerm TSig → Option (GTerm TSig)}
+    {E F : Equations TSig} {mult inv one : TSig.FunSym} {inT inT' : TSig.FunSym → Bool}
+    {Q Q' A : GTerm TSig → Prop} (hN : NegLaws M neg E mult inv one inT Q) (hE : E ⊆ F)
+    (hT : ∀ f, inT f = true → inT' f = true)
+    (hQ : ∀ t, Q' t ↔ Q t ∧ ∀ v ∈ layerAtoms inT t, A v) :
+    NegLaws M neg F mult inv one inT' Q' where
+  equal g hg := (hN.equal g hg).mono hE
+  cancel g hg hk :=
+    let ⟨h, hh, hQh, hkh, hc⟩ := hN.cancel g ((hQ g).mp hg).1 hk
+    ⟨h, hh, (hQ h).mpr ⟨hQh, fun v hv => ((hQ g).mp hg).2 v (hN.layer g h hh v hv)⟩, hkh, hc⟩
+  layer g h hh _ hv :=
+    let ⟨w, hw, hvw⟩ := (mem_layerAtoms_split hT h).mp hv
+    (mem_layerAtoms_split hT g).mpr ⟨w, hN.layer g h hh w hw, hvw⟩
+
+/-- …and those of a rule at the root, for the normal terms. -/
+theorem rootLaws_mono {P Q : SymbolNormalizer TSig} {E F : Equations TSig} {f : TSig.FunSym}
+    {r : List (GTerm TSig) → Option (GTerm TSig)} (hr : RootLaws P E f r) (hE : E ⊆ F)
+    (hT : ∀ f, layer P f = true → layer Q f = true)
+    (hQ : ∀ t, Canon Q.top t ↔ Canon P.top t ∧ ∀ v ∈ layerAtoms (layer P) t, Canon Q.top v) :
+    RootLaws Q F f r where
+  equal args t ht := (hr.equal args t ht).mono hE
+  normal args t ha ht := (hQ t).mpr ⟨hr.normal args t (fun a hm => ((hQ a).mp (ha a hm)).1) ht,
+    fun v hv => let ⟨a, hm, hva⟩ := hr.layer args t ht v hv; ((hQ a).mp (ha a hm)).2 v hva⟩
+  layer args t ht _ hv :=
+    let ⟨w, hw, hvw⟩ := (mem_layerAtoms_split hT t).mp hv
+    let ⟨a, hm, hwa⟩ := hr.layer args t ht w hw
+    ⟨a, hm, (mem_layerAtoms_split hT a).mpr ⟨w, hwa, hvw⟩⟩
+
+/-! ## A table in a larger one -/
+
+/-- `Q` has every entry of `P`. -/
+def HasEntries (P Q : SymbolNormalizer TSig) : Prop :=
+  ∀ f k, P.lookup f = some k → Q.lookup f = some k
+
+section HasEntries
+
+variable {P Q : SymbolNormalizer TSig} {E F rules : Equations TSig}
+  (h : LawfulSymbolNormalizer P E rules) (hQ : HasEntries P Q)
+include hQ
+
+theorem layer_mono {f : TSig.FunSym} (hf : layer P f = true) : layer Q f = true :=
+  let ⟨k, hl⟩ := lookup_of_layer hf
+  layer_of_lookup (hQ f k hl)
+
+theorem inTheory_mono {p : GTermPattern TSig} (hp : patInTheory P.isOpaque p = true) :
+    patInTheory Q.isOpaque p = true :=
+  patInTheory_mono (fun _ hf => by simpa using layer_mono hQ (by simpa using hf)) p hp
+
+theorem baseTop_mono {f : TSig.FunSym} (hf : layer P f = true) : Q.baseTop f = P.baseTop f := by
+  obtain ⟨k, hl⟩ := lookup_of_layer hf
+  funext args
+  rw [baseTop_of_lookup (hQ f k hl), baseTop_of_lookup hl]
+
+theorem evalWith_mono (b : Binding TSig) (p : GTermPattern TSig) :
+    patInTheory P.isOpaque p = true → evalWith Q.baseTop b p = evalWith P.baseTop b p := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | fresh _ | const _ => intro _; rfl
+  | func f ps ih =>
+      intro hp
+      simp only [patInTheory, Bool.and_eq_true] at hp
+      rw [Engine.evalWith, Engine.evalWith, evalWithList_eq, evalWithList_eq, baseTop_mono hQ hp.1,
+        List.map_congr_left fun q hq => ih q hq (patInTheoryList_iff.mp hp.2 q hq)]
+
+include h
+
+/-- **A merge that builds its results from the table's symbols** merges and negates alike in the
+larger table. -/
+theorem merge_mono {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hm : MergeInTheory P f u m) :
+    acMerge Q u m = acMerge P u m ∧ groupNeg Q u m = groupNeg P u m := by
+  match m with
+  | none | some .cancel | some (.fn _) => exact ⟨rfl, rfl⟩
+  | some (.rule R) =>
+      have hR := hm _ rfl
+      refine ⟨?_, rfl⟩
+      simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge, MergeRule.toMerge]
+      congr 1
+      funext a b
+      simp only [MergeRule.combine, evalWith_mono hQ _ _ hR]
+  | some (.linear g n i s one) =>
+      have hg := hm _ rfl
+      simp only [patInTheory, Bool.and_eq_true] at hg
+      have hs := patInTheoryList_iff.mp hg.2 _ (mem_argPut.mpr (.inl rfl))
+      simp only [patInTheory, Bool.and_eq_true] at hs
+      obtain ⟨k, hl⟩ := lookup_of_layer hs.1
+      refine ⟨by simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge,
+        Merge.linear, linBuild, baseTop_mono hQ hg.1, baseTop_mono hQ hs.1], funext fun t => ?_⟩
+      simp only [groupNeg, Option.map_some, Option.getD_some, MergeForm.neg, linBuild,
+        baseTop_mono hQ hg.1, SymbolNorm.invOf, hl, hQ s k hl]
+      cases linSplit g n i one t <;> cases k <;> try rfl
+      simp only [baseTop_mono hQ (layer_of_lookup (h.symbols s _ hl).1)]
+
+/-- **A lawful table's symbols are normalized alike in every larger table.** -/
+theorem top_mono {f : TSig.FunSym} (hf : layer P f = true) : Q.top f = P.top f := by
+  funext args
+  obtain ⟨k, hl⟩ := lookup_of_layer hf
+  have hl' := hQ f k hl
+  cases k with
+  | ac u m =>
+      by_cases hlen : args.length = 2
+      · match args, hlen with
+        | [a, b], _ =>
+            rw [top_ac hl', top_ac hl, (merge_mono h hQ (h.symbols f _ hl).2.1.2).1]
+      · rw [top_ac_of_length hl' hlen, top_ac_of_length hl hlen]
+  | group i u m =>
+      have hm := merge_mono h hQ (h.symbols f _ hl).2.2.1.2
+      by_cases hlen : args.length = 2
+      · match args, hlen with
+        | [a, b], _ => rw [top_groupM hl', top_groupM hl, hm.1, hm.2]
+      · rw [top_group_of_length hl' hlen, top_group_of_length hl hlen]
+  | inverse g u =>
+      obtain ⟨m, hg⟩ := h.symbols f _ hl
+      have hm := merge_mono h hQ (h.symbols g _ hg).2.2.1.2
+      by_cases hlen : args.length = 1
+      · match args, hlen with
+        | [a], _ => rw [top_inverseM hl' (hQ _ _ hg), top_inverseM hl hg, hm.1, hm.2]
+      · rw [top_inverse_of_length hl' hlen, top_inverse_of_length hl hlen]
+  | kept | acOnly | root _ => rw [top_of_lookup hl', top_of_lookup hl]; rfl
+  | ring _ _ _ _ =>
+      rw [top_of_lookup hl', top_of_lookup hl]
+      rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
+
+/-- **A term is normal for the larger table** when it is for the table and its layer atoms are for
+the larger one. -/
+theorem canon_iff_layerAtoms : ∀ t : GTerm TSig, Canon Q.top t ↔
+    Canon P.top t ∧ ∀ v ∈ layerAtoms (layer P) t, Canon Q.top v
+  | .fresh _ | .const _ => by simp
+  | .func f args => by
+      have ih := fun a (_ : a ∈ args) => canon_iff_layerAtoms a
+      cases hf : layer P f with
+      | false =>
+          rw [layerAtoms_func_out hf]
+          simp only [List.mem_singleton, forall_eq, iff_and_self]
+          exact fun hc => canon_func.mpr ⟨fun a ha => ((ih a ha).mp (canon_args hc a ha)).1,
+            top_of_isOpaque (by simpa using hf) args⟩
+      | true =>
+          rw [canon_func, canon_func, top_mono h hQ hf, layerAtoms_func_in hf]
+          simp only [List.mem_flatMap]
+          exact ⟨fun ⟨ha, hfix⟩ => ⟨⟨fun a hm => ((ih a hm).mp (ha a hm)).1, hfix⟩,
+              fun v ⟨a, hm, hv⟩ => ((ih a hm).mp (ha a hm)).2 v hv⟩,
+            fun ⟨⟨ha, hfix⟩, hat⟩ => ⟨fun a hm => (ih a hm).mpr ⟨ha a hm,
+              fun v hv => hat v ⟨a, hm, hv⟩⟩, hfix⟩⟩
+
+/-- **A symbol's laws hold in every larger table**, for every larger list of equations. -/
+theorem symbolLaws_mono (hE : E ⊆ F) {f : TSig.FunSym} {k : SymbolNorm TSig}
+    (hl : P.lookup f = some k) : SymbolLaws Q F f k := by
+  have hT := fun f => layer_mono hQ (f := f)
+  have hc := canon_iff_layerAtoms h hQ
+  match k, h.symbols f k hl with
+  | .kept, _ | .acOnly, _ => trivial
+  | .ac u m, ⟨⟨hu, hun⟩, ⟨heq, hm⟩, hM⟩ =>
+      refine ⟨⟨(congrFun (top_mono h hQ hun) []).trans hu, hT u hun⟩,
+        ⟨hE heq, fun e he => inTheory_mono hQ (hm e he)⟩, ?_⟩
+      rw [(merge_mono h hQ hm).1]
+      exact mergeLaws_mono (A := Canon Q.top) hM hE hT fun t => by
+        simp only [CanonAtom, hc t, and_right_comm]
+  | .group i u m, ⟨hi, hu, ⟨heq, hm⟩, hM, hN⟩ =>
+      have hat (t) : GroupAtom Q.top f i u t ↔
+          GroupAtom P.top f i u t ∧ ∀ v ∈ layerAtoms (layer P) t, Canon Q.top v := by
+        simp only [GroupAtom, hc t, and_right_comm]
+      refine ⟨hQ _ _ hi, hQ _ _ hu,
+        ⟨fun e he => hE (heq e he), fun e he => inTheory_mono hQ (hm e he)⟩, ?_⟩
+      rw [(merge_mono h hQ hm).1, (merge_mono h hQ hm).2]
+      exact ⟨mergeLaws_mono hM hE hT hat, negLaws_mono hN hE hT hat⟩
+  | .inverse g u, ⟨m, hg⟩ => exact ⟨m, hQ _ _ hg⟩
+  | .ring a n z o, ⟨ha, ho, hd, har, heq⟩ =>
+      exact ⟨hQ _ _ ha, hQ _ _ ho, hd, har, fun e he => hE (heq e he)⟩
+  | .root r, hr => exact rootLaws_mono hr hE hT hc
+
+/-- **A rule's two sides have one normal form in every larger table.** -/
+theorem rules_agree_mono {e : GTermPattern TSig × GTermPattern TSig} (he : e ∈ rules)
+    (σ : TermValuation TSig) (hσ : ∀ x, Canon Q.top (σ x)) :
+    norm Q.top (e.1.eval σ) = norm Q.top (e.2.eval σ) := by
+  have hP := fun x => ((canon_iff_layerAtoms h hQ _).mp (hσ x)).1
+  have hn := norm_eval_congr (isOpaque := P.isOpaque)
+    (fun _ hf => top_mono h hQ (by simpa using hf))
+    fun x => (canon_norm_eq (hσ x)).trans (canon_norm_eq (hP x)).symm
+  obtain ⟨hl, hr⟩ := h.inTheory e ((h.equations e).mpr (List.mem_append_right _ he))
+  rw [hn _ hl, hn _ hr]
+  exact h.rules_agree e he σ hP
+
+end HasEntries
+
+/-! ## Two tables side by side -/
 
 /-- **The union of two tables** with no symbol in common. -/
 def union (P₁ P₂ : SymbolNormalizer TSig) (h : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup) :
@@ -36,8 +242,6 @@ def union (P₁ P₂ : SymbolNormalizer TSig) (h : ((P₁.entries ++ P₂.entrie
   ⟨P₁.entries ++ P₂.entries, h⟩
 
 section Join
-
-open Tamalean.Metatheory.Normalization
 
 variable {P₁ P₂ : SymbolNormalizer TSig} {E₁ E₂ rules₁ rules₂ : Equations TSig}
   (h₁ : LawfulSymbolNormalizer P₁ E₁ rules₁) (h₂ : LawfulSymbolNormalizer P₂ E₂ rules₂)
@@ -132,132 +336,7 @@ theorem join_laws :
 
 end Join
 
-/-- **The kernel's check of a table for the equations `E`**: each entry is a primitive of the
-table, and `E` has the members of AC at its AC symbols and of the equations its entries stand
-for. -/
-def tableOkB (P : SymbolNormalizer TSig) (E : Equations TSig) : Bool :=
-  P.entries.all (fun e => recognizedB P e.1 e.2) &&
-    E.all (· ∈ P.acSpec.equations ++ P.equations) &&
-    (P.acSpec.equations ++ P.equations).all (· ∈ E)
-
-/-- **A table the kernel checks has its laws** for the equations it is checked for. -/
-theorem laws_of_check {P : SymbolNormalizer TSig} {E : Equations TSig} (h : tableOkB P E = true) :
-    LawfulSymbolNormalizer P E := by
-  simp only [tableOkB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hr, h₁⟩, h₂⟩ := h
-  exact LawfulSymbolNormalizer.ofShapes [] (fun e => ⟨h₁ e, h₂ e⟩)
-    (fun _ he => equations_sub_tableAgreeing he)
-    (fun e he _ hr => .inl (List.mem_flatMap.mpr ⟨e, he, hr⟩)) holds_nil
-    fun e he => recognized_of_check (hr e he)
-
-/-! ## The check of a union, from each table's -/
-
-/-- `Q` has every entry of `P`. -/
-def HasEntries (P Q : SymbolNormalizer TSig) : Prop :=
-  ∀ g k, P.lookup g = some k → Q.lookup g = some k
-
-section HasEntries
-
-variable {P Q : SymbolNormalizer TSig} (h : HasEntries P Q)
-include h
-
-theorem keptAt_mono {g : TSig.FunSym} (hg : keptAt P g = true) : keptAt Q g = true := by
-  rw [keptAt, h _ _ (lookup_of_keptAt hg)]
-
-theorem keptPatB_mono (p : GTermPattern TSig) (hp : keptPatB P p = true) : keptPatB Q p = true :=
-  patInTheory_mono (fun g hg => by
-    simp only [Bool.not_eq_false'] at hg ⊢; exact keptAt_mono h hg) p hp
-
-theorem simpleRuleB_mono {f : TSig.FunSym} {e : GTermPattern TSig × GTermPattern TSig}
-    (he : simpleRuleB P f e = true) : simpleRuleB Q f e = true := by
-  obtain ⟨l, r⟩ := e
-  simp only [simpleRuleB, Bool.and_eq_true] at he ⊢
-  obtain ⟨⟨hl, hr⟩, hm⟩ := he
-  refine ⟨⟨?_, keptPatB_mono h r hr⟩, hm⟩
-  match l, hl with
-  | .func g ps, hl =>
-      simp only [Bool.and_eq_true] at hl ⊢
-      refine ⟨hl.1, ?_⟩
-      rw [patInTheoryList_iff] at hl ⊢
-      exact fun q hq => keptPatB_mono h q (hl.2 q hq)
-
-theorem expsEntryB_mono {X : Exponents TSig} (hX : expsEntryB P X = true) :
-    expsEntryB Q X = true := by
-  cases X with
-  | group m i o =>
-      simp only [expsEntryB] at hX ⊢
-      cases hl : P.lookup m with
-      | none => rw [hl] at hX; cases hX
-      | some e => rw [hl] at hX; rw [h _ _ hl]; exact hX
-  | ring a ng z m o =>
-      simp only [expsEntryB] at hX ⊢
-      cases hl : P.lookup m with
-      | none => rw [hl] at hX; cases hX
-      | some e => rw [hl] at hX; rw [h _ _ hl]; exact hX
-
-/-- **The check of an entry holds in every table with the entries it read**: it reads the table
-only by lookups that succeed. -/
-theorem recognizedB_mono {f : TSig.FunSym} {k : SymbolNorm TSig}
-    (hk : recognizedB P f k = true) : recognizedB Q f k = true := by
-  have kept : ∀ {g}, keptAt P g = true → keptAt Q g = true := keptAt_mono h
-  revert hk
-  match k with
-  | .kept | .acOnly => intro _; rfl
-  | .ac u none | .ac u (some .cancel) => exact kept
-  | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) | .group _ _ (some _) | .root (.fn _) =>
-      intro hk; cases hk
-  | .ac u (some (.linear g n i hh one)) =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true, Bool.or_eq_true] at hk ⊢
-      obtain ⟨hu, ⟨⟨⟨hg, hi⟩, ho⟩, hm⟩ | ha⟩ := hk
-      · refine ⟨kept hu, .inl ⟨⟨⟨kept hg, hi⟩, ho⟩, ?_⟩⟩
-        cases hl : P.lookup hh with
-        | none => rw [hl] at hm; cases hm
-        | some e => rw [hl] at hm; rw [h _ _ hl]; exact hm
-      · refine ⟨kept hu, .inr ?_⟩
-        cases hl : P.lookup g with
-        | none => rw [hl] at ha; cases ha
-        | some e => rw [hl] at ha; rw [h _ _ hl]; exact ha
-  | .group i u none =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true] at hk ⊢
-      refine ⟨?_, kept hk.2⟩
-      have hi := hk.1
-      cases hl : P.lookup i with
-      | none => rw [hl] at hi; cases hi
-      | some e => rw [hl] at hi; rw [h _ _ hl]; exact hi
-  | .inverse m u =>
-      intro hk
-      simp only [recognizedB] at hk ⊢
-      cases hl : P.lookup m with
-      | none => rw [hl] at hk; cases hk
-      | some e => rw [hl] at hk; rw [h _ _ hl]; exact hk
-  | .ring a n z o =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true] at hk ⊢
-      obtain ⟨⟨⟨ha, ho⟩, hn⟩, har⟩ := hk
-      refine ⟨⟨⟨?_, kept ho⟩, hn⟩, har⟩
-      cases hl : P.lookup a with
-      | none => rw [hl] at ha; cases ha
-      | some e => rw [hl] at ha; rw [h _ _ hl]; exact ha
-  | .root (.rules rs) =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true, List.all_eq_true] at hk ⊢
-      exact ⟨fun e he => simpleRuleB_mono h (hk.1 e he), hk.2⟩
-  | .root (.action X n none) =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true] at hk ⊢
-      exact ⟨⟨kept hk.1.1, expsEntryB_mono h hk.1.2⟩, hk.2⟩
-  | .root (.action X n (some g)) =>
-      intro hk
-      simp only [recognizedB, Bool.and_eq_true] at hk ⊢
-      obtain ⟨⟨hn, hX⟩, ho⟩ := hk
-      refine ⟨⟨kept hn, expsEntryB_mono h hX⟩, ?_⟩
-      cases hl : P.lookup g with
-      | none => rw [hl] at ho; cases ho
-      | some e => rw [hl] at ho; rw [h _ _ hl]; exact ho
-
-end HasEntries
+section Union
 
 variable {P₁ P₂ : SymbolNormalizer TSig} (hn : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup)
 
@@ -267,48 +346,44 @@ theorem hasEntries_union_left : HasEntries P₁ (union P₁ P₂ hn) := fun _ _ 
 theorem hasEntries_union_right : HasEntries P₂ (union P₁ P₂ hn) := fun _ _ hl =>
   lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ (mem_of_lookup hl))
 
-/-- **Two tables the kernel's check accepts unite into one it accepts.** -/
-theorem tableOkB_union {E₁ E₂ : Equations TSig} (h₁ : tableOkB P₁ E₁ = true)
-    (h₂ : tableOkB P₂ E₂ = true) : tableOkB (union P₁ P₂ hn) (E₁ ++ E₂) = true := by
-  have heq : (union P₁ P₂ hn).acSpec.equations ++ (union P₁ P₂ hn).equations =
-      (P₁.acSpec.equations ++ P₂.acSpec.equations) ++ (P₁.equations ++ P₂.equations) := by
-    simp [SymbolNormalizer.acSpec, SymbolNormalizer.acDecls, SymbolNormalizer.equations, union,
-      AC.ACSpec.equations, List.filterMap_append, List.flatMap_append]
-  simp only [tableOkB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h₁ h₂ ⊢
-  obtain ⟨⟨r₁, a₁⟩, b₁⟩ := h₁
-  obtain ⟨⟨r₂, a₂⟩, b₂⟩ := h₂
-  rw [heq]
-  refine ⟨⟨fun e he => ?_, fun e he => ?_⟩, fun e he => ?_⟩
-  · rcases List.mem_append.mp he with he | he
-    · exact recognizedB_mono (hasEntries_union_left hn) (r₁ e he)
-    · exact recognizedB_mono (hasEntries_union_right hn) (r₂ e he)
-  · rcases List.mem_append.mp he with he | he
-    · have := a₁ e he; simp only [List.mem_append] at this ⊢; tauto
-    · have := a₂ e he; simp only [List.mem_append] at this ⊢; tauto
-  · simp only [List.mem_append] at he ⊢
-    rcases he with (he | he) | (he | he)
-    · exact .inl (b₁ e (List.mem_append_left _ he))
-    · exact .inr (b₂ e (List.mem_append_left _ he))
-    · exact .inl (b₁ e (List.mem_append_right _ he))
-    · exact .inr (b₂ e (List.mem_append_right _ he))
+/-- **Two lawful tables side by side are lawful**, for the equations of both. -/
+theorem union_laws {E₁ E₂ rules₁ rules₂ : Equations TSig}
+    (h₁ : LawfulSymbolNormalizer P₁ E₁ rules₁) (h₂ : LawfulSymbolNormalizer P₂ E₂ rules₂) :
+    LawfulSymbolNormalizer (union P₁ P₂ hn) (E₁ ++ E₂) (rules₁ ++ rules₂) where
+  equations e := by
+    simp only [List.mem_append, h₁.equations, h₂.equations, SymbolNormalizer.acSpec,
+      SymbolNormalizer.acDecls, union, AC.ACSpec.equations, List.filterMap_append,
+      List.flatMap_append]
+    tauto
+  rules_freshFree := by
+    simpa [Equations.freshFree] using And.intro h₁.rules_freshFree h₂.rules_freshFree
+  inTheory e he := (List.mem_append.mp he).elim
+    (fun he => (h₁.inTheory e he).imp (inTheory_mono (hasEntries_union_left hn))
+      (inTheory_mono (hasEntries_union_left hn)))
+    fun he => (h₂.inTheory e he).imp (inTheory_mono (hasEntries_union_right hn))
+      (inTheory_mono (hasEntries_union_right hn))
+  symbols f k hk := (List.mem_append.mp (mem_of_lookup hk)).elim
+    (fun hm => symbolLaws_mono h₁ (hasEntries_union_left hn) (List.subset_append_left _ _)
+      (lookup_of_mem hm))
+    fun hm => symbolLaws_mono h₂ (hasEntries_union_right hn) (List.subset_append_right _ _)
+      (lookup_of_mem hm)
+  rules_agree e he := (List.mem_append.mp he).elim
+    (rules_agree_mono h₁ (hasEntries_union_left hn))
+    (rules_agree_mono h₂ (hasEntries_union_right hn))
+
+end Union
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer
 
 namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 open Tamalean.Engine Tamalean.Metatheory.Theories.SymbolNormalizer
 
-/-- **A theory whose table the kernel's check accepts** for its equations, at every symbols
-record. -/
-class TableChecked (Symbols : GTermSignature → Type) [NormalizedEquationalTheory Symbols] : Prop
-    where
-  ok {TSig : GTermSignature} (S : Symbols TSig) :
-    tableOkB (table S) (EquationalTheory.equations S) = true
-
 variable (S₁ S₂ : GTermSignature → Type) [NormalizedEquationalTheory S₁]
   [NormalizedEquationalTheory S₂]
 
-/-- **Two theories whose normalizers are tables, side by side**: their symbols, the tables'
-symbols distinct.  The engine's: a model's statements read its theories, each on its own. -/
+/-- **Two theories side by side**: their symbols, the tables' symbols distinct.  Only the engine
+unites theories: a model's statements read each of its theories on its own.  Nest a union of many
+to the right, which Lean elaborates faster. -/
 structure Union (TSig : GTermSignature) where
   /-- the first theory's symbols -/
   left : S₁ TSig
@@ -325,27 +400,15 @@ variable {S₁ S₂}
 abbrev unionTable {TSig : GTermSignature} (S : Union S₁ S₂ TSig) : SymbolNormalizer TSig :=
   union (table S.left) (table S.right) S.nodup
 
-/-- **The two theories side by side**: their equations, one theory's after the other's. -/
+/-- **The equations of the two theories side by side**: one theory's after the other's. -/
 instance theory : EquationalTheory (Union S₁ S₂) where
   equations S := EquationalTheory.equations S.left ++ EquationalTheory.equations S.right
 
-section Checked
-
-variable [TableChecked S₁] [TableChecked S₂]
-
-/-- The kernel's check accepts the union of the tables, as it accepts each. -/
-theorem ok {TSig : GTermSignature} (S : Union S₁ S₂ TSig) :
-    tableOkB S.unionTable (EquationalTheory.equations S) = true :=
-  tableOkB_union S.nodup (TableChecked.ok S.left) (TableChecked.ok S.right)
-
-/-- **The union's normalizer is the union of the tables**, with the laws the check gives. -/
+/-- **The union's normalizer is the union of the tables**, with the laws of each. -/
 instance normalized : NormalizedEquationalTheory (Union S₁ S₂) :=
-  NormalizedEquationalTheory.ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
-    fun S => laws_of_check (ok S)
-
-instance tableChecked : TableChecked (Union S₁ S₂) := ⟨ok⟩
-
-end Checked
+  .ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
+    (rules := fun S => rules S.left ++ rules S.right)
+    fun S => union_laws S.nodup (laws S.left) (laws S.right)
 
 /-- **The union's equations are those of the theories it unites.** -/
 theorem mem_equations {TSig : GTermSignature} (S : Union S₁ S₂ TSig) (e) :

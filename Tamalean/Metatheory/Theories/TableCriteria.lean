@@ -398,7 +398,7 @@ def partSlice (whole : Bool) (p : TablePart Sig.toGTermSignature)
           (TablePart.extracting hp hk))
         (by simp_all [partB]) (by simp_all [partB]) M.normal.split
         (inJ := Engine.SymbolNormalizer.inLayer (NormalizedEquationalTheory.table S))
-        (fun _ h => layer_restrict h) (roots M (by simp_all [partB])) heads
+        (fun _ h => layer_mono hasEntries_restrict h) (roots M (by simp_all [partB])) heads
   | some .exempt =>
       exemptSlice M heads hc whole p (by simp_all [partB]) (by simp_all [partB]) (by
         unfold lawSymbols

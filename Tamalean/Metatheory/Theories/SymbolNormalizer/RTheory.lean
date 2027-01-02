@@ -57,7 +57,7 @@ theorem ac_hasACU : ACU.HasACU E f u where
   ac e he := by
     refine (h.equations e).mpr (List.mem_append_left _ (List.mem_flatMap.mpr ⟨⟨f⟩, ?_, he⟩))
     exact List.mem_filterMap.mpr ⟨(f, .ac u m), mem_of_lookup hf, rfl⟩
-  unit := (h.symbols f _ hf).2.1
+  unit := (h.symbols f _ hf).2.1.1
 
 theorem canon_ac_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b) :
     Canon P.top (P.top f [a, b]) := by
@@ -151,7 +151,7 @@ include h in
 /-- A group's laws, from its equations among the theory's. -/
 theorem group_hasGroup {f i u : TSig.FunSym} {m : Option (MergeForm TSig)}
     (hf : P.lookup f = some (.group i u m)) : DHGroup.HasGroup E f i u :=
-  hasGroup_of_mem (acSpec₁_sub h hf rfl) (h.symbols f _ hf).2.2.1
+  hasGroup_of_mem (acSpec₁_sub h hf rfl) (h.symbols f _ hf).2.2.1.1
 
 /-- **A group's equations have one normal form on both sides**, on normal values. -/
 theorem agree_groupEquations (hs : ∀ f k, P.lookup f = some k → SymbolLaws P E f k)
@@ -198,7 +198,7 @@ theorem ring_eqs_sub {f a n z o : TSig.FunSym} (hf : P.lookup f = some (.ring a 
     (hd : [a, n, z, f, o].Nodup) (har : [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]) :
     Engine.Theories.ExpRing.eqs (ringSyms hd har) ⊆ E := by
   obtain ⟨ha, -, -, -, hE⟩ := h.symbols f _ hf
-  obtain ⟨-, -, hG, -⟩ := h.symbols a _ ha
+  obtain ⟨-, -, ⟨hG, -⟩, -⟩ := h.symbols a _ ha
   rw [Engine.Theories.ExpRing.eqs_eq]
   intro e he
   simp only [List.mem_append] at he

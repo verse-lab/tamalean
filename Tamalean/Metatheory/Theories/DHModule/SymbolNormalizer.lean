@@ -354,7 +354,7 @@ theorem linearLaws : LinearLaws (perSymbol S) (EquationalTheory.equations S) (Ca
         simp only [eqs_eq, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
           List.append_nil, List.mem_append]
         exact Or.inl (Or.inl he))
-      ((laws S).symbols S.add _ (lookup_add S)).2.2.1)
+      ((laws S).symbols S.add _ (lookup_add S)).2.2.1.1)
     (top_add S) (top_neg S) (top_nil S S.zero)
   sub _ h := canon_args h
   linear k a b hk := by

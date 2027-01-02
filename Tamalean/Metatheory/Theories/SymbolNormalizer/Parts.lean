@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Extracting
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Cancel
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 
 /-!
 # The theories of a table
@@ -10,11 +11,11 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 A union of tables is a table, and each of its theories is a part of it: its entries at some
 symbols `sel`.  A part whose entries are primitives of the part (`Recognized`), naming only its own
 symbols, is decided per entry by the kernel (`partOkB`).  Such a part is a table with its laws
-(`partLaws`), whose normalizer is the whole table's at its symbols (`top_restrict`).  So a carrier
-that normalizes the table's symbols by the table normalizes the part's by the part
-(`TableCarrier.part`), and the part's own checks give it its laws there: the layer-atom law,
-normal forms off its layer only as an argument where it cancels at most to an argument, and the
-extracting laws where its rule at one symbol extracts.  Nothing is proved per pair of parts.
+(`partLaws`), and the whole table is a larger one (`hasEntries_restrict`).  A carrier that
+normalizes by a table also normalizes by every smaller lawful table, at that table's symbols
+(`TableCarrier.of_hasEntries`), and the part's own checks give it its laws there: the layer-atom
+law, normal forms off its layer only as an argument where it cancels at most to an argument, and
+the extracting laws where its rule at one symbol extracts.  Nothing is proved per pair of parts.
 
 Every theory (`NormalizedEquationalTheory`) has these laws in the carrier of a model over it, with
 xor's facts at a cancelling entry and the group's at a group entry.  The
@@ -45,25 +46,9 @@ theorem mem_restrict {e : TSig.FunSym × SymbolNorm TSig} :
     e ∈ (restrict P sel).entries ↔ e ∈ P.entries ∧ sel e.1 = true := by
   simp [restrict]
 
-theorem lookup_restrict {f : TSig.FunSym} (hf : sel f = true) :
-    (restrict P sel).lookup f = P.lookup f := by
-  cases hl : P.lookup f with
-  | some k => exact lookup_of_mem (mem_restrict.mpr ⟨mem_of_lookup hl, hf⟩)
-  | none =>
-      cases hl' : (restrict P sel).lookup f with
-      | none => rfl
-      | some k =>
-          cases (lookup_of_mem (mem_restrict.mp (mem_of_lookup hl')).1).symm.trans hl
-
-theorem restrict_isOpaque {f : TSig.FunSym} (hf : (restrict P sel).isOpaque f = false) :
-    sel f = true ∧ P.isOpaque f = false := by
-  obtain ⟨k, hk⟩ := lookup_of_layer (P := restrict P sel) (by simpa [layer] using hf)
-  obtain ⟨hm, hs⟩ := mem_restrict.mp (mem_of_lookup hk)
-  exact ⟨hs, isOpaque_of_mem hm⟩
-
-theorem layer_restrict {g : TSig.FunSym} (h : layer (restrict P sel) g = true) :
-    layer P g = true := by
-  simpa [layer] using (restrict_isOpaque (by simpa [layer] using h)).2
+/-- A table has every entry of its part. -/
+theorem hasEntries_restrict : HasEntries (restrict P sel) P := fun _ _ hl =>
+  lookup_of_mem (mem_restrict.mp (mem_of_lookup hl)).1
 
 /-! ## Primitives, decided -/
 
@@ -277,61 +262,13 @@ theorem equations_sub_tableAgreeing {e : GTermPattern TSig × GTermPattern TSig}
 def partOkB (P : SymbolNormalizer TSig) (sel : TSig.FunSym → Bool) : Bool :=
   (restrict P sel).entries.all fun e => recognizedB (restrict P sel) e.1 e.2
 
-variable (hp : partOkB P sel = true)
-include hp
-
-theorem recognized_of_partOk :
-    ∀ e ∈ (restrict P sel).entries, Recognized (restrict P sel) e.1 e.2 :=
-  fun e he => recognized_of_check (List.all_eq_true.mp hp e he)
-
 /-- **A part's laws**, for AC at its AC symbols and the equations its entries stand for. -/
-theorem partLaws :
+theorem partLaws (hp : partOkB P sel = true) :
     LawfulSymbolNormalizer (restrict P sel)
       ((restrict P sel).acSpec.equations ++ (restrict P sel).equations) :=
   LawfulSymbolNormalizer.ofShapes [] (fun _ => Iff.rfl) (fun _ he => equations_sub_tableAgreeing he)
     (fun e he _ hr => .inl (List.mem_flatMap.mpr ⟨e, he, hr⟩)) holds_nil
-    (recognized_of_partOk hp)
-
-/-- **A part normalizes its symbols as the table does.** -/
-theorem top_restrict {f : TSig.FunSym} (hf : sel f = true) : (restrict P sel).top f = P.top f := by
-  funext args
-  cases hl : P.lookup f with
-  | none =>
-      rw [top_of_isOpaque (isOpaque_iff.mpr ((lookup_restrict hf).trans hl)),
-        top_of_isOpaque (isOpaque_iff.mpr hl)]
-  | some k =>
-      have hq := (lookup_restrict hf).trans hl
-      rw [top_of_lookup hq, top_of_lookup hl,
-        apply_base_congr (recognized_of_partOk hp) (mem_of_lookup hq) fun g k' hg => ?_]
-      have hgq := lookup_of_mem hg
-      have hgp := lookup_of_mem (mem_restrict.mp hg).1
-      refine ⟨?_, hgq, hgp⟩
-      funext bs
-      rw [baseTop_of_lookup hgq, baseTop_of_lookup hgp]
-
-omit hp in
-/-- A normalizing constructor that fixes whatever another fixes has its canonical terms. -/
-theorem canon_mono {nm nm' : NormConstructor TSig}
-    (h : ∀ f args, nm f args = .func f args → nm' f args = .func f args) :
-    ∀ {t : GTerm TSig}, Canon nm t → Canon nm' t
-  | .fresh _, _ => trivial
-  | .const _, _ => trivial
-  | .func f args, ht => by
-      obtain ⟨hargs, hfix⟩ := canon_func.mp ht
-      exact canon_func.mpr ⟨fun a _ => canon_mono h (hargs a ‹_›), h f args hfix⟩
-
-/-- A term canonical for the table is canonical for the part. -/
-theorem canon_restrict {t : GTerm TSig} (ht : Canon P.top t) : Canon (restrict P sel).top t :=
-  canon_mono (fun f args hfix => by
-    cases hs : sel f with
-    | true => rw [top_restrict hp hs]; exact hfix
-    | false =>
-        refine top_of_isOpaque (isOpaque_iff.mpr ?_) args
-        cases hl : (restrict P sel).lookup f with
-        | none => rfl
-        | some k => cases hs.symm.trans (mem_restrict.mp (mem_of_lookup hl)).2) ht
-
-omit hp
+    fun e he => recognized_of_check (List.all_eq_true.mp hp e he)
 
 /-! ## A part in a carrier -/
 
@@ -340,13 +277,20 @@ section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {P : SymbolNormalizer Sig.toGTermSignature} {sel : Sig.FunSym → Bool} {T : GTheory Sig}
 
-/-- **A carrier that normalizes a table's symbols by it normalizes a part's by the part.** -/
+/-- **A carrier that normalizes by a table also normalizes by every smaller lawful table**, at the
+smaller table's symbols. -/
+theorem TableCarrier.of_hasEntries {Q : SymbolNormalizer Sig.toGTermSignature}
+    {E rules : Equations Sig.toGTermSignature} (hT : TableCarrier T Q)
+    (h : LawfulSymbolNormalizer P E rules) (hQ : HasEntries P Q) : TableCarrier T P where
+  normTerm_layer {f} hf _ hargs := by
+    have hl : layer P f = true := by simpa using hf
+    rw [hT.normTerm_layer (by simpa using layer_mono hQ hl) hargs, top_mono h hQ hl]
+  canon ha := ((canon_iff_layerAtoms h hQ _).mp (hT.canon ha)).1
+
+/-- In particular by a part, at the part's symbols. -/
 theorem TableCarrier.part (hT : TableCarrier T P) (hp : partOkB P sel = true) :
-    TableCarrier T (restrict P sel) where
-  normTerm_layer hf _ hargs := by
-    obtain ⟨hs, hf⟩ := restrict_isOpaque hf
-    rw [hT.normTerm_layer hf hargs, top_restrict hp hs]
-  canon ha := canon_restrict hp (hT.canon ha)
+    TableCarrier T (restrict P sel) :=
+  hT.of_hasEntries (partLaws hp) hasEntries_restrict
 
 /-- **A part's layer-atom law**, for the carrier. -/
 theorem TableCarrier.partLayer (hT : TableCarrier T P) (sel : Sig.FunSym → Bool)
