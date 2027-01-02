@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Examples.Xor.Model
+public import Tamalean.Examples.DHModule.Model
 public import Tamalean.Metatheory.Theories.TableCriteria
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SearchCompiled
@@ -21,7 +22,8 @@ build.  What is checked here:
 * a search given a function written in this file, which no library precompiles, is refused,
   with the function named;
 * the same search with the engine's own ranking runs;
-* the criteria of a table's parts give the search the engine's code only (xor's, in LAK06);
+* the criteria of a table's parts give the search the engine's code only (xor's, in LAK06;
+  additive Diffie–Hellman's, in its case study);
 * `lakefile.toml` precompiles the libraries whose code the check counts as native
   (`SearchCompiled.nativeRoots`), and only those of this package.
 -/
@@ -95,6 +97,34 @@ run_elab do
   logInfo m!"{(found.filter (!·.signature)).toList.map (·.what)}"
 
 end XorParts
+
+namespace ModuleParts
+open Lean Elab Tamalean.Metatheory.Theories Tamalean.Examples.DHModule.Dh
+
+/-- Additive Diffie–Hellman's table in its case study, as its parts: one, a ring acting on a group
+merged over its powers. -/
+def parts : TableCriteria.Parts theorySymbols where
+  parts := [⟨[Fun.add, Fun.neg, Fun.DH_zero, Fun.mult, Fun.one, Fun.exp, Fun.DH_neutral, Fun.gmult],
+    some (.ringAction Fun.add Fun.neg Fun.DH_zero Fun.mult Fun.one Fun.exp Fun.DH_neutral
+      Fun.gmult)⟩]
+  ok := by decide +kernel
+
+theorem ok : TableCriteria.okB registryOverTheory parts = true := by decide +kernel
+
+theorem full : TableCriteria.fullB registryOverTheory parts = true := by decide +kernel
+
+-- the criteria from the parts' slices, as a model gets them
+/-- info: [] -/
+#guard_msgs in
+run_elab do
+  let e ← Term.elabTerm (← `(id (Tamalean.Metatheory.Builtin.criteria
+    Tamalean.Examples.DHModule.Dh.registry [registryPairingHead]
+    (TableCriteria.enabled registryOverTheory parts ok full [registryPairingHead]).order
+    (TableCriteria.enabled registryOverTheory parts ok full [registryPairingHead]).fresh))) none
+  let found ← Tamalean.Engine.SearchCompiled.interpretedSearch (← instantiateMVars e)
+  logInfo m!"{(found.filter (!·.signature)).toList.map (·.what)}"
+
+end ModuleParts
 
 /-! ## The precompiled libraries -/
 

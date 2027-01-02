@@ -1716,12 +1716,17 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the layer-atom law of the module's table
   (`NormalizedEquationalTheory.layerAtomsClosed`);
-- the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
-  not following themselves (`DHModule.criteria`): sound for a theory whose symbols
-  are the module's, which the kernel checks at the model with the model's rules
-  (`DHModule.okB`), so `certify` searches the traces they keep. Where only fresh
-  names' check fails, the model gets the criteria up to the commutative criterion, and the frontend
-  says so in an info; where another check fails, it gives an error. On `Tamalean/Examples/DHModule`
+- the built-in criteria through its table's parts, as every theory described by a table gets them
+  (§7.4): its table is one part, a ring acting on a group merged over its powers, which the kernel
+  recognizes from the entries (`PartKind.ringAction`). Its slice (`DHModule.SliceLocal.slice`) has
+  Tamarin's normal-form tests at the eight symbols, with `add`, `mult`, `exp` and `gmult` not
+  following themselves, the module's closures stated at its symbols, and no deconstruction of a
+  term off the model's theory symbols. It reads only the carrier at the eight symbols, so it keeps
+  its slice next to other theories of a table, and `certify` searches the traces the criteria keep.
+  Where only fresh names' check fails, the model gets the criteria up to the commutative criterion,
+  and the frontend says so in an info; where another check of the slice fails (the other
+  constructors' roots off the table's symbols, normal construction at the eight), it gets none,
+  with an info. On `Tamalean/Examples/DHModule`
   it proves `ni_agreement_init`; forward secrecy still needs its helper `honest_key_secret`, as over
   every trace;
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
@@ -1939,7 +1944,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | Diffie-Hellman | the set; error if a rule fails the multiplication restriction; up to the commutative criterion if one takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | xor | the set, from its table's slice; up to the commutative criterion if a rule takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
+| the module of group elements (`diffie-hellman-additive`) | the set, from its table's slice, with Tamarin's normal-form tests (`NormalForm.deduction`) | ✓ | the exposure analysis's, over every trace |
 | additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |
 
 A table that is one theory with a group whose atoms merge (homomorphic encryption over groups,
@@ -1949,6 +1954,11 @@ the rule is decryption's two rules at the root (`SymbolNormalizer.overShape`; `k
 table's first such group). A table with two such groups, decryption written with other rules, or a
 model that fails the slices' checks gets the exempt slice: up to deconstruction at the first
 argument of a commutative symbol (an info says why).
+
+A table with additive Diffie–Hellman's shape, a ring acting on a group merged over its powers (the
+builtin's, or the same entries at other symbols), states it as its part's kind, checked once with
+the theory (`PartKind.ringAction`), and gets its slice next to any other part
+(`Test/Redundancy/TheoryParts.lean` unites it with xor's).
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
@@ -2023,7 +2033,11 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`
   and `gmult` do not follow themselves. These tests read nothing of the module; what the module
   proves is a closure at each of its symbols, once for normal deduction and for what the first
-  pass keeps (`NormalForm.Mode`), from which the criteria follow (`NormalForm.Local.Closures`).
+  pass keeps (`NormalForm.Mode`), from which its slice's closures follow
+  (`NormalForm.Local.Closures`, `DHModule.SliceLocal.slice`). Requirements: normal construction's
+  at the eight symbols, the carrier's additive Diffie–Hellman there (from the table part's check),
+  and the other constructors' roots off the table's symbols. Nothing is asked of the protocol's
+  rules.
   The closures at `add` and `neg` are any abelian group's (`NormalForm/GroupSum.lean`),
   the one at `mult` any commutative ring's (`NormalForm/RingProduct.lean`); those at `exp` and
   `gmult` are the module's. A weaker condition, such as one
