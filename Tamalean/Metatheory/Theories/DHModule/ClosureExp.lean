@@ -17,11 +17,12 @@ first knew the base `b`, as the closure at `neg` is (`negCloses`).
 * `b` is `DH-neutral`: so is the target.
 * `b` is a base (headed by none of `exp`, `gmult`, `DH-neutral`): the target is `DH-neutral`, `b`,
   or `exp(b, e)`, a normal application.
-* `b` the run has as `KD` from a step that is no deconstruction at `exp`: it is read last
-  (`readLastAt`).
+* `b` the run has as `KD` from a step that is no deconstruction at `exp` or `gmult`: it is read
+  last (`readLastAt`).  `exp` follows neither (`notFollows`).
 * Otherwise `b` is the normal form of `exp(x, p)` or `gmult(x, y)`, with arguments the run knew
   earlier (`eparts`).  Then the target is `exp(x, p * e)` (the closure at `mult`, then at `exp` of
-  `x`), or `gmult(exp(x, e), exp(y, e))` (the closure at `exp` of `x` and `y`, then at `gmult`).
+  `x`), or `gmult(exp(x, e), exp(y, e))` (the closure at `exp` of `x` and `y`, then at `gmult`):
+  where `d_gmult_0` concluded `KD b`, the target is reached with `gmult` after `exp`.
 
 **`gmult`** (`prodPowCloses`), given the closure at `add`: for a list of powers with exponents
 known as `KU`, by induction on the weight (`Σ 3^(when the run first knew it)` over the elements
@@ -703,18 +704,18 @@ theorem expCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add)
     · exact .inr (by by_contra h'; exact hbase ⟨h', h⟩)
   have hon : onLayer C.normal.inT b = true := by
     rcases hhead with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
-  by_cases hR : ReadableAt S.exp acc b
+  by_cases hR : ReadableGrp S acc b
   · -- read last
-    obtain ⟨st, hst, hKD, hng⟩ := hR
+    obtain ⟨st, hst, hKD, hngm, hng⟩ := hR
     exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD
       (fun p hp hpg => by
-        rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
-          (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
-        exact hng 0) hkb hke
+        rcases notFollows_exp S p hp hpg with h | h <;> rw [h]
+        exacts [hng 0, hngm 0]) hkb hke
   obtain ⟨g, args, hg, hl, hbu, -, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hkb hhead
     fun st hst hKD => by
       by_contra hno
-      exact hR ⟨st, hst, hKD, fun i h => hno ⟨S.exp, i, .inl rfl, h⟩⟩
+      exact hR ⟨st, hst, hKD, fun i h => hno ⟨S.gmult, i, .inr rfl, h⟩,
+        fun i h => hno ⟨S.exp, i, .inl rfl, h⟩⟩
   have hkle : kidx acc b ≤ n := kidx_le hkn
   -- the closure at `exp` of a part, after any extension of the run
   have ihx : ∀ x, registry.theory.normTerm x = x → Known t x → kidx acc x < kidx acc b →
@@ -904,8 +905,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc) he₁'.criterion
       honce₁ hun (powVal_normal _ _ _) hon (List.mem_append_left _ hst) hKD
       (fun p hp hpg => by
-        rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
-          (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
+        rw [notFollows_gmult S p hp hpg]
         exact hng)
       (hku.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
@@ -1126,9 +1126,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
           simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
             hun] at hKDa
           obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
-          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
-            (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg] at hr
-          exact hnx 0 hr)
+          rcases notFollows_exp S p hp hpg with h | h <;> rw [h] at hr
+          exacts [hnx 0 hr, hng 0 hr])
         ((hwE hs1).2 hK)
       refine ⟨[st₀], t₀, he₀, derivedOnce_snoc honce fun a ha f hf hfa => hK (by
           rw [(hc₀ f).mp hf] at hfa
@@ -1151,8 +1150,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc₀) he₁'.criterion
         honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc
         (fun p hp hpg => by
-          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
-            (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
+          rw [notFollows_gmult S p hp hpg]
           exact hngc 0)
         (hk₀.mono he₁'.le.2) (hk₁.mono hle₁.2)
       refine ⟨blk₀ ++ (blk₁' ++ blk₂), t₂, he₀.trans (he₁'.trans he₂), ?_⟩
