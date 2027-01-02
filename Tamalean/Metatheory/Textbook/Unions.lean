@@ -573,7 +573,7 @@ theorem orig_apply {sT sF : GState Sig}
             | metaVar _ => intro _; rw [hrr] at hshape; simp at hshape
             | fresh _ => intro _; rw [hrr] at hshape; simp at hshape
     · intro u hu happ
-      have hfu' := (hU.carrier u hu).roots f hnd as happ
+      have hfu' := hU.roots u hu f hnd rfl as happ
       subst hfu'
       exact absurd hu hfu
 

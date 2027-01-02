@@ -28,7 +28,9 @@ holds:
 * **A model's ground equations** normalize a ground rule's head to itself or to a right-hand
   side, a quoted constant or a nullary symbol that is not argument-wise; the layer of the model's
   equations keeps the law where every other constructor is argument-wise or shape-safe
-  (`RTheory.layerRootsKeptB`, `RTheory.withDestructors_keepsArgwiseRoots`).
+  (`RTheory.headsKeptB`, `RTheory.withDestructors_keepsArgwiseRoots`).  Where such a constructor
+  lands is one lemma (`RTheory.withDestructors_head`), which the off-layer roots of a theory's
+  layer and the roots of a union read too.
 
 Diffie-Hellman and xor fail it, as they should: `(<a, b>^x)^(x⁻¹) = <a, b>` and
 `(<a, b> ⊕ c) ⊕ c = <a, b>` bring a pair to the root of an exponentiation or a sum.
@@ -99,28 +101,28 @@ theorem RTheory.keepsArgwiseRoots (R : RTheory Sig.toGTermSignature) (h : R.root
   intro g hg f _ vs bs heq
   exact head_of_topShape (R.gated.shape g (R.rootsKeptB_spec h hg) vs) heq
 
-/-- **Every constructor of the signature keeps its root in the layer of the model's equations**:
-it heads a ground rule, or has no rule and is argument-wise or shape-safe under `R`.  Decided once
+/-- **Every constructor outside `inT` keeps its root in the layer of the model's equations**: it
+heads a ground rule, or has no rule and is argument-wise or shape-safe under `R`.  Decided once
 per model. -/
-def RTheory.layerRootsKeptB (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) : Bool :=
-  Sig.funSymbols.all fun g => Sig.isDestructor g ||
+def RTheory.headsKeptB (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (inT : Sig.FunSym → Bool) : Bool :=
+  Sig.funSymbols.all fun g => Sig.isDestructor g || inT g ||
     match D.ruleFor g with
     | some r => GRewriteRule.publicGround r.rhs
     | none => R.isOpaque g || R.shapeSafe g
 
-/-- **`layerRootsKeptB` is sound**: a ground rule's head normalizes to itself (`R` keeps it, as it
-is `R`-opaque) or to a ground right-hand side, a quoted constant or a nullary right-hand-side
-head, which is not argument-wise in the layer; every other constructor is shape-safe there. -/
-theorem RTheory.withDestructors_keepsArgwiseRoots (R : RTheory Sig.toGTermSignature)
+/-- **Where such a constructor lands**: at itself, at a quoted constant, or at the constant on the
+right of a ground equation. -/
+theorem RTheory.withDestructors_head (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (h : R.layerRootsKeptB D = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).KeepsArgwiseRoots := by
-  intro g hg f hf vs bs heq
+    {inT : Sig.FunSym → Bool} (h : R.headsKeptB D inT = true) {g : Sig.FunSym}
+    (hg : Sig.isDestructor g = false) (hgT : inT g = false) (vs : List Sig.GTerm) :
+    (∃ ws, norm (destrTop R D) (.func g vs) = .func g ws) ∨
+      (∃ s, norm (destrTop R D) (.func g vs) = .const s) ∨
+      ∃ c, norm (destrTop R D) (.func g vs) = .func c [] ∧ R.isOpaque c = true ∧
+        D.isRhsHead c = true := by
   have hgk := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
-  simp only [hg, Bool.false_or] at hgk
-  change norm (destrTop R D) (.func g vs) = .func f bs at heq
-  have hfo : destrOpaque R D f = true := hf
+  simp only [hg, hgT, Bool.false_or] at hgk
   cases hr : D.ruleFor g with
   | none =>
       rw [hr] at hgk
@@ -130,30 +132,49 @@ theorem RTheory.withDestructors_keepsArgwiseRoots (R : RTheory Sig.toGTermSignat
           · exact R.gated.opaque_shape g ho
           · exact hs
         simp [destrShapeSafe, hs, hr]
-      exact head_of_topShape ((destrTop_gated R D hc hd).shape g hshape vs) heq
+      have hts := (destrTop_gated R D hc hd).shape g hshape vs
+      refine .inl ?_
+      revert hts
+      cases norm (destrTop R D) (.func g vs) with
+      | func f ws =>
+          intro hts
+          simp only [Spine.topShape, Option.some.injEq, Prod.mk.injEq] at hts
+          exact ⟨ws, by rw [hts.1]⟩
+      | _ => intro hts; simp [Spine.topShape] at hts
   | some r =>
       rw [hr] at hgk
       obtain ⟨hrmem, rfl⟩ := D.ruleFor_some hr
-      rw [norm_func] at heq
-      set cs := vs.map (norm (destrTop R D)) with hcs
-      have hcsR : ∀ c ∈ cs, Canon R.top c := by
+      rw [norm_func]
+      have hcsR : ∀ c ∈ vs.map (norm (destrTop R D)), Canon R.top c := by
         intro c hc'
         obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
         exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
-      cases hm : dmatchList r.args cs [] with
+      cases hm : dmatchList r.args (vs.map (norm (destrTop R D))) [] with
       | none =>
-          rw [destrTop_of_nomatch R D hr hm, top_opaque_id R (hd.head_opaque r hrmem) hcsR] at heq
-          injection heq
+          rw [destrTop_of_nomatch R D hr hm, top_opaque_id R (hd.head_opaque r hrmem) hcsR]
+          exact .inl ⟨_, rfl⟩
       | some σ =>
-          rw [destrTop_of_match R D hr hm] at heq
+          rw [destrTop_of_match R D hr hm]
           rcases ground_result_cases R D hd hrmem hgk (DBind.toVal σ) with ⟨s, hs⟩ |
-            ⟨c, -, hv, -, -, hrhs⟩
-          · rw [hs] at heq; cases heq
-          · rw [hv] at heq
-            injection heq with hcf _
-            subst hcf
-            have := ((destrOpaque_iff R D).mp hfo).2.2
-            rw [hrhs] at this
-            cases this
+            ⟨c, -, hv, hco, -, hrhs⟩
+          · exact .inr (.inl ⟨s, hs⟩)
+          · exact .inr (.inr ⟨c, hv, hco, hrhs⟩)
+
+/-- **The layer of the model's equations brings no argument-wise head to the root**, where every
+constructor keeps its root there (`headsKeptB` with no theory symbol): the constant on the right
+of a ground equation heads a right-hand side, so it is not argument-wise in the layer. -/
+theorem RTheory.withDestructors_keepsArgwiseRoots (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (h : R.headsKeptB D (fun _ => false) = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).KeepsArgwiseRoots := by
+  intro g hg f hf vs bs heq
+  change norm (destrTop R D) (.func g vs) = .func f bs at heq
+  rcases R.withDestructors_head D hc hd h hg rfl vs with ⟨ws, hw⟩ | ⟨s, hs⟩ | ⟨c, hv, -, hrhs⟩
+  · rw [hw] at heq; injection heq
+  · rw [hs] at heq; cases heq
+  · rw [hv] at heq
+    injection heq with hcf _
+    subst hcf
+    simp [((destrOpaque_iff R D).mp hf).2.2] at hrhs
 
 end Tamalean.Engine

@@ -35,8 +35,7 @@ The criterion is about normal forms, and this file is what it reads of the multi
   normal form of `x ++ y` is a union whose elements (`AC.bag mun`) are the elements of the
   normal forms of `x` and of `y`, each element can be taken out of a union in normal form, the
   elements of a normal form are normal forms and none is a union, the two parts of a union in
-  normal form are in normal form, the union is commutative, and no other constructor's
-  application normalizes to a union.
+  normal form are in normal form, and the union is commutative.
 -/
 
 namespace Tamalean.Metatheory.Theories.Multiset
@@ -49,7 +48,6 @@ theorem unionCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignatur
     (S : Symbols Sig.toGTermSignature) :
     (theory Sig S).UnionCarrier S.mun :=
   GTheory.UnionCarrier.of_normTerm_eq (GTheory.ofRTheory_ofAC_normTerm (AC.acSpec₁ S.mun)).symm
-    ((RTheory.ofAC_unionAt _ (d := ⟨S.mun⟩) (by simp [AC.declFor_acSpec₁])).carrier
-      (RTheory.unionRoots _ (by simp [RTheory.rootsKeptB, RTheory.ofAC]) S.mun))
+    (RTheory.ofAC_unionAt _ (d := ⟨S.mun⟩) (by simp [AC.declFor_acSpec₁])).carrier
 
 end Tamalean.Metatheory.Theories.Multiset

@@ -1471,26 +1471,24 @@ def sourcesUnderDeduction (theory : Option String) : Bool :=
   theory == some "diffie-hellman" || theory == some "xor"
 
 /-- What the criterion of union elements is built from, for a model over `multiset`: its union
-symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
-whose rewrite theory `rtheory` is the multiset theory with the model's destructor equations
-layered on it (`RTheory.withDestructors_unionAt`) and normalizes no other constructor's
-application to a union (`RTheory.unionRoots`).  `ground` is the registry of a model with
-ground equations, whose carrier is the layer of all its equations, where a ground rule's head
-normalizes to itself or to a constant (`RTheory.withDestructors_unionRoots`). -/
+symbol, the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`), whose
+rewrite theory `rtheory` is the multiset theory with the model's destructor equations layered on
+it (`RTheory.withDestructors_unionAt`), and the proof that no other constructor's application
+normalizes to a union (`GTheory.UnionRoots`, from `RTheory.unionRoots`).  `ground` is the
+registry of a model with ground equations, whose carrier is the layer of all its equations, where
+a ground rule's head normalizes to itself or to a constant
+(`RTheory.withDestructors_unionRoots`). -/
 def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := false) :
-    Option (String × String) :=
+    Option (String × String × String) :=
   match theory with
   | some "multiset" =>
-      let layered := s!"Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
-        (Tamalean.Metatheory.Theories.Multiset.unionAt _)"
       some ("Fun.mun",
+        s!"(Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
+          (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier",
         if ground then
-          s!"({layered}).carrier\n      \
-            (Tamalean.Engine.RTheory.withDestructors_unionRoots _ equationRules _ _ \
-            (by decide +kernel) _)"
-        else
-          s!"({layered}).carrier\n      \
-            (Tamalean.Engine.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
+          "Tamalean.Engine.RTheory.withDestructors_unionRoots _ equationRules _ _ \
+            (by decide +kernel) _"
+        else s!"Tamalean.Engine.RTheory.unionRoots {rtheory} (by decide +kernel) _")
   | _ => none
 
 /-- **The model's bridges**, after its registry and the requirements of the bridge from its
@@ -1733,7 +1731,7 @@ The facts about the registry's rules are not the criteria's: `emitRegistryFacts`
 the registry's shape (`{registry}_split`) among them, which the requirements here read; `roots` is
 the proof of the carrier's law that keeps argument-wise roots. -/
 def emitRedundancyCriteria (registry : String) (roots : String)
-    (union? : Option (String × String) := none)
+    (union? : Option (String × String × String) := none)
     (laws : String := structuralLaws) (ground : Bool := false) :
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
@@ -1764,19 +1762,19 @@ def emitRedundancyCriteria (registry : String) (roots : String)
   -- over a union has.
   let unionName := s!"{registry}UnionElements"
   let union ← match union? with
-    | some (u, carrier) =>
+    | some (u, carrier, unionRoots) =>
         if splits && !fresh && !order then
           tryEmitCmd (s!"set_option Elab.async false in\n" ++
             s!"theorem {unionName} :\n" ++
             s!"    Tamalean.Metatheory.UnionElements.Requirements {registry} [{head}] {u} :=\n" ++
             s!"  ⟨{facts}, by decide, by decide, by decide +kernel, by decide +kernel, " ++
-            s!"by decide,\n    {carrier}, by decide +kernel, by decide +kernel⟩")
+            s!"by decide,\n    {carrier},\n    {unionRoots}, by decide +kernel, by decide +kernel⟩")
         else pure false
     | none => pure false
   -- Fresh names on top of union elements, with the check of the rules reading the union element by
   -- element, once the union's law and the carrier's construction laws elaborate.
   let unionFresh ← match union? with
-    | some (u, carrier) =>
+    | some (u, carrier, _) =>
         if union then
           let gate := s!"{registry}UnionGate"
           if ← tryEmitCmd (s!"theorem {gate} : ({registry}).theory.UnionGate {u} :=\n" ++
@@ -2976,13 +2974,13 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     return false
   let unions ← match theory, unionProofs theory "rtheory" ground,
       unionNoCancelProof theory ground with
-    | some "multiset", some (head, carrier), some noCancel =>
-        -- the carrier's proof on one line, in a tactic block written on one line
-        let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
-        pure (s!"Or.inr ⟨destructors, by decide +kernel,\n" ++
-          s!"    {registry}DestructorConstructions.normal,\n" ++
+    | some "multiset", some (head, carrier, roots), some noCancel =>
+        -- each proof in a tactic block written on one line
+        let atUnion (proof : String) :=
           s!"    fun _ hu => by rw [show Tamalean.Engine.ModuloTheory.unionSymbols {registry} = \
-            [{head}] by decide +kernel, List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
+            [{head}] by decide +kernel, List.mem_singleton] at hu; subst hu; exact {proof},\n"
+        pure (s!"Or.inr ⟨destructors, by decide +kernel,\n" ++
+          s!"    {registry}DestructorConstructions.normal,\n" ++ atUnion carrier ++ atUnion roots ++
           s!"    {noCancel}⟩")
     | some "multiset", _, _ =>
         noTextbook registry "the frontend has no proof of the union laws for this carrier"
@@ -3208,7 +3206,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     emitTheoryExposureSource "registry" base law (layerRules true)
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
     (exposure := exposure)
-  if let (some proofs, some (head, carrier)) :=
+  if let (some proofs, some (head, carrier, _)) :=
       (exposureProofs tables.theory (layerRules true),
         unionProofs tables.theory "rtheory" (ground := true)) then
     emitExposureSources "registry" s!"[{head}]" proofs carrier (layer := layerRules true)
@@ -3528,7 +3526,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitTheoryExposureSource "registry" base law (layerRules false)
   emitSourceTables "registry" (underCriteria := criteria)
     (deduction := sourcesUnderDeduction tables.theory) (exposure := exposure)
-  if let (some proofs, some (head, carrier)) :=
+  if let (some proofs, some (head, carrier, _)) :=
       (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" s!"[{head}]" proofs carrier
   -- The requirements of the bridge from its textbook attacker, for the tactics.

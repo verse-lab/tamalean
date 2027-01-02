@@ -77,7 +77,8 @@ the union symbol `u`, decided once per model: what eager splitting of the heads 
 (`SplitFacts`: the default attacker followed by protocol rules, `Fr` facts that hold fresh names,
 a normalizer that brings no argument-wise head to the root), `u` a binary constructor with its
 union deconstruction and its construction rule, `coerce`, no transparent head at `u`, the
-carrier's law for `u` (`GTheory.UnionCarrier`), and the check that only `coerce`
+carrier's law for `u` (`GTheory.UnionCarrier`), that only `u` makes a union
+(`GTheory.UnionRoots`), and the check that only `coerce`
 and the union deconstruction read `KD` of a union (`unionReaderOkB`).  The frontend declares it
 for a model over multiset union. -/
 structure UnionElements.Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -89,6 +90,7 @@ structure UnionElements.Requirements (registry : GRuleRegistry Sig) [RegistryCar
   deconstruct : AttackerRules.kdUnion Sig u isConstructor binary ∈ registry.rules
   heads_ne : ∀ h ∈ heads, h.f ≠ u
   carrier : registry.theory.UnionCarrier u
+  roots : registry.theory.UnionRoots u
   construct : AttackerRules.kuApply Sig u isConstructor ∈ registry.rules
   readers : registry.rules.all (unionReaderOkB u) = true
 
@@ -307,7 +309,7 @@ theorem kdPremise_not_union {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.
           | func g args =>
               simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hokP
               rw [GTermPattern.eval_func, hth] at hev
-              exact hokP.2 (req.carrier.roots g hokP.1 _ ⟨a, b, by rw [hev, hab]⟩)
+              exact hokP.2 (req.roots g hokP.1 rfl _ ⟨a, b, by rw [hev, hab]⟩)
       | In p => simp at hev
       | Out p => simp at hev
       | Fr p => simp at hev
