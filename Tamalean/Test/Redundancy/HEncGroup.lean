@@ -56,13 +56,13 @@ def pairingHead : TransparentHead registry :=
 /-- **The plaintexts' group's facts**, from the table's entry and the kernel's checks. -/
 theorem plainFacts : Group.PlainLocal registry Fun.padd Fun.pneg Fun.pzero :=
   .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl)
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl
 
 /-- **The ciphertexts' merged group's facts**, from the table's entries and the kernel's checks. -/
 theorem cipherFacts : Group.MergedLocal registry Fun.hadd Fun.hneg Fun.hzero Fun.henc 2 0 Fun.padd Fun.pneg Fun.pzero :=
   .ofCheck (mergedCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl rfl rfl
       rfl (by decide))
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl rfl (by decide)
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl rfl (by decide)
     (by decide) (by decide)
 
 /-- **The plaintexts' slice.** -/
@@ -81,7 +81,7 @@ def slices : Slice registry [pairingHead] := plainSlice.union cipherSlice disjoi
 example : slices.order.isSome := rfl
 
 theorem facts : Slice.Facts registry slices.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := by
     have he : slices.tests.inT =

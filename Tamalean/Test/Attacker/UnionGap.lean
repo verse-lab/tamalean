@@ -376,6 +376,15 @@ example : registry.freshPayloadCheck = true := by decide
 example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] [Fun.mun] :=
   ⟨rfl, by decide⟩
 
+/-- **The requirements of normal construction allow a union symbol in the registry**: they hold of
+this one, with no symbol as the theory's. -/
+example : NormalConstruction.Requirements registry where
+  inT _ := false
+  split := ⟨_, _, _, _, registry_split⟩
+  ok := NormalConstruction.okB_empty (by decide) (by decide)
+  layer _ hg := absurd hg (by simp)
+  roots := registry.theory.offLayerRoots_empty_iff.mpr registry_splitFacts.roots
+
 /-! ## The exposure analysis
 
 `ExposureCover` derives where an honest name can reach the attacker, from the rules and two laws

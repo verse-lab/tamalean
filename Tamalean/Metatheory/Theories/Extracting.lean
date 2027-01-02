@@ -773,7 +773,8 @@ theorem extendsMoves (hdT : inT d = true) (hd : Sig.isDestructor d = false)
 construction where its normal form is on the layer, and otherwise it is an argument. -/
 theorem kuCons_extends (L : Laws registry.theory inT d)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {D : TheoryDeduction Sig}
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
+    {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (deduction registry.theory inT d)) {cur : GDetailedTrace Sig}
     {t : GState Sig} (hi : normalDeduction D cur) {h : Sig.FunSym} {bs : List Sig.GTerm}
     (hhT : inT h = true) (hhd : h ≠ d) (hlen : bs.length = Sig.funArity h)
@@ -785,7 +786,7 @@ theorem kuCons_extends (L : Laws registry.theory inT d)
   rw [dite_eq_left hh]
   by_cases hon : onLayer inT (registry.theory.normTerm (.func h bs)) = true
   · rw [ite_eq_left hon]
-    obtain ⟨_, _, _, hs⟩ := hsplit
+    obtain ⟨_, _, _, _, hs⟩ := hsplit
     have hbn : bs.map registry.theory.normTerm = bs :=
       (List.map_congr_left fun b hb => (hbs b hb).1).trans (List.map_id _)
     refine Extends.construction (kuApply_mem_of_split hs hh) hi hlen
@@ -828,7 +829,7 @@ def block (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.F
 /-- **The closure of normal deduction, locally.** -/
 def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) :
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions) :
     LocalClosure registry (deduction registry.theory inT d) where
   exists_block {D} hD hl := ⟨block registry inT d hd L.route, by
     intro acc t g args hacc hnd _ hg hlen hargs hnot
@@ -846,7 +847,7 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
       dsimp only
       have hA := AtD.of_agrees L.inT_d hD
       have M := extendsMoves L.inT_d hd hok hA
-      obtain ⟨_, _, _, hs⟩ := id hsplit
+      obtain ⟨_, _, _, _, hs⟩ := id hsplit
       obtain ⟨t', h, hx⟩ := extBlock_spec L.fires M hA hl hs
         (NormalConstruction.okB_parts hok).2.1 (route_of_laws L)
         (fun _ hi hhT hhd hlen hbs => kuCons_extends L hok hsplit hD hi hhT hhd hlen hbs)
@@ -857,7 +858,7 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
     · rw [ite_eq_right hx, dite_eq_left hgd]
       obtain ⟨t₁, h₁, hKU⟩ := Theories.NonCancelling.coerceAll_extends (D := D)
         hco hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
-      obtain ⟨_, _, _, hs⟩ := hsplit
+      obtain ⟨_, _, _, _, hs⟩ := hsplit
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -966,7 +967,7 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
 the run. -/
 theorem kuCons_grows (L : Laws registry.theory inT d)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     {heads : List (TransparentHead registry)} {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (deduction registry.theory inT d)) {fresh : Bool}
     {cur : GDetailedTrace Sig} {t : GState Sig} (hk : Kept registry D heads fresh cur)
@@ -1010,7 +1011,7 @@ def orderBlock (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : 
 /-- **The closure of deconstruction before construction, locally.** -/
 def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction registry.theory inT d) heads where
   unfollowed := false
@@ -1033,7 +1034,7 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
         exact ⟨List.mem_range.mp hr, hne⟩
     have hA := AtD.of_agrees L.inT_d hD
     have M := growsMoves L.inT_d h0 hd hok (heads := heads) hA hsg hna hF
-    obtain ⟨_, _, _, hs⟩ := id hsplit
+    obtain ⟨_, _, _, _, hs⟩ := id hsplit
     exact extBlock_spec L.fires M hA hl hs (NormalConstruction.okB_parts hok).2.1
       (route_of_laws L) (fun _ hk' hhT hhd hlen hbs =>
         kuCons_grows L hok hsplit hD hk' hhT hhd hlen hbs) acc.length acc.reverse
@@ -1049,7 +1050,8 @@ carrier keeps the roots of the constructors outside the model's theory symbols `
 the theory's, off their layer. -/
 def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {inJ : Sig.FunSym → Bool}
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
+    {inJ : Sig.FunSym → Bool}
     (hJ : ∀ g, inT g = true → inJ g = true) (hroots : registry.theory.OffLayerRoots inJ)
     (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := deduction registry.theory inT d

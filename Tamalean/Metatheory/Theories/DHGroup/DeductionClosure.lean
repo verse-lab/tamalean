@@ -238,7 +238,7 @@ theorem constructors : Constructors S :=
 include C in
 theorem kuApply_mem {g : Sig.FunSym} (hg : Sig.isDestructor g = false) :
     AttackerRules.kuApply Sig g hg ∈ registry.rules := by
-  obtain ⟨axioms, ps, thys, hs⟩ := C.normal.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := C.normal.split
   exact kuApply_mem_of_split hs hg
 
 /-! ## The steps, and what each extends -/

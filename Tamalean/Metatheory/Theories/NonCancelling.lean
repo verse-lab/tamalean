@@ -106,7 +106,7 @@ known already.  It holds for any tests that agree with the theory's at its symbo
 with any other theory's (`LocalClosure.union`).  It reads `coerce` and the construction rules from
 the registry's shape, and that the theory's symbols are constructors. -/
 def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ registry.rules)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
     (hoff : registry.theory.OffLayerArgument inT) :
     LocalClosure registry (deduction registry.theory inT) where
@@ -123,7 +123,7 @@ def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈
         have hgd := hnd g hg
         obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D)
           hco hacc args (fun v hv => (hargs v hv).2) hnd' (fun _ h => h)
-        obtain ⟨_, _, _, hs⟩ := hsplit
+        obtain ⟨_, _, _, _, hs⟩ := hsplit
         have hmap : args.map registry.theory.normTerm = args :=
           (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
         obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -153,7 +153,7 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
 constructors, decided with normal construction's check of them (`okB`), and the carrier's law
 holds for them. -/
 def slice (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
     Slice registry heads where
   tests := deduction registry.theory inT

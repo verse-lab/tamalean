@@ -146,7 +146,7 @@ argument-wise roots (`roots`), and the check of the rules that read `KD` (`reade
 pattern tests are none. -/
 @[expose] def NormalDeduction.Requirements.ofEmpty {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
-    (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (ok : NormalConstruction.okB registry (fun _ => false) = true)
     (roots : registry.theory.KeepsArgwiseRoots)
     (readers : registry.rules.all (NormalDeduction.readerOkB registry fun _ => false) = true) :
@@ -169,7 +169,7 @@ symbol (`hcomm`), and the empty block. -/
 @[expose] def DeductionOrder.Requirements.ofEmpty {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (heads : List (TransparentHead registry))
-    (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (ok : NormalConstruction.okB registry (fun _ => false) = true)
     (roots : registry.theory.KeepsArgwiseRoots)
     (readers : registry.rules.all (NormalDeduction.readerOkB registry fun _ => false) = true)
@@ -295,7 +295,7 @@ argument-wise at every symbol of its gate and without commutative symbols. -/
 @[expose] def DeductionOrder.Requirements.ofChecks {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (heads : List (TransparentHead registry))
-    (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
     (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
     (hcomm : registry.theory.commutative = []) :

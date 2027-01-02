@@ -56,7 +56,7 @@ def pairingHead : TransparentHead registry :=
 /-- **The plaintexts' group's facts.** -/
 theorem plainFacts : Group.PlainLocal registry Fun.padd Fun.pneg Fun.pzero :=
   .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl)
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl
 
 /-- The carrier's merged group at the ciphertexts. -/
 theorem merged : Group.MergedCarrier registry.theory Fun.hadd Fun.hneg Fun.hzero Fun.henc 2 0 Fun.padd Fun.pneg
@@ -66,7 +66,7 @@ theorem merged : Group.MergedCarrier registry.theory Fun.hadd Fun.hneg Fun.hzero
 
 /-- **The ciphertexts' merged group's facts.** -/
 theorem cipherFacts : Group.MergedLocal registry Fun.hadd Fun.hneg Fun.hzero Fun.henc 2 0 Fun.padd Fun.pneg Fun.pzero :=
-  .ofCheck merged (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl rfl
+  .ofCheck merged (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl rfl rfl
     (by decide) (by decide) (by decide)
 
 /-- The public key is kept. -/
@@ -86,7 +86,7 @@ theorem hpkOk : NormalConstruction.okB registry (symbolIs (Sig := protocolSig) F
 
 def plainSlice : Slice registry [pairingHead] := Group.slice plainFacts [pairingHead]
 def hpkSlice : Slice registry [pairingHead] :=
-  NonCancelling.slice (symbolIs (Sig := protocolSig) Fun.hpk) hpkOk ⟨_, _, _, registry_split⟩
+  NonCancelling.slice (symbolIs (Sig := protocolSig) Fun.hpk) hpkOk ⟨_, _, _, _, registry_split⟩
     hpk_offLayer [pairingHead]
 def cipherSlice : Slice registry [pairingHead] := cipherFacts.slice [pairingHead]
 
@@ -103,7 +103,7 @@ def base : Slice registry [pairingHead] := lowSlice.union cipherSlice disjoint�
 def baseRun : RunClosure registry base.tests [pairingHead] :=
   ((plainFacts.runClosure [pairingHead]).union
       (NonCancelling.runClosure (symbolIs (Sig := protocolSig) Fun.hpk)
-        (NormalConstruction.okB_parts hpkOk).1 ⟨_, _, _, registry_split⟩
+        (NormalConstruction.okB_parts hpkOk).1 ⟨_, _, _, _, registry_split⟩
         (fun _ h => NormalConstruction.okB_not_destructor hpkOk h) hpk_offLayer [pairingHead]) disjoint₁
       (fun p h => ⟨(plainSlice.notFollows p h).1.1, (plainSlice.notFollows p h).2.1⟩) (fun p h => ⟨(hpkSlice.notFollows p h).1.1, (hpkSlice.notFollows p h).2.1⟩)
       plainSlice.onLayer hpkSlice.onLayer).union
@@ -130,18 +130,18 @@ def decLaws : Extracting.OverLaws registry.theory base.tests Fun.hdec :=
 
 /-- **The slices of the model**: decryption over the slices below. -/
 def slices : Slice registry [pairingHead] :=
-  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
+  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, _, registry_split⟩
     (fun _ h => h) (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
 
 /-- The same where the other constructors stay off more symbols than the encryption's, as they do
 next to a second theory: here off the pair's too. -/
 example : Slice registry [pairingHead] :=
-  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
+  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, _, registry_split⟩
     (inJ := fun g => slices.tests.inT g || symbolIs Fun.pair g) (fun _ h => by simpa using .inl h)
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
 
 theorem facts : Slice.Facts registry slices.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := by
     have he : slices.tests.inT =
@@ -170,7 +170,7 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 /-- The model's order closure. -/
 def order : LocalOrderClosure registry slices.tests [pairingHead] :=
   Extracting.overOrderClosure base baseRun decLaws rfl (by decide +kernel)
-    ⟨_, _, _, registry_split⟩ baseOrder
+    ⟨_, _, _, _, registry_split⟩ baseOrder
 
 instance : HasRedundancyCriteria registry where
   criteria := slices.criteria facts order (by decide +kernel)

@@ -303,7 +303,7 @@ construction's check of the four symbols, the registry's shape, the arities, and
 of the three. -/
 theorem MergedLocal.ofCheck (carrier : MergedCarrier registry.theory op i u C n j h hi e)
     (hok : NormalConstruction.okB registry (mergedSymbols op i u C) = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hop : Sig.funArity op = 2) (hi1 : Sig.funArity i = 1) (hu : Sig.funArity u = 0)
     (hCn : Sig.funArity C = n) (hCo : C ≠ op) (hCi : C ≠ i) (hCu : C ≠ u) :
     MergedLocal registry op i u C n j h hi e where
@@ -360,7 +360,7 @@ def cClosure : OtherClosure registry (deductionM op i u C n j h hi e) op i u whe
       have hne : args[j]? ≠ some (.func e []) := fun h' => hf ⟨hl, h'⟩
       obtain ⟨t₁, h₁, hKU⟩ := NonCancelling.coerceAll_extends (D := D)
         M.loc.coerce hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
-      obtain ⟨_, _, _, hs⟩ := M.loc.split
+      obtain ⟨_, _, _, _, hs⟩ := M.loc.split
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -427,7 +427,7 @@ def cKUClosure (heads : List (TransparentHead registry)) :
       have hne : args[j]? ≠ some (.func e []) := fun h' => hf ⟨hl', h'⟩
       obtain ⟨t₁, g₁, hKU⟩ := M.kuOfAll_grows heads hsg hna hF args hacc hk
         fun v hv => (hargs v hv).2
-      obtain ⟨_, _, _, hs⟩ := M.loc.split
+      obtain ⟨_, _, _, _, hs⟩ := M.loc.split
       have hmap : args.map registry.theory.normTerm = args :=
         (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
       obtain ⟨t₂, e₂, hres⟩ := Extends.construction (D := D)

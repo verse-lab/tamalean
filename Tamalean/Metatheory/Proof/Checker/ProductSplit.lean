@@ -85,7 +85,7 @@ include hr in
 theorem logged_of_mem {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) {x : Sig.GTerm}
     (hx : GFact.KU x ∈ t.persistent) : ∃ a ∈ acc, GAction.KU x ∈ a.label := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hr.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hr.split
   obtain ⟨a, ha, hc⟩ := kuConcludedIn_iff.mp ((ku_mem_iff hacc).mp hx)
   have hmem := registry.rule_mem_of_mem ⟨_, hacc⟩ ha
   obtain ⟨p, hC, hA⟩ : ∃ p, a.lawfulRule.rule.conclusions = [.KU p] ∧
@@ -112,7 +112,7 @@ theorem need_of_step (hG : Group registry hr.deduction G) {acc : GDetailedTrace 
     (hco : st.lawfulRule = AttackerRules.coerce Sig →
       G.headedT (st.theory.normTerm (st.valuation ⟨0⟩)) = false) :
     ∀ e, need G st e → ∃ a ∈ acc, GAction.KU e ∈ a.label := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hr.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hr.split
   have hth : st.theory = registry.theory := hst.theory_eq
   have hmem := hst.rule_mem
   intro e ⟨t, ht, he⟩

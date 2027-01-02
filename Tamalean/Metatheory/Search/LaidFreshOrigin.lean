@@ -75,8 +75,8 @@ default attacker followed by protocol rules whose fresh names come from the prem
 (`NamesFromPremises`), where only `fr` concludes `Fr` or logs `Fresh`. -/
 theorem nameCoercedPairB_of_collapse {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
-    (hs : KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
+    {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+    (hs : KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions)
     (hnp : ∀ n, NamesFromPremises registry n) (hfF : registry.frFromFresh)
     {w : List (StepD Sig)} (hrep : (replayD registry w).isSome = true)
     (hfu : freshUniqueB (labelsD registry w) = true)

@@ -122,12 +122,12 @@ theorem exists_block_gen {acc : GDetailedTrace Sig} {H : GState Sig → Prop}
   · exact ⟨[], fun t ht hH => absurd ⟨t, ht, hH⟩ hex⟩
 
 /-- **One step of a run that derives nothing twice concludes `KD u`.** -/
-theorem kd_unique (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+theorem kd_unique (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     {acc : GDetailedTrace Sig}
     {t : GState Sig} (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
     {a b : GStep Sig} (ha : a ∈ acc) (hb : b ∈ acc) {u : Sig.GTerm}
     (hua : GFact.KD u ∈ a.conclusion) (hub : GFact.KD u ∈ b.conclusion) : a = b := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hsplit
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb
   obtain rfl := kdConcluded_unique hs.kdDerivesB ⟨t, hacc⟩ honce.2 hi hj hua hub
@@ -408,7 +408,7 @@ end Cases
 /-- **A term the run has as `KD` from a step that is no deconstruction at the first position of
 `g`, read last**: its application to a known normal form at a symbol of arity two closes, by the
 construction or by the deconstruction that reads it. -/
-theorem readLastAt (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+theorem readLastAt (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     {g : Sig.FunSym} (hg : D₀.inT g = true) (har : Sig.funArity g = 2)
     {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) (honce : DerivedOnce acc)
@@ -448,7 +448,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D D₀ : The
 from public names.  It reads normal construction's check at `D₀`'s symbols (`okB`) and the
 registry's shape. -/
 def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hA : D.AgreesOn D₀) (hL : D.LandsOff registry.theory D₀) : Mode registry D D₀ where
   agrees := hA
   landsOff := hL
@@ -474,7 +474,7 @@ def Mode.plain (hok : NormalConstruction.okB registry D₀.inT = true)
       exact coerce_ne_kdTheoryRule hr
   construct {acc t g args} hacc hnd hg hlen hargs hN := by
     have hgd := NormalConstruction.okB_not_destructor hok hg
-    obtain ⟨_, _, _, hs⟩ := hsplit
+    obtain ⟨_, _, _, _, hs⟩ := hsplit
     obtain ⟨t', he, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hs hgd)
       hnd hlen (t := t) (fun a ha => by rw [(hargs a ha).1]; exact (hargs a ha).2)
       (fun _ => by
@@ -503,7 +503,8 @@ def Mode.BuildsPublic (M : Mode registry D D₀) : Prop :=
 
 /-- Normal deduction builds from public names (`Extends.ofConstruction`). -/
 theorem Mode.plain_buildsPublic {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys} {hA : D.AgreesOn D₀}
+    {hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions}
+    {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} (hF : DeductionOrder.FreshFacts registry D) :
     (Mode.plain hok hsplit hA hL).BuildsPublic :=
   fun _ hnd hu hff hc => ⟨_, Extends.ofConstruction hF hnd hu hff hc⟩

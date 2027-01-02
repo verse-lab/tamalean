@@ -76,7 +76,7 @@ so a registry with other theories next to xor has it. -/
 structure Local (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (xr zr : Sig.FunSym) : Prop where
   carrier : CancelCarrier registry.theory xr zr
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   payload : registry.freshPayloadCheck = true
   coerce : AttackerRules.coerce Sig ∈ registry.rules
   constructors : Constructors xr zr
@@ -363,7 +363,7 @@ theorem ok : SymbolsOk xr zr (xorSymbols xr zr) := symbolsOk_xorSymbols C.arity_
 include C in
 theorem kuApply_mem {g : Sig.FunSym} (hg : Sig.isDestructor g = false) :
     AttackerRules.kuApply Sig g hg ∈ registry.rules := by
-  obtain ⟨axioms, ps, thys, hs⟩ := C.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := C.split
   exact kuApply_mem_of_split hs hg
 
 /-! ## Leaves -/

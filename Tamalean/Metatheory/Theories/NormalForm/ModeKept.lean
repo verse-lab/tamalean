@@ -37,7 +37,8 @@ without one built from public names.  It reads normal construction's check at `D
 registry's shape, and of the run's tests `D` that their pairs that do not follow are of symbols
 with an argument (`hs`) and that their symbols are not argument-wise (`harg`). -/
 def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
-    (hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions,
+      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions)
     (hA : D.AgreesOn D₀) (hL : D.LandsOff registry.theory D₀) (hs : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false)
     (heads : List (TransparentHead registry)) (fresh : Bool)
@@ -67,7 +68,7 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
       exact ⟨_, t', gr.toBy true, hKU, gr.noUnfollowed⟩
   construct {acc t g args} hacc hk hg hlen hargs hN := by
     have hgd := NormalConstruction.okB_not_destructor hok hg
-    obtain ⟨_, _, _, hsp⟩ := hsplit
+    obtain ⟨_, _, _, _, hsp⟩ := hsplit
     obtain ⟨t', he, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hsp hgd)
       hk.deduction hlen (t := t) (fun a ha => by rw [(hargs a ha).1]; exact (hargs a ha).2)
       (fun _ => by
@@ -118,7 +119,8 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
 /-- What the first pass keeps builds from public names, with fresh names or without, where the
 registry has what that needs (`DeductionOrder.Grows.ofConstruction`). -/
 theorem Mode.kept_buildsPublic {hok : NormalConstruction.okB registry D₀.inT = true}
-    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hsplit : ∃ axioms ps thys unions,
+      KnowledgeInvariant.ProtocolSplit registry axioms ps thys unions}
     {hA : D.AgreesOn D₀}
     {hL : D.LandsOff registry.theory D₀} {hs : NotFollowsOk D}
     {harg : ∀ g, D.inT g = true → registry.theory.argwise g = false}

@@ -819,7 +819,7 @@ registry of the default shape, is a public name, a fresh name, or the conclusion
 step of the run, whose arguments are therefore known by construction.  A `coerce` would have read
 `KD` of it. -/
 theorem ku_only_cases_of
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (hpay : registry.freshPayloadCheck = true) {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
     (hku : GFact.KU u ∈ t.persistent) (hkd : GFact.KD u ∉ t.persistent) :
@@ -829,7 +829,7 @@ theorem ku_only_cases_of
         u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
         ∀ k < Sig.funArity g,
           GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hsplit
   induction acc using List.reverseRecOn generalizing t with
   | nil => rw [hacc.nil_inv] at hku; simp at hku
   | append_singleton dt ra ih =>
@@ -1231,7 +1231,7 @@ theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
   whose received term is an atom; none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   deduction : TheoryDeduction Sig
-  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  split : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions
   ok : NormalConstruction.okB registry deduction.inT = true
   layer : registry.theory.LayerAtomsLaw deduction.inT
   roots : registry.theory.OffLayerRoots deduction.inT

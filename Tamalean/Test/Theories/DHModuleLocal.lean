@@ -7,13 +7,12 @@ public import Tamalean.Test.Theories.DHModuleDeduction
 
 The module's closures in local form (`DHModule.DeductionLocal.localClosure`,
 `DHModule.DeductionLocal.localOrderClosure`) read the carrier, normal construction's check at the
-module's eight symbols and the registry's shape, and nothing of the model's other symbols but that
-no attacker rule takes a union apart.  They are stated here at the module's case study, over tests
-whose symbols are the eight, and put next to another theory's (`LocalClosure.union`,
-`LocalOrderClosure.union`): at any model, next to any theory with other symbols; at the case study,
-normal deduction's next to the theory of the free constructor `sign`, and deconstruction before
-construction's next to the theory with no symbol, since it is for runs whose tests have no
-argument-wise symbol, as `sign` is.
+module's eight symbols and the registry's shape, and nothing of the model's other symbols.  They are
+stated here at the module's case study, over tests whose symbols are the eight, and put next to
+another theory's (`LocalClosure.union`, `LocalOrderClosure.union`): at any model, next to any theory
+with other symbols; at the case study, normal deduction's next to the theory of the free constructor
+`sign`, and deconstruction before construction's next to the theory with no symbol, since it is for
+runs whose tests have no argument-wise symbol, as `sign` is.
 -/
 
 @[expose] public section
@@ -60,7 +59,7 @@ def inM (g : protocolSig.FunSym) : Bool := decide (g ∈ modSymbols theorySymbol
 /-- **What the module's closures read of the case study's registry**: its eight symbols, the
 registry's shape and normal construction's check at them. -/
 def loc : DeductionLocal registry theorySymbols :=
-  ⟨inM, ⟨_, _, _, registry_split⟩, by decide +kernel⟩
+  ⟨inM, ⟨_, _, _, _, registry_split⟩, by decide +kernel⟩
 
 theorem inM_iff (g : protocolSig.FunSym) : loc.inT g = true ↔ ModSym theorySymbols g :=
   decide_eq_true_iff.trans mem_modSymbols
@@ -77,7 +76,7 @@ def inSign (g : protocolSig.FunSym) : Bool := decide (g = Fun.sign)
 
 /-- Its closure of normal deduction. -/
 def signClosure : LocalClosure registry (NonCancelling.deduction registry.theory inSign) :=
-  NonCancelling.localClosure inSign (by decide +kernel) ⟨_, _, _, registry_split⟩
+  NonCancelling.localClosure inSign (by decide +kernel) ⟨_, _, _, _, registry_split⟩
     (fun g hg => by obtain rfl : g = Fun.sign := of_decide_eq_true hg; decide +kernel)
     fun g hg args _ hoff => by
       obtain rfl : g = Fun.sign := of_decide_eq_true hg

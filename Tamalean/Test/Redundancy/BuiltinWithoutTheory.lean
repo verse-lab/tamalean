@@ -44,7 +44,7 @@ every deconstruction rule concludes an open subterm (`chainSubtermsB`), as the f
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
   (DeductionOrder.Requirements.ofEmpty _
       ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive],
-        [], ⟨rfl, by decide +kernel⟩⟩
+        [], [], ⟨rfl, by decide +kernel⟩⟩
       (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel)
       (by decide +kernel)).withChains (.ofSubterms (by decide +kernel))
 
@@ -79,7 +79,7 @@ open Tamalean.Test.Redundancy.GroundCriteria.GroundSend
 (`verify(sign(m, k), m, pk(k)) = true`) in the layer of its destructors: the layer keeps argument-wise
 roots, which deconstruction before construction already takes of the model. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
-  (DeductionOrder.Requirements.ofEmpty _ ⟨axioms, [Publish], [], ⟨rfl, by decide +kernel⟩⟩
+  (DeductionOrder.Requirements.ofEmpty _ ⟨axioms, [Publish], [], [], ⟨rfl, by decide +kernel⟩⟩
       (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel)
       (by decide +kernel)).withChains (.ofSubterms (by decide +kernel))
 

@@ -76,7 +76,7 @@ private theorem kuOrigin_route (hn : NormalConstruction.Requirements registry)
         ∃ D : GDetailedTrace Sig, (∀ t : GState Sig, s.persistent ⊆ t.persistent →
           ∃ t', GSteps registry t D t' ∧ t.Le t' ∧ GFact.KD (.func f bs) ∈ t'.persistent) ∧
           ∀ st ∈ D, ∃ g i hg σ, st = kdTheoryStep registry g i hg σ := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+  obtain ⟨axioms, ps, thys, unions, hs⟩ := hn.split
   have hfT : hn.inT f = false := by
     cases h : hn.inT f with
     | false => rfl

@@ -51,14 +51,14 @@ def pairingHead : TransparentHead registry :=
 theorem xorFacts : Xor.PatternLocal registry Fun.xx Fun.zz (xorSymbols Fun.xx Fun.zz) :=
   .ofCheck (cancelCarrier_withDestructors (XorT.laws theorySymbols) destructors _ _
       (.head _) (.tail _ (.head _)))
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)) (by decide) (by decide)
 
 /-- **xor's slice.** -/
 def slice : Slice registry [pairingHead] := Xor.slice xorFacts [pairingHead]
 
 theorem facts : Slice.Facts registry slice.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := by
     have he : slice.tests.inT =
@@ -142,7 +142,7 @@ def pairingHead : TransparentHead registry :=
 /-- **The sum's slice.** -/
 def sumSlice : Slice registry [pairingHead] :=
   NonCancelling.slice (sumR theorySymbols).theorySymbol (by decide +kernel)
-    ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
+    ⟨_, _, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
 
 /-- The model's theory symbols. -/
 abbrev inJ : protocolSig.FunSym → Bool :=
@@ -152,7 +152,7 @@ abbrev inJ : protocolSig.FunSym → Bool :=
 theorem xorFacts : Xor.PatternLocal registry Fun.xx Fun.zz inJ :=
   .ofCheck (cancelCarrier_withDestructors (laws theorySymbols) destructors _ _
       (List.mem_append_right _ (.head _)) (List.mem_append_right _ (.tail _ (.head _))))
-    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl
+    (by decide +kernel) ⟨_, _, _, _, registry_split⟩ rfl rfl
     (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)) (by decide) (by decide)
 
 /-- **xor's slice.** -/
@@ -168,7 +168,7 @@ def slices : Slice registry [pairingHead] := sumSlice.union xorSlice disjoint
 example : slices.order.isSome := rfl
 
 theorem facts : Slice.Facts registry slices.tests.inT where
-  split := ⟨_, _, _, registry_split⟩
+  split := ⟨_, _, _, _, registry_split⟩
   ok := by decide +kernel
   layer := (sum_layer theorySymbols destructors _).union (xor_layer theorySymbols destructors _)
   roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)
