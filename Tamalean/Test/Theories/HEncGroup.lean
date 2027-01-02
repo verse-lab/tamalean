@@ -30,11 +30,12 @@ instance impl : TheoryImpl theory Symbols :=
   inferInstanceAs (TheoryImpl Spec.Theories.AdditiveHomomorphicEncryption.theory Symbols)
 
 open Spec.Theories.AdditiveHomomorphicEncryption in
-/-- **The theory's table parts, decided once**: one theory, whose entries are no primitives of it.
--/
+/-- **The theory's table parts, decided once**: one theory, a group whose atoms merge with
+decryption over it. -/
 instance tableParts : Theories.TableParts theory where
   parts := [⟨[henc.sym, pzero.sym, hzero.sym, hdec.sym, hpk.sym, hadd.sym, hneg.sym, padd.sym,
-    pneg.sym], none⟩]
+    pneg.sym], some (.merged hadd.sym hneg.sym hzero.sym henc.sym padd.sym pneg.sym pzero.sym 2 0
+      (some hdec.sym))⟩]
   keeps := true
   ok := by decide +kernel
   table_symbolsIn _ := rfl

@@ -18,9 +18,9 @@ meta import Tamalean.Test.Theories.HEncCipher
 /-!
 # Criteria per theory of a table
 
-Models over a theory whose normalizer is a union of tables, read as a table, with no table parts
-proved once (`TableParts`).  The frontend groups the table's symbols into its theories and gives
-each the slice of the check the kernel decides for it, for the model:
+Models over a theory whose normalizer is a union of tables, read as a table, which states the
+table's parts once (`TableParts`).  The frontend gives each part the slice of the check it passes,
+for the model:
 
 * **the homomorphic tally next to a sum** (`sum_tally_parts.spthy`, `Test/Theories/SumTally.lean`):
   the sum's non-cancelling slice and the tally's extracting slice at `hdec`;
@@ -57,6 +57,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 def partSel {TSig : GTermSignature} (ps : List (SymbolNormalizer.TablePart TSig)) (k : Nat)
     (f : TSig.FunSym) : Bool :=
   (ps.getD k ⟨[], none⟩).sel f
+
+/-- The kernel computes the kinds the theory `T` states from its table's shape
+(`SymbolNormalizer.parts`). -/
+abbrev KindsFromShape (T : Theory) {Symbols : GTermSignature → Type}
+    [NormalizedEquationalTheory Symbols] [TheoryImpl T Symbols] [TableParts T] : Prop :=
+  (SymbolNormalizer.parts (NormalizedEquationalTheory.table
+      (TheoryImpl.symbolsIn (T := T) (TableParts.self T.decls)))).map (·.kind) =
+    (TableParts.parts (T := T)).map (·.kind)
 
 /-! ## The tally next to a sum -/
 
@@ -216,10 +224,13 @@ namespace HEncGroupWhole
 example : registrySlices.order.isSome = true := rfl
 
 /-- Decryption sits over the slices below it. -/
-example : ((TableCriteria.mergeOf (S := theorySymbols)
-      (registryTableParts.parts.headD ⟨[], none⟩).syms).bind (·.over)) = some Fun.hdec ∧
+example : (registryTableParts.parts.headD ⟨[], none⟩).kind = some (.merged Fun.hadd Fun.hneg
+      Fun.hzero Fun.henc Fun.padd Fun.pneg Fun.pzero 2 0 (some Fun.hdec)) ∧
     registrySlices.tests.inT Fun.hdec = true :=
-  ⟨by decide, rfl⟩
+  ⟨rfl, rfl⟩
+
+/-- The builtin's table gets the kind it states, with decryption over it, from its shape. -/
+example : KindsFromShape Spec.Theories.AdditiveHomomorphicEncryption.theory := by kernel_rfl
 
 set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by
@@ -252,10 +263,13 @@ namespace HEncCipherWhole
 
 /-- One theory: the plaintexts' group and the merged group, with an order closure. -/
 example : registrySlices.order.isSome = true := rfl
-example : ((TableCriteria.mergeOf (S := theorySymbols)
-      (registryTableParts.parts.headD ⟨[], none⟩).syms).map (·.h)) = some Fun.padd ∧
+example : (registryTableParts.parts.headD ⟨[], none⟩).kind = some (.merged Fun.hadd Fun.hneg
+      Fun.hzero Fun.henc Fun.padd Fun.pneg Fun.pzero 2 0 none) ∧
     registrySlices.tests.inT Fun.henc = true :=
-  ⟨by decide, rfl⟩
+  ⟨rfl, rfl⟩
+
+/-- The table gets the kind it states, with no rule over it, from its shape. -/
+example : KindsFromShape Tamalean.Test.Theories.HEncCipher.theory := by kernel_rfl
 
 set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by

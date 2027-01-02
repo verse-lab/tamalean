@@ -1943,10 +1943,11 @@ so in an info. The criteria, eager splitting and default sources per model:
 | additively homomorphic encryption (`additive-homomorphic-encryption`) | the set, from its table's slices (below) | ✓ | the exposure analysis's, over every trace |
 
 A table that is one theory with a group whose atoms merge (homomorphic encryption over groups,
-the builtin's or one a model supplies) gets the built-in criteria for its first such group only,
-and with a rule over it only where the rule is decryption's two rules at the root
-(`SymbolNormalizer.overShape`). A table with two such groups, decryption written with other rules,
-or a declaration of the slices that fails gets the exempt slice: up to deconstruction at the first
+the builtin's or one a model supplies) states it as its part's kind, checked once with the theory
+(`PartKind.merged`), and gets the built-in criteria for that group, with a rule over it only where
+the rule is decryption's two rules at the root (`SymbolNormalizer.overShape`; `kindOf` proposes a
+table's first such group). A table with two such groups, decryption written with other rules, or a
+model that fails the slices' checks gets the exempt slice: up to deconstruction at the first
 argument of a commutative symbol (an info says why).
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
