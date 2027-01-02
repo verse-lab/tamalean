@@ -116,6 +116,13 @@ theorem accessible_func {exp : TSig.FunSym} {p : GTerm TSig} {f : TSig.FunSym}
   | refl => exact .inl rfl
   | arg ha h => exact .inr ⟨_, ha, h⟩
 
+theorem not_accessible_nullary {exp c : TSig.FunSym} {u : GTerm TSig} (hu : u ≠ .func c []) :
+    ¬ Accessible exp u (.func c []) := by
+  intro h
+  cases h with
+  | refl => exact hu rfl
+  | arg ha _ => cases ha
+
 /-! ## Accessible factors -/
 
 /-- **An accessible factor** of `t`: an atom of the signed bag of a product at an accessible
@@ -263,29 +270,36 @@ theorem gflat_afactor {u : GTerm TSig} : ∀ t : GTerm TSig,
   | unit => intro h; rw [gflat_one] at h; simp [InBag] at h
   | atom t ht => intro _ hlen; rw [gflat_atom ht] at hlen; simp at hlen
 
+/-- An atom of the signed bag of a term is at an accessible position of it, when neither the
+product nor the inverse is `exp`. -/
+theorem accessible_of_inBag {exp mult inv one : TSig.FunSym} (hmult : mult ≠ exp)
+    (hinv : inv ≠ exp) :
+    ∀ {t v : GTerm TSig}, InBag v (gflat mult inv one t) → Accessible exp v t := by
+  intro t
+  induction t using gInduction (mult := mult) (inv := inv) (one := one) with
+  | mul a b iha ihb =>
+      intro v hv
+      rw [gflat_mult] at hv
+      rcases inBag_gadd hv with h | h
+      · exact .arg (by rw [accArgs_of_ne hmult]; simp) (iha h)
+      · exact .arg (by rw [accArgs_of_ne hmult]; simp) (ihb h)
+  | neg a iha =>
+      intro v hv
+      rw [gflat_inv] at hv
+      exact .arg (by rw [accArgs_of_ne hinv]; simp) (iha hv.symm)
+  | unit => intro v hv; rw [gflat_one] at hv; simp [InBag] at hv
+  | atom t ht =>
+      intro v hv
+      rw [gflat_atom ht] at hv
+      rcases hv with hv | hv
+      · rw [List.mem_singleton.mp hv]; exact .refl _
+      · simp at hv
+
 /-- **A factor of an atom of the signed bag is a factor of the term**: the way down to a signed
 atom runs through `mult` and `inv`, never through an exponent. -/
 theorem afactor_of_gflat {u v : GTerm TSig} : ∀ t : GTerm TSig,
-    InBag v (gflat S.mult S.inv S.one t) → AFactor S u v → AFactor S u t := by
-  intro t
-  induction t using gInduction (mult := S.mult) (inv := S.inv) (one := S.one) with
-  | mul a b iha ihb =>
-      intro hv hu
-      rw [gflat_mult] at hv
-      rcases inBag_gadd hv with h | h
-      · exact afactor_mult.mpr (.inr (.inl (iha h hu)))
-      · exact afactor_mult.mpr (.inr (.inr (ihb h hu)))
-  | neg a iha =>
-      intro hv hu
-      rw [gflat_inv] at hv
-      exact afactor_inv.mpr (iha hv.symm hu)
-  | unit => intro hv; rw [gflat_one] at hv; simp [InBag] at hv
-  | atom t ht =>
-      intro hv hu
-      rw [gflat_atom ht] at hv
-      rcases hv with hv | hv
-      · rw [List.mem_singleton.mp hv] at hu; exact hu
-      · simp at hv
+    InBag v (gflat S.mult S.inv S.one t) → AFactor S u v → AFactor S u t :=
+  fun _ hv hu => hu.of_accessible (accessible_of_inBag S.exp_ne_mult.symm S.exp_ne_inv.symm hv)
 
 /-! ## Exponents in a signed bag -/
 
@@ -413,23 +427,44 @@ theorem afactor_ginv {u a : GTerm TSig} (h : AFactor S u (ginv S.mult S.inv S.on
   · exact gflat_afactor a hu.symm (by simpa [Nat.add_comm] using hlen)
   · exact afactor_of_gflat a hv.symm hu
 
+/-- Below `exp`'s layer on a base, a term that is neither a binary `exp` nor `neutral` is at an
+accessible position of the base. -/
+theorem accessible_expTop {exp one neutral : TSig.FunSym}
+    {mul : GTerm TSig → GTerm TSig → GTerm TSig} {u b e : GTerm TSig}
+    (hu₁ : ¬ Spine.IsApp exp u) (hu₂ : u ≠ .func neutral [])
+    (h : Accessible exp u (expTop exp one neutral mul b e)) : Accessible exp u b := by
+  have hexp : ∀ {x y : GTerm TSig}, Accessible exp u (.func exp [x, y]) → Accessible exp u x := by
+    intro x y hxy
+    rcases accessible_func hxy with he | ⟨a, ha, hua⟩
+    · exact absurd ⟨x, y, he⟩ hu₁
+    · rw [accArgs_exp, List.mem_singleton] at ha
+      exact ha ▸ hua
+  by_cases he : e = .func one []
+  · subst he
+    rwa [expTop_one] at h
+  by_cases hb : b = .func neutral []
+  · subst hb
+    rw [expTop_neutral he] at h
+    exact absurd h (not_accessible_nullary hu₂)
+  by_cases hna : Spine.IsApp exp b
+  · obtain ⟨b', e', rfl⟩ := hna
+    have hb' : Accessible exp b' (.func exp [b', e']) := .arg (by simp) (.refl b')
+    rw [expTop_exp he] at h
+    split at h
+    · exact h.trans hb'
+    · exact (hexp h).trans hb'
+  · rw [expTop_other he hb hna] at h
+    exact hexp h
+
 /-- **An exponentiation has the factors of its base**, whatever the product of exponents: the
 exponent layer returns its base, the base's base, `DH-neutral`, or an `exp` node over one of the
 two. -/
 theorem afactor_expTop {mul : GTerm TSig → GTerm TSig → GTerm TSig} {u b e : GTerm TSig}
     (h : AFactor S u (expTop S.exp S.one S.neutral mul b e)) : AFactor S u b := by
-  by_cases he : e = .func S.one []
-  · subst he; rwa [expTop_one] at h
-  by_cases hb : b = .func S.neutral []
-  · subst hb; rw [expTop_neutral he] at h; exact absurd h (not_afactor_nil _ _)
-  by_cases hna : Spine.IsApp S.exp b
-  · obtain ⟨b', e', rfl⟩ := hna
-    rw [expTop_exp he] at h
-    split at h
-    · exact afactor_exp.mpr h
-    · exact afactor_exp.mpr (afactor_exp.mp h)
-  · rw [expTop_other he hb hna] at h
-    exact afactor_exp.mp h
+  obtain ⟨x, y, hacc, hu⟩ := h
+  refine ⟨x, y, accessible_expTop ?_ (by simp) hacc, hu⟩
+  rintro ⟨_, _, he⟩
+  exact S.exp_ne_mult (GTerm.func.inj he).1.symm
 
 /-- …and keeps them all: a factor of the base is a factor of the exponentiation. -/
 theorem afactor_expTop_base {mul : GTerm TSig → GTerm TSig → GTerm TSig} {u b : GTerm TSig}
@@ -489,10 +524,10 @@ variable {S}
 
 /-- A variable of a constructor pattern sits at an accessible position of every instance: the
 symbols above it are foreign to the theory, so none is `exp`. -/
-theorem accessible_eval_of_mem_metas {isOpaque hasRule : TSig.FunSym → Bool}
-    (hexp : isOpaque S.exp = false) (τ : TermValuation TSig) :
+theorem accessible_eval_of_mem_metas {exp : TSig.FunSym} {isOpaque hasRule : TSig.FunSym → Bool}
+    (hexp : isOpaque exp = false) (τ : TermValuation TSig) :
     ∀ {p : GTermPattern TSig} {x : TermMetaId}, patConstructor isOpaque hasRule p = true →
-      x ∈ p.metas → Accessible S.exp (τ x) (p.eval τ) := by
+      x ∈ p.metas → Accessible exp (τ x) (p.eval τ) := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar y =>
