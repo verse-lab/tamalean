@@ -4,19 +4,16 @@ public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.NormalForm.Deduction
 
 /-!
-# The built-in redundancy criteria over the module
+# Normal deduction over the module
 
-A model over `diffie-hellman-additive` gets the built-in criteria with Tamarin's normal-form tests
-(`NormalForm.deduction`), where `add`, `mult`, `exp` and `gmult` do not follow themselves (two
+Additive Diffie–Hellman's slice has Tamarin's normal-form tests (`NormalForm.deduction`), where `add`, `mult`, `exp` and `gmult` do not follow themselves (two
 deconstructions in a row at one of them are one, with the product or sum of their keys), `neg`
 follows neither `add` nor itself, `mult` does not follow `add`, and `exp` does not follow `gmult`
 (`notFollows`).  Each pair is a normal-form condition of normal deduction, proved once for the
-module by the closures.  The requirements are the generic ones (`NormalForm.Requirements`), and so
-are the closures at `add` and `neg`, an abelian group's (`NormalForm/GroupSum.lean`), and at
-`mult`, a commutative ring's (`NormalForm/RingProduct.lean`).  What is about the module is the
-closures at `exp` and `gmult` (`ClosureExp.lean`), the carrier facts, and the carrier's
-construction laws (`Construction.lean`), from which the module enables the criteria
-(`DHModule.criteria`).
+module by the closures.  The closures at `add` and `neg` are an abelian group's
+(`NormalForm/GroupSum.lean`), and at `mult` a commutative ring's (`NormalForm/RingProduct.lean`).
+What is about the module is the closures at `exp` and `gmult` (`ClosureExp.lean`) and the carrier
+facts, from which its slice follows (`Slice.lean`).
 -/
 
 @[expose] public section
@@ -29,6 +26,11 @@ open Tamalean.Engine.Theories.DHModule
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+/-- `notFollows` at the symbols given one by one, as a part's kind names them. -/
+def notFollowsAt (add neg mult exp gmult : Sig.FunSym) : List (Sig.FunSym × Sig.FunSym) :=
+  TheoryDeduction.notItself [add, mult, exp, gmult] ++
+    [(add, neg), (neg, neg), (add, mult), (gmult, exp)]
+
 /-- The pairs at which a deconstruction at the first argument does not follow another: each of
 `add`, `mult`, `exp` and `gmult` after itself, `neg` after `add` and after itself, `mult` after
 `add`, and `exp` after `gmult`.  Where `d_add_0` concludes `KD(y + k)`, `-(y + k)` is `-y + -k` and
@@ -38,8 +40,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 `prodPowCloses`).  Tamarin has the same kind of pair across symbols: `demap` does not follow
 `dpmult` (`forbiddenEdge`, `Theory/Constraint/Solver/Goals.hs`). -/
 def notFollows (S : Symbols Sig.toGTermSignature) : List (Sig.FunSym × Sig.FunSym) :=
-  TheoryDeduction.notItself [S.add, S.mult, S.exp, S.gmult] ++
-    [(S.add, S.neg), (S.neg, S.neg), (S.add, S.mult), (S.gmult, S.exp)]
+  notFollowsAt S.add S.neg S.mult S.exp S.gmult
 
 /-- **Where the pairs that do not follow start**, by the symbol they end at: what the closures of
 the group, of the ring and of the module need of them. -/
@@ -55,12 +56,6 @@ theorem notFollows_start (S : Symbols Sig.toGTermSignature) :
   · have hd := S.distinct
     simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at hd hp
     rcases hp with rfl | rfl | rfl | rfl <;> dsimp only <;> tauto
-
-/-- **What the criteria need of a registry over the module**: the generic requirements, with
-`notFollows`. -/
-abbrev DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (S : Symbols Sig.toGTermSignature) : Type :=
-  NormalForm.Requirements registry (notFollows S)
 
 /-- **What the closures read of a registry over the module**: its symbols, the registry's shape
 and normal construction's check at them, with `notFollows`. -/

@@ -1,0 +1,18 @@
+/* Additive Diffie–Hellman's eight symbols next to `xx` and `zz`, xor written as a table, as free
+   functions, which `with_theories` makes one table, the two theories'
+   (`Tamalean/Test/Theories/DHModuleXor.lean`).  A secret is published as a power and padded with a
+   fresh key. */
+theory DHModuleXor
+begin
+
+functions: add/2, neg/1, DH_zero/0, mult/2, one/0, exp/2, DH_neutral/0, gmult/2, xx/2, zz/0
+
+rule Pad:
+  [ Fr(~x), Fr(~k) ]
+--[ Secret(~x) ]->
+  [ Out(exp('g', ~x)), Out(xx(~x, ~k)) ]
+
+lemma padded:
+  exists-trace "Ex x #i. Secret(x) @ #i"
+
+end

@@ -7,6 +7,7 @@ public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.HEncGroup
 public import Tamalean.Test.Theories.HEncCipher
+public import Tamalean.Test.Theories.DHModuleXor
 meta import Tamalean
 meta import Tamalean.Test.Theories.SumTally
 meta import Tamalean.Test.Theories.SumXor
@@ -14,6 +15,7 @@ meta import Tamalean.Test.Theories.SumGroup
 meta import Tamalean.Test.Theories.SumHom
 meta import Tamalean.Test.Theories.HEncGroup
 meta import Tamalean.Test.Theories.HEncCipher
+meta import Tamalean.Test.Theories.DHModuleXor
 
 /-!
 # Criteria per theory of a table
@@ -344,5 +346,26 @@ example : TableCriteria.rootsB over (TableCriteria.inTable (S := theorySymbols))
     [.func Fun.hadd [.fresh 0, .fresh 1], .func Fun.zero []]).1 (by decide +kernel)⟩
 
 end HEncXor
+
+/-! ## Additive Diffie–Hellman next to xor -/
+
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/dh_module_xor.spthy"
+  with_theories [Tamalean.Test.Theories.DHModuleXor.theory]
+
+namespace DHModuleXor
+
+/-- The symbols of the model's `k`th table part. -/
+abbrev part := partSel registryTableParts.parts
+
+/-- Additive Diffie–Hellman's slice and xor's, each with its order closure, in one model. -/
+example : part 0 Fun.gmult ∧ part 0 Fun.add ∧ part 1 Fun.xx ∧ part 1 Fun.zz := by decide
+example : registrySlices.order.isSome := rfl
+example : HasRedundancyCriteria registry := inferInstance
+
+theorem padded : Lemmas.padded := by
+  certify
+
+end DHModuleXor
 
 end Tamalean.Test.Redundancy.TheoryParts
