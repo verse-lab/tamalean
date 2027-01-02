@@ -99,7 +99,7 @@ theorem Multiplied.builds {t : GState Sig} {e : Sig.GTerm →₀ ℕ}
       ∀ {acc : GDetailedTrace Sig} {t' : GState Sig}, GSteps registry initialState acc t' →
         M.Inv acc → t.persistent ⊆ t'.persistent →
         ∃ blk t'', M.Ext acc t' blk t'' ∧ Known t'' m := by
-  obtain ⟨hmar, honear⟩ := Local.arities_mult S
+  obtain ⟨hmar, honear⟩ := S.arity_mult
   have hmult : C.inT S.mult = true := hring _ (.inr (.inr (.inr (.inl rfl))))
   have hone : C.inT S.one = true := hring _ (.inr (.inr (.inr (.inr rfl))))
   induction he with

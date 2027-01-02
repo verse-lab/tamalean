@@ -14,6 +14,27 @@ ring's (`NormalForm/RingProduct.lean`).
 
 open Tamalean.Spec
 
+namespace Tamalean.Engine.Theories.DHModule.Symbols
+
+variable {TSig : GTermSignature} (S : Symbols TSig)
+
+/-- The arities of `add`, `neg` and `zero`. -/
+theorem arity : TSig.funArity S.add = 2 ∧ TSig.funArity S.neg = 1 ∧ TSig.funArity S.zero = 0 :=
+  (Metatheory.Theories.NormalForm.ExpRingSyms.toGroupSyms S.toRing).arity
+
+/-- The arities of `mult` and `one`. -/
+theorem arity_mult : TSig.funArity S.mult = 2 ∧ TSig.funArity S.one = 0 :=
+  Metatheory.Theories.NormalForm.ExpRingSyms.arity_mult S.toRing
+
+/-- The arities of `exp`, `DH-neutral` and `gmult`. -/
+theorem arity_exp :
+    TSig.funArity S.exp = 2 ∧ TSig.funArity S.neutral = 0 ∧ TSig.funArity S.gmult = 2 := by
+  have h := S.arities
+  simp only [List.map_cons, List.map_nil, List.cons.injEq] at h
+  exact ⟨h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+
+end Tamalean.Engine.Theories.DHModule.Symbols
+
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine
@@ -24,21 +45,13 @@ def RingSym {TSig : GTermSignature} (S : Symbols TSig) (f : TSig.FunSym) : Prop 
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-omit [Destructors Sig.toGTermSignature] in
-/-- The arities of `mult` and `one`. -/
-theorem DeductionRequirements.arities_mult (S : Symbols Sig.toGTermSignature) :
-    Sig.funArity S.mult = 2 ∧ Sig.funArity S.one = 0 := by
-  have h := S.arities
-  simp only [List.map_cons, List.map_nil, List.cons.injEq] at h
-  exact ⟨h.2.2.2.1, h.2.2.2.2.1⟩
-
 open Tamalean.Metatheory.Theories.NormalForm in
 /-- **The closure at `mult`**, over the module's symbols: the ring's (`Local.multCloses`). -/
 theorem DeductionLocal.multCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S)
     (hmod : RingCarrier registry.theory S.toRing) (hring : ∀ f, RingSym S f → C.inT f = true)
-    {D : TheoryDeduction Sig} {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) :
-    M.ClosesAt S.mult :=
-  NormalForm.Local.multCloses C hmod hring (notFollows_ring S) hadd
+    {D : TheoryDeduction Sig} {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add)
+    (hneg : M.ClosesAt S.neg) : M.ClosesAt S.mult :=
+  NormalForm.Local.multCloses C hmod hring (fun p hp => (notFollows_start S p hp).2.1) hadd hneg
 
 end Tamalean.Metatheory.Theories.DHModule
