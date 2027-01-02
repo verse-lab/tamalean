@@ -31,7 +31,7 @@ Tamalean builds with the Lean toolchain that `lean-toolchain` names,
 that toolchain up. The only direct dependency is Mathlib at the tag `v4.38.0-rc2` (see
 `lakefile.toml`), which brings Batteries, Aesop, Qq, ProofWidgets and its other dependencies.
 The engine library, `Tamalean.Engine`, uses only Lean and ProofWidgets; the proof library
-`Tamalean.Metatheory` and the other libraries use Mathlib.
+`Tamalean.Metatheory` and the other libraries but `Tamalean.Spec.Model` use Mathlib.
 
 ```bash
 lake exe cache get   # download Mathlib's build instead of building it
@@ -73,7 +73,7 @@ Two settings of Tamalean's own `lakefile.toml` help a project with models too:
   that a change to the file rebuilds the library.
 - With `leanOptions = { weak.tamalean.searchCompiled = true }`, the tactics fail before they
   search when the search would run interpreted code, as they do in Tamalean's example
-  libraries.
+  libraries but `Tamalean.Examples.HEncMonoid`.
 
 ## Importing a Tamarin model
 
@@ -81,21 +81,22 @@ Two settings of Tamalean's own `lakefile.toml` help a project with models too:
 relative to the Lean file (`Tamalean/Examples/DH/Model.lean`):
 
 ```lean
-tamarin_theory_file "dh.spthy"
+tamarin_theory_file "dh.spthy" restating_non_redundant [types]
 ```
 
 It defines the model in a namespace named after the theory (`Dh` for `theory Dh`): the signature,
 the rules, the registry `registry`, which holds the attacker's rules and the protocol's, the model's
 equations (`ModuloTheory registry`), the normalizer the prover computes with
-(`RegistryCarrier registry`, which no statement reads), the model's redundancy criteria and source
-tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes the
+(`RegistryCarrier registry`, which no statement over `model` reads), the model's redundancy criteria
+and source tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma that no
+clause of the command names (below) becomes the
 specification's statement `model.Holds φ` (`Tamalean/Spec/Statements.lean`): the formula holds on
-every trace of the model, against the textbook attacker, modulo the model's equations. An
+every trace of the model, against the textbook attacker, modulo the model's equations. Such an
 exists-trace lemma becomes `model.Sat ψ`. In a theory with restrictions, the model's traces are
 those the restrictions admit, and each restriction is `Dh.Restrictions.<name>`. The tactics take a
 lemma of the model through its bridge (`Dh.model_holds_iff`, `Dh.model_sat_iff`) to the statement
-over the textbook registry they prove, `ModuloTheory.Holds registry.textbook φ`
-(`ModuloTheory.HoldsUnder` under restrictions).
+over the normalized traces of `registry` they prove, `TraceFormula.Holds registry φ`
+(`TraceFormula.Holds registry (φ.restricted restrictions)` under restrictions).
 
 **Inside Lean.** The command `tamarin_theory … end` takes Tamarin's syntax for builtins,
 functions, equations and rules, and defines the same things. Lemmas are then stated as
@@ -126,7 +127,8 @@ end P
 builtin) and a product of group elements: the module of group elements over the ring of exponents,
 without inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
 `add(…)`, `-` (or `neg(…)`), `DH_zero`, `*` and `one`, and the product of group elements with `·` (or
-`gmult(…)`); `+` stays multiset union. Tamarin has no such builtin, so a `.spthy` file with it does
+`gmult(…)`; the `.spthy` reader has no `-` and no `·`); `+` stays multiset union.
+Tamarin has no such builtin, so a `.spthy` file with it does
 not load in Tamarin. A model over it gets the built-in criteria, or those up to the commutative
 criterion where only fresh names' check fails, which the frontend says in an info. Its lemmas are
 stated against the textbook attacker, as every model's are, and `certify` searches the traces the
@@ -138,9 +140,9 @@ criteria keep
 `henc(m, hpk(k))` with decryption `hdec`, whose ciphertexts (`hadd`, `hneg`, `hzero`) and plaintexts
 (`padd`, `pneg`, `pzero`) form abelian groups, with `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`.
 Its symbols are written as applications. A model over it gets what one over
-`diffie-hellman-additive` gets, but for the criteria and the tables of variants: its table's slices,
-through its group whose atoms merge, give it the built-in criteria (the exempt slice where their
-declaration fails)
+`diffie-hellman-additive` gets, but for the criteria, the ring's cancellation and the tables of
+variants: its table's slices, through its group whose atoms merge, give it the built-in criteria
+(the exempt slice where their declaration fails)
 ([LIMITATIONS.md, §7.5](LIMITATIONS.md#75-additively-homomorphic-encryption-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never
@@ -195,8 +197,9 @@ where an action matches their guard, as Tamarin reuses `[reuse]` lemmas
 ```lean
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
-  ReusableLemma.ofTextbook
-    ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.nonce_secrecy)
+  ReusableLemma.ofHolds
+    ((model_holds_iff (by decide +kernel) (by decide +kernel)).mp
+      CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
@@ -208,7 +211,8 @@ theorem leak_needs_reveal :
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep, such as a
 lemma about `KU`. A proof reuses exactly the lemmas of its `with` clause. For a `.spthy` lemma `l`,
 `certify with NAME.Lemmas.l.reused` is Tamarin's choice: the reader lists there the all-traces
-`[reuse]` lemmas before `l` (minus those `l` hides), and the clause takes each with the theorem
+`[reuse]` lemmas before `l` (minus those `l` hides; a restated lemma, below, is in no such list and
+has none), and the clause takes each with the theorem
 that proves it.
 
 **Ranking.** The search takes its moves in the order of a heuristic. The default is Tamarin's
@@ -218,7 +222,7 @@ one call (`Tamalean/Test/Search/Heuristics.lean`):
 
 ```lean
 open Wrap in
-example : ModuloTheory.Holds registry
+example : TraceFormula.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .fewestCases
 ```
@@ -252,7 +256,7 @@ checked with `witness w`. When the search fails on other grounds, `certify` repo
 telling dead end: the path to it, the leaf drawn as a graph, and why the search stopped there.
 
 **Lemmas outside the completeness statements.** For a model and a lemma inside their scope, the
-completeness statements prove that `certify` ends in a proof, an attack or out of fuel
+completeness statements prove, modulo gaps, that `certify` ends in a proof, an attack or out of fuel
 ([LIMITATIONS.md, §6.1](LIMITATIONS.md#61-the-completeness-statements-and-their-gaps)). Before it
 searches, `certify` checks the lemma against that scope and warns where it lies outside
 (`Tamalean/Test/Reuse/LemmasXor.lean`):
@@ -283,7 +287,7 @@ source_table with [types]
 
 **Lemmas about `KU`.** A lemma that mentions `KU`, the attacker's knowledge, is read differently
 over all traces and over the non-redundant traces where Tamarin reads it. `certify` refuses such
-a lemma over all traces. State it over the non-redundant traces
+an all-traces lemma over all traces. State it over the non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, as `types` above), or prove it
 over all traces with `certify_all_traces`, which runs the same search without the redundancy
 criteria and builds no attack, or by hand from `refute_enter`
@@ -305,7 +309,8 @@ as in Tamarin, so the reader reads `KD(t) @ #i` as false.
 **A whole file.** `certify_theory NAME` proves the lemmas of a file as `tamarin-prover --prove`
 does: the `[sources]` lemmas by induction, the source table they refine, then the other lemmas in
 the order of the file, by induction where they have `[use_induction]`, each with the lemmas Tamarin
-reuses. It offers the commands it runs as "Try this", and runs exactly those, so every reused
+reuses (a restated lemma with none).
+It offers the commands it runs as "Try this", and runs exactly those, so every reused
 lemma is in a written `with` list. A lemma it does not prove is a failed theorem, as one written
 by hand: `certify`'s error says why, and a later lemma that reuses it is still proved, with it, as
 Tamarin reuses a `[reuse]` lemma whatever the outcome of its proof. A number gives every
@@ -352,9 +357,7 @@ the infoview, and what each step simplified (`trace.tamalean.step`). A short ses
 ```lean
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  refute_enter
-  chase        -- decompose `K(s) ∧ no-escape`
-  chase        -- open the knowledge witness `∃j. K(s)@j`
+  refute_enter -- splits `K(s) ∧ no-escape` and opens the knowledge witness `∃j. K(s)@j`
   origin K     -- the `K` observation was sent: `isend` took `KU(s)`
   origin Secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
@@ -379,7 +382,7 @@ the simplification of the step that follows (`Tamalean/Test/Tactics/AllTracesByH
 `dh.spthy`):
 
 ```lean
-theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
+theorem half_key_once : TraceFormula.Holds Dh.registry halfKeyOnce := by
   refute_enter all_traces
   origin OUT_BOB #0
   origin OUT_BOB #1 -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
@@ -443,7 +446,8 @@ certify: `TheoryCommands.Proofs.stop_started`: proved in 196 ms
 
 ## What a proved theorem means
 
-A theorem about a lemma read from a `.spthy` file, or stated as `model.Holds (tamarinFormula …)`,
+A theorem about an all-traces lemma read from a `.spthy` file and not restated (above),
+or stated as `model.Holds (tamarinFormula …)`,
 says that the formula holds on every trace of the protocol, against the full Dolev–Yao attacker,
 which applies every function symbol, destructors included, as Tamarin's attacker does, with terms
 taken modulo the model's equational theory. The trace semantics is Tamarin's, with these
@@ -478,7 +482,7 @@ and which completeness gaps remain.
 |---|---|---|
 | MinimalPSK, a two-message protocol with a pre-shared key (`minimal.spthy`) | `Tamalean/Examples/Minimal` | every lemma of `minimal.spthy` that holds, by `certify` (secrecy, agreement, injective agreement, and the exists-trace lemma by a 17-step trace); three lemmas about `KU` by `certify_all_traces`; two lemmas also step by step (`TacticShowcase.lean`) |
 | NSLPK3, the Needham–Schroeder–Lowe public-key protocol, from Tamarin's manual (`nslpk3.spthy`) | `Tamalean/Test/Tactics/TraceInduction.lean`, `Tamalean/Test/Sources/RefinedEntryNonRedundant.lean` | the sources lemma `types` by `certify by_induction`, and `nonce_secrecy` by `certify` over the source table refined by `types` |
-| Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
+| Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
 | Signed Diffie–Hellman with addition in the exponent: `dh.spthy`'s protocol over the module of group elements over the ring of exponents (`builtins: diffie-hellman-additive`), written with `tamarin_theory` | `Tamalean/Examples/DHModule` | over every trace, against the textbook attacker: the exists-trace lemma by the honest run checked by `witness`, and the four agreement lemmas by `certify_all_traces` from the sources the frontend registers, the exposure analysis's of fresh names and of protocol symbols; `forward_secrecy` by `certify_all_traces` with a helper lemma, proved against the registry's attacker and closed by the module's forward invariant; and `types`, which mentions `KU`, against the registry's attacker, by `refute_enter` and the step tactics |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
 | A key built by an associative and commutative `comb`, a theory the example supplies: `comb_key.spthy` declares `comb` as a free function, and `with_theories` adds the theory to the model the reader reads | `Tamalean/Examples/UserTheory` | the exists-trace lemma by a trace `certify` builds; the secrecy of each party's key over every trace by `certify_all_traces` |
@@ -486,7 +490,7 @@ and which completeness gaps remain.
 | The same tally over the builtin `additive-homomorphic-encryption`, whose plaintexts and ciphertexts form abelian groups (`henc_group_tally.spthy`) | `Tamalean/Examples/HEncGroup` | the exists-trace lemma by `certify`, and the attack in which the attacker cancels a cast vote (it posts the ballot and its inverse, and the tally decrypts `pzero`) by a trace written by hand and checked by `witness`; tally integrity over every trace by `certify_all_traces` |
 | WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about 2 minutes instead of about 30 s |
 
-The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
+The tests under `Tamalean/Test` hold many more small models, many of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.
 
 ## Layout
@@ -496,13 +500,14 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Spec/` | the trusted specification: the definitions a user checks by hand to trust a theorem (what a protocol, the textbook attacker, a trace modulo the equations and a lemma's statement are) |
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Metatheory/` | why the engine is right: the bridges between the textbook attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
-| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), additively homomorphic encryption (`AdditiveHomomorphicEncryption`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
-| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): four on MinimalPSK, and the WireGuard example |
+| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`'s exponent layer), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`, its normal forms only: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), additively homomorphic encryption (`AdditiveHomomorphicEncryption`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
+| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): five on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, that the trusted specification imports only Lean, Mathlib and itself, what it reaches (`SpecClosure.lean`) |
 
 `Tamalean/Engine/` and `Tamalean/Metatheory/` use the same folders; `Syntax/`, `Tactics/` and
-`Frontend/` are in the engine only. A module whose code the search or the checker runs is in the
+`Frontend/` are in the engine only, `SymbolRenaming/` and `Theories/` in the metatheory only. A
+module whose code the search or the checker runs is in the
 engine, and its other theorems are in a module of the same folder of the metatheory,
 `<Module>Sound.lean` (`Engine/Proof/Checker/RefutationChecker.lean` and
 `Metatheory/Proof/Checker/RefutationCheckerSound.lean`). The folders, from the bottom up:
@@ -510,18 +515,15 @@ engine, and its other theorems are in a module of the same folder of the metathe
 | Folder | Contents |
 |---|---|
 | `Syntax/` | terms, signatures, patterns, rules, the attacker's rules and trace formulas |
-| `ModuloE/` | the semantics a lemma is stated in: traces whose terms are classes modulo the equations |
+| `ModuloE/` | theorems on the semantics a lemma is stated in (`Tamalean/Spec/`): traces whose terms are classes modulo the equations |
+| `SymbolRenaming/` | theorems that renaming a signature's symbols keeps a model's lemmas; the engine runs on the model with its symbols numbered |
 | `Theory/` | normalizers and their certificates, tables of variants, and groups |
 | `Normalized/` | traces over normal forms, registries, the constraint language, and witness traces |
 | `NonRedundant/` | redundancy criteria, the non-redundant traces, restrictions, and the bridge to them |
-| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one
-knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart),
-which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge
-to the split attacker's traces; in `Textbook/DestructorConstructions/` (metatheory only), the bridge's
-internal step: the split attacker with a construction rule for every destructor, and the way back
-from it |
+| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart), which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge to the split attacker's traces; in `Textbook/DestructorConstructions/` (metatheory only), the bridge's internal step: the split attacker with a construction rule for every destructor, and the way back from it |
 | `Proof/` | plans, the plan checker and its reductions, closers and sources |
 | `Search/` | the untrusted search, the solved check, attack extraction, and the completeness statements |
+| `SplitAttacker/` | a model's split attacker, computed from its theories, and the bridge from the model's lemmas to their statements over normalized traces, which the tactics prove |
 | `Tactics/` | `certify`, the step tactics, the plan-taking tactics and the source-table command |
 | `Frontend/` | `tamarin_theory`, `tamarin_theory_file` and the property DSL |
 
@@ -541,6 +543,8 @@ exceptions are in [LICENSES/](LICENSES/).
 | `Tamalean/Examples/DH/dh.spthy` | `dh/model/dh.spthy` of [protocol-verification-refinement](https://github.com/viperproject/protocol-verification-refinement), the artifact of Arquint et al., IEEE S&P 2023 | MPL-2.0 |
 | `Tamalean/Examples/Native/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact | MPL-2.0 |
 | `Tamalean/Examples/Native/WireGuard/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
+| `Tamalean/Examples/Native/WireGuardAdditive/wireguard_additive.spthy` | `wireguard/model/wireguard.spthy` of the same artifact, with its `builtins:` line changed | MPL-2.0 |
+| `Tamalean/Examples/Native/WireGuardAdditive/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
 | `scripts/tamarin-ranking/proofs/dh_*.txt` | Tamarin's proofs of lemmas of `dh.spthy` | MPL-2.0 |
 | `Tamalean/Examples/Xor/Model.lean`, `Tamalean/Examples/Xor/Properties.lean` | restate the rules and the lemmas of `examples/csf18-xor/LAK06.spthy` of the [Tamarin prover](https://github.com/tamarin-prover/tamarin-prover) | GPL-3.0, the whole files, Tamalean's own definitions and theorems in them included |
 | `scripts/tamarin-ranking/proofs/LAK06_helpingSecrecy.txt` | Tamarin's proof of a lemma of `LAK06.spthy` | GPL-3.0 |

@@ -6,7 +6,6 @@ meta import Tamalean.Examples.UserTheory.Model
 /-!
 # The lemmas of `comb_key.spthy`, modulo the theory of `comb`
 
-The model has no redundancy criteria (none of the built-in ones covers a commutative symbol), so
 `same_key` is proved by a trace, and `key_secret_A` and `key_secret_B` over every trace.
 
 `key_secret_A` and `key_secret_B` are proved by the search alone.  The carrier records `comb` as a
