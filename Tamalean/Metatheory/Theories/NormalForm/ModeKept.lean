@@ -105,6 +105,15 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
 
   canKD hacc _ hk hfree := ⟨fun h => hk (.inl h), hfree⟩
 
+/-- What the first pass keeps builds from public names, with fresh names or without, where the
+registry has what that needs (`DeductionOrder.Grows.ofConstruction`). -/
+theorem Mode.kept_buildsPublic {hn : NormalConstruction.Requirements registry}
+    {hD : D.inT = hn.inT} {hs : NotFollowsOk D} {heads : List (TransparentHead registry)}
+    {fresh : Bool} {hF : fresh = true → FreshFacts registry D} (hF' : FreshFacts registry D) :
+    (Mode.kept hn hD hs heads fresh hF).BuildsPublic := fun _ hk hu hff hc => by
+  obtain ⟨t', gr, hKU⟩ := Grows.ofConstruction hF' hk hu hff hc
+  exact ⟨_, t', gr.toBy true, hKU⟩
+
 namespace Requirements
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]

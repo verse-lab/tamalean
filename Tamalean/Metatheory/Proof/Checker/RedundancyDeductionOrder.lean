@@ -430,25 +430,32 @@ theorem constructKU_step_facts
   · obtain ⟨w, hw⟩ := hcs.conclusion_KU _ hv
     cases hw
 
-/-- **The construction of a normal form without a fresh name extends the run**, for a registry with
-what it needs (`FreshFacts`), when the term is destructor-free and well-formed: it ends with its
-`KU`, and the run with it keeps what it keeps, since its steps are `pub` and normal constructions,
-which conclude no `KD`. -/
+/-- **The construction of a normal form without a fresh name extends a run under normal
+deduction**, for a registry with what it needs (`FreshFacts`), when the term is destructor-free
+and well-formed: it ends with its `KU`, and its steps are `pub` and normal constructions. -/
+theorem _root_.Tamalean.Metatheory.Extends.ofConstruction (hF : FreshFacts registry D)
+    {cur : GDetailedTrace Sig} {t : GState Sig} (hnd : normalDeduction D cur) {u : Sig.GTerm}
+    (hn : registry.theory.normTerm u = u) (hff : u.freshFree = true) (hc : u.Constructible) :
+    ∃ t', Extends registry D cur t (constructKU registry u) t' ∧ GFact.KU u ∈ t'.persistent := by
+  obtain ⟨t', hrun, hle, hKU⟩ := constructKU_runs registry hF.pub hF.ku u hn hff hc.1 hc.2 t
+  have hs := constructKU_step_facts hF.canonical hn hc.2
+  refine ⟨t', ⟨hrun, hle, normalDeduction_append.mpr ⟨hnd, ⟨fun st hst => (hs st hst).1,
+      List.pairwise_of_forall_mem_list fun _ _ b hb =>
+        followsDeconstruction_of_not fun p _ => (hs b hb).2.1 p.2 0⟩,
+      fun _ _ b hb => followsDeconstruction_of_not fun p _ => (hs b hb).2.1 p.2 0⟩,
+    fun st hst => (hs st hst).2.2.2.2⟩, hKU⟩
+
+/-- **The construction of a normal form without a fresh name extends the run**, as it does under
+normal deduction (`Extends.ofConstruction`), and the run with it keeps what it keeps, since its
+steps conclude no `KD`. -/
 theorem Grows.ofConstruction (hF : FreshFacts registry D) {cur : GDetailedTrace Sig}
     {t : GState Sig} (hk : Kept registry D heads fresh cur) {u : Sig.GTerm}
     (hn : registry.theory.normTerm u = u) (hff : u.freshFree = true) (hc : u.Constructible) :
     ∃ t', Grows registry D heads fresh cur t (constructKU registry u) t' ∧
       GFact.KU u ∈ t'.persistent := by
-  obtain ⟨t', hrun, hle, hKU⟩ := constructKU_runs registry hF.pub hF.ku u hn hff hc.1 hc.2 t
-  have hs := constructKU_step_facts hF.canonical hn hc.2
-  have hnd : normalDeduction D (cur ++ constructKU registry u) :=
-    normalDeduction_append.mpr ⟨hk.deduction, ⟨fun st hst => (hs st hst).1,
-      List.pairwise_of_forall_mem_list fun _ _ b hb =>
-        followsDeconstruction_of_not fun p _ => (hs b hb).2.1 p.2 0⟩,
-      fun _ _ b hb => followsDeconstruction_of_not fun p _ => (hs b hb).2.1 p.2 0⟩
-  refine ⟨t', Grows.of_extends hk ⟨hrun, hle, hnd, fun st hst => (hs st hst).2.2.2.2⟩
-    fun st hst => ?_, hKU⟩
-  obtain ⟨-, hnk, hco, hkd, -⟩ := hs st hst
+  obtain ⟨t', he, hKU⟩ := Extends.ofConstruction hF hk.deduction hn hff hc
+  refine ⟨t', Grows.of_extends hk he fun st hst => ?_, hKU⟩
+  obtain ⟨-, hnk, hco, hkd, -⟩ := constructKU_step_facts hF.canonical hn hc.2 st hst
   exact ⟨fun h => absurd h hco, fun f _ hr => hnk f 1 hr, hkd, fun ⟨p, _, hr⟩ => hnk p.1 0 hr⟩
 
 /-! ## The derivation of `KU` from `KD`, projecting only what is not known -/
