@@ -12,7 +12,10 @@ For Diffie–Hellman, its additive form and multiset, each next to pairing: the 
 model's one base theory, its symbols in the model are its implementation's
 (`TheoryImpl.symbolsIn`), and the normalizer at them, under pairing's destructor equations, is a
 lawful carrier of the model's equations (`SplitAttacker.isNormalizingFor_equations`, from
-`SplitAttacker.equationalEq_baseEquations_of_impl`).
+`NormalizedEquationalTheory.equationalEq_builtin_equations`).
+
+Diffie–Hellman and xor together, next to pairing, are two base theories, linked one by one
+(`SplitAttacker.equationalEq_baseEquations_of_forall₂`).
 -/
 
 @[expose] public section
@@ -67,7 +70,7 @@ instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations imgs wellKinded
       (base := (Theories.DHGroup.rtheory theorySymbols).equations)
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
@@ -152,10 +155,36 @@ instance : RegistryCarrier registry := ⟨GTheory.ofRTheory rtheory⟩
 instance : LawfulCarrier registry :=
   LawfulCarrier.ofCarrier registry _ rfl
     (SplitAttacker.isNormalizingFor_equations imgs wellKinded
-      (fun s t => (SplitAttacker.equationalEq_baseEquations_of_impl interp rfl s t).symm)
+      (Theories.NormalizedEquationalTheory.equationalEq_builtin_equations interp rfl)
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm))
     (fun _ => rfl) (fun _ => rfl)
 
 end Multiset
+
+/-! ## Diffie–Hellman and xor: two base theories -/
+
+namespace DHXor
+
+def theories : List Theory :=
+  [Theories.Pairing.theory, Theories.DHGroup.theory, Theories.Xor.theory]
+abbrev Sig : GProtocolSignature := Model.sig theories FASig.none
+abbrev interp : Interpretation theories Sig := .embed theories FASig.none
+abbrev imgs : List (SplitAttacker.TheoryImage Sig) := SplitAttacker.images interp
+
+abbrev dhSymbols : Engine.Theories.DHGroup.Symbols Sig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.DHGroup.theory) (interp.map (by simp [theories]))
+abbrev xorSymbols : Engine.Theories.Xor.Symbols Sig.toGTermSignature :=
+  TheoryImpl.symbolsIn (T := Theories.Xor.theory) (interp.map (by simp [theories]))
+
+/-- The model's base equations prove what the two implementations' prove together. -/
+example (s t : Sig.GTerm) : EquationalEq (SplitAttacker.baseEquations imgs) s t ↔
+    EquationalEq (EquationalTheory.equations dhSymbols ++ EquationalTheory.equations xorSymbols)
+      s t := by
+  simpa using SplitAttacker.equationalEq_baseEquations_of_forall₂ interp
+    (Ts := [Theories.DHGroup.theory, Theories.Xor.theory]) rfl
+    (.cons (fun _ => TheoryImpl.equations_symbolsIn _)
+      (.cons (fun _ => TheoryImpl.equations_symbolsIn _) .nil)) s t
+
+end DHXor
 
 end Tamalean.Test.Theories.Links
