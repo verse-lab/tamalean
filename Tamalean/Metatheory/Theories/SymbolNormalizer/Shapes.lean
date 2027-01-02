@@ -677,22 +677,26 @@ theorem _root_.Tamalean.Metatheory.Theories.LawfulSymbolNormalizer.ofShapes {rul
         rfl⟩ := hu
       exact holds_unitInstance he1 hlen hqi hv (hUR hop hh)
         (EquationalEq.equation (hrE her)) σ
-  -- each symbol's laws
-  have hsym : ∀ f k, P.lookup f = some k → SymbolLaws P E f k := by
-    intro f k hl
+  -- each symbol's laws, when the equations are over the theory's symbols
+  have hsym : (∀ e ∈ E, patInTheory P.isOpaque e.2 = true) →
+      ∀ f k, P.lookup f = some k → SymbolLaws P E f k := by
+    intro hT f k hl
     have hk := mem_of_lookup hl
     match k, hs _ _ hk with
     | .kept, _ => trivial
     | .acOnly, _ => trivial
-    | .ac u m, _ => exact ⟨(hunit hk).1, (hA hk).unit, hac hk⟩
+    | .ac u m, _ =>
+        exact ⟨(hunit hk).1, ⟨(hA hk).unit, fun e he => hT e (hEq _ _ hk (by simp) e
+          (List.mem_cons_of_mem _ (Option.mem_toList.mpr he)))⟩, hac hk⟩
     | .group iv u m, hr =>
         have hiu : (iv, SymbolNorm.inverse f u) ∈ P.entries ∧ (u, SymbolNorm.kept) ∈ P.entries := by
           match m, hr with
           | none, hr => exact hr
           | some (.linear _ _ _ _ _), hr => exact ⟨hr.1, hr.2.1⟩
           | some .cancel, h | some (.rule _), h | some (.fn _), h => exact h.elim
-        exact ⟨hlook hiu.1, hlook hiu.2, fun e he => hEq _ _ hk (by simp) e
-          (List.mem_append_left _ he), (hgrp hk).1, (hgrp hk).2⟩
+        exact ⟨hlook hiu.1, hlook hiu.2, ⟨fun e he => hEq _ _ hk (by simp) e
+          (List.mem_append_left _ he), fun e he => hT e (hEq _ _ hk (by simp) e
+            (List.mem_append_right _ (Option.mem_toList.mpr he)))⟩, hgrp hk⟩
     | .inverse m u, ⟨mg, hm⟩ => exact ⟨mg, hlook hm⟩
     | .ring a n z o, hr =>
         exact ⟨hlook hr.1, hlook hr.2.1, hr.2.2.1, hr.2.2.2, hEq _ _ hk (by simp)⟩
@@ -812,6 +816,7 @@ theorem _root_.Tamalean.Metatheory.Theories.LawfulSymbolNormalizer.ofShapes {rul
       rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, ho]
     · obtain ⟨f, k, hk, he⟩ := mem_tableAgreeing.mp (hrules e ht)
       exact hInT f k hk e he
+  replace hsym := hsym fun e he => (hinE e he).2
   -- both sides of each equation an entry agrees on have one normal form
   have hAgree : ∀ f k, (f, k) ∈ P.entries → ∀ e ∈ agreeing f k, ∀ σ : TermValuation TSig,
       (∀ x, Canon P.top (σ x)) → norm P.top (e.1.eval σ) = norm P.top (e.2.eval σ) := by

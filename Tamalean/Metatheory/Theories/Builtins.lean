@@ -6,16 +6,13 @@ public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Multiset.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 
 /-!
 # The builtins' theories with their tables
 
 Each equational builtin is a `NormalizedEquationalTheory`, as a theory a model supplies is: its
 table and the table's laws.  A model over any of them runs its table's rewrite theory, which the
-frontend reads through this instance.  The kernel's check accepts the tables of xor and of multiset
-union for their equations (`TableChecked`); Diffie–Hellman's equations are not those its table
-stands for.
+frontend reads through this instance.
 -/
 
 @[expose] public section
@@ -53,26 +50,5 @@ instance Xor.normalized : NormalizedEquationalTheory Engine.Theories.Xor.Symbols
 
 instance Multiset.normalized : NormalizedEquationalTheory Engine.Theories.Multiset.Symbols :=
   .ofSymbolNormalizer fun S => Multiset.laws S.mun
-
-open Tamalean.Engine Tamalean.Metatheory NormalizedEquationalTheory in
-instance Xor.tableChecked : TableChecked Engine.Theories.Xor.Symbols where
-  ok S := by
-    have hxz : S.xor ≠ S.zero := fun h => by have := S.arities; simp [h] at this; omega
-    simp only [tableOkB, table, Engine.Theories.Xor.perSymbol, hxz, ite_false, Bool.and_eq_true,
-      List.all_eq_true, decide_eq_true_eq]
-    refine ⟨⟨?_, ?_⟩, ?_⟩ <;>
-      simp [recognizedB, keptAt, SymbolNormalizer.lookup, hxz, SymbolNormalizer.acSpec,
-        SymbolNormalizer.acDecls, SymbolNorm.isAC, SymbolNormalizer.equations,
-        SymbolNorm.equations, AC.ACSpec.equations, AC.SpineDecl.equations,
-        EquationalTheory.equations, Tamalean.Spec.Theories.AC.equations, Spine.swapEq,
-        Engine.Theories.Xor.eqsWithoutAC, SymbolNorm.unitEquation, MergeForm.equation]
-
-open Tamalean.Engine Tamalean.Metatheory NormalizedEquationalTheory in
-instance Multiset.tableChecked : TableChecked Engine.Theories.Multiset.Symbols where
-  ok S := by
-    simp [tableOkB, table, Multiset.perSymbol, recognizedB, SymbolNormalizer.acSpec,
-      SymbolNormalizer.acDecls, SymbolNorm.isAC, SymbolNormalizer.equations, SymbolNorm.equations,
-      AC.ACSpec.equations, AC.SpineDecl.equations, EquationalTheory.equations,
-      Tamalean.Spec.Theories.AC.equations, Spine.swapEq]
 
 end Tamalean.Metatheory.Theories
