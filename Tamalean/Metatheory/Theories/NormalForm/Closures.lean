@@ -13,10 +13,7 @@ to known normal arguments known.  The rest is generic:
 * the theory's closures in local form, which compose with other theories': of normal deduction, by
   the closure at the symbol under `Mode.plain` (`Local.Closures.localClosure`); of deconstruction
   before construction, by the closure at the step's symbol under `Mode.kept`, then `KU` of the
-  conclusion (`Local.Closures.localOrderClosure`);
-* for a theory whose symbols are the model's, the closures its criteria require
-  (`Requirements.theoryClosureOf`, `orderClosureOf`), through `LocalClosure.toClosure` and
-  `LocalOrderClosure.toOrderClosure`.
+  conclusion (`Local.Closures.localOrderClosure`).
 -/
 
 @[expose] public section
@@ -117,22 +114,5 @@ def Closures.localOrderClosure (h : C.Closures) : LocalOrderClosure registry C.t
     exact ⟨t', he, hKU g i hi hrule⟩
 
 end Local
-
-namespace Requirements
-
-variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
-  (heads : List (TransparentHead registry))
-
-/-- The closure of normal deduction, from the local one. -/
-def theoryClosureOf (h : C.toLocal.Closures) : TheoryClosure registry C.tests :=
-  h.localClosure.toClosure C.normal.roots.offLayer
-
-/-- The closure of deconstruction before construction, from the local one. -/
-def orderClosureOf (h : C.toLocal.Closures) :
-    DeductionOrder.OrderClosure registry C.tests heads :=
-  (h.localOrderClosure heads).toOrderClosure C.normal.roots.offLayer C.notFollowsOk
-    fun _ hg => C.normal.not_argwise hg
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NormalForm
