@@ -78,18 +78,9 @@ and stores each case with the goal's variables substituted (`precomputeSources`,
 (`matchToGoal`, `Sources.hs:279`).  The same holds at every symbol with a table of variants, at
 the head of a ground equation (`verify`) too.
 
-**Dropping a branch.**  Where the unfolding has no move left, the bounded search
-(`goGreedyFrom`, so that attacker facts no source abstracts go by the rules and by
-chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
-with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
-is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
-none (`Memo.freeStep`).  On a branch with formulas other than atoms (the seeds, and what their
-instances added) the search runs first on the branch without them, on which it would otherwise
-spend its fuel, and the plan it finds is read on the whole branch (`dropPlan?`).
-
-**Refining a partial deconstruction.**  A branch the search does not drop and whose chain waits at
-a message variable is a partial deconstruction.  Tamarin refines such a case with its sources
-lemmas (`refineWithSourceAsms`, `Theory/Constraint/Solver/Sources.hs`): it adds their formulas,
+**Refining a partial deconstruction.**  A branch whose chain waits at a message variable is a
+partial deconstruction.  Tamarin refines such a case with its sources lemmas
+(`refineWithSourceAsms`, `Theory/Constraint/Solver/Sources.hs`): it adds their formulas,
 saturates again, and splits the disjunctions their instances bring, which it splits only where a
 chain waits at a message variable (`splitAllowed`).  The unfolding does the same with the entry's
 seeds (`refineMove?`): where a chain waits, the instance of a seed whose guard the case matches
@@ -102,7 +93,16 @@ as it saturates a raw one (`saturateSources`, called by `refineWithSourceAsms`),
 every premise of that step that is no loop breaker (`safeGoal`).  So `OUT_R_1(m2)`, solved by
 `R_1`, brings `R_1` with its `!Ltk` and `!Pk` premises solved by `Register_pk`, as in Tamarin's
 refined source.  An entry without seeds has no formula to refine with, and its partial
-deconstructions stay cases.
+deconstructions stay cases unless the bounded search drops them.
+
+**Dropping a branch.**  Where the unfolding has no move and no refinement left, the bounded search
+(`goGreedyFrom`, so that attacker facts no source abstracts go by the rules and by
+chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
+with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
+is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
+none (`Memo.freeStep`).  On a branch with formulas other than atoms (the seeds, and what their
+instances added) the search runs first on the branch without them, on which it would otherwise
+spend its fuel, and the plan it finds is read on the whole branch (`dropPlan?`).
 
 **What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
 the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
@@ -551,9 +551,9 @@ def normalFormMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
 a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
-the case's normal form (`normalFormMove?`), with the path's bookkeeping after it; else the branch
-dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
-(`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
+the case's normal form (`normalFormMove?`), with the path's bookkeeping after it; else the
+refinement (`refineMove?`), with the path's bookkeeping after it, as the search keeps it
+(`Memo.update`); else the branch dropped, where the bounded search finds a plan (`dropPlan?`);
 else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
 ends: every move solves a goal of the context, the premises it follows are bounded by `bound`
 (through so many edges, or until a loop breaker, which every cycle of the premise solving
@@ -581,11 +581,11 @@ partial def unfoldFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       match normalFormMove? registry D memo next ctx with
       | some (r, cases) => go r cases (memo.update registry D ctx r next)
       | none =>
-      match dropPlan? registry D fuel acc next ctx with
-      | some dropped => dropped
-      | none =>
       match refineMove? registry D memo next ctx with
       | some (r, cases) => go r cases (memo.update registry D ctx r next)
+      | none =>
+      match dropPlan? registry D fuel acc next ctx with
+      | some dropped => dropped
       | none => (.leaf .lean, acc.keep ctx)
 
 /-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
