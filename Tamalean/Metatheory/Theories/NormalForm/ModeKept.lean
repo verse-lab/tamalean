@@ -47,7 +47,6 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
   Inv := Kept registry D heads fresh
   Ext := GrowsBy registry D heads true fresh
   Free u := fresh = true ∧ u.freshFree = true
-  CanKD t u := GFact.KU u ∉ t.persistent ∧ ¬ (fresh = true ∧ u.freshFree = true)
   deduction h := h.deduction
   refl h t := (Grows.refl h t).toBy true
   trans h₁ h₂ := h₁.trans h₂
@@ -78,7 +77,7 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
     refine ⟨_, t', (Grows.of_extends hk he fun st hst => ?_).toBy true, hres⟩
     rw [List.mem_singleton.mp hst]
     exact DeductionOrder.construction_plain (g := g) rfl
-  dstep {acc t g c r} hacc hk hg hlen hargs hKD hKU hadm hnf hcan := by
+  dstep {acc t g c r} hacc hk hg hlen hargs hKD hKU hadm hnf hk' hfree := by
     obtain ⟨st, t', he, hr, hres, hc⟩ :=
       Extends.deconstruction_first hok hA hk.deduction hg hlen hargs hKD hKU hadm hnf
     refine ⟨_, t', GrowsBy.of_extends_single hk he (fun hco => ?_) (fun f _ hr' => ?_)
@@ -88,11 +87,11 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
     · obtain rfl := GFact.KD.inj ((hc _).mp hu)
       cases h : kuConcludedIn acc (registry.theory.normTerm (.func g (c :: r)))
       · rfl
-      · exact absurd ((ku_mem_iff hacc).mpr h) hcan.1
+      · exact absurd (.inl ((ku_mem_iff hacc).mpr h)) hk'
     · obtain rfl := GFact.KD.inj ((hc _).mp hu)
       cases h : (registry.theory.normTerm (.func g (c :: r))).freshFree
       · rfl
-      · exact absurd ⟨hf, h⟩ hcan.2
+      · exact absurd ⟨hf, h⟩ hfree
   free {acc t g args} hacc hk hg hlen hargs hfree := by
     have hFf := hF hfree.1
     have hidem := registry.theory.normTerm_idempotent
@@ -105,8 +104,6 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
     obtain ⟨t', gr, hKU⟩ := Grows.ofConstruction hFf hk (hidem _) hfree.2
       (hFf.laws.constructible _ hc.1 hc.2)
     exact ⟨_, t', gr.toBy true, hKU⟩
-
-  canKD hacc _ hk hfree := ⟨fun h => hk (.inl h), hfree⟩
 
 /-- What the first pass keeps builds from public names, with fresh names or without, where the
 registry has what that needs (`DeductionOrder.Grows.ofConstruction`). -/

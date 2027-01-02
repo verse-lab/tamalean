@@ -76,7 +76,8 @@ theorem modSyms (f : Sig.FunSym) (hf : ModSym S f) : (requirements ok).toLocal.i
   ((requirements ok).inT_iff (by simp only [okB, Bool.and_eq_true] at ok; exact ok.2) f).2 hf
 
 /-- The ring's are among them. -/
-theorem ringSyms (f : Sig.FunSym) (hf : RingSym S f) : (requirements ok).toLocal.inT f = true :=
+theorem ringSyms (f : Sig.FunSym) (hf : RingSym S.toRing f) :
+    (requirements ok).toLocal.inT f = true :=
   modSyms ok f (.inl hf)
 
 /-- What the model has for fresh names, over the refusing tests. -/

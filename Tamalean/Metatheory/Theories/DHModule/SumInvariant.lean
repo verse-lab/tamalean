@@ -360,8 +360,8 @@ theorem norm_mult_cases (h : FullCarrier T S) {a b : Sig.GTerm}
   have hN : T.normTerm (.func S.mult [a, b]) = rmul S.toRing (T.normTerm a) (T.normTerm b) := by
     rw [T.normFunc_congr S.mult [a, b] [T.normTerm a, T.normTerm b]
       (by simp [T.normTerm_idempotent]),
-      h.normTerm_mod (.inl (.inr (.inr (.inr (.inl rfl))))) (by simp [T.normTerm_idempotent]),
-      top_mult]
+      h.normTerm_mod (f := S.mult) (.inl (.inr (.inr (.inr (.inl rfl)))))
+        (by simp [T.normTerm_idempotent]), top_mult]
   have hpa := h.isPoly (T.normTerm_idempotent a)
   have hpb := h.isPoly (T.normTerm_idempotent b)
   rw [hN]
@@ -557,7 +557,7 @@ private theorem noSumBase_of_monomialOnly (hT : T = NormalizedEquationalTheory.c
         · rw [h.normTerm_one]
           exact noSumBase_func S.gmult_ne_one.symm S.toDHRing.exp_ne_one.symm
             S.toDHRing.neutral_ne_one.symm S.toRing.add_ne_one.symm S.toRing.neg_ne_one.symm
-        · rw [h.normTerm_mod (.inl (.inr (.inr (.inl rfl)))) (by simp), top_nil]
+        · rw [h.normTerm_mod (f := S.zero) (.inl (.inr (.inr (.inl rfl)))) (by simp), top_nil]
           exact noSumBase_func S.gmult_ne_zero.symm S.toDHRing.exp_ne_zero.symm
             S.toDHRing.neutral_ne_zero.symm S.toRing.add_ne_zero.symm S.toRing.neg_ne_zero.symm
         · rw [h.normTerm_neutral]

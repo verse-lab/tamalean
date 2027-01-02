@@ -82,7 +82,7 @@ theorem eq_of_expo {T : GTheory Sig} (h : NormalForm.RingCarrier T S) {m n : Sig
 
 variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Local registry nf)
   (h : NormalForm.RingCarrier registry.theory S)
-  (hring : ∀ f, NormalForm.RingSym S f → C.inT f = true)
+  (hring : ∀ f, RingSym S f → C.inT f = true)
   (hcomm : S.mult ∈ registry.theory.commutative)
   {D D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D₀) {M : Mode registry D D₀}
   (hpub : M.BuildsPublic)

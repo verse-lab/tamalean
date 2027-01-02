@@ -46,7 +46,7 @@ theorem monomials_norm_ring {T : GTheory Sig} {S : Symbols Sig.toGTermSignature}
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : Symbols Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
   (h : SumInvRequirements registry S) (C : Local registry nf)
-  (hring : ∀ f, RingSym S f → C.inT f = true)
+  (hring : ∀ f, RingSym S.toRing f → C.inT f = true)
   {D D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D₀)
 
 include h hring hD in

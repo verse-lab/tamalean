@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.ClosureMult
+public import Tamalean.Metatheory.Theories.NormalForm.RingProduct
+public import Tamalean.Metatheory.Theories.DHModule.Deduction
 import Tamalean.Metatheory.Theories.DHModule.Polynomial
 
 /-!
@@ -36,6 +37,27 @@ of the sum invariant (`ClosureSum.lean`).
 
 open Tamalean.Spec
 
+namespace Tamalean.Engine.Theories.DHModule.Symbols
+
+variable {TSig : GTermSignature} (S : Symbols TSig)
+
+/-- The arities of `add`, `neg` and `zero`. -/
+theorem arity : TSig.funArity S.add = 2 ∧ TSig.funArity S.neg = 1 ∧ TSig.funArity S.zero = 0 :=
+  (Metatheory.Theories.NormalForm.ExpRingSyms.toGroupSyms S.toRing).arity
+
+/-- The arities of `mult` and `one`. -/
+theorem arity_mult : TSig.funArity S.mult = 2 ∧ TSig.funArity S.one = 0 :=
+  Metatheory.Theories.NormalForm.ExpRingSyms.arity_mult S.toRing
+
+/-- The arities of `exp`, `DH-neutral` and `gmult`. -/
+theorem arity_exp :
+    TSig.funArity S.exp = 2 ∧ TSig.funArity S.neutral = 0 ∧ TSig.funArity S.gmult = 2 := by
+  have h := S.arities
+  simp only [List.map_cons, List.map_nil, List.cons.injEq] at h
+  exact ⟨h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+
+end Tamalean.Engine.Theories.DHModule.Symbols
+
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
@@ -50,7 +72,7 @@ variable {TSig : GTermSignature}
 
 /-- A symbol of the module. -/
 def ModSym (S : Symbols TSig) (f : TSig.FunSym) : Prop :=
-  RingSym S f ∨ f = S.exp ∨ f = S.neutral ∨ f = S.gmult
+  RingSym S.toRing f ∨ f = S.exp ∨ f = S.neutral ∨ f = S.gmult
 
 /-- **A rewrite theory over the module** at `S`: at the module's symbols, which are symbols of
 its theory, it normalizes as the module does, at `gmult` on the module's normal forms, and `exp` is
@@ -202,7 +224,8 @@ private theorem gden_gmult {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.nor
 /-- `mult` multiplies the polynomials. -/
 private theorem den_mult {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm b = b) :
     den S.toRing (T.normTerm (.func S.mult [a, b])) = den S.toRing a * den S.toRing b := by
-  rw [h.normTerm_mod (.inl (.inr (.inr (.inr (.inl rfl))))) (by simp [ha, hb]), top_mult]
+  rw [h.normTerm_mod (f := S.mult) (.inl (.inr (.inr (.inr (.inl rfl))))) (by simp [ha, hb]),
+    top_mult]
   exact ExpRing.den_rmul (h.isPoly ha) (h.isPoly hb)
 
 theorem normTerm_neutral : T.normTerm (.func S.neutral []) = .func S.neutral [] := by
@@ -352,7 +375,7 @@ theorem powVal_perm {L L' : List (Sig.GTerm × Sig.GTerm)}
 
 private theorem den_add {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm b = b) :
     den S.toRing (T.normTerm (.func S.add [a, b])) = den S.toRing a + den S.toRing b := by
-  rw [h.normTerm_mod (.inl (.inl rfl)) (by simp [ha, hb]), top_add]
+  rw [h.normTerm_mod (f := S.add) (.inl (.inl rfl)) (by simp [ha, hb]), top_add]
   exact den_gmul' a b
 
 theorem normTerm_one : T.normTerm (.func S.one []) = .func S.one [] :=
@@ -412,7 +435,7 @@ namespace DeductionLocal
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S) {D D₀ : TheoryDeduction Sig}
   (hmod : FullCarrier registry.theory S)
-  (hring : ∀ f, RingSym S f → C.inT f = true)
+  (hring : ∀ f, RingSym S.toRing f → C.inT f = true)
   (hgrp : C.inT S.exp = true ∧ C.inT S.neutral = true ∧ C.inT S.gmult = true)
   (hD : C.AdmitsAt (fun g => g = S.exp ∨ g = S.gmult) D₀)
   (hns : ∀ p ∈ D₀.notFollows, (p.2 = S.exp → p.1 = S.exp ∨ p.1 = S.gmult) ∧
