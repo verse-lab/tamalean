@@ -239,6 +239,13 @@ def mayBeHeaded (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
       else (if !T.alienOpaque f && T.alienOpaque g then args.any (mayContain T atoms g) else true)
         && tableMayHead T atoms f g args
 
+/-- **No instance of `p` is headed by a symbol of `hs`** (`mayBeHeaded`), given that the
+metavariables in `atoms` denote atoms.  A theory whose admitted deconstruction at a symbol reads
+only terms with one of a few heads skips a step whose premise fails this (`HeadLaw`). -/
+def wrongHead (T : GTheory Sig) (hs : List Sig.FunSym) (atoms : List TermMetaId)
+    (p : Sig.GTermPattern) : Bool :=
+  hs.all fun h => !mayBeHeaded T atoms h p
+
 /-! ## The closer -/
 
 /-- Metavariables the context pins to an atom. -/

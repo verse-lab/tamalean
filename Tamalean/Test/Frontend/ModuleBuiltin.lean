@@ -145,6 +145,11 @@ example : GTheory.TableHeadsTabled registry.theory := registry_tableHeadsTabled
 example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
     [(Fun.mult, 2, 12), (Fun.gmult, 2, 10), (Fun.exp, 2, 7)] := by decide +kernel
 
+-- `'g'^~k` is neither a sum nor a negation: with a fresh exponent, the table of `^` excludes the
+-- cases that end at the unit or at zero.
+#guard [Fun.add, Fun.neg].all fun h =>
+  !Refutation.Checker.mayBeHeaded registry.theory [] h (.func Fun.exp [.const "g", .fresh 0])
+
 /-! ## What the terms parse to and normalize to -/
 
 /-- `-x * y` is `(-x) * y`, and `·` and `*` bind at one level, left-associative. -/
