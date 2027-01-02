@@ -557,7 +557,7 @@ theorem accessible_norm_ring (h : FullCarrier T S) {g : Sig.FunSym} {args : List
   rcases accessible_sum_cases (add_ne_exp S) (neg_ne_exp S) (mult_ne_exp S)
     (h.isPoly (T.normTerm_idempotent _)) hu ha with hs | ⟨e, he, c, hc, huc⟩
   · exact .inl hs
-  · obtain ⟨x, hx, e', he', hc'⟩ := support_norm_ring h.toRing.ring hg he hc
+  · obtain ⟨x, hx, e', he', hc'⟩ := support_norm_ring h.toRing hg he hc
     exact .inr ⟨x, hx, e', he', c, hc', huc⟩
 
 /-- **A sum at an accessible position of the normal form of `exp(b, e)`** lies in `b`'s. -/

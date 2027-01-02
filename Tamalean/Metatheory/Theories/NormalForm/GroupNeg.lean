@@ -5,26 +5,26 @@ public import Tamalean.Metatheory.Theories.NormalForm.Group
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
-# The closure's core at `neg` and `zero`
+# The closure at `neg`
 
-Under Tamarin's normal-form tests, at an abelian group where no pair that does not follow ends at
-its inverse or unit (`GroupSyms`, `GroupNormal`), the core of the closure of normal deduction without the swapped case
-(`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at the other symbols
-(`Requirements.closureCoreSwap_of_at`):
+The negation of a known term closes, given the closure at `add` (`negCloses`), at an abelian group
+(`GroupSyms`, `GroupNormal`) under Tamarin's normal-form tests where the only symbols `neg` may not
+follow are `add` and itself.  The induction is on when the run first knew the argument `a`.  Where
+`-a` is neither known nor a normal application, `a` is on the layer (the negation of an atom of the
+sum is normal), and there are two cases:
 
-* at `zero` there is no core: `zero` is its own normal form, so a normal application;
-* at `neg`, an argument `a` in the core is on the layer (the negation of an atom of the sum is
-  normal) and known only by construction (one the run has as `KD` may be deconstructed), so the
-  run's first construction of it (`first_construction`) is an application of some symbol whose
-  canonical arrangement `a` is (N1).  At `neg`, `-a` is the argument of that construction, which
-  the run knows; at `zero`, `-a` is `zero`, a normal application; at `add`, `-(b₁ + b₂)` is
-  `-b₁ + -b₂`, the negations of two terms the run knew earlier (`negCloses`, by induction on
-  when the run first knew the argument) combined by the closure at `add`; at any other symbol
-  `a` is an atom of the sum, whose negation is normal.
+* The run has `KD a` from a step.  If that is `d_add_0`, `a` is `y + k`, and `-a` is `-y + -k`: the
+  negations of two terms the run knew earlier, combined by the closure at `add`.  If it is
+  `d_neg_0`, `a` is `-y`, and `-a` is `y`, which the run knows.  Otherwise the deconstruction at
+  `neg` reads `KD a`.
+* The run knows `a` only by construction.  Its first construction of `a` (`first_construction`) is
+  an application of some symbol whose canonical arrangement `a` is (N1).  At `neg`, `-a` is the
+  argument of that construction, which the run knows; at `zero`, `-a` is `zero`, a normal
+  application; at `add`, `-(b₁ + b₂)` is `-b₁ + -b₂`, combined as above; at any other symbol `a` is
+  an atom of the sum, whose negation is normal.
 
-The blocks of the negations are filtered by `appendNew` (`Mode.filter`), so that the closure
-at `add` runs after a run that derives nothing twice.  `negCloses`, like the closure at `add`,
-holds under any `Mode`: normal deduction for `ClosureGap`, and what the first pass keeps for `OrderGap`.
+The blocks of the negations are filtered by `appendNew` (`Mode.filter`), so that the closure at
+`add` runs after a run that derives nothing twice.  The closure holds under any mode (`Mode`).
 -/
 
 @[expose] public section
@@ -145,8 +145,7 @@ theorem normalApp_neg_atom {a : Sig.GTerm} (ha : registry.theory.normTerm a = a)
 
 include hmod hsyms hns in
 /-- **The negation of a known term closes**, given the closure at `add`: by induction on when
-the run first knew the term.  Where the run has `KD` of it from `d_add_0` or `d_neg_0`, which
-`neg` may not follow, `-(y + k)` is `-y + -k` and `-(-y)` is `y`. -/
+the run first knew the term. -/
 theorem negCloses (M : Mode registry D C.tests) (hadd : M.ClosesAt S.add) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {a : Sig.GTerm},
       knownIn (acc.take n) a = true → GSteps registry initialState acc t →
@@ -289,7 +288,7 @@ theorem negCloses (M : Mode registry D C.tests) (hadd : M.ClosesAt S.add) :
     -- any other step: the deconstruction at `neg` reads `KD a`
     refine Mode.closes_of_usable hacc hnd hg hlen hargs
       ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp (hsubn hKDn), ?_,
-        fun _ p hp hpg x hx hrx hKDx => ?_⟩
+        fun p hp hpg x hx hrx hKDx => ?_⟩
     · simpa [argVal, hneg, ha] using
         C.admits_of_onLayer (g := S.neg) hon (Bool.eq_false_iff.mpr hN)
     · simp only [argVal, List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some,
@@ -400,60 +399,5 @@ theorem negClosesAt {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) : M.
     (by rw [List.take_length]; exact (known_iff hacc).mp ha.2) hacc hnd honce ha.1 ha.2
 
 end Local
-
-namespace Requirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : GroupSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
-  (C : Requirements registry nf)
-  (hmod : GroupNormal registry.theory S)
-  (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
-    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
-
-include hmod hsyms hns in
-/-- **The core at `neg` and `zero` from the core at the other symbols.** -/
-theorem closureCoreSwap_of_at
-    (hcore : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.neg ∧ g ≠ S.zero) :
-    ClosureCoreSwap registry C.tests := by
-  obtain ⟨har, -, hzer⟩ := Local.arities S
-  obtain ⟨hne₁, hne₂, hne₃⟩ := Local.symbols_ne S
-  have hadd : C.plain.ClosesAt S.add :=
-    fun hacc hnd honce hlen hargs =>
-      closes_of_coreSwapAt C.normal rfl hacc hnd hsyms.1 hlen hargs honce hcore ⟨hne₁, hne₂⟩
-  intro acc g args _
-  by_cases hP : g ≠ S.neg ∧ g ≠ S.zero
-  · exact hcore acc g args hP
-  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc) (g := g)
-    (args := args) (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-      C.tests.inT g = true ∧ args.length = Sig.funArity g ∧
-      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) ∧
-      C.tests.normalApp g args = false)
-    (fun t hacc ⟨hnd, honce, _, hlen, hargs, hN⟩ => by
-      rcases not_and_or.mp hP with h | h
-      · obtain rfl : g = S.neg := not_not.mp h
-        exact C.toLocal.negClosesAt hmod hsyms hns hadd hacc hnd honce hlen hargs
-      · obtain rfl : g = S.zero := not_not.mp h
-        obtain rfl := List.length_eq_zero_iff.mp (hlen.trans hzer)
-        exact absurd hN (by simp [deduction, normalApp_of_normal hmod.normTerm_zero]))
-  exact ⟨blk, fun hacc hnd honce hg hlen hargs _ hN _ _ =>
-    hb _ hacc ⟨hnd, honce, hg, hlen, hargs, hN⟩⟩
-
-include hmod hsyms hns in
-/-- **The criteria are a sound optimization, modulo the cores of the two gaps**, `ClosureGap`'s at the
-symbols other than `neg` and `zero`. -/
-theorem holds_iff_cores_at (heads : List (TransparentHead registry))
-    (h₁ : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.neg ∧ g ≠ S.zero)
-    (h₂ : OrderCore registry C.tests heads) (h₃ : FreshNames.Construction registry)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry
-      (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_at hmod hsyms hns h₁)))
-        (orderGap_of_core C.normal rfl
-          C.notFollowsOk
-          (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
-  C.holds_iff _ _ h₃ hb
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NormalForm

@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Metatheory.Theories.NormalForm.GroupSum
-public import Tamalean.Metatheory.Theories.NormalForm.OrderRest
 public import Tamalean.Metatheory.Theories.ExpRing.NormalForm
 import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 import Tamalean.Metatheory.Theories.ExpRing.ZMod
@@ -10,7 +9,7 @@ import Tamalean.Metatheory.Search.RegistryFacts
 import Mathlib.Tactic.Ring
 
 /-!
-# The closure's core at `mult`, given the closure at `add`
+# The closure at `mult`, given the closure at `add`
 
 The closure at `mult` is proved for a **product**: a list of known normal forms (factors), whose
 target is the normal form of their product (`pval`).  Normal forms are compared through their
@@ -31,8 +30,7 @@ This holds for any commutative ring of the exponent ring's shape (`ExpRingSyms`)
 whose constructor computes its operations (`RingCarrier`), under Tamarin's normal-form tests where
 the only symbols `mult` may not follow are itself and `add`.  The closure at `add` is the one
 hypothesis (`Mode.ClosesAt`, from the group's closure, `addCloses`); the negation follows from it
-(`negCloses`).  `Requirements.holds_iff_mult` is soundness modulo it, the core at the symbols other
-than the ring's, and what is left of `OrderGap`.
+(`negCloses`).  The closure holds under any mode (`Mode`).
 -/
 
 @[expose] public section
@@ -419,12 +417,6 @@ section Parts
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : ExpRingSyms Sig.toGTermSignature}
-
-variable (g : Sig.FunSym) in
-/-- **A term the run has as `KD` from a step that is no deconstruction at `g`.** -/
-def ReadableAt (acc : GDetailedTrace Sig) (u : Sig.GTerm) : Prop :=
-  ∃ st ∈ acc, GFact.KD u ∈ st.conclusion ∧
-    ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g i
 
 variable (S) in
 /-- **A term the run has as `KD` from a step that is no deconstruction at `mult` or `add`**: one
@@ -883,95 +875,5 @@ theorem multCloses {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) :
     (registry.theory.normTerm_idempotent (.func S.mult [a, b])) hd] at hk
 
 end Local
-
-namespace Requirements
-
-open Tamalean.Metatheory.Theories.ExpRing (den)
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : ExpRingSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
-  (C : Requirements registry nf)
-  (hmod : RingCarrier registry.theory S)
-  (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-  (hns : ∀ p ∈ nf, ((p.2 = S.add → p.1 = S.add) ∧
-    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero) ∧
-    (p.2 = S.mult → p.1 = S.mult ∨ p.1 = S.add))
-
-/-- The closure at `add` from its core. -/
-theorem addCloses_of_core
-    (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-    (hcore : ClosureCoreSwapAt registry C.tests (· = S.add)) : C.plain.ClosesAt S.add :=
-  fun hacc hnd honce hlen hargs =>
-    closes_of_coreSwapAt C.normal rfl hacc hnd hsyms.1 hlen hargs honce hcore rfl
-
-include hmod hring hns in
-/-- **The core at `mult`**, given the closure at `add`. -/
-theorem closureCoreSwapAt_mult (hadd : C.plain.ClosesAt S.add) :
-    ClosureCoreSwapAt registry C.tests (· = S.mult) := by
-  intro acc g args hg
-  subst hg
-  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
-    (g := S.mult) (args := args)
-    (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-      args.length = Sig.funArity S.mult ∧
-      ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
-    (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.toLocal.multCloses hmod hring hns hadd hacc hnd honce hlen hargs)
-  exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
-
-include hmod hring hns in
-/-- **The core at every symbol**, from the core at `add` and the core at the symbols other than
-`add`, `neg`, `zero` and `mult`. -/
-theorem closureCoreSwap_of_add (hadd : ClosureCoreSwapAt registry C.tests (· = S.add))
-    (hcore : ClosureCoreSwapAt registry C.tests
-      fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero ∧ g ≠ S.mult) :
-    ClosureCoreSwap registry C.tests := by
-  have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
-      C.normal.inT S.zero = true :=
-    ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  refine C.closureCoreSwap_of_at hmod.toGroup hsyms (fun p hp => (hns p hp).1) ?_
-  intro acc g args hg
-  by_cases hga : g = S.add
-  · exact hadd acc g args hga
-  by_cases hgm : g = S.mult
-  · exact C.closureCoreSwapAt_mult hmod hring hns (C.addCloses_of_core hsyms hadd) acc g args hgm
-  exact hcore acc g args ⟨hga, hg.1, hg.2, hgm⟩
-
-include hmod hring hns in
-/-- **The criteria are a sound optimization, modulo the core at `add`, `ClosureGap`'s core at the
-symbols other than the ring's, and what is left of `OrderGap`'s core.** -/
-theorem holds_iff_mult (heads : List (TransparentHead registry))
-    (hadd : ClosureCoreSwapAt registry C.tests (· = S.add))
-    (h₁ : ClosureCoreSwapAt registry C.tests
-      fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero ∧ g ≠ S.mult)
-    (h₂ : OrderCoreRest registry C.tests heads) (h₃ : FreshNames.Construction registry)
-    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
-    φ.Holds registry ↔ φ.HoldsNonRedundant registry
-      (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_add hmod hring hns hadd h₁)))
-        (orderGap_of_core C.normal rfl
-          C.notFollowsOk
-          (fun _ hg _ t keys => admits_one_comm hg t keys)
-          (orderCore_of_rest C.normal rfl h₂)) h₃) :=
-  C.holds_iff _ _ h₃ hb
-
-include hmod hns in
-/-- **The core at `add`.** -/
-theorem addCore
-    (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true) :
-    ClosureCoreSwapAt registry C.tests (· = S.add) := by
-  intro acc g args hg
-  subst hg
-  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
-    (g := S.add) (args := args)
-    (H := fun t => normalDeduction C.tests acc ∧ DerivedOnce acc ∧
-      args.length = Sig.funArity S.add ∧
-      ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
-    (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.toLocal.addCloses hmod.toGroup hsyms (fun p hp => (hns p hp).1) (M := C.plain) hacc hnd
-        honce hlen hargs)
-  exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NormalForm

@@ -5,8 +5,8 @@ public import Tamalean.Metatheory.Theories.NormalForm.Mode
 /-!
 # What the first pass keeps, as a mode
 
-The blocks of `OrderGap` (`OrderCore`) grow a run that keeps what the first pass of deconstruction
-before construction keeps (`DeductionOrder.Kept`), and may have steps some step may not follow
+The blocks of deconstruction before construction's closure grow a run that keeps what its first pass
+keeps (`DeductionOrder.Kept`), and may have steps some step may not follow
 (`DeductionOrder.GrowsBy … true`).  `Mode.kept` gives the closures' steps there:
 
 * `KU` of a known term by the derivation that projects only what the run does not know
@@ -127,19 +127,5 @@ theorem Mode.kept_buildsPublic {hok : NormalConstruction.okB registry D₀.inT =
     (Mode.kept hok hsplit hA hL hs harg heads fresh hF).BuildsPublic := fun _ hk hu hff hc => by
   obtain ⟨t', gr, hKU⟩ := Grows.ofConstruction hF' hk hu hff hc
   exact ⟨_, t', gr.toBy true, hKU⟩
-
-namespace Requirements
-
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
-
-/-- **What the first pass keeps, as a mode**, for the requirements. -/
-def kept (heads : List (TransparentHead registry)) (fresh : Bool)
-    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) :
-    Mode registry C.tests C.tests :=
-  Mode.kept C.normal.ok C.normal.split (.refl _) C.landsOff C.notFollowsOk
-    (fun _ hg => C.normal.not_argwise hg) heads fresh hF
-
-end Requirements
 
 end Tamalean.Metatheory.Theories.NormalForm
