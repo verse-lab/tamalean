@@ -809,7 +809,7 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
     obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S.notFollows p hp
     simp [h₁, h₂, h₃, h₄]
   onLayer := S.onLayer
-  closure := S.closure.toClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
+  closure := S.closure.toClosure F.roots.offLayer
   commutative := S.commutative
   patterns := S.patterns
   irreducibleAt := S.irreducibleAt
@@ -851,7 +851,7 @@ def orderRequirements (S : Slice registry heads) (F : Facts registry S.tests.inT
   deduction := S.requirements F
   commutative := F.commutative
   commutativeTheory := hcT
-  closure := c.toOrderClosure (fun g hgd hgT args => (F.roots g hgd hgT args).1) S.notFollows
+  closure := c.toOrderClosure F.roots.offLayer S.notFollows
     fun _ hg => (S.requirements F).normal.not_argwise hg
 
 /-- **Fresh names' requirements**, from the slice and fresh names' construction check. -/

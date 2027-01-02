@@ -128,6 +128,13 @@ def GTheory.OffLayerRoots (T : GTheory Sig) (inT : Sig.FunSym → Bool) : Prop :
     onLayer inT (T.normTerm (.func g vs)) = false ∧
       ∀ f, T.argwise f = true → ∀ bs, T.normTerm (.func g vs) = .func f bs → g = f
 
+/-- The roots are off the layer. -/
+theorem GTheory.OffLayerRoots.offLayer {T : GTheory Sig} {inT : Sig.FunSym → Bool}
+    (h : T.OffLayerRoots inT) (g : Sig.FunSym) (hgd : Sig.isDestructor g = false)
+    (hgT : inT g = false) (args : List Sig.GTerm) :
+    onLayer inT (T.normTerm (.func g args)) = false :=
+  (h g hgd hgT args).1
+
 /-- A carrier argument-wise at every constructor that is not a symbol of the theory keeps their
 roots. -/
 theorem GTheory.offLayerRoots_of_argwise (T : GTheory Sig) (inT : Sig.FunSym → Bool)
