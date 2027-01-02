@@ -186,7 +186,8 @@ private theorem den_zero : den S (T.normTerm (.func S.zero [])) = 0 := by
   rw [h.toGroup.normTerm_zero]
   exact ExpRing.den_zero
 
-private theorem normTerm_one : T.normTerm (.func S.one []) = .func S.one [] := by
+/-- `one` is its own normal form. -/
+theorem normTerm_one : T.normTerm (.func S.one []) = .func S.one [] := by
   obtain ⟨R, hT, hR⟩ := h
   rw [normTerm_eq ⟨R, hT, hR⟩ hT, List.map_nil]
   exact hR.one
@@ -598,8 +599,9 @@ theorem readLastAt {g : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.funA
 /-- **A normal comb of known terms closes**, at a binary symbol of the theory: one normal
 construction per element. -/
 theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.funArity g = 2)
-    {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc) :
+    {D : TheoryDeduction Sig} (hD : C.SameConstructions D) {acc : GDetailedTrace Sig}
+    {t : GState Sig} (hacc : GSteps registry initialState acc t) {M : Mode registry D}
+    (hnd : M.Inv acc) :
     ∀ xs : List Sig.GTerm, xs ≠ [] →
       registry.theory.normTerm (encode g u xs) = encode g u xs → (∀ x ∈ xs, Known t x) →
       ∃ blk t', M.Ext acc t blk t' ∧ Known t' (encode g u xs) := by
@@ -621,14 +623,14 @@ theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.
         ih hys hys' (fun x hx => hk x (List.mem_append_left _ hx))
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.closes_of_normal (M := M)
         (args := [encode g u ys, a]) (he₁.steps hacc) he₁.criterion
-        hg (by simp [har])
+        (hD.inT g hg) (by simp [har])
         (by
           intro x hx
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with h | h <;> rw [h]
           · exact ⟨hys', hk₁⟩
           · exact ⟨ha, (hk a (by simp)).mono he₁.le.2⟩)
-        (normalApp_of_normal hT)
+        (hD.normalApp_of_normal hg hT)
       exact ⟨blk₁ ++ blk₂, t₂, he₁.trans he₂, by rwa [hT] at hk₂⟩
 
 variable (hmod : GroupNormal registry.theory S)
@@ -918,7 +920,7 @@ theorem prodCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
     exact ⟨blk, t', he, by rwa [pval_def]⟩
   obtain ⟨hp, hn⟩ := hmod.pval_atoms fun f hf => ⟨hFn f hf, hB f hf⟩
   rw [hp]
-  refine C.combClosesAt hmult hmar hacc hnd _ ?_ hn fun x hx => ?_
+  refine C.combClosesAt hmult hmar C.sameConstructions_tests hacc hnd _ ?_ hn fun x hx => ?_
   · intro h
     have := insertAll_length F []
     rw [h] at this

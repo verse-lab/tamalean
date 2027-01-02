@@ -711,6 +711,26 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- The tests over the registry's carrier. -/
 abbrev tests : TheoryDeduction Sig := deduction registry.theory C.normal.inT nf
 
+/-- **Tests with the constructions of `C.tests`**: they have the theory's symbols, with the same
+test of normal applications; what they admit may differ. -/
+structure SameConstructions (D : TheoryDeduction Sig) : Prop where
+  inT : ∀ g, C.normal.inT g = true → D.inT g = true
+  normalApp : ∀ g, C.normal.inT g = true → D.normalApp g = normalApp registry.theory g
+
+/-- The tests over the carrier have their own constructions. -/
+theorem sameConstructions_tests : C.SameConstructions C.tests :=
+  ⟨fun _ h => h, fun _ _ => rfl⟩
+
+variable {C} in
+/-- An application that is its own normal form is normal for tests with the constructions of
+`C.tests`. -/
+theorem SameConstructions.normalApp_of_normal {D : TheoryDeduction Sig}
+    (hD : C.SameConstructions D) {g : Sig.FunSym} {args : List Sig.GTerm}
+    (hg : C.normal.inT g = true)
+    (h : registry.theory.normTerm (.func g args) = .func g args) : D.normalApp g args = true := by
+  rw [hD.normalApp g hg]
+  exact NormalForm.normalApp_of_normal h
+
 /-- The pairs that do not follow are of theory symbols with an argument. -/
 theorem notFollowsOk : NotFollowsOk C.tests := fun p hp => by
   have h := List.all_eq_true.mp C.notFollows p hp

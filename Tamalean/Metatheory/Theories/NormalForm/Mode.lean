@@ -15,7 +15,7 @@ A mode says which blocks extend a run (`Ext`) and gives the steps the closures t
 known term, a normal construction, a deconstruction at the first position of a term it may
 conclude (`CanKD`), and the construction from public names of a term the mode does not
 deconstruct to (`Free`).  `Mode.Closes` is the closure under the mode; under `Mode.plain` it is
-`Closes`.
+`Closes`.  Both modes build from public names (`Mode.BuildsPublic`).
 -/
 
 @[expose] public section
@@ -451,5 +451,19 @@ def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.
     exact ⟨_, t', he, rfl, hres, fun f => deconstructionStep_conclusion hlen⟩
   free _ _ _ _ _ h := h.elim
   canKD _ _ _ _ := trivial
+
+/-- **The mode builds from public names** every normal form without a fresh name that has a
+construction, after every run from the initial state that keeps its invariant. -/
+def Mode.BuildsPublic (M : Mode registry D) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {u : Sig.GTerm},
+    GSteps registry initialState acc t → M.Inv acc → registry.theory.normTerm u = u →
+    u.freshFree = true → u.Constructible →
+    ∃ blk t', M.Ext acc t blk t' ∧ GFact.KU u ∈ t'.persistent
+
+/-- Normal deduction builds from public names (`Extends.ofConstruction`). -/
+theorem Mode.plain_buildsPublic {hn : NormalConstruction.Requirements registry}
+    {hD : D.inT = hn.inT} (hF : DeductionOrder.FreshFacts registry D) :
+    (Mode.plain hn hD).BuildsPublic :=
+  fun _ hnd hu hff hc => ⟨_, Extends.ofConstruction hF hnd hu hff hc⟩
 
 end Tamalean.Metatheory.Theories.NormalForm

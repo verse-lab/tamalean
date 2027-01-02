@@ -1304,8 +1304,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) :
       encode S.gmult S.neutral Ls := by
     rw [← hLs]
     exact powVal_normal _ _ _
-  obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.combClosesAt hgmT hgar (he₁.steps hacc) he₁.criterion Ls hLs0
-    hnorm (fun x hx => hk₁ x (hmem x hx))
+  obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.combClosesAt hgmT hgar C.sameConstructions_tests
+    (he₁.steps hacc) he₁.criterion Ls hLs0 hnorm (fun x hx => hk₁ x (hmem x hx))
   refine ⟨blk₁ ++ blk₂, t₂, he₁.trans he₂, ?_⟩
   rw [hLs]
   exact hk₂
