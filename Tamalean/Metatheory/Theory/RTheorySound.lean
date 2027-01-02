@@ -126,7 +126,6 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   isOpaque := A.undeclared
   shapeSafe := constTrue
   gated := AC.acGatedShape A
-  acInTheory d hd := by simp [AC.declFor_of_mem A hd]
   unions := A.decls.map (·.head)
   unions_sound u hu := by
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hu

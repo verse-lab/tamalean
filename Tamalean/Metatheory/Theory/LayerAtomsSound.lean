@@ -25,8 +25,7 @@ keeps its **position** (it stays reachable through theory symbols only), not mer
 presence (`LayerAtomsClosed.alien_subterm`).  The law survives a destructor layer unchanged
 (`destrTop_layerAtomsClosed`), since destructor heads are not layer symbols.
 
-Instances: `Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed` and every table's
-(`Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed`).
+Every table's normalizer has it (`Tamalean.Metatheory.Theories.SymbolNormalizer.layerAtomsClosed`).
 
 The definitions it is about are in `LayerAtoms.lean`.
 -/
@@ -84,6 +83,25 @@ theorem mem_layerAtoms_func_in {f : TSig.FunSym} (hf : inT f = true)
     {args : List (GTerm TSig)} {u : GTerm TSig} :
     u ∈ layerAtoms inT (.func f args) ↔ ∃ a ∈ args, u ∈ layerAtoms inT a := by
   rw [layerAtoms_func_in hf, List.mem_flatMap]
+
+/-- Layer atoms over a larger layer are the larger layer's atoms of the smaller layer's atoms. -/
+theorem mem_layerAtoms_split {in₁ : TSig.FunSym → Bool} (hle : ∀ f, in₁ f = true → inT f = true) :
+    ∀ (t : GTerm TSig) {u : GTerm TSig},
+      u ∈ layerAtoms inT t ↔ ∃ v ∈ layerAtoms in₁ t, u ∈ layerAtoms inT v
+  | .fresh _, _ => by simp
+  | .const _, _ => by simp
+  | .func f args, u => by
+      cases h₁ : in₁ f with
+      | false => rw [layerAtoms_func_out h₁]; simp
+      | true =>
+          rw [mem_layerAtoms_func_in (hle f h₁)]
+          constructor
+          · rintro ⟨a, ha, hu⟩
+            obtain ⟨v, hv, hvu⟩ := (mem_layerAtoms_split hle a).mp hu
+            exact ⟨v, (mem_layerAtoms_func_in h₁).mpr ⟨a, ha, hv⟩, hvu⟩
+          · rintro ⟨v, hv, hvu⟩
+            obtain ⟨a, ha, hva⟩ := (mem_layerAtoms_func_in h₁).mp hv
+            exact ⟨a, ha, (mem_layerAtoms_split hle a).mpr ⟨v, hva, hvu⟩⟩
 
 /-- An off-layer term is its own (only) layer atom. -/
 theorem layerAtoms_of_offLayer {t : GTerm TSig} (h : OffLayer inT t) :

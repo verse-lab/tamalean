@@ -137,6 +137,14 @@ theorem declFor_acSpec₁ (f g : TSig.FunSym) :
 
 These are what every downstream lemma is proved through; none of them needs `NormalizerCert`. -/
 
+/-- `acTop` reads of a specification only whether the head is declared. -/
+theorem acTop_congr {A A' : ACSpec TSig} {f : TSig.FunSym}
+    (h : (A.declFor f).isSome = (A'.declFor f).isSome) (args : List (GTerm TSig)) :
+    acTop A f args = acTop A' f args := by
+  unfold acTop
+  cases h₁ : A.declFor f <;> cases h₂ : A'.declFor f <;> simp [h₁, h₂] at h ⊢
+  rcases args with _ | ⟨b, _ | ⟨e, _ | ⟨_, _⟩⟩⟩ <;> rfl
+
 /-- An undeclared head is untouched. -/
 theorem acTop_none (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm TSig))
     (h : A.declFor f = none) : acTop A f args = .func f args := by

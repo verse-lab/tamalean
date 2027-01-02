@@ -286,8 +286,7 @@ theorem sdec_across : EquationalEq R3.equations
 /-! ## The swap's theory law of the three-builtin model
 
 Every theory has it in local form (`swapAtEach`), a union as any other, and the destructor layer
-keeps it (`RTheory.withDestructors_swap`, `RTheory.withDestructors_unionAt`).  Nothing below is
-proved per symbol. -/
+keeps it (`RTheory.withDestructors_swap`).  Nothing below is proved per symbol. -/
 
 /-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
 (the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
@@ -295,11 +294,9 @@ theorem R3_swap_theory (f : CFun) (hf : (rtheory DXM).isOpaque f = false) (β : 
     (hβ : ∀ g, (rtheory DXM).isOpaque g = false → ∀ args,
       β (.func g args) = .func g (args.map β))
     (args : List T) (hargs : ∀ a ∈ args, R3.rNorm a = a) :
-    R3.rNorm (β (R3.rNorm (.func f args))) = R3.rNorm (.func f (args.map β)) := by
-  rcases swapAtEach DXM f hf with h | h
-  · exact RTheory.withDestructors_swap _ Dsenc (composable DXM) Dsenc_disjoint h β hβ args hargs
-  · exact (RTheory.withDestructors_unionAt _ _ (composable DXM) Dsenc_disjoint h).swap_theory
-      (hβ f hf) args hargs
+    R3.rNorm (β (R3.rNorm (.func f args))) = R3.rNorm (.func f (args.map β)) :=
+  RTheory.withDestructors_swap _ Dsenc (composable DXM) Dsenc_disjoint (swapAtEach DXM f hf) β hβ
+    args hargs
 
 /-! An instance: `β₀` puts `b ⊕ c` for the name `a`.  A renaming of names commutes with every
 symbol, so the law applies, and normalizing the arguments first or not gives the same term. -/
