@@ -208,12 +208,16 @@ theorem recognizedB_mono {f : TSig.FunSym} {k : SymbolNorm TSig}
       intro hk; cases hk
   | .ac u (some (.linear g n i hh one)) =>
       intro hk
-      simp only [recognizedB, Bool.and_eq_true] at hk ⊢
-      obtain ⟨⟨⟨⟨hu, hg⟩, hi⟩, ho⟩, hm⟩ := hk
-      refine ⟨⟨⟨⟨kept hu, kept hg⟩, hi⟩, ho⟩, ?_⟩
-      cases hl : P.lookup hh with
-      | none => rw [hl] at hm; cases hm
-      | some e => rw [hl] at hm; rw [h _ _ hl]; exact hm
+      simp only [recognizedB, Bool.and_eq_true, Bool.or_eq_true] at hk ⊢
+      obtain ⟨hu, ⟨⟨⟨hg, hi⟩, ho⟩, hm⟩ | ha⟩ := hk
+      · refine ⟨kept hu, .inl ⟨⟨⟨kept hg, hi⟩, ho⟩, ?_⟩⟩
+        cases hl : P.lookup hh with
+        | none => rw [hl] at hm; cases hm
+        | some e => rw [hl] at hm; rw [h _ _ hl]; exact hm
+      · refine ⟨kept hu, .inr ?_⟩
+        cases hl : P.lookup g with
+        | none => rw [hl] at ha; cases ha
+        | some e => rw [hl] at ha; rw [h _ _ hl]; exact ha
   | .group i u none =>
       intro hk
       simp only [recognizedB, Bool.and_eq_true] at hk ⊢

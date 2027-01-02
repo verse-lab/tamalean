@@ -208,8 +208,10 @@ theorem recognizedB_rename (P : SymbolNormalizer T₁) (f : T₁.FunSym) (k : Sy
   | .ac u (some (.linear g n i h one)) =>
       simp only [recognizedB, renameNorm, renameMerge, Option.map_some, hk, lookup_rename hρ,
         Option.isNone_map]
-      congr 1
-      lookup_cases P.lookup h
+      congr 2
+      · congr 1
+        lookup_cases P.lookup h
+      · lookup_cases P.lookup g
   | .group i u none =>
       simp only [recognizedB, renameNorm, Option.map_none, hk, lookup_rename hρ]
       congr 1
