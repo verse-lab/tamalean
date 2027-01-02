@@ -38,11 +38,11 @@ def requirements : DeductionRequirements registry theorySymbols :=
     by decide +kernel⟩
 
 /-- The kernel's part check recognizes the module's eight entries, its merge with a unit included,
-so the table's part at them has a kind. -/
+and the table's part at them is a ring acting on a group merged over its powers. -/
 example : (Theories.SymbolNormalizer.kindOf (perSymbol theorySymbols)
     [theorySymbols.add, theorySymbols.neg, theorySymbols.zero, theorySymbols.mult,
       theorySymbols.one, theorySymbols.exp, theorySymbols.neutral, theorySymbols.gmult] matches
-    some .exempt) = true := by decide +kernel
+    some (.ringAction ..)) = true := by decide +kernel
 
 /-- **The case study's carrier has the construction laws**. -/
 theorem constructionLaws : registry.theory.ConstructionLaws :=
