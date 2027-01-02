@@ -489,6 +489,10 @@ def slice (heads : List (TransparentHead registry)) : Slice registry heads where
           simp only [Bool.and_eq_true, Bool.not_eq_true'] at ha
           simp [deductionM, normalAppM, ha.1]
     · simp [deductionM, admitsM, M.C_ne_op, M.C_ne_inv] at ha
+  onePart := Refutation.Checker.groupIs op (some i) u [C]
+  onePart_sound G hG := by
+    simp only [Refutation.Checker.groupIs, Bool.and_eq_true, decide_eq_true_eq] at hG
+    exact mergedOnePart M.loc.inv_ne_op hG.1.1.1 hG.1.1.2 hG.1.2 hG.2
 
 end MergedLocal
 

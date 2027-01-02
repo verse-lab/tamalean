@@ -38,6 +38,7 @@ public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 public import Tamalean.Engine.Proof.Checker.TrivialDeconstruction
+public import Tamalean.Engine.Proof.Checker.OnePart
 public import Tamalean.Engine.Proof.Checker.ExtractingShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker

@@ -586,9 +586,9 @@ its pairs that do not follow of symbols with an argument, no deconstruction admi
 a commutative symbol (`commutative`), an application that is its own normal form is normal
 (`canonical`), its local closure, its pattern tests, its local order closure, `none` for a
 theory without one, the symbols at which no admitted deconstruction is a normal application
-(`rewrites`), and those at which a normal application is its own normal form
-(`irreducibleAt`), or is so up to the arrangement of AC factors (`irreducibleACAt`), none by
-default. -/
+(`rewrites`), those at which a normal application is its own normal form (`irreducibleAt`),
+or is so up to the arrangement of AC factors (`irreducibleACAt`), and the groups at which no
+deconstruction of a single atom is admitted (`onePart`), none by default. -/
 structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) : Type where
   tests : TheoryDeduction Sig
@@ -622,6 +622,11 @@ structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args) := by
     intro g hg
     cases hg
+  onePart : SymbolGroup Sig.toGTermSignature → Bool := constFalse
+  onePart_sound : ∀ G, onePart G = true →
+      NormalDeduction.OnePartAt registry.theory tests G := by
+    intro _ h
+    cases h
 
 namespace Slice
 open Tamalean.Engine.KnowledgeInvariant
@@ -718,6 +723,28 @@ def union (S₁ S₂ : Slice registry heads)
   irreducibleACAt_sound := irreducible_union hdisj (fun a => registry.theory.normTerm a = a)
     (fun g args => registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args))
     S₁.irreducibleACAt_sound S₂.irreducibleACAt_sound
+  onePart := Refutation.Checker.dispatchGroup S₁.tests.inT S₁.onePart S₂.onePart
+  onePart_sound G h := by
+    simp only [Refutation.Checker.dispatchGroup] at h
+    split at h
+    · rename_i h1
+      simp only [Bool.and_eq_true, Option.all_eq_true] at h1
+      refine (S₁.onePart_sound G h).of_admits fun g hg t keys => ?_
+      have hg1 : S₁.tests.inT g = true := by
+        rcases hg with rfl | hg
+        · exact h1.1
+        · exact h1.2 g hg
+      simp [TheoryDeduction.union, TheoryDeduction.dispatch, hg1]
+    · split at h
+      · rename_i _ h2
+        simp only [Bool.and_eq_true, Bool.not_eq_true', Option.all_eq_true] at h2
+        refine (S₂.onePart_sound G h).of_admits fun g hg t keys => ?_
+        have hg1 : S₁.tests.inT g = false := by
+          rcases hg with rfl | hg
+          · exact h2.1
+          · simpa using h2.2 g hg
+        simp [TheoryDeduction.union, TheoryDeduction.dispatch, hg1]
+      · cases h
 
 /-- **What the criteria need of the registry beyond the slice**, for the slice's symbols `inT`:
 the registry's shape, normal construction's check (`okB`), the carrier's layer-atom law and the
@@ -759,6 +786,8 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
     have hna := S.rewrites_sound g h hT i t keys hn ha
     rw [S.canonical g _ hT heq] at hna
     cases hna
+  onePart := S.onePart
+  onePart_sound := S.onePart_sound
 
 /-- **The criteria up to deconstruction at a commutative symbol**: normal construction, normal
 deduction, pairing, the merges, and deconstruction at the first argument of a commutative

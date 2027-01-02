@@ -4,6 +4,10 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Metatheory.Proof.Constraints.IrreducibleClashSound
 public import Tamalean.Engine.Proof.Checker.TrivialDeconstruction
+public import Tamalean.Engine.Proof.Checker.OnePart
+public import Tamalean.Metatheory.Proof.Constraints.GroupSplitSound
+public import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Metatheory.Theory.GroupsSound
 
 /-!
 # Normal deduction among a model's criteria
@@ -37,6 +41,9 @@ redundancy criterion of a model, for a registry with its requirements
     deconstruction rewrites its application (`Requirements.rewrites`), whose application, read
     after the context's definitions, is its own normal form in every instance (Tamarin's
     `ruvariant /= ru`);
+  - `kdOnePart`: a node of the deconstruction rule at the operation or the inverse of a group the
+    carrier records, where no deconstruction of a single atom is admitted
+    (`Requirements.onePart`), whose received term is an atom in every instance;
   - and the theory's own (`PatternTests.more`), such as xor's `kdUnadmittedKey`;
 * **the built-in criteria with it** (`Builtin.deductionCriteria`): normal construction, normal
   deduction, pairing, the merges, and deconstruction at the first argument of a commutative
@@ -383,6 +390,93 @@ def trivialDeconstruction (rewrites : Sig.FunSym → Bool)
         · cases hb
     | _ => simp at hb
 
+/-- The normal form of an instance of a pattern `DegreeAtom` accepts is an atom of the group. -/
+theorem groupAtomT_of_degreeAtom {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    {tv : Sig.TermValuation} {p : Sig.GTermPattern} (h : DegreeAtom T G tv p) :
+    GroupAtomT G (T.normTerm (p.eval tv)) := by
+  cases p with
+  | func f args =>
+      simp only [DegreeAtom] at h
+      obtain ⟨h₁, h₂, h₃, h₄, bs, hbs⟩ := h
+      rw [hbs]
+      exact ⟨h₁, h₂, h₃, h₄⟩
+  | fresh _ | const _ | metaVar _ =>
+      simp only [DegreeAtom] at h
+      rcases h with h | h <;>
+      · revert h
+        cases T.normTerm (GTerm.eval _ tv) <;> simp [GroupAtomT, GTerm.IsFresh, GTerm.IsConst]
+
+/-- An application `keptAtom` accepts is an atom of the group in every instance: the carrier
+keeps its head. -/
+theorem keptAtom_degreeAtom {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    {tv : Sig.TermValuation} :
+    ∀ {p : Sig.GTermPattern}, keptAtom T G p = true → DegreeAtom T G tv p
+  | .func f args, h => by
+      simp only [keptAtom, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
+        beq_eq_false_iff_ne, ne_eq, beq_iff_eq] at h
+      obtain ⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, hk⟩, hl⟩ := h
+      refine ⟨h₁, fun e => h₂ e, h₃, h₄, ?_⟩
+      rw [GTermPattern.eval_func]
+      exact T.keepsHead_sound f hk _ (by simp [hl])
+  | .metaVar _, h | .fresh _, h | .const _, h => by simp [keptAtom] at h
+
+/-- **The forbidden pattern `kdOnePart`**: a context with a node of the deconstruction rule at the
+first argument of the operation or of the inverse of a group `G` the carrier records, at which no
+deconstruction of a single atom is admitted (`onePart`, `OnePartAt`), whose received term is an atom
+in every instance (`onePartCheck`).  A step that realizes the node reads that atom's normal form,
+which the theory admits nowhere. -/
+def onePartPattern (onePart : SymbolGroup Sig.toGTermSignature → Bool)
+    (hk : ∀ G, onePart G = true → OnePartAt registry.theory D G) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt where
+  name := "kdOnePart"
+  check := onePartCheck registry.theory D.inT onePart
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
+    have hex := Ctx.expand_holds hreal
+    have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry hex)
+      ((ctxDefs registry.theory ctx.expand).length + 1)
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | node j n =>
+        obtain ⟨h, hrule, hparams⟩ := hreal _ hc
+        suffices key : ∀ st ∈ dt, st.lawfulRule = n.rule →
+            (∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
+              registry.theory.normTerm ((n.σ x).eval tv)) → False from
+          key _ (List.getElem_mem h) hrule hparams
+        intro st hst hrule hparams
+        have hth : st.theory = registry.theory := by
+          obtain ⟨_, hs⟩ := hv.1
+          exact hs.step_theory _ hst
+        simp only at hb
+        split at hb
+        · rename_i g _ _
+          simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true, decide_eq_true_eq,
+            Bool.or_eq_true] at hb
+          obtain ⟨hg, G, -, ⟨⟨hGg, hsel⟩, hd⟩, hatom⟩ := hb
+          simp only [Thunk.get] at hatom
+          obtain ⟨-, hi, hr⟩ := theoryDeconstruction?_eq_some hd
+          have hadm := (hn.2.1 st hst).2 g 0 hg hi (hrule ▸ hr)
+          rw [hth] at hadm
+          have h0 : registry.theory.normTerm (st.valuation ⟨0⟩) =
+              registry.theory.normTerm ((resolveN (ctxDefs registry.theory ctx.expand)
+                ((ctxDefs registry.theory ctx.expand).length + 1) (n.σ ⟨0⟩)).eval tv) := by
+            rw [hres]
+            refine hparams _ ?_
+            rw [hr]
+            simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range]
+            exact ⟨0, hi, rfl⟩
+          have hdt : DegreeAtom registry.theory G tv (resolveN (ctxDefs registry.theory ctx.expand)
+              ((ctxDefs registry.theory ctx.expand).length + 1) (n.σ ⟨0⟩)) := by
+            rcases hatom with ha | ha
+            · exact groupAtom_degreeAtom registry hex G _ ha
+            · exact keptAtom_degreeAtom ha
+          rw [h0] at hadm
+          rw [(hk G hsel).never g (hGg.imp Eq.symm id) _ _ (registry.theory.normTerm_idempotent _)
+            (groupAtomT_of_degreeAtom hdt)] at hadm
+          cases hadm
+        · cases hb
+    | _ => simp at hb
+
 end Patterns
 
 /-! ## The package -/
@@ -407,7 +501,9 @@ def step (hr : Requirements registry) :
     twice _ hr.deduction fun p hp => (hr.notFollows_spec p hp).2.2,
     cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)] ++
     hr.patterns.more.map (·.weaken fun _ h => h.2.1) ++
-    if Sig.funSymbols.any hr.rewrites then [trivialDeconstruction _ hr.rewrites hr.rewrites_sound]
+    (if Sig.funSymbols.any hr.rewrites then [trivialDeconstruction _ hr.rewrites hr.rewrites_sound]
+    else []) ++
+    if registry.theory.groups.any hr.onePart then [onePartPattern _ hr.onePart hr.onePart_sound]
     else []
 
 end NormalDeduction

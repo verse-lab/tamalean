@@ -21,7 +21,8 @@ The model gets the built-in criteria from them, each slice with its order closur
 checks that decryption is admitted on a ciphertext and on a sum of two ciphertexts under one key,
 which normalizes to one, and on the ciphertexts' unit, and not on a fresh name; that the
 merged group keeps its restriction next to decryption; and that the criteria close decryption of a
-public key, whose head the carrier keeps, and decryption of a decryption of a ciphertext.
+public key, whose head the carrier keeps, decryption of a decryption of a ciphertext, and a sum
+that reads a single public key, whatever its key.
 -/
 
 @[expose] public section
@@ -240,6 +241,22 @@ example :
       .func Fun.hdec [.func Fun.henc [m, .func Fun.hpk [.fresh 1]], .metaVar ⟨2⟩]
     "kdTrivial" ∈ closedBy (deconstructionAt Fun.hdec 0 [c (.fresh 0), .metaVar ⟨3⟩]) ∧
       "kdTrivial" ∉ closedBy (deconstructionAt Fun.hdec 0 [c (.metaVar ⟨0⟩), .metaVar ⟨3⟩]) := by
+  decide +kernel
+
+/-! ## A single atom -/
+
+/-- **No deconstruction of a single atom**: `d_hadd_0` reading `hpk(~0)` is closed whatever its
+key, the cancelling `henc(~1, hpk(~2)) · hneg(hpk(~0))` as an open one, and so is `d_hneg_0`
+reading it (`kdOnePart`).  Not a sum of two public keys. -/
+example :
+    let pk (m : Nat) : protocolSig.GTermPattern := .func Fun.hpk [.fresh m]
+    let ct : protocolSig.GTermPattern := .func Fun.henc [.fresh 1, pk 2]
+    "kdOnePart" ∈ closedBy
+        (deconstructionAt Fun.hadd 0 [pk 0, .func Fun.hadd [ct, .func Fun.hneg [pk 0]]]) ∧
+      "kdOnePart" ∈ closedBy (deconstructionAt Fun.hadd 0 [pk 0, .metaVar ⟨3⟩]) ∧
+      "kdOnePart" ∈ closedBy (deconstructionAt Fun.hneg 0 [pk 0]) ∧
+      "kdOnePart" ∉ closedBy
+        (deconstructionAt Fun.hadd 0 [.func Fun.hadd [pk 0, pk 1], .metaVar ⟨3⟩]) := by
   decide +kernel
 
 end HEncDecTable
