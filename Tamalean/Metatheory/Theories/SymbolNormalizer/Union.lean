@@ -11,10 +11,10 @@ normalizes as `P` does (`top_mono`), since normalization looks up only `P`'s sym
 builds its results from them (`merge_mono`).  A term is normal for `Q` when it is for `P` and its
 layer atoms are for `Q` (`canon_iff_layerAtoms`).
 
-The union of two tables with no symbol in common (`union`) is larger than both, so it is lawful for
-the equations of both (`union_laws`).  So any two theories side by side are a theory
-(`NormalizedEquationalTheory.Union`), which unites with a third in turn, and nothing is proved or
-checked per pair.
+Tables with no symbol in common, one after the other, are larger than each, so they are lawful for
+the equations of all (`TheoryList.laws`).  So a list of theories is one theory (`TheoryList`),
+linked to a model's equations theory by theory (`TheoryList.equationalEq_equations`), and nothing
+is proved per combination.
 -/
 
 @[expose] public section
@@ -229,93 +229,92 @@ theorem rules_agree_mono {e : GTermPattern TSig × GTermPattern TSig} (he : e �
 
 end HasEntries
 
-/-! ## Two tables side by side -/
-
-/-- **The union of two tables** with no symbol in common. -/
-def union (P₁ P₂ : SymbolNormalizer TSig) (h : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup) :
-    SymbolNormalizer TSig :=
-  ⟨P₁.entries ++ P₂.entries, h⟩
-
-section Union
-
-variable {P₁ P₂ : SymbolNormalizer TSig} (hn : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup)
-
-theorem hasEntries_union_left : HasEntries P₁ (union P₁ P₂ hn) := fun _ _ hl =>
-  lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_left _ (mem_of_lookup hl))
-
-theorem hasEntries_union_right : HasEntries P₂ (union P₁ P₂ hn) := fun _ _ hl =>
-  lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ (mem_of_lookup hl))
-
-/-- **Two lawful tables side by side are lawful**, for the equations of both. -/
-theorem union_laws {E₁ E₂ rules₁ rules₂ : Equations TSig}
-    (h₁ : LawfulSymbolNormalizer P₁ E₁ rules₁) (h₂ : LawfulSymbolNormalizer P₂ E₂ rules₂) :
-    LawfulSymbolNormalizer (union P₁ P₂ hn) (E₁ ++ E₂) (rules₁ ++ rules₂) where
-  equations e := by
-    simp only [List.mem_append, h₁.equations, h₂.equations, SymbolNormalizer.acSpec,
-      SymbolNormalizer.acDecls, union, AC.ACSpec.equations, List.filterMap_append,
-      List.flatMap_append]
-    tauto
-  rules_freshFree := by
-    simpa [Equations.freshFree] using And.intro h₁.rules_freshFree h₂.rules_freshFree
-  inTheory e he := (List.mem_append.mp he).elim
-    (fun he => (h₁.inTheory e he).imp (inTheory_mono (hasEntries_union_left hn))
-      (inTheory_mono (hasEntries_union_left hn)))
-    fun he => (h₂.inTheory e he).imp (inTheory_mono (hasEntries_union_right hn))
-      (inTheory_mono (hasEntries_union_right hn))
-  symbols f k hk := (List.mem_append.mp (mem_of_lookup hk)).elim
-    (fun hm => symbolLaws_mono h₁ (hasEntries_union_left hn) (List.subset_append_left _ _)
-      (lookup_of_mem hm))
-    fun hm => symbolLaws_mono h₂ (hasEntries_union_right hn) (List.subset_append_right _ _)
-      (lookup_of_mem hm)
-  rules_agree e he := (List.mem_append.mp he).elim
-    (rules_agree_mono h₁ (hasEntries_union_left hn))
-    (rules_agree_mono h₂ (hasEntries_union_right hn))
-
-end Union
-
 end Tamalean.Metatheory.Theories.SymbolNormalizer
 
-namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
-open Tamalean.Engine Tamalean.Metatheory.Theories.SymbolNormalizer
+namespace Tamalean.Metatheory.Theories
+open Tamalean.Engine SymbolNormalizer
 
-variable (S₁ S₂ : GTermSignature → Type) [NormalizedEquationalTheory S₁]
-  [NormalizedEquationalTheory S₂]
+/-! ## A list of theories is one theory -/
 
-/-- **Two theories side by side**: their symbols, the tables' symbols distinct.  Only the engine
-unites theories: a model's statements read each of its theories on its own.  Nest a union of many
-to the right, which Lean elaborates faster. -/
-structure Union (TSig : GTermSignature) where
-  /-- the first theory's symbols -/
-  left : S₁ TSig
-  /-- the second theory's symbols -/
-  right : S₂ TSig
+/-- **A theory at the model's symbols**: its table, and the table's laws for its equations. -/
+structure TheoryAt (TSig : GTermSignature) where
+  /-- the normalizer, symbol by symbol -/
+  table : SymbolNormalizer TSig
+  /-- the theory's equations -/
+  equations : Equations TSig
+  /-- the equations the table stands for besides AC -/
+  rules : Equations TSig
+  /-- the table's laws for the theory's equations -/
+  laws : LawfulSymbolNormalizer table equations rules
+
+/-- A theory given as a structure of symbols, at the symbols `S`.  Its laws read no destructor. -/
+def TheoryAt.of {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+    {TSig : GTermSignature} (S : Symbols TSig) : TheoryAt TSig where
+  table := NormalizedEquationalTheory.table S
+  equations := EquationalTheory.equations S
+  rules := NormalizedEquationalTheory.rules S
+  laws := letI := Destructors.none TSig; NormalizedEquationalTheory.laws S
+
+/-- **The base theories of a model**, in the order of its theory list, with no symbol twice. -/
+structure TheoryList (TSig : GTermSignature) where
+  /-- the theories -/
+  list : List (TheoryAt TSig)
   /-- the tables' symbols are distinct -/
-  nodup : (((table left).entries ++ (table right).entries).map (·.1)).Nodup
+  nodup : ((list.flatMap (·.table.entries)).map (·.1)).Nodup
 
-namespace Union
+namespace TheoryList
 
-variable {S₁ S₂}
+variable {TSig : GTermSignature} (S : TheoryList TSig)
 
-/-- The union of the two tables. -/
-abbrev unionTable {TSig : GTermSignature} (S : Union S₁ S₂ TSig) : SymbolNormalizer TSig :=
-  union (table S.left) (table S.right) S.nodup
+/-- The theories' tables, one after the other. -/
+def table : SymbolNormalizer TSig := ⟨S.list.flatMap (·.table.entries), S.nodup⟩
 
-/-- **The equations of the two theories side by side**: one theory's after the other's. -/
-instance theory : EquationalTheory (Union S₁ S₂) where
-  equations S := EquationalTheory.equations S.left ++ EquationalTheory.equations S.right
+/-- The list's table has every entry of each theory's. -/
+theorem hasEntries {A : TheoryAt TSig} (hA : A ∈ S.list) : HasEntries A.table S.table :=
+  fun _ _ hl => lookup_of_mem (P := S.table) (List.mem_flatMap.mpr ⟨A, hA, mem_of_lookup hl⟩)
 
-/-- **The union's normalizer is the union of the tables**, with the laws of each. -/
-instance normalized : NormalizedEquationalTheory (Union S₁ S₂) :=
-  .ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
-    (rules := fun S => rules S.left ++ rules S.right)
-    fun S => union_laws S.nodup (laws S.left) (laws S.right)
+/-- **A list of theories has its laws from each theory's own.** -/
+theorem laws : LawfulSymbolNormalizer S.table (S.list.flatMap (·.equations))
+    (S.list.flatMap (·.rules)) where
+  equations e := by
+    have hac : S.table.acSpec.equations = S.list.flatMap (·.table.acSpec.equations) := by
+      simp only [SymbolNormalizer.acSpec, SymbolNormalizer.acDecls, table, AC.ACSpec.equations,
+        List.filterMap_flatMap, List.flatMap_assoc]
+    simp only [hac, List.mem_append, List.mem_flatMap, (TheoryAt.laws _).equations, and_or_left,
+      exists_or]
+  rules_freshFree :=
+    List.all_flatMap.trans (List.all_eq_true.mpr fun A _ => A.laws.rules_freshFree)
+  inTheory e he :=
+    let ⟨A, hA, he⟩ := List.mem_flatMap.mp he
+    (A.laws.inTheory e he).imp (inTheory_mono (S.hasEntries hA)) (inTheory_mono (S.hasEntries hA))
+  symbols f k hk :=
+    let ⟨A, hA, hm⟩ := List.mem_flatMap.mp (mem_of_lookup hk)
+    symbolLaws_mono A.laws (S.hasEntries hA) (fun _ he => List.mem_flatMap.mpr ⟨A, hA, he⟩)
+      (lookup_of_mem hm)
+  rules_agree e he :=
+    let ⟨A, hA, he⟩ := List.mem_flatMap.mp he
+    rules_agree_mono A.laws (S.hasEntries hA) he
 
-/-- **The union's equations are those of the theories it unites.** -/
-theorem mem_equations {TSig : GTermSignature} (S : Union S₁ S₂ TSig) (e) :
-    e ∈ EquationalTheory.equations S ↔
-      e ∈ EquationalTheory.equations S.left ∨ e ∈ EquationalTheory.equations S.right :=
-  List.mem_append
+/-- The equations of the theories, one theory's after the other's. -/
+instance equationalTheory : EquationalTheory TheoryList := ⟨fun S => S.list.flatMap (·.equations)⟩
 
-end Union
+/-- **A list of theories is a theory**, with the theories' tables as its table. -/
+instance normalized : NormalizedEquationalTheory TheoryList := .ofSymbolNormalizer laws
 
-end Tamalean.Metatheory.Theories.NormalizedEquationalTheory
+/-- **A list of theories is linked to the model's equations theory by theory.** -/
+theorem equationalEq_equations {theories Ts : List Theory} {Sig : GProtocolSignature}
+    [Destructors Sig.toGTermSignature] (ι : Interpretation theories Sig)
+    (hb : SplitAttacker.baseTheories theories = Ts) (S : TheoryList Sig.toGTermSignature)
+    (h : List.Forall₂ (fun T (A : TheoryAt Sig.toGTermSignature) => ∀ (hT : T ∈ theories)
+        (s t : Sig.GTerm), EquationalEq (T.equations.rename (ι.map hT).fn) s t ↔
+          EquationalEq A.equations s t) Ts S.list)
+    (s t : Sig.GTerm) :
+    EquationalEq (NormalizedEquationalTheory.rtheory S).equations s t ↔
+      EquationalEq (SplitAttacker.baseEquations (SplitAttacker.images ι)) s t :=
+  (SplitAttacker.equationalEq_iff_of_mem (NormalizedEquationalTheory.rtheory_equations S) s t).trans
+    (SplitAttacker.equationalEq_baseEquations_of_forall₂ ι hb
+      (List.forall₂_map_right_iff.mpr h) s t).symm
+
+end TheoryList
+
+end Tamalean.Metatheory.Theories

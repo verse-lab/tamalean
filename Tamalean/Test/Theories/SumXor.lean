@@ -9,7 +9,7 @@ public import Tamalean.Metatheory.Theories.Xor.Slice
 
 `XorT`: xor written as a table, a cancelling entry `xx ↦ .ac zz (some .cancel)` and a kept unit.
 `SumXor`: the sum and tag of `MSum` (`SymbolNormalizerNonCancelling.lean`) next to it, as one table,
-the union of the two (`SymbolNormalizer.union`).  Both supply their theory to a model with
+the union of the two (`TheoryList`).  Both supply their theory to a model with
 `with_theories`; the models are in `Test/Redundancy/Cancellation.lean`.  Each table's entries keep
 every closed property (`keepsB`), so the models' carriers have the construction laws; in the
 union, the sum's laws hold for its symbols (`sum_layer`, `sum_offLayer`) and xor's layer-atom law
@@ -144,17 +144,15 @@ instance impl : TheoryImpl theory Symbols where
 
 variable (S : Symbols TSig)
 
-theorem nodup :
-    (((MSum.perSymbol S.sum).entries ++ (XorT.perSymbol S.xor).entries).map (·.1)).Nodup :=
-  S.distinct
+/-- The two theories, as one. -/
+def both : TheoryList TSig := ⟨[.of S.sum, .of S.xor], S.distinct⟩
 
 /-- **The normalizer**: the union of the two tables. -/
-def perSymbol : SymbolNormalizer TSig :=
-  SymbolNormalizer.union (MSum.perSymbol S.sum) (XorT.perSymbol S.xor) (nodup S)
+def perSymbol : SymbolNormalizer TSig := (both S).table
 
 /-- …with its laws from theirs. -/
 theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) :=
-  union_laws (nodup S) (MSum.laws S.sum) (XorT.laws S.xor)
+  (both S).laws
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
@@ -186,7 +184,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 theorem sum_carrier : TableCarrier (NormalizedEquationalTheory.carrier S D hd)
     (MSum.perSymbol S.sum) :=
   (NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (MSum.laws S.sum)
-    (hasEntries_union_left (nodup S))
+    ((both S).hasEntries (.head _))
 
 /-- **The sum's layer-atom law**, in the carrier of a model over the union. -/
 theorem sum_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw (inSum S) :=
@@ -207,7 +205,7 @@ theorem xor_layer : (NormalizedEquationalTheory.carrier S D hd).LayerAtomsLaw
     simp [xorSymbols, layer, SymbolNormalizer.isOpaque, XorT.perSymbol, Symbols.xor,
       eq_comm (a := f)]
   exact h ▸ ((NormalizedEquationalTheory.tableCarrier S D hd).of_hasEntries (XorT.laws S.xor)
-    (hasEntries_union_right (nodup S))).layerAtomsLaw (XorT.laws S.xor)
+    ((both S).hasEntries (.tail _ (.head _)))).layerAtomsLaw (XorT.laws S.xor)
 
 end Model
 

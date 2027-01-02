@@ -94,12 +94,13 @@ example : ¬ normalDeduction registrySlices.tests [dmsum] := by
   have := (h.1 dmsum (by simp)).2 Fun.msum 0 (by decide) (by decide) rfl
   exact absurd this (by decide +kernel)
 
-/- The table's normalizer is a test theory's code, which no library precompiles, so the search runs
-it interpreted, which the check of the test library refuses (`tamalean.searchCompiled`). -/
-set_option tamalean.searchCompiled false in
+/-- The search reads the table of a list of theories as data, so it runs compiled. -/
 theorem tally_executable : Lemmas.tally_executable := by
   certify
 
+/- The criteria read a part of the table by functions no library precompiles
+(`SymbolNormalizer.restrict`), which the check of the test library refuses
+(`tamalean.searchCompiled`). -/
 set_option tamalean.searchCompiled false in
 theorem tally_integrity : Lemmas.tally_integrity := by
   certify
