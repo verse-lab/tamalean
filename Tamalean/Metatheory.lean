@@ -23,8 +23,6 @@ public import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Metatheory.Normalized.DeconChain
 public import Tamalean.Metatheory.Proof.Sources.Deduction
 public import Tamalean.Metatheory.Theory.DestructorLayerSound
-public import Tamalean.Metatheory.Theory.JoinSound
-public import Tamalean.Metatheory.Theory.JoinLaws
 public import Tamalean.Metatheory.Theory.LocalSwap
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.TableArgs
