@@ -7,12 +7,12 @@ meta import Tamalean.Examples.DHModule.Model
 /-!
 # The built-in criteria over additive Diffie–Hellman, on its case study
 
-Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`)
-passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
-kernel decides, and its carrier computes the module (`fullCarrier`) and has the construction laws.
-The frontend declares for it the criteria the module enables (`DHModule.criteria`): they are sound
-with no hypothesis on the case study (`holds_iff`), and `certify` proves a lemma over the traces
-they keep.
+Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`):
+its table is one part, a ring acting on a group merged over its powers, whose slice's checks the
+kernel decides at the model, and its carrier computes the module (`fullCarrier`) and has the
+construction laws.  The frontend declares for it the criteria of its table's parts
+(`TableCriteria.ofTableParts`): they are sound with no hypothesis on the case study (`holds_iff`),
+and `certify` proves a lemma over the traces they keep.
 -/
 
 public section
@@ -32,11 +32,6 @@ def head : TransparentHead registry :=
     AttackerRules.kuApply protocolSig Fun.pair (by decide),
     TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
 
-/-- **The case study passes the checks** of the criteria over the module. -/
-def requirements : DeductionRequirements registry theorySymbols :=
-  ⟨registryNormalConstruction, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩,
-    by decide +kernel⟩
-
 /-- The kernel's part check recognizes the module's eight entries, its merge with a unit included,
 and the table's part at them is a ring acting on a group merged over its powers. -/
 example : (Theories.SymbolNormalizer.kindOf (perSymbol theorySymbols)
@@ -44,23 +39,26 @@ example : (Theories.SymbolNormalizer.kindOf (perSymbol theorySymbols)
       theorySymbols.one, theorySymbols.exp, theorySymbols.neutral, theorySymbols.gmult] matches
     some (.ringAction ..)) = true := by decide +kernel
 
+/-- The case study's table part, as the frontend declares it. -/
+example : registryTableParts.parts = [⟨[Fun.add, Fun.neg, Fun.DH_zero, Fun.mult, Fun.one, Fun.exp,
+    Fun.DH_neutral, Fun.gmult], some (.ringAction Fun.add Fun.neg Fun.DH_zero Fun.mult Fun.one
+      Fun.exp Fun.DH_neutral Fun.gmult)⟩] := rfl
+
+/-- Fresh names' evidence: their check of the rules, and the construction laws, from the table's
+parts' check. -/
+def construction : FreshNames.Construction registry :=
+  Theories.TableCriteria.construction registryOverTheory registryTableParts
+    registryTheoryCriteriaFull
+
 /-- **The case study's carrier has the construction laws**. -/
-theorem constructionLaws : registry.theory.ConstructionLaws :=
-  constructionLaws_withDestructors theorySymbols (by decide) equationRules _ (by decide)
-
-/-- The module's table keeps every closed property, as the kernel decides: its ring's product, its
-action and its merge with a unit included. -/
-example : Theories.SymbolNormalizer.keepsB (perSymbol theorySymbols) = true := by decide +kernel
-
-/-- Fresh names' evidence: their check of the rules, and the construction laws. -/
-def construction : FreshNames.Construction registry := .ofCheck (by decide +kernel) constructionLaws
+theorem constructionLaws : registry.theory.ConstructionLaws := construction.laws
 
 /-- **The case study's carrier computes the module.** -/
 theorem fullCarrier : FullCarrier registry.theory theorySymbols :=
   ⟨_, rfl,
     (table_overAll theorySymbols).withDestructors _ _ _⟩
 
-/-- The criteria the frontend declares for the case study (`DHModule.criteria`). -/
+/-- The criteria the frontend declares for the case study, from its table's parts. -/
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **They are sound**, with no hypothesis on the case study: a bridgeable formula holds on every
