@@ -25,15 +25,18 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 open Tamalean.Test.Redundancy.Slices
 open Tamalean.Test.Redundancy.Slices.SumTally
 
-/-- **A block for the sum, chosen** among those its closure has: no code computes it. -/
-noncomputable def chosenBlock :
+/-- **A block for the sum, chosen** among those its closure has for the tests `D`: no code
+computes it. -/
+noncomputable def chosenBlock {D : TheoryDeduction protocolSig} (hD : D.AgreesOn sumSlice.tests)
+    (hl : D.LandsOff registry.theory sumSlice.tests) :
     GDetailedTrace protocolSig → protocolSig.FunSym → List protocolSig.GTerm →
       GDetailedTrace protocolSig :=
-  Classical.choose sumSlice.closure.exists_block
+  Classical.choose (sumSlice.closure.exists_block hD hl)
 
 /-- **The sum's closure with the chosen block**, compiled although its block is not. -/
 def chosenClosure : LocalClosure registry sumSlice.tests where
-  exists_block := ⟨chosenBlock, Classical.choose_spec sumSlice.closure.exists_block⟩
+  exists_block hD hl :=
+    ⟨chosenBlock hD hl, Classical.choose_spec (sumSlice.closure.exists_block hD hl)⟩
 
 /-- The sum's slice with that closure. -/
 def chosenSlice : Slice registry [pairingHead] := { sumSlice with closure := chosenClosure }

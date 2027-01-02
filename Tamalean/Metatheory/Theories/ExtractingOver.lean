@@ -122,12 +122,13 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (R : RunClosure registry S.tests heads) {d : Sig.FunSym}
   (L : OverLaws registry.theory S.tests d) (hd : Sig.isDestructor d = false)
 
-/-- **The block of the closure**: the slices' below at their symbols; at `d` where the rule fires,
-`extBlock`, whose applications below are made by their closure on any run; otherwise `coerce` the
-arguments where needed, then the construction. -/
-noncomputable def overBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
-    GDetailedTrace Sig :=
-  if S.tests.inT g then S.closure.block acc g args
+/-- **The block of the closure**: the slices' block `below` at their symbols; at `d` where the
+rule fires, `extBlock`, whose applications below are made by their closure on any run; otherwise
+`coerce` the arguments where needed, then the construction. -/
+noncomputable def overBlock
+    (below : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
+    (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) : GDetailedTrace Sig :=
+  if S.tests.inT g then below acc g args
   else if extractingFires registry.theory d args then
     match args with
     | c :: keys =>
@@ -138,12 +139,13 @@ noncomputable def overBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : 
     args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
   else []
 
-/-- **The block of the order closure**: the slices' below at their symbols' deconstructions; at
-`d`'s, `extBlock` with `kuOf`, whose applications below are made by their `KU` closure on any
-run. -/
-noncomputable def overOrderBlock (o : LocalOrderClosure registry S.tests heads) (fresh : Bool)
+/-- **The block of the order closure**: the slices' block `below` at their symbols'
+deconstructions; at `d`'s, `extBlock` with `kuOf`, whose applications below are made by their `KU`
+closure on any run. -/
+noncomputable def overOrderBlock
+    (below : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) (fresh : Bool)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
-  if (theoryDeconstruction? S.tests.inT st.lawfulRule.rule).isSome then o.block fresh acc st
+  if (theoryDeconstruction? S.tests.inT st.lawfulRule.rule).isSome then below fresh acc st
   else
     extBlock registry (S.tests.union (atTests registry.theory d)).inT d hd L.route
       (kuOf registry heads fresh) (R.kuBlock fresh) fresh acc.length acc.reverse acc
@@ -158,12 +160,13 @@ variable
 include hok hsplit in
 /-- **The closure of normal deduction over the slices below.** -/
 def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory d)) where
-  exists_block := ⟨overBlock S R L hd, by
-    intro D hD hl acc t g args hacc hnd hdo hg hlen hargs hnot
+  exists_block {D} hD hl := by
     have hs₁ : S.tests.NotFollowsIn := fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩
     have hs₂ : (atTests registry.theory d).NotFollowsIn := fun _ h => absurd h List.not_mem_nil
     have hDS := hD.trans (.union_left L.disjoint hs₂)
     have hlS := hl.union_left hD L.disjoint (atOnLayer registry.theory d)
+    refine ⟨overBlock S R L hd (S.closure.block hDS hlS), ?_⟩
+    intro acc t g args hacc hnd hdo hg hlen hargs hnot
     unfold overBlock
     by_cases hS : S.tests.inT g = true
     · rw [ite_eq_left hS]
@@ -202,7 +205,7 @@ def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory 
         (kuApply_mem_of_split hs hd) h₁.criterion hlen (t := t₁)
         (fun a ha => by rw [(hargs a ha).1]; exact hKU a ha)
         (fun _ => by rw [hmap, hA.normalApp]; simpa using hf)
-      exact ⟨t₂, h₁.trans h₂, .inl hres⟩⟩
+      exact ⟨t₂, h₁.trans h₂, .inl hres⟩
 
 include hok hsplit in
 /-- **The closure of deconstruction before construction over the slices below.** -/
@@ -212,15 +215,15 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
   unfollowed_of p hp := by
     simp only [TheoryDeduction.union, atTests, List.append_nil] at hp
     exact o.unfollowed_of p hp
-  exists_block := ⟨overOrderBlock S R L hd o, by
-    intro D hD hl hsing harg fresh acc t st g idx hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
-      hnot
+  exists_block hD hl hsing harg := by
     have hs₁ : S.tests.NotFollowsIn := fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩
     have hs₂ : (atTests registry.theory d).NotFollowsIn := fun _ h => absurd h List.not_mem_nil
     have hAS := TheoryDeduction.AgreesOn.union_left (D₂ := atTests registry.theory d)
       L.disjoint hs₂
     have hDS := hD.trans hAS
     have hlS := hl.union_left hD L.disjoint (atOnLayer registry.theory d)
+    refine ⟨overOrderBlock S R L hd (o.block hDS hlS hsing harg), ?_⟩
+    intro fresh acc t st g idx hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot
     unfold overOrderBlock
     by_cases h1 : S.tests.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
@@ -268,7 +271,7 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
         obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hv
         exact .inl (hkeys k (hmem hk').1 (hmem hk').2))
       (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire
-    exact ⟨t', gr.mono fun h => absurd h Bool.false_ne_true, hx⟩⟩
+    exact ⟨t', gr.mono fun h => absurd h Bool.false_ne_true, hx⟩
 
 end Over
 

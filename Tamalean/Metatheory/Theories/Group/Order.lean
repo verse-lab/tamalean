@@ -882,9 +882,8 @@ every other. -/
 def localOrderClosure : LocalOrderClosure registry D₀ heads where
   unfollowed := false
   unfollowed_of _ hg := by rw [C.tests.notFollows] at hg; cases hg
-  exists_block := ⟨orderBlock registry heads C.constructors V D₀, by
-    intro D hD hl hsing harg fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem
-      hnk
+  exists_block hD hl hsing harg := ⟨orderBlock registry heads C.constructors V D₀, by
+    intro fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
     have hidem := registry.theory.normTerm_idempotent
     obtain ⟨hKU, -⟩ := hprem.resolve_right fun h => Bool.false_ne_true h.1
     have ha := hadm g idx (hD.inT g hg) hi hrule

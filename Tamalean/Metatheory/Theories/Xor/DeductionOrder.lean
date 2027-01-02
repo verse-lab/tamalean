@@ -415,11 +415,12 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
 include C in
 /-- `orderBlock` answers the `d_xor_0` whose `KD` premise the run has only as `KU`, or from
 another `d_xor_0`; it may deconstruct at `⊕`. -/
-theorem orderBlock_localSpec :
-    LocalOrderClosure.Spec registry (localTests xr zr) heads true
+theorem orderBlock_localSpec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
+    (hl : D.LandsOff registry.theory (localTests xr zr)) (hsing : NotFollowsOk D)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) :
+    LocalOrderClosure.Spec registry D (localTests xr zr) heads true
       (orderBlock registry heads C.constructors) := by
-  intro D hD hl hsing harg fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem
-    hnk
+  intro fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
   have hT := C.carrier
   have hidem := registry.theory.normTerm_idempotent
   have ha := hadm g i (hD.inT g hg) hi hrule
@@ -473,7 +474,7 @@ may deconstruct at `⊕`. -/
 def localOrderClosure : LocalOrderClosure registry (localTests xr zr) heads where
   unfollowed := true
   unfollowed_of _ _ := rfl
-  exists_block := ⟨_, C.orderBlock_localSpec heads⟩
+  exists_block hD hl hsing harg := ⟨_, C.orderBlock_localSpec heads hD hl hsing harg⟩
 
 end Local
 

@@ -317,12 +317,11 @@ end NormalConstruction
 
 /-! ## Normal deduction's closure, locally -/
 
-/-- What `LocalClosure.spec` states of the block `block`. -/
+/-- What `LocalClosure.spec` states of the block `block` for the tests `D`. -/
 abbrev LocalClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D₀ : TheoryDeduction Sig)
+    (D D₀ : TheoryDeduction Sig)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
-  ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
     GSteps registry initialState acc t → normalDeduction D acc → DerivedOnce acc →
     D₀.inT g = true → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
@@ -331,28 +330,31 @@ abbrev LocalClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registr
       Known t' (registry.theory.normTerm (.func g args))
 
 /-- **A theory's closure, stated locally**: for every theory's tests that agree with `D₀` at
-`D₀`'s symbols and land off `D₀`'s layer elsewhere, at each of `D₀`'s symbols, a block that
-extends a run meeting those tests to one that knows the application's normal form
+`D₀`'s symbols and land off `D₀`'s layer elsewhere, a block for those tests that, at each of
+`D₀`'s symbols, extends a run meeting them to one that knows the application's normal form
 (`TheoryClosure`'s specification at `D₀`'s symbols). -/
 structure LocalClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) : Type where
-  /-- A block exists, with `Spec`. -/
-  exists_block : ∃ block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
-    LocalClosure.Spec registry D₀ block
+  /-- For such tests, a block exists, with `Spec`. -/
+  exists_block : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    ∃ block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
+      LocalClosure.Spec registry D D₀ block
 
-/-- The block, chosen (`exists_block`). -/
+/-- The block for the tests `D`, chosen (`exists_block`). -/
 noncomputable def LocalClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig}
-    (c : LocalClosure registry D₀) :
+    (c : LocalClosure registry D₀) {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀) :
     GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig :=
-  Classical.choose c.exists_block
+  Classical.choose (c.exists_block hD hl)
 
 /-- What `LocalClosure.block` does. -/
 theorem LocalClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig}
-    (c : LocalClosure registry D₀) :
-    LocalClosure.Spec registry D₀ c.block :=
-  Classical.choose_spec c.exists_block
+    (c : LocalClosure registry D₀) {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀) :
+    LocalClosure.Spec registry D D₀ (c.block hD hl) :=
+  Classical.choose_spec (c.exists_block hD hl)
 
 /-- A local closure is the theory's closure, where the other constructors keep their roots off
 its layer. -/
@@ -360,7 +362,7 @@ def LocalClosure.toClosure {D₀ : TheoryDeduction Sig} (c : LocalClosure regist
     (hroots : ∀ g, Sig.isDestructor g = false → D₀.inT g = false →
       ∀ args : List Sig.GTerm, onLayer D₀.inT (registry.theory.normTerm (.func g args)) = false) :
     TheoryClosure registry D₀ where
-  exists_block := ⟨c.block, c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots)⟩
+  exists_block := c.exists_block (TheoryDeduction.AgreesOn.refl D₀) (.self hroots)
 
 /-- **The union of two local closures is the local closure of the union of the two
 theories.** -/
@@ -369,19 +371,22 @@ def LocalClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : LocalClosure re
     (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn)
     (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
     LocalClosure registry (D₁.union D₂) where
-  exists_block := ⟨fun acc g args =>
-      if D₁.inT g then c₁.block acc g args else c₂.block acc g args, by
-    intro D hD hl acc t g args hacc hnd hdo hg hlen hargs hnot
+  exists_block hD hl := by
+    have hD₁ := hD.trans (.union_left hdisj hs₂)
+    have hl₁ := hl.union_left hD hdisj on₂
+    have hD₂ := hD.trans (.union_right hdisj hs₁)
+    have hl₂ := hl.union_right hD hdisj on₁
+    refine ⟨fun acc g args =>
+      if D₁.inT g then c₁.block hD₁ hl₁ acc g args else c₂.block hD₂ hl₂ acc g args, ?_⟩
+    intro acc t g args hacc hnd hdo hg hlen hargs hnot
     dsimp only
     by_cases h1 : D₁.inT g = true
     · rw [ite_eq_left h1]
-      exact c₁.spec (hD.trans (.union_left hdisj hs₂)) (hl.union_left hD hdisj on₂) hacc hnd hdo
-        h1 hlen hargs hnot
+      exact c₁.spec hD₁ hl₁ hacc hnd hdo h1 hlen hargs hnot
     · rw [ite_eq_right h1]
       have h2 : D₂.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
           TheoryDeduction.dispatch, h1] using hg
-      exact c₂.spec (hD.trans (.union_right hdisj hs₁)) (hl.union_right hD hdisj on₁) hacc hnd
-        hdo h2 hlen hargs hnot⟩
+      exact c₂.spec hD₂ hl₂ hacc hnd hdo h2 hlen hargs hnot
 
 /-! ## Deconstruction before construction's closure, locally -/
 
@@ -392,14 +397,11 @@ theorem DeductionOrder.GrowsBy.mono {D : TheoryDeduction Sig}
     (hs : s = true → s' = true) : DeductionOrder.GrowsBy registry D heads s' fresh cur t blk t' :=
   { h with noUnfollowed := fun hs' => h.noUnfollowed (by cases s <;> simp_all) }
 
-/-- What `LocalOrderClosure.spec` states of the block `block`. -/
+/-- What `LocalOrderClosure.spec` states of the block `block` for the tests `D`. -/
 abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) (unfollowed : Bool)
+    (D D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) (unfollowed : Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
-  ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    NotFollowsOk D →
-    (∀ g, D.inT g = true → registry.theory.argwise g = false) →
-    ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
+  ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → DeductionOrder.FreshFacts registry D) →
     GSteps registry initialState acc t → DeductionOrder.Kept registry D heads fresh acc →
     DerivedOnce acc → st.theory = registry.theory → D₀.inT g = true → i < Sig.funArity g →
@@ -420,30 +422,36 @@ that forbids nothing: for every theory's tests that agree with `D₀` at `D₀`'
 `D₀`'s layer elsewhere, whose pairs that do not follow are of symbols with an argument and whose
 symbols are not argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD`
 premise the run has only as `KU`, or, where the blocks may have steps some step may not follow
-(`unfollowed`), from an earlier step that it may not follow, is replaced by a block that makes
-what it concludes known as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory in
-which some symbol does not follow another has `unfollowed`. -/
+(`unfollowed`), from an earlier step that it may not follow, is replaced by a block for those
+tests that makes what it concludes known as `KU` (`DeductionOrder.OrderClosure`'s
+specification).  A theory in which some symbol does not follow another has `unfollowed`. -/
 structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
   unfollowed : Bool
   unfollowed_of : ∀ p ∈ D₀.notFollows, unfollowed = true
-  /-- A block exists, with `Spec`. -/
-  exists_block : ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
-    LocalOrderClosure.Spec registry D₀ heads unfollowed block
+  /-- For such tests, a block exists, with `Spec`. -/
+  exists_block : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    NotFollowsOk D → (∀ g, D.inT g = true → registry.theory.argwise g = false) →
+    ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
+      LocalOrderClosure.Spec registry D D₀ heads unfollowed block
 
-/-- The block, chosen (`exists_block`). -/
+/-- The block for the tests `D`, chosen (`exists_block`). -/
 noncomputable def LocalOrderClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
-    (c : LocalOrderClosure registry D₀ heads) :
+    (c : LocalOrderClosure registry D₀ heads) {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀) (hnf : NotFollowsOk D)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) :
     Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig :=
-  Classical.choose c.exists_block
+  Classical.choose (c.exists_block hD hl hnf harg)
 
 /-- What `LocalOrderClosure.block` does. -/
 theorem LocalOrderClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
-    (c : LocalOrderClosure registry D₀ heads) :
-    LocalOrderClosure.Spec registry D₀ heads c.unfollowed c.block :=
-  Classical.choose_spec c.exists_block
+    (c : LocalOrderClosure registry D₀ heads) {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀) (hnf : NotFollowsOk D)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) :
+    LocalOrderClosure.Spec registry D D₀ heads c.unfollowed (c.block hD hl hnf harg) :=
+  Classical.choose_spec (c.exists_block hD hl hnf harg)
 
 /-- A local order closure is the theory's order closure, where the other constructors keep their
 roots off its layer, its pairs that do not follow are of symbols with an argument and its symbols
@@ -456,7 +464,8 @@ def LocalOrderClosure.toOrderClosure {D₀ : TheoryDeduction Sig}
     (hargwise : ∀ g, D₀.inT g = true → registry.theory.argwise g = false) :
     DeductionOrder.OrderClosure registry D₀ heads where
   unfollowed := c.unfollowed
-  exists_block := ⟨c.block, fun hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot => by
+  exists_block := ⟨c.block (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hnf hargwise,
+    fun hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot => by
     rcases hcase with hku | hs | ⟨-, h, -⟩
     · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hnf hargwise hF hacc hk
         hdo hth hg hi hrule hadm hkeys (.inl hku) hnot
@@ -477,21 +486,25 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
     rcases List.mem_append.mp hg with h | h
     · simp [c₁.unfollowed_of g h]
     · simp [c₂.unfollowed_of g h]
-  exists_block := ⟨fun fresh acc st =>
-      if (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome then c₁.block fresh acc st
-      else c₂.block fresh acc st, by
-    intro D hD hl hsing harg fresh acc t st g i hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
-      hnot
+  exists_block hD hl hsing harg := by
+    have hA₁ := TheoryDeduction.AgreesOn.union_left hdisj hs₂
+    have hA₂ := TheoryDeduction.AgreesOn.union_right hdisj hs₁
+    have hl₁ := hl.union_left hD hdisj on₂
+    have hl₂ := hl.union_right hD hdisj on₁
+    refine ⟨fun fresh acc st =>
+      if (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome then
+        c₁.block (hD.trans hA₁) hl₁ hsing harg fresh acc st
+      else c₂.block (hD.trans hA₂) hl₂ hsing harg fresh acc st, ?_⟩
+    intro fresh acc t st g i hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot
     dsimp only
     by_cases h1 : D₁.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
-      have hA := TheoryDeduction.AgreesOn.union_left hdisj hs₂
       have hcase₁ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
-        have hp₁ : p ∈ D₁.notFollows := (hA.notFollows p (.inr (hpg ▸ h1))).mp hp
+        have hp₁ : p ∈ D₁.notFollows := (hA₁.notFollows p (.inr (hpg ▸ h1))).mp hp
         (⟨c₁.unfollowed_of p hp₁, ⟨p, hp₁, hpg⟩, hk'⟩ :
           c₁.unfollowed = true ∧ (∃ p ∈ D₁.notFollows, p.2 = g) ∧ _)
-      obtain ⟨t', gr, hKU⟩ := c₁.spec (hD.trans hA) (hl.union_left hD hdisj on₂) hsing harg hF
-        hacc hk hdo hth h1 hi hrule hadm hkeys hcase₁ hnot
+      obtain ⟨t', gr, hKU⟩ := c₁.spec (hD.trans hA₁) hl₁ hsing harg hF hacc hk hdo hth h1 hi
+        hrule hadm hkeys hcase₁ hnot
       exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
     · have hn : (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome = false := by
         cases hd : theoryDeconstruction? D₁.inT st.lawfulRule.rule with
@@ -504,14 +517,13 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
       rw [ite_eq_right (by rw [hn]; exact Bool.false_ne_true)]
       have h2 : D₂.inT g = true := by
         simpa [TheoryDeduction.union, TheoryDeduction.unionInT, h1] using hg
-      have hA := TheoryDeduction.AgreesOn.union_right hdisj hs₁
       have hcase₂ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
-        have hp₂ : p ∈ D₂.notFollows := (hA.notFollows p (.inr (hpg ▸ h2))).mp hp
+        have hp₂ : p ∈ D₂.notFollows := (hA₂.notFollows p (.inr (hpg ▸ h2))).mp hp
         (⟨c₂.unfollowed_of p hp₂, ⟨p, hp₂, hpg⟩, hk'⟩ :
           c₂.unfollowed = true ∧ (∃ p ∈ D₂.notFollows, p.2 = g) ∧ _)
-      obtain ⟨t', gr, hKU⟩ := c₂.spec (hD.trans hA) (hl.union_right hD hdisj on₁) hsing harg hF
-        hacc hk hdo hth h2 hi hrule hadm hkeys hcase₂ hnot
-      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩⟩
+      obtain ⟨t', gr, hKU⟩ := c₂.spec (hD.trans hA₂) hl₂ hsing harg hF hacc hk hdo hth h2 hi
+        hrule hadm hkeys hcase₂ hnot
+      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
 
 /-! ## Pattern tests -/
 
