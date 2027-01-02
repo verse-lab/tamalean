@@ -52,6 +52,7 @@ theorem DeductionLocal.multCloses {registry : GRuleRegistry Sig} [RegistryCarrie
     (hmod : RingCarrier registry.theory S.toRing) (hring : ∀ f, RingSym S f → C.inT f = true)
     {D : TheoryDeduction Sig} {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add)
     (hneg : M.ClosesAt S.neg) : M.ClosesAt S.mult :=
-  NormalForm.Local.multCloses C hmod hring (fun p hp => (notFollows_start S p hp).2.1) hadd hneg
+  NormalForm.Local.multCloses C hmod hring (C.admitsAt_tests _) (fun p hp h =>
+    ((notFollows_start S p hp).2.1 h).elim (fun e => .inr (.inr (.inr (.inl e)))) .inl) hadd hneg
 
 end Tamalean.Metatheory.Theories.DHModule

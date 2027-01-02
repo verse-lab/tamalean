@@ -24,9 +24,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory Tamalean.Engine
-open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
-open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
-open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy FreshFacts Unfollowed kuFromKD_spec)
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn ku_mem_iff)
+open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy FreshFacts kuFromKD_spec)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D D₀ : TheoryDeduction Sig}
@@ -79,28 +78,21 @@ def Mode.kept (hok : NormalConstruction.okB registry D₀.inT = true)
     refine ⟨_, t', (Grows.of_extends hk he fun st hst => ?_).toBy true, hres⟩
     rw [List.mem_singleton.mp hst]
     exact DeductionOrder.construction_plain (g := g) rfl
-  dstep {acc t g args} hacc hk hg hlen hi hargs hkeys hkd hadm hnf hcan := by
-    obtain ⟨hku, hfree⟩ := hcan
-    have hgd := NormalConstruction.okB_not_destructor hok hg
-    obtain ⟨t', he, hres⟩ := Extends.deconstruction (D := D)
-      (NormalConstruction.okB_kdTheory_mem hok hg hgd hi) hk.deduction hlen hi (t := t)
-      (premises_of_keys hargs hkeys hkd) (by rw [hA.admits g hg]; exact hadm)
-      (fun _ p hp hpg => hnf p ((hA.notFollows p (.inr (hpg ▸ hg))).mp hp) hpg)
-    have hc := fun f => deconstructionStep_conclusion (registry := registry) (hgd := hgd) hlen
-      (f := f)
-    refine ⟨_, t', GrowsBy.of_extends_single hk he (fun hco => ?_) (fun f _ hr => ?_)
-      (fun u hu => ?_) (fun hf u hu => ?_), rfl, hres, hc⟩
-    · have := congrArg (·.rule) hco
-      exact (coerce_ne_kdTheoryRule this.symm).elim
-    · exact absurd (kdTheoryRule_inj hi hr).2 (by decide)
+  dstep {acc t g c r} hacc hk hg hlen hargs hKD hKU hadm hnf hcan := by
+    obtain ⟨st, t', he, hr, hres, hc⟩ :=
+      Extends.deconstruction_first hok hA hk.deduction hg hlen hargs hKD hKU hadm hnf
+    refine ⟨_, t', GrowsBy.of_extends_single hk he (fun hco => ?_) (fun f _ hr' => ?_)
+      (fun u hu => ?_) (fun hf u hu => ?_), hres⟩
+    · exact (coerce_ne_kdTheoryRule ((congrArg (·.rule) hco).symm.trans hr)).elim
+    · exact absurd (kdTheoryRule_inj (by rw [← hlen]; simp) (hr.symm.trans hr')).2 (by decide)
     · obtain rfl := GFact.KD.inj ((hc _).mp hu)
-      cases h : kuConcludedIn acc (registry.theory.normTerm (.func g args))
+      cases h : kuConcludedIn acc (registry.theory.normTerm (.func g (c :: r)))
       · rfl
-      · exact absurd ((ku_mem_iff hacc).mpr h) hku
+      · exact absurd ((ku_mem_iff hacc).mpr h) hcan.1
     · obtain rfl := GFact.KD.inj ((hc _).mp hu)
-      cases h : (registry.theory.normTerm (.func g args)).freshFree
+      cases h : (registry.theory.normTerm (.func g (c :: r))).freshFree
       · rfl
-      · exact absurd ⟨hf, h⟩ hfree
+      · exact absurd ⟨hf, h⟩ hcan.2
   free {acc t g args} hacc hk hg hlen hargs hfree := by
     have hFf := hF hfree.1
     have hidem := registry.theory.normTerm_idempotent

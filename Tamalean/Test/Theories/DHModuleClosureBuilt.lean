@@ -47,6 +47,19 @@ example {g : Sig.FunSym} (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) (i : Nat)
 theorem refusing_same : (requirements ok).toLocal.SameConstructions (refusing ok) :=
   ⟨fun _ h => h, fun _ _ => rfl⟩
 
+/-- They admit its deconstructions at `exp` and `gmult`. -/
+theorem refusing_admitsAt :
+    (requirements ok).toLocal.AdmitsAt (fun g => g = S.exp ∨ g = S.gmult) (refusing ok) where
+  toSameConstructions := refusing_same ok
+  normal _ h := h
+  admits {g c r} hg hon hN := by
+    have hne : ¬ (g = S.add ∨ g = S.neg ∨ g = S.mult) := by
+      have hd := S.distinct
+      simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at hd
+      rcases hg with rfl | rfl <;> tauto
+    simp only [refusing, hne, decide_false, Bool.not_false, Bool.true_and]
+    exact (requirements ok).toLocal.admits_of_onLayer hon hN
+
 /-- Normal deduction over the refusing tests, which are also the theory's. -/
 @[expose] def refusingPlain : Mode registry (refusing ok) (refusing ok) :=
   Mode.plain M.normal.ok M.normal.split (.refl _) (requirements ok).landsOff
@@ -58,10 +71,13 @@ theorem refusing_same : (requirements ok).toLocal.SameConstructions (refusing ok
   Mode.kept M.normal.ok M.normal.split (.refl _) (requirements ok).landsOff
     (requirements ok).notFollowsOk (fun _ hg => M.normal.not_argwise hg) heads fresh hF
 
-/-- The ring's symbols are the criteria's, by the module's check. -/
+/-- The module's symbols are the criteria's, by its check. -/
+theorem modSyms (f : Sig.FunSym) (hf : ModSym S f) : (requirements ok).toLocal.inT f = true :=
+  ((requirements ok).inT_iff (by simp only [okB, Bool.and_eq_true] at ok; exact ok.2) f).2 hf
+
+/-- The ring's are among them. -/
 theorem ringSyms (f : Sig.FunSym) (hf : RingSym S f) : (requirements ok).toLocal.inT f = true :=
-  ((requirements ok).inT_iff (by simp only [okB, Bool.and_eq_true] at ok; exact ok.2) f).2
-    (.inl hf)
+  modSyms ok f (.inl hf)
 
 /-- What the model has for fresh names, over the refusing tests. -/
 theorem refusingFacts (full : fullB M = true) : FreshFacts registry (refusing ok) :=

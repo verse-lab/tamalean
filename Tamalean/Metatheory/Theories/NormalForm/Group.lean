@@ -2,7 +2,6 @@ module
 
 public import Tamalean.Metatheory.Theory.DestructorLayerSound
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
-import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 /-!
 # An abelian group in a carrier
@@ -18,9 +17,8 @@ at the group's symbols read only these (`GroupSum.lean`).
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.NormalForm
-open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
-  Tamalean.Engine.Normalization
-open Tamalean.Engine.Theories.DHGroup (SBag gflat gNF gmul ginv gadd)
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Engine.Theories.DHGroup (gflat gNF gmul ginv)
 
 /-- **The three symbols of an abelian group**: the sum, its inverse and its unit. -/
 structure GroupSyms (TSig : GTermSignature) where
@@ -29,6 +27,10 @@ structure GroupSyms (TSig : GTermSignature) where
   zero : TSig.FunSym
   arities : [add, neg, zero].map TSig.funArity = [2, 1, 0]
   distinct : [add, neg, zero].Nodup
+
+/-- **A symbol of the group.** -/
+def GroupSym {TSig : GTermSignature} (S : GroupSyms TSig) (f : TSig.FunSym) : Prop :=
+  f = S.add ∨ f = S.neg ∨ f = S.zero
 
 namespace GroupSyms
 
