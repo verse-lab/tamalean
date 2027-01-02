@@ -800,7 +800,7 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
   ok := F.ok
   layer := F.layer
   roots := F.roots
-  readers := F.readers
+  readers := NormalDeduction.readerOrUnionB_nil F.readers
   notFollows := List.all_eq_true.mpr fun p hp => by
     obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S.notFollows p hp
     simp [h₁, h₂, h₃, h₄]

@@ -451,8 +451,9 @@ theorem kd_alone_of_requirements (hND : NormalDeduction.Requirements registry)
 
 /-- **A rule that reads `KD` is `coerce` or a destruction that concludes its
 own `KD` premise or whose `KD` premise is an application**, in a registry with normal deduction's
-requirements, over a carrier with the construction's facts: such a rule is one of these or a
-deconstruction rule of a symbol of the theory (`NormalDeduction.Requirements.reader`), and the
+requirements, over a carrier with the construction's facts: such a rule is one of these, the
+deconstruction rule of a union symbol, which reads an application (`destruction?_kdUnionRule`),
+or a deconstruction rule of a symbol of the theory (`NormalDeduction.Requirements.reader`), and the
 theory has no symbol, since a symbol of the theory is a constructor at which the carrier is not
 argument-wise (`NormalConstruction.Requirements.not_argwise`); and a closed walk starts at an
 application (`NormalDeduction.walkOk`).  Diffie–Hellman's own deconstruction rules (`d_exp_0`, …)
@@ -464,7 +465,12 @@ theorem kd_reader_of_termFacts (hT : TermFacts registry)
     lr = AttackerRules.coerce Sig ∨
       ∃ c keys ρ, DeconstructionFirst.destruction? lr.rule = some (c, keys, ρ) ∧
         (c = ρ ∨ ∃ g cs, c = .func g cs) := by
-  rcases hND.reader hmem hrd with h | ⟨c, keys, ρ, hd, hc⟩
+  by_cases hu : ∃ u ∈ hND.unions, lr.rule = AttackerRules.kdUnionRule Sig u
+  · -- the deconstruction of a union symbol reads an application
+    obtain ⟨u, -, hru⟩ := hu
+    rw [hru]
+    exact .inr ⟨_, _, _, destruction?_kdUnionRule u, .inr ⟨u, _, rfl⟩⟩
+  rcases hND.reader hmem hrd (fun u hu' hru => hu ⟨u, hu', hru⟩) with h | ⟨c, keys, ρ, hd, hc⟩
   · exact .inl h
   · refine .inr ⟨c, keys, ρ, hd, ?_⟩
     rcases hc with hc | hc | hc

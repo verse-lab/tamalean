@@ -174,6 +174,11 @@ theorem kdUnionRule_ne_kdTheoryRule {u g : Sig.FunSym} {i : Nat} :
   have := congrArg GProtocolRule.conclusions h
   simp [AttackerRules.kdUnionRule, AttackerRules.kdTheoryRule] at this
 
+/-- A union deconstruction is a destruction of the union of its two arguments. -/
+theorem destruction?_kdUnionRule (u : Sig.FunSym) :
+    destruction? (AttackerRules.kdUnionRule Sig u) =
+      some (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], [], .metaVar ⟨0⟩) := rfl
+
 variable {st : GStep Sig} {g : Sig.FunSym} {i : Nat}
   (hr : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i)
 include hr
@@ -1132,6 +1137,18 @@ def readerOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : S
           walkOk registry inT ρ walkFuel c keys
     | none => false
 
+/-- **What the criterion needs of a rule that reads `KD`, with the union symbols `unions`**: the
+deconstruction rule of one of them, or what `readerOkB` accepts. -/
+def readerOrUnionB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool) (unions : List Sig.FunSym) (lr : GLawfulProtocolRule Sig) : Bool :=
+  unions.any (fun u => decide (lr.rule = AttackerRules.kdUnionRule Sig u)) ||
+    readerOkB registry inT lr
+
+/-- The check of the rules that read `KD`, without union symbols. -/
+theorem readerOrUnionB_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {inT : Sig.FunSym → Bool} (h : registry.rules.all (readerOkB registry inT) = true) :
+    registry.rules.all (readerOrUnionB registry inT []) = true := h
+
 /-- **A theory's tests on the patterns of a context**, which the forbidden patterns of its
 normal deduction run: each says of a rule, or of patterns, that no instance passes the test of
 `D`, under every valuation that values the terms `sorted` accepts as fresh names or public
@@ -1269,60 +1286,27 @@ theorem keys_put_back {α : Type} (f : Nat → α) {n i : Nat} (hi : i < n) :
 
 /-- **What the answer to the deconstruction of the union symbol `u` reads**, next to the theory
 symbols `inT`: `u` is a binary constructor off the theory, the registry has its deconstruction
-rule, no other constructor off the theory has an application that normalizes to a union, and
-three laws of the carrier at `u` (`GTheory.UnionCarrier`: `args_normal`, `takeOut`,
-`bag_perm`). -/
+rule, no other constructor off the theory has an application that normalizes to a union, and the
+carrier's law at `u`. -/
 structure UnionFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (inT : Sig.FunSym → Bool) (u : Sig.FunSym) : Prop where
   isConstructor : Sig.isDestructor u = false
   binary : Sig.funArity u = 2
   offTheory : inT u = false
   deconstruct : AttackerRules.kdUnion Sig u isConstructor binary ∈ registry.rules
-  roots : ∀ g, Sig.isDestructor g = false → inT g = false → ∀ vs : List Sig.GTerm,
-    Spine.IsApp u (registry.theory.normTerm (.func g vs)) → g = u
-  args_normal : ∀ b e : Sig.GTerm, registry.theory.normTerm (.func u [b, e]) = .func u [b, e] →
-    registry.theory.normTerm b = b ∧ registry.theory.normTerm e = e
-  takeOut : ∀ t e : Sig.GTerm, registry.theory.normTerm t = t → Spine.IsApp u t →
-    e ∈ AC.bag u t → registry.theory.normTerm (.func u [e, AC.comb u ((AC.bag u t).erase e)]) = t
-  bag_perm : ∀ x y : Sig.GTerm, (AC.bag u (registry.theory.normTerm (.func u [x, y]))).Perm
-    (AC.bag u (registry.theory.normTerm x) ++ AC.bag u (registry.theory.normTerm y))
-
-/-- The elements of a term in normal form are in normal form. -/
-theorem UnionFacts.elem_normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {inT : Sig.FunSym → Bool} {u : Sig.FunSym} (hU : UnionFacts registry inT u) :
-    ∀ z : Sig.GTerm, registry.theory.normTerm z = z → ∀ e ∈ AC.bag u z,
-      registry.theory.normTerm e = e := by
-  intro z
-  induction z using GTerm.inductionOn with
-  | func f args ih =>
-      intro hz e he
-      by_cases happ : Spine.IsApp u (.func f args)
-      · obtain ⟨b, c, hbc⟩ := happ
-        injection hbc with hf hargs
-        subst hf hargs
-        obtain ⟨hb, hc⟩ := hU.args_normal b c hz
-        rw [bag_union, List.mem_append, List.mem_singleton] at he
-        rcases he with he | rfl
-        · exact ih b (by simp) hb e he
-        · exact hc
-      · rw [AC.bag_of_not_app u happ, List.mem_singleton] at he
-        exact he ▸ hz
-  | fresh n =>
-      intro hz e he
-      rw [AC.bag_of_not_app u (Spine.not_expApp_fresh n), List.mem_singleton] at he
-      exact he ▸ hz
-  | const c =>
-      intro hz e he
-      rw [AC.bag_of_not_app u (Spine.not_expApp_const c), List.mem_singleton] at he
-      exact he ▸ hz
+  roots : registry.theory.UnionRoots u inT
+  carrier : registry.theory.UnionCarrier u
 
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
 * the theory's tests (`deduction`), whose symbols are normal construction's;
 * normal construction's requirements for those symbols (`split`, `ok`, `layer`, `roots`:
   `NormalConstruction.Requirements`, as `normal`);
+* the union symbols whose deconstruction the criterion's elimination answers, by
+  `unionAnswer` (`unions`, with `UnionFacts` of each, `unions_sound`); none by default;
 * every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
-  symbol or a destruction whose walk is closed (`readers`, `walkOk`, decided by the kernel);
+  symbol or of a union symbol of `unions`, or a destruction whose walk is closed (`readers`,
+  `walkOk`, decided by the kernel);
 * the pairs at which a symbol does not follow another are of theory symbols with an argument
   (`notFollows`, decided by the kernel);
 * a normal application at a theory symbol concludes a term on the theory's layer (`onLayer`),
@@ -1352,7 +1336,11 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   ok : NormalConstruction.okB registry deduction.inT = true
   layer : registry.theory.LayerAtomsLaw deduction.inT
   roots : registry.theory.OffLayerRoots deduction.inT
-  readers : registry.rules.all (readerOkB registry deduction.inT) = true
+  unions : List Sig.FunSym := []
+  unions_sound : ∀ u ∈ unions, UnionFacts registry deduction.inT u := by
+    intro u hu
+    cases hu
+  readers : registry.rules.all (readerOrUnionB registry deduction.inT unions) = true
   notFollows : deduction.notFollows.all (fun p => (deduction.inT p.1 && decide (0 < Sig.funArity p.1))
     && (deduction.inT p.2 && decide (0 < Sig.funArity p.2))) = true
   onLayer : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), deduction.inT g = true →
@@ -1397,16 +1385,19 @@ def normal : NormalConstruction.Requirements registry :=
 theorem notFollows_spec : NotFollowsOk hr.deduction := fun p hp => by
   simpa using List.all_eq_true.mp hr.notFollows p hp
 
-/-- **A rule that reads `KD`** is `coerce`, a destruction that concludes its
-own `KD` premise, a deconstruction rule of a theory symbol, or a destruction whose walk is
-closed. -/
+/-- **A rule that reads `KD`**, other than the deconstruction rule of a union symbol of `unions`, is
+`coerce`, a destruction that concludes its own `KD` premise, a deconstruction rule of a theory
+symbol, or a destruction whose walk is closed. -/
 theorem reader {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
-    (hrd : readsKD lr.rule = true) :
+    (hrd : readsKD lr.rule = true)
+    (hnu : ∀ u ∈ hr.unions, lr.rule ≠ AttackerRules.kdUnionRule Sig u) :
     lr = AttackerRules.coerce Sig ∨
       ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
         (c = ρ ∨ (theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true ∨
           walkOk registry hr.deduction.inT ρ walkFuel c keys = true) := by
   have h := List.all_eq_true.mp hr.readers lr hmem
+  simp only [readerOrUnionB, Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq] at h
+  replace h := h.resolve_left fun ⟨u, hu, hr⟩ => hnu u hu hr
   simp only [readerOkB, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
   rcases h with (h | h) | h
   · rw [h] at hrd; cases hrd
@@ -1572,7 +1563,7 @@ theorem unionConstruct_extends : ∀ x : Sig.GTerm, registry.theory.normTerm x =
       · obtain ⟨b, c, hbc⟩ := happ
         injection hbc with hf hargs
         subst hf hargs
-        obtain ⟨hb, hc⟩ := hU.args_normal b c hx
+        obtain ⟨hb, hc⟩ := hU.carrier.args_normal b c hx
         rw [bag_union] at hel
         obtain ⟨t₁, ext₁, hKUb⟩ := ih b (by simp) hb hacc
           fun e he => hel e (List.mem_append_left _ he)
@@ -1609,10 +1600,10 @@ theorem unionAnswer_extends {acc : GDetailedTrace Sig} {t : GState Sig}
     ∃ t', Extends registry hr.deduction acc t
         (unionAnswer registry u acc (registry.theory.normTerm x)) t' ∧
       GFact.KU (registry.theory.normTerm x) ∈ t'.persistent := by
-  have hperm := hU.bag_perm x y
+  have hperm := hU.carrier.bag_perm x y
   have hel := ku_only_union hr.normal hacc
     (hr.normalConstruction_of_normalDeduction ⟨t, hacc⟩ hcrit) hU.binary hU.offTheory hU.roots
-    hU.bag_perm hku
+    hU.carrier.bag_perm hku
   -- each element of `x`: known by construction, or taken out of a union and coerced
   have key : ∀ es : List Sig.GTerm, (∀ e ∈ es, e ∈ AC.bag u (registry.theory.normTerm x)) →
       ∀ {acc' : GDetailedTrace Sig} {t₀ : GState Sig}, normalDeduction hr.deduction acc' →
@@ -1652,9 +1643,9 @@ theorem unionAnswer_extends {acc : GDetailedTrace Sig} {t : GState Sig}
             rw [hz']
             have hKDz' : GFact.KD z' ∈ t.persistent := hacc.concluded_mem ha hKDa rfl
             have hz'n := Known.normal hacc (.inr hKDz')
-            have hen := hU.elem_normal z' hz'n e hez'
+            have hen := (hU.carrier.elem z' e hz'n hez').1
             obtain ⟨t', ext', hKDe⟩ := Extends.takeOut hU.deconstruct hc
-              (hU.takeOut z' e hz'n happ' hez') (hsub hKDz')
+              (hU.carrier.takeOut z' e hz'n happ' hez') (hsub hKDz')
             rw [hen] at hKDe
             obtain ⟨t₁, ext₁, hKU⟩ := Extends.coerce hr.normal.coerce_mem ext'.criterion hen hKDe
             exact ⟨t₁, ext'.trans ext₁, hKU⟩

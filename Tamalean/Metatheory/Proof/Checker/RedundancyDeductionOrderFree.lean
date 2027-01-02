@@ -155,7 +155,7 @@ pattern tests are none. -/
   ok := ok
   layer _ hg := absurd hg (by simp)
   roots := (registry.theory.offLayerRoots_empty_iff).mpr roots
-  readers := readers
+  readers := NormalDeduction.readerOrUnionB_nil readers
   notFollows := rfl
   onLayer _ _ hg := absurd hg (by simp)
   closure := TheoryClosure.empty registry

@@ -148,7 +148,7 @@ example : ¬ normalDeduction registrySlices.tests twice ∧
 /-- **The elimination with xor's block** (`closureBlock`).  The kernel evaluates it, but not the
 criteria's elimination, which reads the block that their closure chooses. -/
 def eliminate (dt : GDetailedTrace S) : GDetailedTrace S :=
-  NormalDeduction.eliminateWith registry registrySlices.tests.inT
+  NormalDeduction.eliminateWith registry registrySlices.tests.inT []
     (closureBlock registry (xr := Fun.xor) (zr := Fun.zero) ⟨by decide, by decide⟩) dt
 
 /-- **Both keys from the received terms.**  The first deconstruction stays: it reads a received

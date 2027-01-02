@@ -67,7 +67,7 @@ def eliminateDH (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature}
     (K : Constructors S) (inT : Sig.FunSym → Bool) (dt : GDetailedTrace Sig) :
     GDetailedTrace Sig :=
-  NormalDeduction.eliminateWith registry inT (closureBlock registry K) dt
+  NormalDeduction.eliminateWith registry inT [] (closureBlock registry K) dt
 
 namespace DeductionRequirements
 
@@ -83,7 +83,7 @@ def requirements : NormalDeduction.Requirements registry where
   ok := C.normal.ok
   layer := C.normal.layer
   roots := C.normal.roots
-  readers := C.readers
+  readers := NormalDeduction.readerOrUnionB_nil C.readers
   notFollows := by simp [deduction, TheoryDeduction.notItself, C.ok.exp, C.ok.arity_exp]
   onLayer := onLayer_of_normalApp C.dh C.ok
   closure := C.closure
@@ -123,7 +123,7 @@ def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   eliminateDH registry C.constructors C.normal.inT dt
 
 theorem eliminate_eq (dt : GDetailedTrace Sig) : C.eliminate dt =
-    NormalDeduction.eliminateWith registry C.requirements.deduction.inT
+    NormalDeduction.eliminateWith registry C.requirements.deduction.inT C.requirements.unions
       (closureBlock registry C.constructors) dt := rfl
 
 variable {dt : GDetailedTrace Sig}

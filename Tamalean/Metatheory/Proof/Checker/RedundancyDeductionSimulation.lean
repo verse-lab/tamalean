@@ -28,7 +28,9 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
     the theory's closure (`TheoryClosure`), whose arguments are known in the new run;
   - a destruction (`[KD c, KU k₁, …] --> [KD ρ]`) whose carrier the new run has as `KD`: the
     same step, after a `coerce` of each key it has only as `KD`.  Where the new run has the
-    carrier only as `KU`, it was built from its arguments by its head's construction rule
+    carrier only as `KU`: at a union symbol of the requirements, the block that gives `KU` of
+    the part the step concludes (`unionAnswer`, from `ku_only_union`); otherwise the carrier
+    was built from its arguments by its head's construction rule
     (`ku_only_argwise`), and the walk down the carrier (`rebaseOnto`, on the registry's closed
     walks, `walkOk`) answers: nothing where the conclusion's term is such an argument, as for
     every builtin's equation; the deconstruction rule one or more levels down the equation,
@@ -387,10 +389,11 @@ namespace NormalDeduction
 open Tamalean.Engine.NormalDeduction
 
 /-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
-theory symbols `inT` and the block of the theory's closure.  Data: it is defined for every
-registry, and is the answer `answerWith_spec` is about for a block the closure states. -/
+theory symbols `inT`, the union symbols `unions` and the block of the theory's closure.  Data: it
+is defined for every registry, and is the answer `answerWith_spec` is about for a block the
+closure states. -/
 @[expose] def answerWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (inT : Sig.FunSym → Bool)
+    (inT : Sig.FunSym → Bool) (unions : List Sig.FunSym)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if skippable registry acc st then []
@@ -403,21 +406,25 @@ registry, and is the answer `answerWith_spec` is about for a block the closure s
             if kdConcludedIn acc (registry.theory.normTerm (c.eval st.valuation)) then
               coerceMissing registry acc st ++ [st]
             else
-              match rebaseOnto registry acc st.valuation ρ walkFuel c keys with
-              | some lr =>
-                  coerceMissing registry acc { st with lawfulRule := lr } ++
-                    [{ st with lawfulRule := lr }]
-              | none => []
+              match unions.find? fun u =>
+                  decide (st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u) with
+              | some u => unionAnswer registry u acc (registry.theory.normTerm (st.valuation ⟨0⟩))
+              | none =>
+                  match rebaseOnto registry acc st.valuation ρ walkFuel c keys with
+                  | some lr =>
+                      coerceMissing registry acc { st with lawfulRule := lr } ++
+                        [{ st with lawfulRule := lr }]
+                  | none => []
         | none => coerceMissing registry acc st ++ [st]
 
 /-- **The elimination, as a function**: a fold over the trace that keeps the new trace built so
 far.  Each step's answer is appended without the steps that would derive known knowledge
 again. -/
 @[expose] def eliminateWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (inT : Sig.FunSym → Bool)
+    (inT : Sig.FunSym → Bool) (unions : List Sig.FunSym)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
-  dt.foldl (fun acc st => appendNew acc (answerWith registry inT block acc st)) []
+  dt.foldl (fun acc st => appendNew acc (answerWith registry inT unions block acc st)) []
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
   {blk : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig}
@@ -425,11 +432,11 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Require
 
 /-- What answers a step, for a registry with the requirements. -/
 noncomputable def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
-  answerWith registry hr.deduction.inT hr.closure.block acc st
+  answerWith registry hr.deduction.inT hr.unions hr.closure.block acc st
 
 /-- **The elimination** of a registry with the requirements. -/
 @[expose] noncomputable def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
-  eliminateWith registry hr.deduction.inT hr.closure.block dt
+  eliminateWith registry hr.deduction.inT hr.unions hr.closure.block dt
 
 @[simp] theorem eliminate_nil : eliminate hr [] = [] := rfl
 
@@ -437,11 +444,12 @@ theorem eliminate_snoc (dt : GDetailedTrace Sig) (st : GStep Sig) :
     eliminate hr (dt ++ [st]) = appendNew (eliminate hr dt) (answer hr (eliminate hr dt) st) := by
   simp [eliminate, eliminateWith, answer, List.foldl_append]
 
-theorem eliminateWith_snoc (inT : Sig.FunSym → Bool)
+theorem eliminateWith_snoc (inT : Sig.FunSym → Bool) (unions : List Sig.FunSym)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (dt : GDetailedTrace Sig) (st : GStep Sig) :
-    eliminateWith registry inT block (dt ++ [st]) = appendNew (eliminateWith registry inT block dt)
-      (answerWith registry inT block (eliminateWith registry inT block dt) st) := by
+    eliminateWith registry inT unions block (dt ++ [st]) =
+      appendNew (eliminateWith registry inT unions block dt)
+        (answerWith registry inT unions block (eliminateWith registry inT unions block dt) st) := by
   simp [eliminateWith, List.foldl_append]
 
 section Spec
@@ -584,9 +592,11 @@ meets the criterion, and it has the step's labels apart from `KU` actions. -/
 theorem answerWith_spec (hacc : GSteps registry initialState acc t)
     (hcrit : normalDeduction hr.deduction acc) (honce : DerivedOnce acc)
     (hst : GTransition registry s st s') (ha : Answers s t) :
-    ∃ t', GSteps registry t (answerWith registry hr.deduction.inT blk acc st) t' ∧ Answers s' t' ∧
-      normalDeduction hr.deduction (acc ++ answerWith registry hr.deduction.inT blk acc st) ∧
-      (answerWith registry hr.deduction.inT blk acc st).kuFreeLabels =
+    ∃ t', GSteps registry t (answerWith registry hr.deduction.inT hr.unions blk acc st) t' ∧
+      Answers s' t' ∧
+      normalDeduction hr.deduction
+        (acc ++ answerWith registry hr.deduction.inT hr.unions blk acc st) ∧
+      (answerWith registry hr.deduction.inT hr.unions blk acc st).kuFreeLabels =
         GDetailedTrace.kuFreeLabels [st] := by
   have hth : st.theory = registry.theory := hst.theory_eq
   -- a step that concludes knowledge known in the new run, and logs only `KU`, needs no answer
@@ -683,7 +693,32 @@ theorem answerWith_spec (hacc : GSteps registry initialState acc t)
               intro k hk'
               refine ha.2.2 _ (.inl (hst.persistent_premise ?_ rfl))
               exact GStep.mem_premise.mpr ⟨_, hkeys k hk', by rw [hth, evalT_KU]⟩
-            rcases hr.reader hst.rule_mem (readsKD_of_mem hcprem) with
+            by_cases hfu : ∃ u, hr.unions.find?
+                (fun u => decide (st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u)) = some u
+            · -- the deconstruction of a union symbol: the union's block
+              obtain ⟨u, hfu⟩ := hfu
+              rw [hfu]
+              have hrule : st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u := by
+                simpa using List.find?_some hfu
+              rw [hrule, destruction?_kdUnionRule] at hd
+              obtain ⟨rfl, rfl, rfl⟩ : GTermPattern.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩] = c ∧
+                  [] = keys ∧ GTermPattern.metaVar ⟨0⟩ = ρ := by simpa using hd
+              obtain ⟨t', ext, hKU⟩ := unionAnswer_extends hr
+                (hr.unions_sound u (List.mem_of_find?_eq_some hfu)) hacc hcrit
+                (x := st.valuation ⟨0⟩) (y := st.valuation ⟨1⟩) (by simpa using hku)
+              refine ⟨t', ext.run, ha.of_known_conclusions hst ext.le fun f hf =>
+                ⟨_, .inr (hconc f hf), .inl (by simpa using hKU)⟩, ext.criterion, ?_⟩
+              rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku ext.silent,
+                GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
+            have hnu : ∀ u ∈ hr.unions, st.lawfulRule.rule ≠ AttackerRules.kdUnionRule Sig u := by
+              intro u hu hru
+              have hs : (hr.unions.find? fun u =>
+                  decide (st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u)).isSome :=
+                List.find?_isSome.mpr ⟨u, hu, by simpa using hru⟩
+              exact hfu (Option.isSome_iff_exists.mp hs)
+            rw [List.find?_eq_none.mpr fun u hu h => hnu u hu (of_decide_eq_true h)]
+            simp only []
+            rcases hr.reader hst.rule_mem (readsKD_of_mem hcprem) hnu with
               hco | ⟨c', keys', ρ', hd', hwalk⟩
             · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
             · rw [hd] at hd'
@@ -774,7 +809,9 @@ theorem answerWith_spec (hacc : GSteps registry initialState acc t)
           simp only []
           refine sameStep_spec hr hacc hcrit hst ha hout fun u hu => ?_
           exfalso
-          rcases hr.reader hst.rule_mem (readsKD_of_mem hu) with hco | ⟨c, keys, ρ, hd', -⟩
+          rcases hr.reader hst.rule_mem (readsKD_of_mem hu)
+              (fun u _ hru => by rw [hru, destruction?_kdUnionRule] at hd; cases hd) with
+            hco | ⟨c, keys, ρ, hd', -⟩
           · -- a `coerce` concludes what it reads: it would have been left out
             refine hskip ((skippable_iff hth).mpr ⟨coerce_label_isKU hco, fun f hf => ?_⟩)
             rw [coerce_mem_conclusion hco] at hf
@@ -793,10 +830,12 @@ meets the criterion, derives no knowledge twice, and has the original's labels a
 actions. -/
 theorem eliminateWith_simulates {dt : GDetailedTrace Sig} {s : GState Sig}
     (h : GSteps registry initialState dt s) :
-    ∃ t, GSteps registry initialState (eliminateWith registry hr.deduction.inT blk dt) t ∧
-      Answers s t ∧ normalDeduction hr.deduction (eliminateWith registry hr.deduction.inT blk dt) ∧
-      DerivedOnce (eliminateWith registry hr.deduction.inT blk dt) ∧
-      (eliminateWith registry hr.deduction.inT blk dt).kuFreeLabels = dt.kuFreeLabels := by
+    ∃ t, GSteps registry initialState (eliminateWith registry hr.deduction.inT hr.unions blk dt) t ∧
+      Answers s t ∧
+      normalDeduction hr.deduction (eliminateWith registry hr.deduction.inT hr.unions blk dt) ∧
+      DerivedOnce (eliminateWith registry hr.deduction.inT hr.unions blk dt) ∧
+      (eliminateWith registry hr.deduction.inT hr.unions blk dt).kuFreeLabels =
+        dt.kuFreeLabels := by
   induction h with
   | refl => exact ⟨initialState, .refl _, Answers.refl _, normalDeduction_nil, derivedOnce_nil, rfl⟩
   | @ext _ _ dt st _ hlast ih =>
@@ -818,7 +857,7 @@ theorem eliminate_simulates {dt : GDetailedTrace Sig} {s : GState Sig}
 include hb in
 /-- The elimination keeps a trace a trace of the registry. -/
 theorem eliminateWith_traces {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    registry.DetailedTraces (eliminateWith registry hr.deduction.inT blk dt) :=
+    registry.DetailedTraces (eliminateWith registry hr.deduction.inT hr.unions blk dt) :=
   let ⟨_, hs⟩ := htr
   let ⟨t, ht, _⟩ := eliminateWith_simulates hr hb hs
   ⟨t, ht⟩
@@ -826,27 +865,27 @@ theorem eliminateWith_traces {dt : GDetailedTrace Sig} (htr : registry.DetailedT
 include hb in
 /-- **The elimination keeps the labels** that are no `KU` actions, in order. -/
 theorem kuFreeLabels_eliminateWith {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    (eliminateWith registry hr.deduction.inT blk dt).kuFreeLabels = dt.kuFreeLabels :=
+    (eliminateWith registry hr.deduction.inT hr.unions blk dt).kuFreeLabels = dt.kuFreeLabels :=
   let ⟨_, hs⟩ := htr
   (eliminateWith_simulates hr hb hs).choose_spec.2.2.2.2
 
 include hb in
 /-- **The elimination keeps a trace valid.** -/
 theorem eliminateWith_valid {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) :
-    registry.ValidTrace (eliminateWith registry hr.deduction.inT blk dt) :=
+    registry.ValidTrace (eliminateWith registry hr.deduction.inT hr.unions blk dt) :=
   hv.of_kuFreeLabels (eliminateWith_traces hr hb hv.1) (kuFreeLabels_eliminateWith hr hb hv.1)
 
 include hb in
 /-- **The elimination's result meets the criterion.** -/
 theorem eliminateWith_criterion {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    normalDeduction hr.deduction (eliminateWith registry hr.deduction.inT blk dt) :=
+    normalDeduction hr.deduction (eliminateWith registry hr.deduction.inT hr.unions blk dt) :=
   let ⟨_, hs⟩ := htr
   (eliminateWith_simulates hr hb hs).choose_spec.2.2.1
 
 include hb in
 /-- The elimination's result derives no `KU` and no `KD` fact twice. -/
 theorem eliminateWith_derivedOnce {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
-    DerivedOnce (eliminateWith registry hr.deduction.inT blk dt) :=
+    DerivedOnce (eliminateWith registry hr.deduction.inT hr.unions blk dt) :=
   let ⟨_, hs⟩ := htr
   (eliminateWith_simulates hr hb hs).choose_spec.2.2.2.1
 
@@ -854,7 +893,8 @@ include hb in
 /-- The elimination's result meets normal construction's criterion too. -/
 theorem eliminateWith_normalConstruction {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) :
-    normalConstructionCriterion hr.normal.inT (eliminateWith registry hr.deduction.inT blk dt) :=
+    normalConstructionCriterion hr.normal.inT
+      (eliminateWith registry hr.deduction.inT hr.unions blk dt) :=
   hr.normalConstruction_of_normalDeduction (eliminateWith_traces hr hb htr)
     (eliminateWith_criterion hr hb htr)
 

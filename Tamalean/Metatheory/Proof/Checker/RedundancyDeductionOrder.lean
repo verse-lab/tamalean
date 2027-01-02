@@ -1173,8 +1173,10 @@ apart from `KU` actions, and its steps that some step may not follow are the ste
 symbol where the theory's blocks have such steps.  The input trace, of which the step and the steps
 `pre` before it are a prefix, meets normal deduction, and the step coerces no transparent
 application and is no deconstruction at the second argument of a commutative symbol.  With
-`fresh` the registry has what building a term from public names needs (`hF`). -/
+`fresh` the registry has what building a term from public names needs (`hF`).  The requirements
+have no union symbol (`hnu`). -/
 theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr.deduction)
+    (hnu : hr.unions = [])
     {pre acc : GDetailedTrace Sig} {s s' t : GState Sig} {st : GStep Sig}
     (hpre : GSteps registry initialState pre s)
     (hacc : GSteps registry initialState acc t) (hk : Kept registry hr.deduction heads fresh acc)
@@ -1423,7 +1425,7 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
               rw [DeconstructionFirst.mem_conclusion_of_eq hconcl, hth, evalT_KD]
             have hlab : ∀ a ∈ st.label, a.isKU = true := by
               intro a ha'; rw [GStep.label, hact] at ha'; simp at ha'
-            rcases hr.reader hmem (readsKD_of_mem hcprem) with
+            rcases hr.reader hmem (readsKD_of_mem hcprem) (by simp [hnu]) with
               hco | ⟨c', keys', ρ', hd', hwalk⟩
             · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
             · rw [hd] at hd'
@@ -1511,7 +1513,8 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       | none =>
           -- any other step: the step itself; a `KD` it reads is a `coerce`'s, which the run has
           refine keepSt hns hfr (fun u hu => ?_) hkdFirst (fun h => absurd h (notUnfollowed htd))
-          rcases hr.reader hmem (readsKD_of_mem hu) with hco | ⟨c, keys, ρ, hd', -⟩
+          rcases hr.reader hmem (readsKD_of_mem hu) (by simp [hnu]) with
+            hco | ⟨c, keys, ρ, hd', -⟩
           · rw [coerce_mem_premise_iff hco, GFact.KD.injEq] at hu
             subst hu
             rcases ha.2.2 _ (hst.persistent_premise (coerce_mem_premise hco) rfl) with h | h
@@ -1608,6 +1611,8 @@ the transparent heads `heads`:
   concluding `KU` concludes it alone and logs it, and one concluding `KD` logs nothing;
 * those of deconstruction at the first argument of a commutative symbol (`commutative`), whose
   symbols are the theory's (`commutativeTheory`, decided by the kernel);
+* no union symbol in normal deduction's requirements (`noUnions`): the first pass does not
+  answer the deconstruction of a union;
 * the theory's block for a deconstruction whose `KD` premise the run has only as `KU`
   (`closure`);
 * where the theory has one, its table of heads with the chain law on the traces that meet
@@ -1621,6 +1626,7 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   deduction : NormalDeduction.Requirements registry
   commutative : CommutativeDeconstruction.Requirements registry
   commutativeTheory : registry.theory.commutative.all deduction.deduction.inT = true
+  noUnions : deduction.unions = [] := by rfl
   closure : OrderClosure registry deduction.deduction heads
   chains : Option (ChainHeads registry (normalDeduction deduction.deduction)) := none
   /-- What the theory supplies for the product split; nothing for a theory without a group. -/
@@ -1701,7 +1707,7 @@ theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
       obtain ⟨t, hacc, ha, hk, honce, hlab, hfrom, hforb⟩ :=
         ih (hnd.sublist hsub) (StepLocal.sublist hp hsub) (StepLocal.sublist hc hsub)
       obtain ⟨t', hrun, ha', hk', hlab', hunf'⟩ := answer_spec R.deduction R.commutative
-        R.commutative_inT R.closure hF hpre hacc hk honce hfrom hnd (hp st (by simp))
+        R.commutative_inT R.closure hF R.noUnions hpre hacc hk honce hfrom hnd (hp st (by simp))
         (hc st (by simp)) hlast ha
       obtain ⟨u, hu, hle⟩ := appendNew_runs hacc hrun
       unfold simulateAt at *

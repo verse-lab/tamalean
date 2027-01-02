@@ -90,6 +90,7 @@ public import Tamalean.Test.Redundancy.HEncDec
 public import Tamalean.Test.Redundancy.ChosenClosure
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
+public import Tamalean.Test.Redundancy.UnionAnswer
 public import Tamalean.Test.Reuse.Checker
 public import Tamalean.Test.Reuse.CheckerDH
 public import Tamalean.Test.Reuse.Lemmas
