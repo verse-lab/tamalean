@@ -29,13 +29,12 @@ that is *genuinely satisfiable* (`?0, ?1 ↦ ~0`, on the empty trace), and shows
   checker keeps it as an obligation;
 * `old_closer_unsound` — hence the *soundness statement* of the ungated closer, stripped
   of its `FreshSafe` hypothesis, is refutable outright;
-* `law_needed` — and the statement with the hypothesis (`checkCloser_contra_sound`) shows
+* `law_needed` — and the statement with the hypothesis (`checkCloserF_contra_sound'`) shows
   that this carrier lacks the law.
 
-The kernel runs none of these closers any more: they are the search's judgement of which leaves
-are closed.  A judgement as wrong as the ungated closer's would send this leaf to Lean's context,
-where `grind` cannot close it, since it is satisfiable: a reported gap, and no unsound proof.
-The gate keeps the search from making that report.
+Of these closers the kernel runs the gated one, on a leaf hinted to it (`NamedCloser.syntactic`);
+the registry-aware closer and the plan judgement are the search's.  Without the gate the kernel
+would close this satisfiable leaf.
 
 Nothing here depends on a protocol: the signature has just `sign/2` and `extract/1`.
 -/

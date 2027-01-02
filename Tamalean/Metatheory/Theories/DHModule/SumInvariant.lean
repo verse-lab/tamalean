@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.DHModule.ClosureBuilt
 public import Tamalean.Metatheory.Theories.DHModule.SumRestricted
-public import Tamalean.Metatheory.Theories.DHModule.Criteria
+public import Tamalean.Metatheory.Theories.TableCriteria
 import Tamalean.Metatheory.Theories.DHModule.ZMod
 import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
 import Tamalean.Metatheory.Normalized.ArgwiseBound
@@ -494,7 +494,7 @@ private theorem noSumBase_norm_exp (hT : T = NormalizedEquationalTheory.carrier 
     (by simp [T.normTerm_idempotent]),
     h.normTerm_mod (.inr (.inl rfl)) (by simp [T.normTerm_idempotent]), top_exp] at hB
   subst hT
-  rw [gden_expTop (isGrp_of_canon S (canon_of_normal S D hd (GTheory.normTerm_idempotent _ b)))
+  rw [gden_expTop (isGrp_of_canon S (h.canon (GTheory.normTerm_idempotent _ b)))
     (h.isPoly (GTheory.normTerm_idempotent _ e))] at hB
   exact hb B (Finsupp.support_smul hB)
 
@@ -507,8 +507,8 @@ private theorem noSumBase_norm_gmult (hT : T = NormalizedEquationalTheory.carrie
     (by simp [T.normTerm_idempotent]),
     h.normTerm_mod (.inr (.inr (.inr rfl))) (by simp [T.normTerm_idempotent]), top_gmult] at hB
   subst hT
-  rw [gden_gmultTop (isGrp_of_canon S (canon_of_normal S D hd (GTheory.normTerm_idempotent _ a)))
-    (isGrp_of_canon S (canon_of_normal S D hd (GTheory.normTerm_idempotent _ b)))] at hB
+  rw [gden_gmultTop (isGrp_of_canon S (h.canon (GTheory.normTerm_idempotent _ a)))
+    (isGrp_of_canon S (h.canon (GTheory.normTerm_idempotent _ b)))] at hB
   rcases Finset.mem_union.mp (Finsupp.support_add hB) with hB | hB
   · exact ha B hB
   · exact hb B hB
@@ -817,13 +817,14 @@ structure SumInvRequirements (registry : GRuleRegistry Sig) [RegistryCarrier reg
   /-- every rule is sum restricted -/
   rules : sumRestrictedB S registry = true
 
-/-- The requirement at a model over additive Diffie–Hellman that passes fresh names' check
-(`fullB`) and the sum restriction. -/
+/-- The requirement at a model over additive Diffie–Hellman that passes the check of all of the
+built-in criteria its table's parts `Q` enable (`TableCriteria.fullB`) and the sum restriction. -/
 theorem SumInvRequirements.ofModel {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature} (M : OverTheory Spec.Theories.DHModule.theory registry S)
-    (hf : fullB M = true) (hs : sumRestrictedB S registry = true) : SumInvRequirements registry S :=
-  ⟨⟨M.layer, M.disjoint, M.carrier⟩, (construction hf).laws,
-    (construction hf).grounded.constructorOnly, hs⟩
+    {Q : TableCriteria.Parts S} (hf : TableCriteria.fullB M Q = true)
+    (hs : sumRestrictedB S registry = true) : SumInvRequirements registry S :=
+  ⟨⟨M.layer, M.disjoint, M.carrier⟩, (TableCriteria.construction M Q hf).laws,
+    (TableCriteria.construction M Q hf).grounded.constructorOnly, hs⟩
 
 namespace SumInvRequirements
 
