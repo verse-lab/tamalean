@@ -135,16 +135,22 @@ theorem expsEntry_of_check {X : Exponents TSig} (h : expsEntryB P X = true) : Ex
       · cases h
 
 /-- `Recognized`, decided: what a primitive needs of the table, as lookups.  It leaves out a
-group's merge, a rule's unit instance and a merge in an action's exponent, so the frontend tries
-the merged and over slices for a part with them. -/
+group's merge and a rule's unit instance, so the frontend tries the merged and over slices for a
+part with them. -/
 def recognizedB (P : SymbolNormalizer TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .kept => true
   | .ac u none => keptAt P u
   | .ac u (some (.linear g n i h one)) =>
-      keptAt P u && keptAt P g && decide (i < n) && one.isNone &&
-        match P.lookup h with
-        | some (.ac _ none) | some (.group _ _ none) => true
-        | _ => false
+      keptAt P u &&
+        ((keptAt P g && decide (i < n) && one.isNone &&
+          match P.lookup h with
+          | some (.ac _ none) | some (.group _ _ none) => true
+          | _ => false) ||
+        match P.lookup g with
+        | some (.root (.action (.ring h' _ _ _ o) u' (some f'))) =>
+            decide (h' = h) && decide (u' = u) && decide (f' = f) && decide (n = 2) &&
+              decide (i = 1) && decide (one = some o)
+        | _ => false)
   | .ac u (some .cancel) => keptAt P u
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => false
   | .acOnly => true
@@ -184,13 +190,21 @@ theorem recognized_of_check {f : TSig.FunSym} {k : SymbolNorm TSig}
   | .kept, _ => trivial
   | .ac u none, h => exact kept h
   | .ac u (some (.linear g n i hh one)), h =>
-      simp only [recognizedB, Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-      obtain ⟨⟨⟨⟨hu, hg⟩, hi⟩, rfl⟩, hm⟩ := h
-      refine ⟨kept hu, .inl ⟨kept hg, hi, rfl, ?_⟩⟩
-      split at hm
-      · next e hl => exact ⟨e, .inl (mem_of_lookup hl)⟩
-      · next i' e hl => exact ⟨e, .inr ⟨i', mem_of_lookup hl⟩⟩
-      · cases hm
+      simp only [recognizedB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
+        Option.isNone_iff_eq_none] at h
+      obtain ⟨hu, ⟨⟨⟨hg, hi⟩, rfl⟩, hm⟩ | ha⟩ := h
+      · refine ⟨kept hu, .inl ⟨kept hg, hi, rfl, ?_⟩⟩
+        split at hm
+        · next e hl => exact ⟨e, .inl (mem_of_lookup hl)⟩
+        · next i' e hl => exact ⟨e, .inr ⟨i', mem_of_lookup hl⟩⟩
+        · cases hm
+      · refine ⟨kept hu, .inr ?_⟩
+        split at ha
+        · next h' ng z m o u' f' hl =>
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at ha
+            obtain ⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := ha
+            exact ⟨ng, z, m, o, mem_of_lookup hl, rfl, rfl, rfl⟩
+        · cases ha
   | .ac u (some .cancel), h => exact .inl (kept h)
   | .acOnly, _ => trivial
   | .group i u none, h =>
