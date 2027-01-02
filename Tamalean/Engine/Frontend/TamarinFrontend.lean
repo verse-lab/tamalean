@@ -161,9 +161,10 @@ Surface conventions:
   over groups, gets the group below, the merged group and the other symbols, with its rule over
   them where one extracts over the group (`Slice.over`): its first such group only, and a rule
   over it only as decryption's two rules (`SymbolNormalizer.overShape`); otherwise, or where a
-  declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s, proved once with `T`, where it has them (a
-  `TableParts T` instance), and else decided for the model.  A `T` that states the criteria it
-  enables (a `TheoryCriteria T` instance) gets them first, as the module does.  It gets no source
+  declaration of their slices fails, the exempt slice.  The parts and their checks are `T`'s,
+  proved once with `T` (a `TableParts T` instance); where `T` states none, the frontend gives an
+  error that prints them.  A `T` that states the criteria it enables (a `TheoryCriteria T`
+  instance) gets them first, as the module does.  It gets no source
   table, and the tables of variants `T`'s rewrite theory records (for a theory described per
   symbol, at the symbols its table rewrites at the root by rules and at its sums with a unit and no
   group, `SymbolNormalizer.variants`), without the theorems about them that completeness reads
@@ -2016,9 +2017,8 @@ def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
 
 /-- **The criteria a theory enables through its table's parts** (`TableCriteria`): the parts are
 the base theory `base`'s, proved once with the theory (`TableParts`) and cited
-(`TableParts.okOf`), where it has them, and else the table's (`SymbolNormalizer.parts`), which the
-kernel checks for the model; each gets the slice of the check it passes, or the exempt slice, and
-the model the criteria from the slices' union, all of them or, with an exempt part, those up to the
+(`TableParts.okOf`); each gets the slice of the check it passes, or the exempt slice, and the model
+the criteria from the slices' union, all of them or, with an exempt part, those up to the
 commutative criterion, with an info that names the exempt parts and says why.  `some false` where
 a theory of several has entries that are no primitives of it, with an info that says why; `none`
 where the criteria fail. -/
@@ -2034,13 +2034,10 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   if (← emitOverTheory registry ground c).isSome then
     set saved
     return none
-  let cited ← tryEmitCmd s!"example := {tp}.parts (T := {c})"
-  let src := if cited then s!"({tp}.parts (T := {c})).map ({ps}.TablePart.rename {embedding}.fn)"
-    else s!"{ps}.parts {table}"
+  let src := s!"({tp}.parts (T := {c})).map ({ps}.TablePart.rename {embedding}.fn)"
   let parts ← try liftTermElabM do Term.withoutErrToSorry do
       return (← evalStrings (← elabGenerated (partsWords src))).map readPart
     catch _ => set saved; return none
-  let said := if cited then s!", as `{c}`'s table parts say (`TableParts`)" else ""
   let quote (names : List String) := ", ".intercalate (names.map fun f => s!"`{f}`")
   let whole := match parts with
     | [(_, none)] => true
@@ -2050,23 +2047,19 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
       let why ← partWhy table names
       set saved
       logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at {quote names} has no \
-        slice{said}: {why}.  The model is declared without criteria, so `certify` refuses its \
+        slice: {why}.  The model is declared without criteria, so `certify` refuses its \
         all-traces lemmas, and `certify_all_traces` proves them over every trace."
       return some false
-  -- the parts as literals, with their checks: cited where the theory has them, else decided
+  -- the parts as literals, with their checks cited from the theory
   let ty := s!"{tcr}.Parts theorySymbols"
   let lits := ", ".intercalate (parts.map fun (names, kind) => partSrc names kind)
-  let keepsCited ← if cited then
-      try liftTermElabM do Term.withoutErrToSorry do
-        return (← evalStrings (← elabGenerated
-          s!"if {tp}.keeps (T := {c}) then [\"true\"] else []")) == ["true"]
-      catch _ => pure false
-    else pure false
-  let fields := if cited then
-      s!"  ok := {tp}.okOf (T := {c}) {embedding} (by kernel_rfl) (by kernel_rfl)" ++
-        (if keepsCited then s!"\n  keeps := true\n  keeps_ok _ := {tp}.keepsOf (T := {c}) \
-          {embedding} (by kernel_rfl) rfl" else "")
-    else "  ok := by decide +kernel"
+  let keeps ← try liftTermElabM do Term.withoutErrToSorry do
+      return (← evalStrings (← elabGenerated
+        s!"if {tp}.keeps (T := {c}) then [\"true\"] else []")) == ["true"]
+    catch _ => pure false
+  let fields := s!"  ok := {tp}.okOf (T := {c}) {embedding} (by kernel_rfl) (by kernel_rfl)" ++
+    (if keeps then s!"\n  keeps := true\n  keeps_ok _ := {tp}.keepsOf (T := {c}) \
+      {embedding} (by kernel_rfl) rfl" else "")
   let partsName := s!"{registry}TableParts"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"def {partsName} : {ty} where\n  parts := [{lits}]\n{fields}") do
@@ -2102,7 +2095,7 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   for (quoted, why) in whys do
     logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at \
       {quoted} passes none of the kernel's checks (non-cancelling, cancelling, group, \
-      extracting){said}: {why}.  It gets the exempt slice, with its layer-atom law alone and no \
+      extracting): {why}.  It gets the exempt slice, with its layer-atom law alone and no \
       order closure, so the model's criteria stop at deconstruction at the first argument of a \
       commutative symbol (`Slice.deductionCriteria`){kept}."
   return some true
@@ -2110,45 +2103,62 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
 /-- **Why a model over a table theory gets no redundancy criteria**, where its table's slices give
 none (`emitTableCriteria`): an info rather than an error, since the model's lemmas are proved over
 every trace. -/
-def noCriteriaWhy (registry : String) (theory : Option String) : String :=
-  let supplied := if suppliedTheory? theory then ", a theory the model supplies," else ""
-  s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`{supplied} whose table's \
-    slices give the model no redundancy criteria: it is declared without criteria, so `certify` \
-    refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with \
-    the sources of the exposure analysis."
+def noCriteriaWhy (registry over : String) : String :=
+  s!"tamarin_theory: `{registry}` is over {over} whose table's slices give the model no \
+    redundancy criteria: it is declared without criteria, so `certify` refuses its all-traces \
+    lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
+    exposure analysis."
+
+/-- **Why a model over a theory it supplies gets no criteria, where the theory states no table
+parts** (`TableParts`): the instance it would state, with the parts of its table the kernel
+computes for the model (`SymbolNormalizer.parts`), under the theory's names. -/
+def partsWhy (registry c : String) : CommandElabM String := do
+  let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
+  let table := s!"({theoryClass}.table theorySymbols)"
+  let parts ← try liftTermElabM do Term.withoutErrToSorry do
+      return (← evalStrings (← elabGenerated (partsWords s!"{ps}.parts {table}"))).map readPart
+    catch _ => pure []
+  let keeps ← kernelCheck s!"{ps}.keepsB {table}"
+  let sym (f : String) := s!"{f}.sym"
+  let kind : PartKind → String
+    | none => "none"
+    | some (k, []) => s!"some .{k}"
+    | some (k, args) => s!"some (.{k} {" ".intercalate (args.map sym)})"
+  let lits := ", ".intercalate (parts.map fun (names, k) =>
+    s!"⟨[{", ".intercalate (names.map sym)}], {kind k}⟩")
+  return s!"tamarin_theory: the theory `{c}` states no table parts \
+    (`Tamalean.Metatheory.Theories.TableParts`), from which a model over it gets its redundancy \
+    criteria, so `{registry}` is declared without criteria.  Its table's parts, as the kernel \
+    computes them, are stated so:\n\n\
+    instance : Tamalean.Metatheory.Theories.TableParts {c} where\n  parts := [{lits}]\n  \
+    keeps := {keeps}\n  ok := by decide +kernel\n  table_symbolsIn _ := rfl"
 
 /-- **The model's redundancy criteria, or why it has none**: `emitRedundancyCriteria`'s result,
 `false` for a model without criteria.
 * A base theory `base` that states the criteria it enables (its own `TheoryCriteria` instance)
-  gives them (`emitTheoryCriteria`).  Where they fail, a theory with table parts falls back to
-  them, with an info; any other gives an error naming the first check the model fails, and no
-  criteria.
-* A theory with table parts (`TableParts`; the generic instance `TableCriteria.ofTableParts`), and
-  a theory the model supplies, whose table's parts the kernel then checks for the model, give the
-  criteria of their table's parts (`emitTableCriteria`); where these fail, an info says so
-  (`noCriteriaWhy`).
+  gives them (`emitTheoryCriteria`); where they fail, an error names the first check the model
+  fails, and the model has no criteria.
+* A theory with table parts (`TableParts`; the generic instance `TableCriteria.ofTableParts`)
+  gives the criteria of its table's parts (`emitTableCriteria`); where these fail, an info says so
+  (`noCriteriaWhy`).  A theory the model supplies without them gets an error that prints them
+  (`partsWhy`).
 * Any other model gets the built-in hooks (`emit`). -/
 def emitCriteriaOrWhy (registry : String) (theory base : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if let some c := base then
     let inst ← criteriaInstance? registry c
-    let tableInst := inst == some `Tamalean.Metatheory.Theories.TableCriteria.ofTableParts
-    let hasParts ← tryEmitCmd
-      s!"example := Tamalean.Metatheory.Theories.TableParts.parts (T := {c})"
-    if inst.isSome && !tableInst then
-      match ← emitTheoryCriteria registry ground c with
-      | none => return true
-      | some (what, failures) =>
-          unless hasParts || suppliedTheory? theory do
-            criteriaError registry (failures.headD s!"{what}, which the frontend could not prove")
-            return false
-          logInfo m!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, whose criteria \
-            (`TheoryCriteria`) the frontend could not declare: {what} failed."
-    if hasParts || suppliedTheory? theory then
+    if inst.isSome && inst != some `Tamalean.Metatheory.Theories.TableCriteria.ofTableParts then
+      let some (what, failures) ← emitTheoryCriteria registry ground c | return true
+      criteriaError registry (failures.headD s!"{what}, which the frontend could not prove")
+      return false
+    if inst.isSome then
       let over := if suppliedTheory? theory then "a theory the model supplies"
         else s!"`{theory.getD ""}`"
       if let some ok ← emitTableCriteria registry ground over c then return ok
-      logInfo m!"{noCriteriaWhy registry theory}"
+      logInfo m!"{noCriteriaWhy registry over}"
+      return false
+    if suppliedTheory? theory then
+      logError m!"{← partsWhy registry c}"
       return false
   emit
 

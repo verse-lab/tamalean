@@ -123,6 +123,16 @@ theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
 
+/-- **The theory's table parts, decided once**: the sum's, which cancels at most to an argument, and
+the tally's, whose rule at `hdec` extracts. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[MSum.msum.sym, MSum.tag.sym], some .nonCancelling⟩,
+    ⟨[HEnc.henc.sym, HEnc.hdec.sym, HEnc.pk.sym, HEnc.hadd.sym, HEnc.hunit.sym, HEnc.padd.sym,
+      HEnc.pzero.sym], some (.extracting HEnc.hdec.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
 /-! ## Each table's laws in the union -/
 
 /-- The sum's rewrite theory. -/

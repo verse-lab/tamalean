@@ -31,17 +31,6 @@ instance DHGroup.normalized : NormalizedEquationalTheory Engine.Theories.DHGroup
 instance DHModule.normalized : NormalizedEquationalTheory Engine.Theories.DHModule.Symbols :=
   .ofSymbolNormalizer DHModule.laws
 
-open Spec.Theories.DHModule in
-/-- **The module's table parts**: its table is one theory whose entries are no primitives of it
-(`gmult`'s), so a model over it that fails the check of the criteria the module enables
-(`DHModule.criteria`) gets the exempt slice. -/
-instance DHModule.tableParts : TableParts Spec.Theories.DHModule.theory where
-  parts := [⟨[add.sym, neg.sym, zero.sym, mult.sym, one.sym, exp.sym, neutral.sym, gmult.sym],
-    none⟩]
-  keeps := false
-  ok := by decide +kernel
-  table_symbolsIn _ := rfl
-
 instance AdditiveHomomorphicEncryption.normalized :
     NormalizedEquationalTheory Engine.Theories.AdditiveHomomorphicEncryption.Symbols :=
   .ofSymbolNormalizer AdditiveHomomorphicEncryption.laws

@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
-public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.TableParts
 
 /-!
 # A theory described per symbol that cancels at most to an argument
@@ -75,6 +75,13 @@ theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
 /-- The theory with its normalizer described per symbol. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: one theory, which cancels at most to an argument. -/
+instance tableParts : Theories.TableParts theory where
+  parts := [⟨[msum.sym, tag.sym], some .nonCancelling⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 end MSum
 

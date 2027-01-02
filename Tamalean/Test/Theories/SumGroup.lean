@@ -79,6 +79,13 @@ theorem laws (S : Symbols TSig) :
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
 
+/-- **The theory's table parts, decided once**: one theory, the group of `gm`, `gi` and `gu`. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[gm.sym, gi.sym, gu.sym], some (.group gm.sym gi.sym gu.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
+
 end GrpT
 
 /-! ## The sum next to it -/
@@ -158,6 +165,16 @@ theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations 
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
+
+/-- **The theory's table parts, decided once**: the sum's, which cancels at most to an argument, and
+the group's. -/
+instance tableParts : TableParts theory where
+  parts := [⟨[MSum.msum.sym, MSum.tag.sym], some .nonCancelling⟩,
+    ⟨[GrpT.gm.sym, GrpT.gi.sym, GrpT.gu.sym],
+      some (.group GrpT.gm.sym GrpT.gi.sym GrpT.gu.sym)⟩]
+  keeps := true
+  ok := by decide +kernel
+  table_symbolsIn _ := rfl
 
 /-! ## Each table's laws in the union -/
 
