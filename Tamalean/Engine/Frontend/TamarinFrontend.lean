@@ -1873,7 +1873,9 @@ def partsWords (src : String) : String :=
     | some (.group op i u) => [\"group\", {n} op, {n} i, {n} u] \
     | some (.extracting d) => [\"extracting\", {n} d] | some .exempt => [\"exempt\"] \
     | some (.merged op i u C h hi e k l over) => [\"merged\", {n} op, {n} i, {n} u, {n} C, {n} h, \
-      {n} hi, {n} e, toString k, toString l] ++ over.toList.map {n})"
+      {n} hi, {n} e, toString k, toString l] ++ over.toList.map {n} \
+    | some (.ringAction a ng z m o e nt g) => [\"ringAction\", {n} a, {n} ng, {n} z, {n} m, {n} o, \
+      {n} e, {n} nt, {n} g])"
 
 /-- A part, read back from its words (`partsWords`). -/
 def readPart (words : String) : List String × PartKind :=
@@ -2101,7 +2103,7 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
           {quote (args.drop 9 ++ args.take 7)}, which passes its check with the theory, but the \
           model fails its slices' checks"
       | _ => do pure s!"passes none of the kernel's checks (non-cancelling, cancelling, group, \
-          extracting): {← partWhy table names}"
+          ring action, extracting): {← partWhy table names}"
     whys := whys.push (quote names, why)
   let kept := if parts.length > 1 then "; the other theories keep their slices" else ""
   for (quoted, why) in whys do
