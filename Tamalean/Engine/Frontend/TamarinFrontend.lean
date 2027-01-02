@@ -137,8 +137,8 @@ Surface conventions:
   It gets the bridge from the textbook attacker, with the generic law of the swap of stuck terms
   of a composable theory (`GTheory.destructorNormal_of_swapAtEach`) and normal construction's
   requirements, which come with the criteria, or, where a check of the criteria fails, the
-  frontend declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the
-  textbook attacker, as every model's are;
+  frontend declares for the bridge alone (`restoreKeepingNormal`), so its lemmas are stated against
+  the textbook attacker, as every model's are;
 * **a model over `additive-homomorphic-encryption`** gets what a model over
   `diffie-hellman-additive` gets where a check of its criteria fails, from its own table, but for
   the criteria: its table, one theory with a group whose atoms merge, gets its slices as a theory
@@ -1941,6 +1941,18 @@ def emitOverTheory (registry : String) (ground : Bool) (c : String) :
     unless ← tryEmitCmd src do return some what
   return none
 
+/-- **Back to the state `saved`, keeping normal construction** (`{registry}NormalConstruction`),
+which the bridge from the textbook attacker reads: where it was declared since `saved`, it is
+declared again, from the base theory `c`'s layer-atom law. -/
+def restoreKeepingNormal (registry : String) (ground : Bool) (c : String)
+    (saved : Command.State) : CommandElabM Unit := do
+  let normal := (← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName
+  let declared := (← getEnv).contains normal && !saved.env.contains normal
+  set saved
+  if declared then
+    let (base, law) := baseLayerLaw (some c)
+    discard <| emitNormalConstruction registry (normalProofsOf base law ground)
+
 /-- **The criteria a check enables, declared for the model**: the check `okSrc`, which the kernel
 decides here (`{registry}TheoryCriteriaOk`), and where the kernel confirms `fullSrc` too
 (`{registry}TheoryCriteriaFull`), all of the built-in criteria from `enabledOf ok full` (with
@@ -2007,13 +2019,7 @@ def emitTheoryCriteria (registry : String) (ground : Bool) (c : String) :
   let failures ← try liftTermElabM do
       evalStrings (← elabGenerated s!"{tc}.failures (T := {c}) {over}")
     catch _ => pure []
-  -- keep normal construction, which the bridge from the textbook attacker reads
-  let normal := s!"{registry}NormalConstruction"
-  let hadNormal := saved.env.contains ((← getCurrNamespace) ++ normal.toName)
-  set saved
-  unless hadNormal do
-    let (base, law) := baseLayerLaw (some c)
-    discard <| emitNormalConstruction registry (normalProofsOf base law ground)
+  restoreKeepingNormal registry ground c saved
   return some (what, failures)
 
 /-- **The criteria a theory enables through its table's parts** (`TableCriteria`): the parts are
@@ -2022,7 +2028,7 @@ the base theory `base`'s, proved once with the theory (`TableParts`) and cited
 the criteria from the slices' union, all of them or, with an exempt part, those up to the
 commutative criterion, with an info that names the exempt parts and says why.  `some false` where
 a theory of several has entries that are no primitives of it, with an info that says why; `none`
-where the criteria fail. -/
+where the criteria fail; in both, with nothing declared but normal construction. -/
 def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : String) :
     CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
@@ -2033,12 +2039,12 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   let model := s!"{registry}OverTheory"
   let saved ← get
   if (← emitOverTheory registry ground c).isSome then
-    set saved
+    restoreKeepingNormal registry ground c saved
     return none
   let src := s!"({tp}.parts (T := {c})).map ({ps}.TablePart.rename {embedding}.fn)"
   let parts ← try liftTermElabM do Term.withoutErrToSorry do
       return (← evalStrings (← elabGenerated (partsWords src))).map readPart
-    catch _ => set saved; return none
+    catch _ => restoreKeepingNormal registry ground c saved; return none
   let quote (names : List String) := ", ".intercalate (names.map fun f => s!"`{f}`")
   let whole := match parts with
     | [(_, none)] => true
@@ -2046,7 +2052,7 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   unless whole do
     if let some (names, _) := parts.find? (·.2.isNone) then
       let why ← partWhy table names
-      set saved
+      restoreKeepingNormal registry ground c saved
       logInfo m!"tamarin_theory: `{registry}` is over {over} whose theory at {quote names} has no \
         slice: {why}.  The model is declared without criteria, so `certify` refuses its \
         all-traces lemmas, and `certify_all_traces` proves them over every trace."
@@ -2064,12 +2070,12 @@ def emitTableCriteria (registry : String) (ground : Bool) (over : String) (c : S
   let partsName := s!"{registry}TableParts"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"def {partsName} : {ty} where\n  parts := [{lits}]\n{fields}") do
-    set saved
+    restoreKeepingNormal registry ground c saved
     return none
   if (← emitEnabled registry s!"{tcr}.okB {model} {partsName}" s!"{tcr}.fullB {model} {partsName}"
       (fun ok full => s!"{tcr}.enabled {model} {partsName} {ok} {full} [{registry}PairingHead]")
       (fun ok => s!"{tcr}.upTo {model} {partsName} {ok}")).isSome then
-    set saved
+    restoreKeepingNormal registry ground c saved
     return none
   discard <| tryEmitCmd (s!"abbrev {registry}Slices :=\n  {tcr}.slices {model} {partsName} " ++
     s!"{registry}TheoryCriteriaOk [{registry}PairingHead]")
