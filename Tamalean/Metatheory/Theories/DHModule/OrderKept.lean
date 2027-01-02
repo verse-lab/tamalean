@@ -8,7 +8,7 @@ public import Tamalean.Metatheory.Theories.TheoryCriteria
 # The criteria over the module from its closures
 
 The closure at each of the module's symbols with arguments is proved once for any mode
-(`DeductionRequirements.closesAt`), and its constants are their own normal forms, so the module has
+(`DeductionLocal.closesAt`), and its constants are their own normal forms, so the module has
 the closures the generic criteria take (`NormalForm.Requirements.Closures`).  Under what the first
 pass keeps, both cases of `OrderGap`'s core need no more: a premise known only as `KU` is one known
 term among others, and one known as `KD` from a `d_g_0` is replaced by its parts (`parts`,
@@ -31,29 +31,27 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 def modSymbols (S : Symbols Sig.toGTermSignature) : List Sig.FunSym :=
   [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
 
-namespace DeductionRequirements
+namespace DeductionLocal
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
+  {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S)
 
 variable (hmod : FullCarrier registry.theory S)
-  (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-  (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
-    C.normal.inT S.gmult = true)
+  (hring : ∀ f, RingSym S f → C.inT f = true)
+  (hgrp : C.inT S.exp = true ∧ C.inT S.neutral = true ∧ C.inT S.gmult = true)
 
 include hmod hring hgrp in
 /-- **The closure at a symbol of the module with arguments**, under a mode. -/
-theorem closesAt {M : Mode registry C.tests} {g : Sig.FunSym}
+theorem closesAt {D : TheoryDeduction Sig} {M : Mode registry D C.tests} {g : Sig.FunSym}
     (hg : ModSym S g)
     (hpos : 0 < Sig.funArity g) : M.ClosesAt g := by
-  have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
-      C.normal.inT S.zero = true :=
+  have hsyms : C.inT S.add = true ∧ C.inT S.neg = true ∧ C.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hadd : M.ClosesAt S.add := C.addCloses hmod.toRing.toModule.group hsyms (notFollows_group S)
   have hgm : M.ClosesAt S.gmult := C.gmultCloses hmod hring hgrp hadd
-  obtain ⟨-, -, hzer⟩ := arities S
-  obtain ⟨hxar, hnar, -⟩ := arities_exp S
-  obtain ⟨-, honear⟩ := arities_mult S
+  obtain ⟨-, -, hzer⟩ := DeductionRequirements.arities S
+  obtain ⟨hxar, hnar, -⟩ := DeductionRequirements.arities_exp S
+  obtain ⟨-, honear⟩ := DeductionRequirements.arities_mult S
   intro acc t args hacc hnd honce hlen hargs
   rcases hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl
   · exact hadd hacc hnd honce hlen hargs
@@ -70,13 +68,25 @@ theorem closesAt {M : Mode registry C.tests} {g : Sig.FunSym}
   · exact absurd hnar (by omega)
   · exact hgm hacc hnd honce hlen hargs
 
+end DeductionLocal
+
+namespace DeductionRequirements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
+
+variable (hmod : FullCarrier registry.theory S)
+  (hring : ∀ f, RingSym S f → C.normal.inT f = true)
+  (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
+    C.normal.inT S.gmult = true)
+
 include hmod hring hgrp in
 /-- **The closures at the module's symbols**, under both modes, for a theory whose symbols are
 the module's. -/
 theorem closures (heads : List (TransparentHead registry))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g) : C.Closures heads where
-  plain _ hg hpos := C.closesAt hmod hring hgrp (hsymsT _ hg) hpos
-  kept _ _ _ hg hpos := C.closesAt hmod hring hgrp (hsymsT _ hg) hpos
+  plain _ hg hpos := DeductionLocal.closesAt C.toLocal hmod hring hgrp (hsymsT _ hg) hpos
+  kept _ _ _ hg hpos := DeductionLocal.closesAt C.toLocal hmod hring hgrp (hsymsT _ hg) hpos
   const g hg h0 := by
     obtain ⟨har, hnar, hzar⟩ := arities S
     obtain ⟨hxar, hneu, hgar⟩ := arities_exp S

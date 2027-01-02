@@ -101,11 +101,12 @@ theorem DeductionRequirements.arities_mult (S : Symbols Sig.toGTermSignature) :
   exact ⟨h.2.2.2.1, h.2.2.2.2.1⟩
 
 open Tamalean.Metatheory.Theories.NormalForm in
-/-- **The closure at `mult`**, over the module's symbols: the ring's (`Requirements.multCloses`). -/
-theorem DeductionRequirements.multCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
-    (hmod : RingCarrier registry.theory S) (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-    {M : Mode registry C.tests} (hadd : M.ClosesAt S.add) : M.ClosesAt S.mult :=
-  NormalForm.Requirements.multCloses C hmod.ring hring (notFollows_ring S) hadd
+/-- **The closure at `mult`**, over the module's symbols: the ring's (`Local.multCloses`). -/
+theorem DeductionLocal.multCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature} (C : DeductionLocal registry S)
+    (hmod : RingCarrier registry.theory S) (hring : ∀ f, RingSym S f → C.inT f = true)
+    {D : TheoryDeduction Sig} {M : Mode registry D C.tests} (hadd : M.ClosesAt S.add) :
+    M.ClosesAt S.mult :=
+  NormalForm.Local.multCloses C hmod.ring hring (notFollows_ring S) hadd
 
 end Tamalean.Metatheory.Theories.DHModule

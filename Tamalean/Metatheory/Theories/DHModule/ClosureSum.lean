@@ -45,14 +45,14 @@ theorem monomials_norm_ring {T : GTheory Sig} {S : Symbols Sig.toGTermSignature}
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : Symbols Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
-  (h : SumInvRequirements registry S) (C : Requirements registry nf)
-  (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-  {D : TheoryDeduction Sig} (hD : C.SameConstructions D)
+  (h : SumInvRequirements registry S) (C : Local registry nf)
+  (hring : ∀ f, RingSym S f → C.inT f = true)
+  {D D₀ : TheoryDeduction Sig} (hD : C.SameConstructions D₀)
 
 include h hring hD in
 /-- **The closures at `add`, `neg` and `mult`** under every mode that builds from public names
 over tests with the criteria's constructions, whatever the tests admit. -/
-theorem builtCloses {M : Mode registry D} (hpub : M.BuildsPublic) {g : Sig.FunSym}
+theorem builtCloses {M : Mode registry D D₀} (hpub : M.BuildsPublic) {g : Sig.FunSym}
     (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : M.ClosesAt g := by
   obtain ⟨L, hd, hT⟩ := h.carrier
   have hr := h.fullCarrier.toRing.ring
@@ -67,18 +67,26 @@ theorem builtCloses {M : Mode registry D} (hpub : M.BuildsPublic) {g : Sig.FunSy
 include h hring hD in
 /-- **The closures at `add`, `neg` and `mult` under normal deduction**, the closure gap's mode. -/
 theorem builtCloses_plain (hF : FreshFacts registry D)
-    {hn : NormalConstruction.Requirements registry} {hDn : D.inT = hn.inT} {g : Sig.FunSym}
-    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.plain hn hDn).ClosesAt g :=
+    {hok : NormalConstruction.okB registry D₀.inT = true}
+    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hA : D.AgreesOn D₀}
+    {hL : D.LandsOff registry.theory D₀} {g : Sig.FunSym}
+    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.plain hok hsplit hA hL).ClosesAt g :=
   builtCloses h C hring hD (Mode.plain_buildsPublic hF) hg
 
 include h hring hD in
 /-- **The closures at `add`, `neg` and `mult` under what the first pass keeps**, the order gap's
 mode, with fresh names or without. -/
 theorem builtCloses_kept (hF : FreshFacts registry D)
-    {hn : NormalConstruction.Requirements registry} {hDn : D.inT = hn.inT}
-    {hs : NotFollowsOk D} {heads : List (TransparentHead registry)} {fresh : Bool}
+    {hok : NormalConstruction.okB registry D₀.inT = true}
+    {hsplit : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys}
+    {hA : D.AgreesOn D₀}
+    {hL : D.LandsOff registry.theory D₀} {hs : NotFollowsOk D}
+    {harg : ∀ g, D.inT g = true → registry.theory.argwise g = false}
+    {heads : List (TransparentHead registry)} {fresh : Bool}
     {hF' : fresh = true → FreshFacts registry D} {g : Sig.FunSym}
-    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) : (Mode.kept hn hDn hs heads fresh hF').ClosesAt g :=
+    (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) :
+    (Mode.kept hok hsplit hA hL hs harg heads fresh hF').ClosesAt g :=
   builtCloses h C hring hD (Mode.kept_buildsPublic hF) hg
 
 end Tamalean.Metatheory.Theories.DHModule

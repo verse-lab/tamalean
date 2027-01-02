@@ -44,11 +44,22 @@ example {g : Sig.FunSym} (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) (i : Nat)
   rcases hg with rfl | rfl | rfl <;> simp [refusing]
 
 /-- They have the criteria's constructions. -/
-theorem refusing_same : (requirements ok).SameConstructions (refusing ok) :=
+theorem refusing_same : (requirements ok).toLocal.SameConstructions (refusing ok) :=
   ⟨fun _ h => h, fun _ _ => rfl⟩
 
+/-- Normal deduction over the refusing tests, which are also the theory's. -/
+@[expose] def refusingPlain : Mode registry (refusing ok) (refusing ok) :=
+  Mode.plain M.normal.ok M.normal.split (.refl _) (requirements ok).landsOff
+
+/-- What the first pass keeps, over them. -/
+@[expose] def refusingKept (heads : List (TransparentHead registry)) (fresh : Bool)
+    (hF : fresh = true → FreshFacts registry (refusing ok)) :
+    Mode registry (refusing ok) (refusing ok) :=
+  Mode.kept M.normal.ok M.normal.split (.refl _) (requirements ok).landsOff
+    (requirements ok).notFollowsOk (fun _ hg => M.normal.not_argwise hg) heads fresh hF
+
 /-- The ring's symbols are the criteria's, by the module's check. -/
-theorem ringSyms (f : Sig.FunSym) (hf : RingSym S f) : (requirements ok).normal.inT f = true :=
+theorem ringSyms (f : Sig.FunSym) (hf : RingSym S f) : (requirements ok).toLocal.inT f = true :=
   ((requirements ok).inT_iff (by simp only [okB, Bool.and_eq_true] at ok; exact ok.2) f).2
     (.inl hf)
 
@@ -71,7 +82,7 @@ theorem freshFacts : FreshFacts registry requirements.tests :=
 theorem multComm : theorySymbols.toRing.mult ∈ registry.theory.commutative := by decide +kernel
 
 /-- Normal deduction builds from public names. -/
-theorem plain : (Mode.plain (D := requirements.tests) requirements.normal rfl).BuildsPublic :=
+theorem plain : requirements.plain.BuildsPublic :=
   Mode.plain_buildsPublic freshFacts
 
 /-- What the first pass keeps builds from public names, with fresh names or without. -/
@@ -87,18 +98,16 @@ example {acc : GDetailedTrace protocolSig} {t : GState protocolSig}
     (hm : ∀ e ∈ monomials theorySymbols.toRing c,
       Multiplied registry.theory theorySymbols.toRing t e) :
     ∃ blk t', Extends registry requirements.tests acc t blk t' ∧ Known t' c :=
-  closes_of_multiplied requirements ringCarrier.ring (ringSyms registryTheoryCriteriaOk) multComm
-    requirements.sameConstructions_tests plain hacc hnd hc hm
+  closes_of_multiplied requirements.toLocal ringCarrier.ring (ringSyms registryTheoryCriteriaOk)
+    multComm requirements.toLocal.sameConstructions_tests plain hacc hnd hc hm
 
 /-- Both modes over the refusing tests build from public names. -/
-example : (Mode.plain (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal
-    rfl).BuildsPublic :=
+example : (refusingPlain registryTheoryCriteriaOk).BuildsPublic :=
   Mode.plain_buildsPublic (refusingFacts registryTheoryCriteriaOk registryTheoryCriteriaFull)
 
 example (fresh : Bool)
     (hF : fresh = true → FreshFacts registry (refusing registryTheoryCriteriaOk)) :
-    (Mode.kept (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal rfl
-      (requirements registryTheoryCriteriaOk).notFollowsOk [head] fresh hF).BuildsPublic :=
+    (refusingKept registryTheoryCriteriaOk [head] fresh hF).BuildsPublic :=
   Mode.kept_buildsPublic (refusingFacts registryTheoryCriteriaOk registryTheoryCriteriaFull)
 
 /--

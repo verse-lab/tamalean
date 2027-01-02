@@ -23,7 +23,7 @@ namespace Tamalean.Test.Theories.DHModuleClosureSum
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Theories.DHModule
   Tamalean.Metatheory.Theories.DHModule Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory.DeductionOrder (FreshFacts)
-open DHModuleClosureBuilt (refusing refusing_same ringSyms refusingFacts)
+open DHModuleClosureBuilt (refusing refusing_same refusingPlain refusingKept ringSyms refusingFacts)
 
 /-! ## At a model -/
 
@@ -37,8 +37,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 include full hs in
 /-- **Normal deduction over the refusing tests has the closures at `add`, `neg` and `mult`.** -/
 theorem plain {g : Sig.FunSym} (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) :
-    (Mode.plain (D := refusing ok) M.normal rfl).ClosesAt g :=
-  builtCloses_plain (.ofModel M full hs) (requirements ok) (ringSyms ok) (refusing_same ok)
+    (refusingPlain ok).ClosesAt g :=
+  builtCloses_plain (.ofModel M full hs) (requirements ok).toLocal (ringSyms ok) (refusing_same ok)
     (refusingFacts ok full) hg
 
 include full hs in
@@ -46,9 +46,8 @@ include full hs in
 theorem kept (heads : List (TransparentHead registry)) (fresh : Bool)
     (hF : fresh = true → FreshFacts registry (refusing ok)) {g : Sig.FunSym}
     (hg : g = S.add ∨ g = S.neg ∨ g = S.mult) :
-    (Mode.kept (D := refusing ok) M.normal rfl (requirements ok).notFollowsOk heads fresh
-      hF).ClosesAt g :=
-  builtCloses_kept (.ofModel M full hs) (requirements ok) (ringSyms ok) (refusing_same ok)
+    (refusingKept ok heads fresh hF).ClosesAt g :=
+  builtCloses_kept (.ofModel M full hs) (requirements ok).toLocal (ringSyms ok) (refusing_same ok)
     (refusingFacts ok full) hg
 
 end Model
@@ -61,16 +60,14 @@ open Tamalean.Examples.DHModule.Dh
 
 example {g : protocolSig.FunSym}
     (hg : g = theorySymbols.add ∨ g = theorySymbols.neg ∨ g = theorySymbols.mult) :
-    (Mode.plain (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal
-      rfl).ClosesAt g :=
+    (refusingPlain registryTheoryCriteriaOk).ClosesAt g :=
   plain registryTheoryCriteriaOk registryTheoryCriteriaFull DHModuleSumInvariant.Dh.passes hg
 
 example (heads : List (TransparentHead registry)) (fresh : Bool)
     (hF : fresh = true → FreshFacts registry (refusing registryTheoryCriteriaOk))
     {g : protocolSig.FunSym}
     (hg : g = theorySymbols.add ∨ g = theorySymbols.neg ∨ g = theorySymbols.mult) :
-    (Mode.kept (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal rfl
-      (requirements registryTheoryCriteriaOk).notFollowsOk heads fresh hF).ClosesAt g :=
+    (refusingKept registryTheoryCriteriaOk heads fresh hF).ClosesAt g :=
   kept registryTheoryCriteriaOk registryTheoryCriteriaFull DHModuleSumInvariant.Dh.passes
     heads fresh hF hg
 
@@ -84,16 +81,14 @@ open DHModuleSumRestricted.Given
 
 example {g : protocolSig.FunSym}
     (hg : g = theorySymbols.add ∨ g = theorySymbols.neg ∨ g = theorySymbols.mult) :
-    (Mode.plain (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal
-      rfl).ClosesAt g :=
+    (refusingPlain registryTheoryCriteriaOk).ClosesAt g :=
   plain registryTheoryCriteriaOk registryTheoryCriteriaFull DHModuleSumInvariant.Given.passes hg
 
 example (heads : List (TransparentHead registry)) (fresh : Bool)
     (hF : fresh = true → FreshFacts registry (refusing registryTheoryCriteriaOk))
     {g : protocolSig.FunSym}
     (hg : g = theorySymbols.add ∨ g = theorySymbols.neg ∨ g = theorySymbols.mult) :
-    (Mode.kept (D := refusing registryTheoryCriteriaOk) registryOverTheory.normal rfl
-      (requirements registryTheoryCriteriaOk).notFollowsOk heads fresh hF).ClosesAt g :=
+    (refusingKept registryTheoryCriteriaOk heads fresh hF).ClosesAt g :=
   kept registryTheoryCriteriaOk registryTheoryCriteriaFull DHModuleSumInvariant.Given.passes
     heads fresh hF hg
 

@@ -214,18 +214,7 @@ def localClosure : LocalClosure registry (tests registry.theory inE) where
               (.func g' (constructionArgs x.valuation g'))) = false := by
           intro x hx g' hgd' hgE hr
           rcases List.mem_append.mp hx with hx | hx
-          · have hth : x.theory = registry.theory := hacc.step_theory x hx
-            have hlen' : ((constructionArgs x.valuation g').map registry.theory.normTerm).length =
-                Sig.funArity g' := by simp [constructionArgs]
-            have h := hl g' hgd' hgE _ hlen'
-              (fun a ha => by
-                obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
-                exact registry.theory.normTerm_idempotent b)
-              (fun hDg => by
-                have := (hnd.1 x hx).1 g' hDg hr
-                rwa [hth] at this)
-            rwa [registry.theory.normFunc_congr g' _ (constructionArgs x.valuation g')
-              (by simp [registry.theory.normTerm_idempotent])] at h
+          · exact offLayer_of_landsOff hl hacc hnd hx hgd' hgE hr
           · rw [coerce_of_mem_coerceTo hx] at hr
             exact absurd hr coerce_not_construction
         obtain ⟨t', hrun, hle'⟩ := normalBlock_spec_of hs (NormalConstruction.okB_parts hok).2.1

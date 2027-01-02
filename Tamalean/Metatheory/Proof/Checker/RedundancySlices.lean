@@ -300,6 +300,29 @@ theorem okB_kdTheory_mem {g : Sig.FunSym} (hg : inT g = true) (hgd : Sig.isDestr
 
 end NormalConstruction
 
+/-! ## Constructions at the other symbols -/
+
+/-- **A construction at a symbol that is not the theory's concludes a term off its layer**, on a
+run that meets tests landing off it there. -/
+theorem offLayer_of_landsOff {D D₀ : TheoryDeduction Sig}
+    (hl : D.LandsOff registry.theory D₀) {dt : GDetailedTrace Sig}
+    {t : GState Sig} (hdt : GSteps registry initialState dt t) (hnd : normalDeduction D dt)
+    {st : GStep Sig} (hst : st ∈ dt) {g : Sig.FunSym} (hgd : Sig.isDestructor g = false)
+    (hgX : D₀.inT g = false) (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g) :
+    onLayer D₀.inT
+      (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) = false := by
+  have hth : st.theory = registry.theory := hdt.step_theory st hst
+  have h := hl g hgd hgX ((constructionArgs st.valuation g).map registry.theory.normTerm)
+    (by simp [constructionArgs])
+    (fun a ha => by
+      obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+      exact registry.theory.normTerm_idempotent b)
+    (fun hDg => by
+      have := (hnd.1 st hst).1 g hDg hr
+      rwa [hth] at this)
+  rwa [registry.theory.normFunc_congr g _ (constructionArgs st.valuation g)
+    (by simp [registry.theory.normTerm_idempotent])] at h
+
 /-! ## Normal deduction's closure, locally -/
 
 /-- What `LocalClosure.spec` states of the block `block` for the tests `D`. -/
