@@ -378,7 +378,9 @@ that the analysis cannot follow back gives a case with that output and no equati
 the theorems, computes the model's table so and registers it, with the premise table, as the
 model's sources (`goals [q]` restricts the goals; a second line needs a name, `source_table T`).
 It reads off each statement whether it holds over every trace or over non-redundant traces.
-Lemmas under restrictions and exists-trace lemmas refine no table. As in Tamarin's refined sources,
+Lemmas under restrictions refine a table too: it is certified over the non-redundant traces the
+restrictions admit, and `certify` reads it for a lemma under them; exists-trace lemmas refine no
+table. As in Tamarin's refined sources,
 a refined case keeps only the non-negated atoms (Tamarin's `removeFormulas`; `SourceEntry.unseed`).
 
 **Premise tables** (Tamarin's sources of protocol facts). `source_table T for registry premises`
@@ -391,8 +393,8 @@ premise of a rule (NSLPK3: 10 entries for 5 facts), where Tamarin has one source
 **Sources in the completeness statements** (§6.1). They admit the in-scope entries of the model's
 tables (`ModelScope.graphSources`) and other sources that keep their invariant
 (`GraphSource.KeepsInvariant`). The kernel decides scope per entry (`SourceEntry.inScopeB`,
-`SourceEntry.premiseScopeB`); a premise entry whose plan substitutes into the goal node, and an
-entry where the unfolding refines a partial deconstruction, are outside. Diffie–Hellman and xor
+`SourceEntry.premiseScopeB`); a premise entry whose plan substitutes into the goal node is outside.
+Diffie–Hellman and xor
 models are in the scope modulo their carrier's gaps (`CarrierGaps`); multiset models are not.
 
 ## 2. Default source analysis
@@ -458,8 +460,8 @@ Limits of the tables:
   by `certify by_induction` and refines the whole table with it (`source_table with [types]`); the
   reader ignores `[sources]`, so this line is written by hand. The refined entries have Tamarin's
   refined cases, except nine for `exp` where Tamarin has 166 with its variants unfolded
-  (`Tamalean/Test/Sources/RefinedEntry.lean`), and keep open the premises of the steps the
-  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; with
+  (`Tamalean/Test/Sources/RefinedEntry.lean`), and solve the premises of the steps the
+  refinement adds (`Setup_Bob`), as Tamarin does. Over every trace there is no table; with
   the sources the frontend registers, of fresh names and of `sign`, `pk` and `format`,
   `certify_all_traces` proves the four agreement lemmas
   (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`), and not `forward_secrecy` (the agreed
@@ -1279,7 +1281,8 @@ intruder, proved once from its shape: `RegistryFacts.ofSplit`):
   case contains a node at the goal's slot, as in Tamarin's precomputed sources. `source_table`
   keeps every entry and marks the ones outside the scope (`SourceEntry.scopeB`); the statements
   take the entries in the scope. A refined table needs its entries' seeds to hold on the traces
-  the criteria keep (`SourcesCertified`, `SeedsCertified`), as the theorems it cites give.
+  the criteria keep (`SourcesCertified`, `SeedsCertified`), as the theorems it cites give, except
+  under restrictions, where the theorems give the seeds only on the traces the restrictions admit.
 - Other graph sources keep the invariant (`GraphSource.KeepsInvariant`): premise sources (§1),
   action sources whose cases contain a node at the goal's slot, and the exposure analysis where
   each terminal site's rule logs an action or reads no `KD` (`Exposure.witnessesFollowedB`).
