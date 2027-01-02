@@ -106,8 +106,9 @@ theorem equationalEq_builtin_equations {T : Theory} [TheoryImpl T Symbols] {theo
     EquationalEq (rtheory (TheoryImpl.symbolsIn (T := T)
       (ι.map (SplitAttacker.mem_of_baseTheories_eq hb)))).equations s t ↔
       EquationalEq (SplitAttacker.baseEquations (SplitAttacker.images ι)) s t :=
-  (SplitAttacker.equationalEq_iff_of_mem (rtheory_equations _) s t).trans
-    (SplitAttacker.equationalEq_baseEquations_of_impl ι hb s t).symm
+  (SplitAttacker.equationalEq_iff_of_mem (rtheory_equations _) s t).trans <| by
+    simpa using (SplitAttacker.equationalEq_baseEquations_of_forall₂ ι hb
+      (.cons (fun _ => TheoryImpl.equations_symbolsIn _) .nil) s t).symm
 
 end NormalizedEquationalTheory
 
