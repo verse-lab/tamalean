@@ -905,9 +905,10 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
     (hs : NotFollowsOk D)
     (hna : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
-    Moves registry d hd (kuOf registry heads fresh) fresh (GrowsBy registry D heads false fresh)
+    Moves registry d hd (kuOf registry heads fresh) fresh
+      (GrowsBy registry D heads constFalse fresh)
       (Kept registry D heads fresh) where
-  refl hk := (Grows.refl hk _).toBy false
+  refl hk := (Grows.refl hk _).toBy constFalse
   trans h₁ h₂ := h₁.trans h₂
   run h := h.run
   le h := h.le
@@ -916,13 +917,13 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
     unfold kuOf
     by_cases h : kuConcludedIn cur v = true
     · rw [ite_eq_left h]
-      exact ⟨t, (Grows.refl hk t).toBy false, (ku_mem_iff hcur).mpr h⟩
+      exact ⟨t, (Grows.refl hk t).toBy constFalse, (ku_mem_iff hcur).mpr h⟩
     · rw [ite_eq_right h]
       have hKD : GFact.KD v ∈ t.persistent :=
         hv.resolve_left fun h' => h ((ku_mem_iff hcur).mp h')
       obtain ⟨t', g, hKU⟩ := kuFromKD_spec hs hna (NormalConstruction.okB_parts hok).1 hF v cur t
         hcur hk (Known.normal hcur hv) hKD
-      exact ⟨t', g.toBy false, hKU⟩
+      exact ⟨t', g.toBy constFalse, hKU⟩
   deconstruct {cur t c keys} hcur hk hKD hkeys hlen hfire hnk hfr := by
     obtain ⟨t', e, hx⟩ := deconstruction_extends hok hdT hd hA hk.deduction
       (Known.normal hcur (.inr hKD)) hKD
@@ -937,7 +938,7 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
       change registry.theory.normTerm (.func d (constructionArgs (argVal (c :: keys)) d)) = _
       rw [constructionArgs_argVal (by simpa using hlen)]
     refine ⟨t', (Grows.of_extends_single hk e (fun hco => ?_) (fun f _ hf => ?_) (fun v hv => ?_)
-      (fun hf v hv => ?_) (fun ⟨g, hg, hg'⟩ => ?_)).toBy false, hx⟩
+      (fun hf v hv => ?_) (fun ⟨g, hg, hg'⟩ => ?_)).toBy constFalse, hx⟩
     · exact absurd ((congrArg (·.rule) hco).symm.trans hrule) coerce_ne_kdTheoryRule
     · exact absurd (kdTheoryRule_inj h0 (hrule.symm.trans hf)).2 (by omega)
     · rw [hval v hv]
@@ -961,7 +962,7 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
         · exact hcon (hkeys a ha)
     obtain ⟨t', g, hKU⟩ := Grows.ofConstruction hF' hk (registry.theory.normTerm_idempotent _) hff
       (hF'.laws.constructible _ happ.1 happ.2)
-    exact ⟨t', g.toBy false, hKU⟩
+    exact ⟨t', g.toBy constFalse, hKU⟩
 
 /-- **An application at a theory symbol other than `d`**, made known as `KU` by `kuCons`, grows
 the run. -/
@@ -974,10 +975,10 @@ theorem kuCons_grows (L : Laws registry.theory inT d)
     {h : Sig.FunSym} {bs : List Sig.GTerm} (hhT : inT h = true) (hhd : h ≠ d)
     (hlen : bs.length = Sig.funArity h)
     (hbs : ∀ b ∈ bs, registry.theory.normTerm b = b ∧ GFact.KU b ∈ t.persistent) :
-    ∃ t', GrowsBy registry D heads false fresh cur t (kuCons registry inT cur h bs) t' ∧
+    ∃ t', GrowsBy registry D heads constFalse fresh cur t (kuCons registry inT cur h bs) t' ∧
       GFact.KU (registry.theory.normTerm (.func h bs)) ∈ t'.persistent := by
   obtain ⟨t', e, hKU⟩ := kuCons_extends L hok hsplit hD hk.deduction hhT hhd hlen hbs
-  refine ⟨t', (Grows.of_extends hk e fun st hst => ?_).toBy false, hKU⟩
+  refine ⟨t', (Grows.of_extends hk e fun st hst => ?_).toBy constFalse, hKU⟩
   unfold kuCons at hst
   split at hst
   · split at hst
@@ -1014,13 +1015,11 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
     (hsplit : ∃ axioms ps thys unions, ProtocolSplit registry axioms ps thys unions)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction registry.theory inT d) heads where
-  unfollowed := false
-  unfollowed_of _ h := absurd h List.not_mem_nil
   exists_block hD hl hsg hna := ⟨orderBlock registry inT d hd L.route heads, by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hcase _
-    obtain ⟨hku, -⟩ | ⟨hs, -⟩ := hcase
+    obtain ⟨hku, -⟩ | ⟨⟨_, hp, _⟩, _⟩ := hcase
     swap
-    · cases hs
+    · cases hp
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg, hth] at h
     simp only [deduction, extractingAdmits, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,

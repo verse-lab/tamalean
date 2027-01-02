@@ -195,6 +195,12 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun p h => ⟨(sumSlice.notFollows p h).1.1, (sumSlice.notFollows p h).2.1⟩) (fun p h => ⟨(xorSlice.notFollows p h).1.1, (xorSlice.notFollows p h).2.1⟩) sumSlice.onLayer
     xorSlice.onLayer
 
+/-- **Each theory answers at its own symbols**: the union's blocks may have steps some step may
+not follow at `xx`, as xor's do, and not at `msum`, as the sum's do not, where the union of two
+flags said "yes" at every symbol once one of them did. -/
+example : order.unfollowed Fun.xx = true ∧ order.unfollowed Fun.msum = false :=
+  ⟨by decide +kernel, by decide +kernel⟩
+
 /-- The criteria, built by hand from the slices. -/
 def criteria : RedundancyCriteria registry :=
   slices.criteria facts order (by decide +kernel)

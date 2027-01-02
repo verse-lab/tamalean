@@ -66,8 +66,8 @@ def Closures.localClosure (h : C.Closures) : LocalClosure registry C.tests where
 /-- **The closure of deconstruction before construction, locally**: the closure at the step's
 symbol on its arguments, under what the first pass keeps, then `KU` of the conclusion. -/
 def Closures.localOrderClosure (h : C.Closures) : LocalOrderClosure registry C.tests heads where
-  unfollowed := true
-  unfollowed_of _ _ := rfl
+  unfollowed := C.inT
+  unfollowed_in _ h := h
   exists_block {D} hA hL hs harg := by
     have hidem := registry.theory.normTerm_idempotent
     have hb := fun fresh acc (st : GStep Sig) =>
@@ -79,7 +79,7 @@ def Closures.localOrderClosure (h : C.Closures) : LocalOrderClosure registry C.t
             (∀ k < Sig.funArity g, k ≠ i →
               GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) ∧
             Known t (registry.theory.normTerm (st.valuation ⟨i⟩)))
-        (P := fun t blk t' => DeductionOrder.GrowsBy registry D heads true fresh acc t blk t' ∧
+        (P := fun t blk t' => DeductionOrder.GrowsBy registry D heads C.inT fresh acc t blk t' ∧
           ∀ g i, i < Sig.funArity g → st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i →
             GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
               t'.persistent)
@@ -110,7 +110,7 @@ def Closures.localOrderClosure (h : C.Closures) : LocalOrderClosure registry C.t
     refine ⟨fun fresh acc st => (hb fresh acc st).choose, ?_⟩
     intro fresh acc t st g i hF hacc hk honce _ hg hi hrule _ hkeys hcase _
     obtain ⟨t', he, hKU⟩ := (hb fresh acc st).choose_spec _ hacc ⟨hF, hk, honce, g, i, hg, hi,
-      hrule, hkeys, hcase.elim (fun h => .inl h.1) fun h => h.2.2⟩
+      hrule, hkeys, hcase.elim (fun h => .inl h.1) fun h => h.2⟩
     exact ⟨t', he, hKU g i hi hrule⟩
 
 end Local

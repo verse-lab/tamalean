@@ -36,9 +36,9 @@ has, generic in what the theory supplies (`OrderClosure`):
     `coerce` that reads it;
   - the theory's block (`OrderClosure`) for a deconstruction at a theory symbol whose `KD`
     premise the run has only as `KU`, or where a step of the run that it may not follow concluded
-    it (`kdByUnfollowed`), which only a theory whose blocks have such steps (`unfollowed`, xor's)
-    has: a block under xor cancels part of a sum by `d_xor_0`, and a later `d_xor_0` of the trace
-    that read what it concluded would follow it;
+    it (`kdByUnfollowed`), at a symbol where the theory's blocks have such steps (`unfollowed`,
+    xor's `⊕`): a block under xor cancels part of a sum by `d_xor_0`, and a later `d_xor_0` of the
+    trace that read what it concluded would follow it;
   - the walk down the carrier (normal deduction's `rebaseOnto`) for a destruction whose carrier
     the run has only as `KU`;
   - the step itself otherwise;
@@ -306,28 +306,30 @@ theorem of_extends_single {cur : GDetailedTrace Sig} {st : GStep Sig} {t t' : GS
 
 end Grows
 
-/-- **The block `blk` extends the run `cur`**, as `Grows` says, except that with `unfollowed` it
-may have steps that some step may not follow: a theory's block that has to cancel part of a term
-the run knows only by construction (`OrderClosure.unfollowed`). -/
+/-- **The block `blk` extends the run `cur`**, as `Grows` says, except that it may have steps that
+some step may not follow at the symbols `unfollowed` flags: a theory's block that has to cancel
+part of a term the run knows only by construction (`OrderClosure.unfollowed`). -/
 structure GrowsBy (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
-    (heads : List (TransparentHead registry)) (unfollowed fresh : Bool) (cur : GDetailedTrace Sig)
-    (t : GState Sig) (blk : GDetailedTrace Sig) (t' : GState Sig) : Prop where
+    (heads : List (TransparentHead registry)) (unfollowed : Sig.FunSym → Bool) (fresh : Bool)
+    (cur : GDetailedTrace Sig) (t : GState Sig) (blk : GDetailedTrace Sig) (t' : GState Sig) :
+    Prop where
   run : GSteps registry t blk t'
   le : t.Le t'
   kept : Kept registry D heads fresh (cur ++ blk)
   silent : ∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true
-  noUnfollowed : unfollowed = false → ∀ st ∈ blk, ¬ Unfollowed D st
+  noUnfollowed : ∀ st ∈ blk, ∀ p ∈ D.notFollows,
+    st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 → unfollowed p.1 = true
 
-/-- A block that grows the run grows it with or without steps that some step may not follow. -/
+/-- A block that grows the run grows it for any `unfollowed`. -/
 theorem Grows.toBy {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
-    (h : Grows registry D heads fresh cur t blk t') (unfollowed : Bool) :
+    (h : Grows registry D heads fresh cur t blk t') (unfollowed : Sig.FunSym → Bool) :
     GrowsBy registry D heads unfollowed fresh cur t blk t' :=
-  ⟨h.run, h.le, h.kept, h.silent, fun _ => h.noUnfollowed⟩
+  ⟨h.run, h.le, h.kept, h.silent, fun st hst p hp hr => absurd ⟨p, hp, hr⟩ (h.noUnfollowed st hst)⟩
 
 namespace GrowsBy
 
-variable {unfollowed : Bool}
+variable {unfollowed : Sig.FunSym → Bool}
 
 theorem trans {cur b₁ b₂ : GDetailedTrace Sig} {t t₁ t₂ : GState Sig}
     (h₁ : GrowsBy registry D heads unfollowed fresh cur t b₁ t₁)
@@ -335,7 +337,7 @@ theorem trans {cur b₁ b₂ : GDetailedTrace Sig} {t t₁ t₂ : GState Sig}
     GrowsBy registry D heads unfollowed fresh cur t (b₁ ++ b₂) t₂ :=
   ⟨h₁.run.append h₂.run, h₁.le.trans h₂.le, by simpa [List.append_assoc] using h₂.kept,
     fun st hst => (List.mem_append.mp hst).elim (h₁.silent st) (h₂.silent st),
-    fun hs st hst => (List.mem_append.mp hst).elim (h₁.noUnfollowed hs st) (h₂.noUnfollowed hs st)⟩
+    fun st hst => (List.mem_append.mp hst).elim (h₁.noUnfollowed st) (h₂.noUnfollowed st)⟩
 
 theorem steps {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
     (h : GrowsBy registry D heads unfollowed fresh cur t blk t')
@@ -346,17 +348,20 @@ theorem steps {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
 /-- **One step that concludes `KD` only of terms whose `KU` the run has not**, and, with
 `fresh`, only of terms with a fresh name, which coerces no transparent application and is no
 deconstruction at the second argument of a commutative symbol, extends a run that keeps what it
-keeps, as a block that may have steps that some step may not follow, given normal deduction on
-the run with it. -/
+keeps, as a block that may have steps that some step may not follow where `unfollowed` flags the
+step's symbol, given normal deduction on the run with it. -/
 theorem of_extends_single {cur : GDetailedTrace Sig} {st : GStep Sig} {t t' : GState Sig}
     (hk : Kept registry D heads fresh cur) (he : Extends registry D cur t [st] t')
     (hp : NoTransparentCoerce registry heads st)
     (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
     (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn cur u = false)
-    (hfr : fresh = true → KDHasFreshName st) :
-    GrowsBy registry D heads true fresh cur t [st] t' := by
+    (hfr : fresh = true → KDHasFreshName st)
+    (hu : ∀ p ∈ D.notFollows, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+      unfollowed p.1 = true) :
+    GrowsBy registry D heads unfollowed fresh cur t [st] t' := by
   refine ⟨he.run, he.le, ⟨he.criterion, fun x hx => ?_, fun x hx => ?_,
-    noKDAfterKU_snoc hk.first hkd, freshNames_snoc hk.freshNames hfr⟩, he.silent, nofun⟩
+    noKDAfterKU_snoc hk.first hkd, freshNames_snoc hk.freshNames hfr⟩, he.silent,
+    fun x hx => by rw [List.mem_singleton.mp hx]; exact hu⟩
   · rcases List.mem_append.mp hx with hx | hx
     · exact hk.pairing x hx
     · rw [List.mem_singleton.mp hx]; exact hp
@@ -887,7 +892,8 @@ end AnswersKU
 /-- What `OrderClosure.spec` states of the block `block`. -/
 abbrev OrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
-    (heads : List (TransparentHead registry)) (unfollowed : Bool) (forbidden : GStep Sig → Bool)
+    (heads : List (TransparentHead registry)) (unfollowed : Sig.FunSym → Bool)
+    (forbidden : GStep Sig → Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
   ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → FreshFacts registry D) →
@@ -898,7 +904,7 @@ abbrev OrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registr
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
     (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (unfollowed = true ∧ (∃ p ∈ D.notFollows, p.2 = g) ∧
+      ((∃ p ∈ D.notFollows, p.2 = g ∧ unfollowed p.1 = true) ∧
         Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
       (fresh = true ∧ forbidden st = true ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) →
@@ -914,28 +920,30 @@ step is admitted; its other premises the run has as `KU`; and what it concludes 
 know yet.  The block takes the flag `fresh`: with it, the run keeps the fresh-names criterion,
 and the registry has what building a term from public names needs (`FreshFacts`).
 
-A block may have steps that some step may not follow (`Unfollowed`) where `unfollowed` says so:
-under xor, a sum the run knows only by construction is cancelled against a key by `d_xor_0` on a
-term the run has as `KD`.  The run then has such steps that the original trace has not, and one
-of them may conclude the `KD` premise of a later step of the trace that may not follow it; the
-first pass hands that step to the block too, with its premise known.
+A block may have steps that some step may not follow (`Unfollowed`) at the symbols `unfollowed`
+flags: under xor, a sum the run knows only by construction is cancelled against a key by
+`d_xor_0` on a term the run has as `KD`.  The run then has such steps that the original trace has
+not, and one of them may conclude the `KD` premise of a later step of the trace that may not
+follow it; the first pass hands that step to the block too, with its premise known.
 
 A theory may also name deconstructions it **forbids** (`forbidden`): steps the attacker could
 replace by constructions, which a criterion rules out (`ForbiddenDeconstruction.criterion`; under
 Diffie–Hellman, Tamarin's forbidden exponentiation).  With fresh names, the first pass hands such
 a step to the block even where the run has its `KD` premise, and the block makes what it
-concludes known as `KU`.  A forbidden step is one that some step may not follow, so a block,
-which has none of those, has no forbidden step.  With them the theory gives the forbidden
+concludes known as `KU`.  A forbidden step is one that some step may not follow at a symbol
+that is not flagged, so a block has no forbidden step.  With them the theory gives the forbidden
 patterns that read the condition off a refutation context (`patterns`).  None by default. -/
 structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) where
-  /-- The blocks may have steps that some step may not follow. -/
-  unfollowed : Bool
+  /-- The symbols at which the blocks may have steps that some step may not follow. -/
+  unfollowed : Sig.FunSym → Bool := constFalse
   /-- The deconstructions the theory forbids. -/
   forbidden : GStep Sig → Bool := constFalse
-  /-- A forbidden step is one that some step may not follow, and the blocks have none. -/
-  forbidden_unfollowed : ∀ st, forbidden st = true → Unfollowed D st ∧ unfollowed = false := by
+  /-- A forbidden step is one that some step may not follow, at a symbol `unfollowed` does not
+  flag. -/
+  forbidden_unfollowed : ∀ st, forbidden st = true → ∃ p ∈ D.notFollows,
+    st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 ∧ unfollowed p.1 = false := by
     intro _ h; simp at h
   /-- The forbidden patterns that read the forbidden steps off a context. -/
   patterns : List (ForbiddenPattern registry fun dt =>
@@ -959,6 +967,14 @@ theorem OrderClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier regist
     (c : OrderClosure registry D heads) :
     OrderClosure.Spec registry D heads c.unfollowed c.forbidden c.block :=
   Classical.choose_spec c.exists_block
+
+/-- A forbidden step is one that some step may not follow. -/
+theorem OrderClosure.unfollowed_of_forbidden {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {D : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
+    (c : OrderClosure registry D heads) {st : GStep Sig} (h : c.forbidden st = true) :
+    Unfollowed D st :=
+  let ⟨p, hp, hr, _⟩ := c.forbidden_unfollowed st h
+  ⟨p, hp, hr⟩
 
 /-! ## The first pass: the answer of a step -/
 
@@ -1153,8 +1169,8 @@ variable (hr : NormalDeduction.Requirements registry)
 include hr hcd hcomm in
 /-- **The answer of a step simulates it**: it runs from the new run's state to one that answers
 the state the step leads to, the new run with it keeps what it keeps, it has the step's labels
-apart from `KU` actions, and its steps that some step may not follow are the step, unless the
-theory's blocks have such steps.  The input trace, of which the step and the steps
+apart from `KU` actions, and its steps that some step may not follow are the step, or are at a
+symbol where the theory's blocks have such steps.  The input trace, of which the step and the steps
 `pre` before it are a prefix, meets normal deduction, and the step coerces no transparent
 application and is no deconstruction at the second argument of a commutative symbol.  With
 `fresh` the registry has what building a term from public names needs (`hF`). -/
@@ -1163,7 +1179,8 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
     (hpre : GSteps registry initialState pre s)
     (hacc : GSteps registry initialState acc t) (hk : Kept registry hr.deduction heads fresh acc)
     (honce : DerivedOnce acc)
-    (hfrom : ∀ a ∈ acc, Unfollowed hr.deduction a → a ∈ pre ∨ cl.unfollowed = true)
+    (hfrom : ∀ a ∈ acc, ∀ p ∈ hr.deduction.notFollows,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 → a ∈ pre ∨ cl.unfollowed p.1 = true)
     (hnd : normalDeduction hr.deduction (pre ++ [st]))
     (hp : NoTransparentCoerce registry heads st)
     (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
@@ -1178,9 +1195,9 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       (answerWith registry fresh hr.deduction.inT hr.deduction.notFollows cl.forbidden cl.block
           acc st).kuFreeLabels = GDetailedTrace.kuFreeLabels [st] ∧
       ∀ a ∈ answerWith registry fresh hr.deduction.inT hr.deduction.notFollows cl.forbidden cl.block
-          acc st,
-        Unfollowed hr.deduction a → (a = st ∧ (fresh && cl.forbidden st) = false) ∨
-          cl.unfollowed = true := by
+          acc st, ∀ p ∈ hr.deduction.notFollows,
+        a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+          (a = st ∧ (fresh && cl.forbidden st) = false) ∨ cl.unfollowed p.1 = true := by
   have hth : st.theory = registry.theory := hst.theory_eq
   have hmem := hst.rule_mem
   obtain ⟨axioms, ps, thys, unions, hsplit⟩ := hr.split
@@ -1201,14 +1218,15 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       ∃ t', GSteps registry t [st] t' ∧ AnswersKU s' t' ∧
         Kept registry hr.deduction heads fresh (acc ++ [st]) ∧
         GDetailedTrace.kuFreeLabels [st] = GDetailedTrace.kuFreeLabels [st] ∧
-        ∀ a ∈ [st], Unfollowed hr.deduction a → (a = st ∧ (fresh && cl.forbidden st) = false) ∨
-          cl.unfollowed = true := by
+        ∀ a ∈ [st], ∀ p ∈ hr.deduction.notFollows,
+          a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+            (a = st ∧ (fresh && cl.forbidden st) = false) ∨ cl.unfollowed p.1 = true := by
     intro hfollowsAcc hfr hkdp hkdc hforb
     obtain ⟨t', htr, ha'⟩ := ha.same_step_kd hst hkdp
     exact ⟨t', GSteps.single htr, ha', hk.snoc hstgood hfollowsAcc hp hc hkdc hfr, rfl,
-      fun a ha hs => by
-        rw [List.mem_singleton.mp ha] at hs ⊢
-        exact .inl ⟨rfl, hforb hs⟩⟩
+      fun a ha p hp hra => by
+        rw [List.mem_singleton.mp ha] at hra ⊢
+        exact .inl ⟨rfl, hforb ⟨p, hp, hra⟩⟩⟩
   -- a step that is no deconstruction at a theory symbol is no step some step may not follow
   have notUnfollowed : theoryDeconstruction? hr.deduction.inT st.lawfulRule.rule = none →
       ¬ Unfollowed hr.deduction st := by
@@ -1276,7 +1294,7 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       (hF hf).reachable hs' _ (GState.mem_def.mpr (.inr hKDs')) u (by simp [GFact.terms])
     obtain ⟨t', gr, hKU⟩ := Grows.ofConstruction (hF hf) (t := t) hk hnu hffu hcu
     refine ⟨t', gr.run, ha.of_conclusions hst gr.le fun f hf' => ?_, gr.kept, ?_,
-      fun a ha' hs => absurd hs (gr.noUnfollowed a ha')⟩
+      fun a ha' p hp hra => absurd ⟨p, hp, hra⟩ (gr.noUnfollowed a ha')⟩
     · have heq : f = GFact.KD u := by
         rw [DeconstructionFirst.mem_conclusion_of_eq hcs] at hf' hKDu
         rw [hf', hKDu]
@@ -1328,11 +1346,11 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       · -- the run has it only as `KU`, or a step of the run it may not follow concluded it: the
         -- theory's block
         rw [ite_eq_right hkdc]
-        -- where the theory's blocks have no step some step may not follow, the run has it only as
+        -- where the theory's blocks have no such step at the pair's symbol, the run has it only as
         -- `KU`: such a step of the run is one of the trace, before the step
         have hpremise : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
             GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-            (cl.unfollowed = true ∧ (∃ p ∈ hr.deduction.notFollows, p.2 = g) ∧
+            ((∃ p ∈ hr.deduction.notFollows, p.2 = g ∧ cl.unfollowed p.1 = true) ∧
               Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
             (fresh = true ∧ cl.forbidden st = true ∧
               GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) := by
@@ -1346,8 +1364,8 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
               simp only [Bool.not_eq_true] at hfb
               simpa [this, hfb] using hkdc
             obtain ⟨rfl, p, hp, hpg, a, ha', hra, hKDa⟩ := kdByUnfollowed_iff.mp hby
-            refine .inr (.inl ⟨?_, ⟨p, hp, hpg⟩, .inr hKD⟩)
-            rcases hfrom a ha' ⟨p, hp, hra⟩ with hapre | hs
+            refine .inr (.inl ⟨⟨p, hp, hpg, ?_⟩, .inr hKD⟩)
+            rcases hfrom a ha' p hp hra with hapre | hs
             · rw [← hth] at hKDa
               exact absurd hKDa (hpreFollows a hapre st (List.mem_singleton_self _) p hp hra
                 (by rw [hpg]; exact hrule))
@@ -1361,12 +1379,10 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
         obtain ⟨t', gr, hKU'⟩ := cl.spec hF hacc hk honce hth hg hi hrule hstgood.2 hkeys hpremise
           hnk
         refine ⟨t', gr.run, ha.of_conclusions hst gr.le fun f hf =>
-          .inr ⟨_, hconc f hf, .inr hKU'⟩, gr.kept, ?_, fun a ha' hs => ?_⟩
-        · rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku gr.silent,
-            GDetailedTrace.kuFreeLabels_singleton_eq_nil (by simp [deconstruction_label hrule])]
-        · cases hsg' : cl.unfollowed
-          · exact absurd hs (gr.noUnfollowed hsg' a ha')
-          · exact .inr rfl
+          .inr ⟨_, hconc f hf, .inr hKU'⟩, gr.kept, ?_,
+          fun a ha' p hp hra => .inr (gr.noUnfollowed a ha' p hp hra)⟩
+        rw [GDetailedTrace.kuFreeLabels_eq_nil_of_ku gr.silent,
+          GDetailedTrace.kuFreeLabels_singleton_eq_nil (by simp [deconstruction_label hrule])]
   | none =>
       simp only []
       -- no deconstruction at a theory symbol, so it follows every step
@@ -1487,11 +1503,11 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
                       .inr ⟨_, hconc f hf, .inl hKDρ⟩,
                       hk.snoc_outside hsg hout' hnc hfa (fun u hu => hkdFirst u (hconc' ▸ hu))
                         (fun hf u hu => hfr hf u (hconc' ▸ hu)), ?_,
-                      fun a ha' hs => ?_⟩
+                      fun a ha' p hp hra => ?_⟩
                     · rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab',
                         GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
-                    · rw [List.mem_singleton.mp ha'] at hs
-                      exact absurd hs (hout'.not_unfollowed hsg)
+                    · rw [List.mem_singleton.mp ha'] at hra
+                      exact absurd ⟨p, hp, hra⟩ (hout'.not_unfollowed hsg)
       | none =>
           -- any other step: the step itself; a `KD` it reads is a `coerce`'s, which the run has
           refine keepSt hns hfr (fun u hu => ?_) hkdFirst (fun h => absurd h (notUnfollowed htd))
@@ -1662,8 +1678,9 @@ include hF
 /-- **The simulation.**  On a trace that meets normal deduction, pairing and the commutative
 criterion, the first pass is a run from the initial state, to a state that answers the
 original's; it keeps what the run keeps, derives no knowledge twice, has the original's labels
-apart from `KU` actions, and its steps that some step may not follow are the trace's, unless the
-theory's blocks have such steps; with `fresh`, it has no step the theory forbids. -/
+apart from `KU` actions, and its steps that some step may not follow are the trace's, or are at a
+symbol where the theory's blocks have such steps; with `fresh`, it has no step the theory
+forbids. -/
 theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
     (h : GSteps registry initialState dt s) (hnd : normalDeduction R.deduction.deduction dt)
     (hp : pairingCriterion registry heads dt) (hc : CommutativeDeconstruction.criterion registry dt) :
@@ -1671,8 +1688,9 @@ theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
       Kept registry R.deduction.deduction heads fresh (R.simulateAt fresh dt) ∧
       DerivedOnce (R.simulateAt fresh dt) ∧
       (R.simulateAt fresh dt).kuFreeLabels = dt.kuFreeLabels ∧
-      (∀ a ∈ R.simulateAt fresh dt, Unfollowed R.deduction.deduction a →
-        a ∈ dt ∨ R.closure.unfollowed = true) ∧
+      (∀ a ∈ R.simulateAt fresh dt, ∀ p ∈ R.deduction.deduction.notFollows,
+        a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+          a ∈ dt ∨ R.closure.unfollowed p.1 = true) ∧
       ∀ a ∈ R.simulateAt fresh dt, (fresh && R.closure.forbidden a) = false := by
   induction h with
   | refl =>
@@ -1689,11 +1707,11 @@ theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
       unfold simulateAt at *
       rw [simulateWith_snoc]
       refine ⟨u, hu, ha'.mono hle, hk'.sublist (appendNew_sublist _ _), honce.appendNew _, ?_,
-        fun a ha'' hs => ?_, fun a ha'' => ?_⟩
+        fun a ha'' p hp hra => ?_, fun a ha'' => ?_⟩
       · rw [kuFreeLabels_appendNew, hlab, hlab', GDetailedTrace.kuFreeLabels_append]
       · rcases List.mem_append.mp ((appendNew_sublist _ _).subset ha'') with h | h
-        · exact (hfrom a h hs).imp_left (List.mem_append_left _)
-        · exact (hunf' a h hs).imp_left fun h' => by
+        · exact (hfrom a h p hp hra).imp_left (List.mem_append_left _)
+        · exact (hunf' a h p hp hra).imp_left fun h' => by
             rw [h'.1]
             exact List.mem_append_right _ (List.mem_singleton_self _)
       · rcases List.mem_append.mp ((appendNew_sublist _ _).subset ha'') with h | h
@@ -1704,8 +1722,8 @@ theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
           | false => rfl
           | true =>
               rw [Bool.and_eq_true] at hfa
-              obtain ⟨hsa, hns⟩ := R.closure.forbidden_unfollowed a hfa.2
-              rcases hunf' a h hsa with ⟨rfl, hst⟩ | hs
+              obtain ⟨p, hp, hra, hns⟩ := R.closure.forbidden_unfollowed a hfa.2
+              rcases hunf' a h p hp hra with ⟨rfl, hst⟩ | hs
               · rw [hfa.1, hfa.2] at hst; cases hst
               · rw [hns] at hs; cases hs
 
@@ -1806,7 +1824,7 @@ theorem eliminate_noForbidden (hf : fresh = true) :
   · cases hfb : R.closure.forbidden b with
     | false => rfl
     | true =>
-        obtain ⟨⟨p, -, hrg⟩, -⟩ := R.closure.forbidden_unfollowed b hfb
+        obtain ⟨p, -, hrg⟩ := R.closure.unfollowed_of_forbidden hfb
         rw [hco] at hrg
         exact absurd hrg coerce_ne_kdTheoryRule
 

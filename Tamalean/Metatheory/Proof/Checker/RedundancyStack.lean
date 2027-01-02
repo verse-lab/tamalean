@@ -49,7 +49,7 @@ abbrev RunClosure.KUSpec (registry : GRuleRegistry Sig) [RegistryCarrier registr
       {args : List Sig.GTerm}, (fresh = true → DeductionOrder.FreshFacts registry D) →
     GSteps registry initialState acc t → Kept registry D heads fresh acc → D₀.inT g = true →
     args.length = Sig.funArity g → (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-    ∃ t', GrowsBy registry D heads false fresh acc t (kuBlock fresh acc g args) t' ∧
+    ∃ t', GrowsBy registry D heads constFalse fresh acc t (kuBlock fresh acc g args) t' ∧
       GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
 
 /-- **A theory's closure on any run**, for tests that agree with `D₀` at its symbols and land off

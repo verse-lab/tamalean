@@ -417,12 +417,12 @@ def cKUClosure (heads : List (TransparentHead registry)) :
     · rw [ite_eq_left hf, M.carrier.unit args hl' hargsN hf.2]
       by_cases hku : kuConcludedIn acc (.func u []) = true
       · rw [ite_eq_left hku]
-        exact ⟨t, (Grows.refl hk t).toBy false, (ku_mem_iff hacc).mpr hku⟩
+        exact ⟨t, (Grows.refl hk t).toBy constFalse, (ku_mem_iff hacc).mpr hku⟩
       · rw [ite_eq_right hku]
         obtain ⟨t', ext, hKU⟩ := M.loc.kuOne_extends hD (t := t) hk.deduction
         exact ⟨t', (Grows.of_extends hk ext fun st hst => by
           rw [List.mem_singleton.mp hst]
-          exact DeductionOrder.construction_plain (g := u) rfl).toBy false, hKU⟩
+          exact DeductionOrder.construction_plain (g := u) rfl).toBy constFalse, hKU⟩
     · rw [ite_eq_right hf]
       have hne : args[j]? ≠ some (.func e []) := fun h' => hf ⟨hl', h'⟩
       obtain ⟨t₁, g₁, hKU⟩ := M.kuOfAll_grows heads hsg hna hF args hacc hk
@@ -439,7 +439,7 @@ def cKUClosure (heads : List (TransparentHead registry)) :
       have g₂ := Grows.of_extends g₁.kept e₂ fun st hst => by
         rw [List.mem_singleton.mp hst]
         exact DeductionOrder.construction_plain (g := C) rfl
-      exact ⟨t₂, (g₁.trans g₂).toBy false, hres⟩⟩
+      exact ⟨t₂, (g₁.trans g₂).toBy constFalse, hres⟩⟩
 
 /-- **The merged group's closure on any run.** -/
 def runClosure (heads : List (TransparentHead registry)) :
