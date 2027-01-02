@@ -175,7 +175,7 @@ private theorem canon {t : Sig.GTerm} (ht : T.normTerm t = t) : Canon (top S) t 
 
 /-- At a symbol of the module, the normal form of an application of normal forms is the module's
 constructor's. -/
-private theorem normTerm_mod {f : Sig.FunSym} (hf : ModSym S f) {args : List Sig.GTerm}
+theorem normTerm_mod {f : Sig.FunSym} (hf : ModSym S f) {args : List Sig.GTerm}
     (hargs : ∀ a ∈ args, T.normTerm a = a) :
     T.normTerm (.func f args) = top S f args := by
   have hc : ∀ a ∈ args, Canon (top S) a := fun a ha => h.canon (hargs a ha)
@@ -190,7 +190,7 @@ private theorem normTerm_mod {f : Sig.FunSym} (hf : ModSym S f) {args : List Sig
 private theorem isGrp {t : Sig.GTerm} (ht : T.normTerm t = t) : IsGrp S t :=
   isGrp_of_canon S (h.canon ht)
 
-private theorem isPoly {t : Sig.GTerm} (ht : T.normTerm t = t) :
+theorem isPoly {t : Sig.GTerm} (ht : T.normTerm t = t) :
     ExpRing.IsPoly S.toRing (top S) t :=
   isPoly_of_canon S (h.canon ht)
 

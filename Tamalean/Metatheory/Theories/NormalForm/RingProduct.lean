@@ -157,11 +157,11 @@ private theorem canon_of_normal {R : RTheory Sig.toGTermSignature} (hT : T = GTh
       exact h1.symm.trans ht
 
 /-- A normal form is a polynomial normal form of the ring. -/
-private theorem isPoly {R : RTheory Sig.toGTermSignature} (hT : T = GTheory.ofRTheory R)
+theorem isPoly {R : RTheory Sig.toGTermSignature} (hT : T = GTheory.ofRTheory R)
     (hR : ExpRing.RingOps S R.top) {t : Sig.GTerm} (ht : T.normTerm t = t) : IsPoly S R.top t :=
   ExpRing.isPoly_of_canon hR (canon_of_normal h hT ht)
 
-private theorem normTerm_eq {R : RTheory Sig.toGTermSignature} (hT : T = GTheory.ofRTheory R)
+theorem normTerm_eq {R : RTheory Sig.toGTermSignature} (hT : T = GTheory.ofRTheory R)
     (f : Sig.FunSym) (args : List Sig.GTerm) :
     T.normTerm (.func f args) = R.top f (args.map T.normTerm) := by
   subst hT
